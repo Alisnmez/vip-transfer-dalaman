@@ -2039,3 +2039,11 @@ Türkiye ve Litvanya dışarıda tutulur. 18–24 Kasım: kalan 69 gösterim, 0 
 - Ana sayfa main landmark ve ilk güven başlıkları: `45d74a2`; araç iç görsellerini etkileşime kadar erteleme: `deb7921`; 14 WebP dosyasının gerçek boyutları ve img width/height: `ec379ef`, `b9effe8`.
 - `b9effe8` için GitHub Actions 45911789905: frontend 100/100, backend 120/120, lint/build ve 34 sitemap URL denetimi başarılı. Browser run 45911790040: 26/26 başarılı. Staging deploy `dep-dc4c494s6fmc73dopn8g` live. Kullanıcı onayıyla production frontend deploy `dep-dc4c63lg1s2s73dv8cpg` live (26 Kasım 23:39 UTC). Backend deploy yapılmadı.
 - Açık işler: bağımsız canlı HTTP ve görsel etkileşim kontrolü, yeni Lighthouse ölçümü, responsive WebP varyantları, diğer görsellerin boyutları, kontrast ve cache/JS denetimi. Genel testler yeni performans kazanımını ölçmez. Orijinal fotoğraflar korunur; yeni branch açılmaz veya silinmez.
+## 29 Kasım 2026 — Yapılandırılmış veri, analitik kapsamı ve lookup noindex (TEST'e hazırlanıyor)
+- Dal: `feature/seo-indexing-analytics-structured-data` (taban `feature/booking-integration` `3e41258`). Ortam: yerel build + CI; test sunucusu doğrulaması PR birleşince yapılacak. **Production'a alınmadı.**
+- Search Console (20–29 Kasım): ~168 gösterim, 4 tıklama, ortalama konum ~60; incelenen 13 URL'nin tamamı "Submitted and indexed". Sorun indeksleme değil, otorite/içerik.
+- Rota sayfalarına `Service` + `BreadcrumbList`, rehberlere `Article` + `BreadcrumbList` JSON-LD eklendi (yalnızca production modunda; fiyat, puan ve telefon alanı yok). Ana sayfa Organization verisi ortak yardımcıya taşındı: `scripts/structured-data.mjs`.
+- İngilizce rota prerender HTML'ine "Related travel guides" iç bağlantı bölümü eklendi.
+- `/booking/lookup` her ortamda `noindex,nofollow`, canonical yok, sitemap'ten çıkarıldı (36 URL). `/booking` ve `/booking-policy` indekslenebilir kalır.
+- GA4 sayfa görüntüleme izin listesi genişletildi: faq, reviews, guides, guides/<slug>, booking-policy, /de|/ru rotaları. Rezervasyon, admin ve müşteri sayfaları hâlâ izlenmez. Onay (consent) şartı değişmedi; düşük GA4 sayısı kısmen bundandır.
+- Yerel doğrulama: `npm run lint` temiz; `npm test` 111/111; production URL'li build'de 53 JSON-LD bloğunun tamamı geçerli JSON. CI sonucu PR'dan eklenecek.

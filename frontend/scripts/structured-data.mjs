@@ -1,0 +1,60 @@
+// schema.org JSON-LD for prerendered public pages.
+// Only facts that are already visible on the page are included: no prices, ratings, phone numbers or addresses.
+
+const brandName = 'DalamanWay'
+
+// "<" is escaped so page text can never close the script element.
+export function jsonLdScript(data) {
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
+}
+
+export function organizationData(site) {
+  return { '@context': 'https://schema.org', '@type': 'Organization', name: brandName, url: `${site}/` }
+}
+
+// items: [{ name, path }] ordered from the home page to the current page.
+export function breadcrumbData(site, items) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map(({ name, path }, index) => ({
+      '@type': 'ListItem', position: index + 1, name, item: `${site}${path}`,
+    })),
+  }
+}
+
+export function routeServiceData(site, { heading, description, path, language, destinationName }) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    serviceType: 'Private airport transfer',
+    name: heading,
+    description,
+    url: `${site}${path}`,
+    inLanguage: language,
+    areaServed: { '@type': 'Place', name: destinationName },
+    provider: { '@type': 'Organization', name: brandName, url: `${site}/` },
+  }
+}
+
+// Guides store their review date as text such as "21 November 2026".
+export function toIsoDate(text) {
+  const date = new Date(`${text} UTC`)
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString().slice(0, 10)
+}
+
+export function guideArticleData(site, guide) {
+  const publisher = { '@type': 'Organization', name: brandName, url: `${site}/` }
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: guide.title,
+    description: guide.description,
+    url: `${site}${guide.path}`,
+    mainEntityOfPage: `${site}${guide.path}`,
+    inLanguage: 'en',
+    dateModified: toIsoDate(guide.reviewed),
+    author: publisher,
+    publisher,
+  }
+}

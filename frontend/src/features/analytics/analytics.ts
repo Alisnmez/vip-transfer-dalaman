@@ -61,10 +61,13 @@ export function trackAnalyticsEvent(event: AnalyticsEvent): void {
   ;(window as AnalyticsWindow).gtag?.('event', event)
 }
 
+// Public pages that are safe to report. Booking, admin and customer pages never match.
+const trackedPublicPaths = ['/', '/routes', '/vehicles', '/services', '/contact', '/faq', '/reviews', '/guides', '/booking-policy']
+const trackedPublicPattern = /^\/(?:(?:de|ru)\/)?routes\/(?:marmaris|fethiye|oludeniz|gocek|icmeler|dalyan|sarigerme)$|^\/guides\/[a-z0-9-]+$/
 export function trackPublicPage(pathname: string): void {
   if (!analyticsConsent() || !validId) return
-  const allowed = ['/', '/routes', '/vehicles', '/services', '/contact']
-  if (!allowed.includes(pathname) && !/^\/routes\/(marmaris|fethiye|oludeniz|gocek|icmeler|dalyan|sarigerme)$/.test(pathname)) return
+  const path = pathname.replace(/\/$/, '') || '/'
+  if (!trackedPublicPaths.includes(path) && !trackedPublicPattern.test(path)) return
   initializeAnalytics()
-  ;(window as AnalyticsWindow).gtag?.('event', 'page_view', { page_path: pathname })
+  ;(window as AnalyticsWindow).gtag?.('event', 'page_view', { page_path: path })
 }

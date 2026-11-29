@@ -43,7 +43,8 @@ test('production sitemap includes public routes and excludes private booking/adm
   assert.match(sitemap, /<loc>https:\/\/example.com\/reviews<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/de\/routes\/marmaris<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/ru\/routes\/gocek<\/loc>/)
-  for (const path of ['/booking', '/booking/lookup', '/booking-policy']) assert.ok(sitemap.includes('https://example.com' + path + '</loc>'))
+  for (const path of ['/booking', '/booking-policy']) assert.ok(sitemap.includes('https://example.com' + path + '</loc>'))
+  assert.doesNotMatch(sitemap, /\/booking\/lookup/)
   assert.doesNotMatch(sitemap, /\/(?:admin|booking\/(?:passenger|confirmation))|token|reference/i)
 })
 
@@ -71,8 +72,10 @@ test('booking prerender produces correct HTML for production and staging', async
       for (const path of ['booking', 'booking/lookup', 'booking-policy']) {
         const html = await readFile(join(directory, 'dist', path, 'index.html'), 'utf8')
         assert.equal(await readFile(join(directory, 'dist', path + '.html'), 'utf8'), html)
-        assert.ok(html.includes(production ? 'content="index,follow"' : 'content="noindex,nofollow"'))
-        if (production) assert.ok(html.includes('href="' + domain + '/' + path + '"'))
+        // The lookup page is a customer utility page and stays out of search results everywhere.
+        const indexable = production && path !== 'booking/lookup'
+        assert.ok(html.includes(indexable ? 'content="index,follow"' : 'content="noindex,nofollow"'), path)
+        if (indexable) assert.ok(html.includes('href="' + domain + '/' + path + '"'))
         else assert.doesNotMatch(html, /rel="canonical"/)
       }
       assert.match(await readFile(join(directory, 'dist/app-shell.html'), 'utf8'), /content="noindex,nofollow"/)
