@@ -16,14 +16,25 @@ export function formatTransferDateTime(value: string): string {
 }
 
 export function bookingStatus(value?: string | null): string {
-  return value || 'PENDING'
+  return typeof value === 'string' && value.trim() ? value : 'UNKNOWN'
 }
 
 export function adminBookingStatusLabel(value?: string | null): string {
   const status = bookingStatus(value)
-  if (status === 'PENDING') return 'New Request'
-  if (status === 'CONFIRMED') return 'Confirmed'
+  if (status === 'PENDING') return 'Legacy pending'
+  if (status === 'UNKNOWN') return 'Unspecified'
   return status.charAt(0) + status.slice(1).toLowerCase()
+}
+
+/** Describe the saved server state, never infer confirmation from successful submission. */
+export function bookingStatusMessage(value?: string | null): string {
+  switch (bookingStatus(value)) {
+    case 'CONFIRMED': return 'Your transfer booking is confirmed. Please keep your booking reference.'
+    case 'COMPLETED': return 'This transfer has been completed.'
+    case 'CANCELLED': return 'This booking has been cancelled.'
+    case 'PENDING': return 'This legacy booking is awaiting confirmation. Please contact us for an update.'
+    default: return 'The booking status is unspecified. Please check Manage Booking or contact us for the current status.'
+  }
 }
 
 const receivedTime = new Intl.DateTimeFormat('en-GB', {

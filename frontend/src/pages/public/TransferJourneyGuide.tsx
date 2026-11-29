@@ -4,10 +4,10 @@ import { useLanguage } from '../../shared/localization/language'
 const copy = {
   en: {
     title: 'Your transfer, from booking to arrival',
-    intro: 'From your booking request to airport meet-and-greet and arrival, here is how your private transfer works.',
+    intro: 'From booking to airport meet-and-greet and arrival, here is how your private transfer works.',
     steps: [
-      ['1. Send your request', 'Choose your route, vehicle, pickup time and contact details. A request is not confirmed until our team accepts it.'],
-      ['2. Receive confirmation', 'We confirm your transfer details and the applicable price and cancellation terms in writing. Keep your booking reference handy.'],
+      ['1. Submit your booking', 'Choose your route, vehicle, pickup time and contact details. Review the published fare, then submit. Your booking is confirmed once it is successfully saved.'],
+      ['2. Keep your confirmation', 'The success screen shows your saved booking status and reference. Your booking email confirms the saved details; email delivery does not determine booking status. Keep your reference handy.'],
       ['3. Confirm your pickup on WhatsApp', 'Around 24 hours before your pickup, we’ll message you on WhatsApp to ask if you’re still travelling as planned. Reply to confirm or let us know if anything has changed.'],
       ['4. Flight tracking and airport pickup', 'For airport pickups, your driver monitors your flight status and prepares for your arrival. Your driver waits free of charge for 60 minutes after landing. Your pickup instructions explain where to meet.'],
       ['5. Meet your driver', 'Your driver meets you at the airport meeting point stated in your pickup instructions. After landing, contact your driver directly using the provided details if you need help finding the meeting point. For hotel pickups, follow your confirmed pickup instructions.'],
@@ -18,10 +18,10 @@ const copy = {
   },
   de: {
     title: 'Wie läuft Ihr Transfer ab?',
-    intro: 'Von der Buchungsanfrage über die Flughafenbegrüßung bis zur Ankunft: So läuft Ihr Privattransfer ab.',
+    intro: 'Von der Buchung über die Flughafenbegrüßung bis zur Ankunft: So läuft Ihr Privattransfer ab.',
     steps: [
-      ['1. Anfrage senden', 'Wählen Sie Strecke, Fahrzeug, Abholzeit und Kontaktdaten. Die Anfrage gilt erst nach Bestätigung durch unser Team als gebucht.'],
-      ['2. Bestätigung erhalten', 'Wir bestätigen Transferdaten, Preis und geltende Stornobedingungen schriftlich. Bewahren Sie Ihre Buchungsnummer auf.'],
+      ['1. Buchung absenden', 'Wählen Sie Strecke, Fahrzeug, Abholzeit und Kontaktdaten. Prüfen Sie den veröffentlichten Preis und senden Sie die Buchung ab. Sie wird nach erfolgreicher Speicherung bestätigt.'],
+      ['2. Bestätigung aufbewahren', 'Die Erfolgsseite zeigt den gespeicherten Status und die Buchungsnummer. Die Buchungs-E-Mail bestätigt die gespeicherten Daten. Die E-Mail-Zustellung bestimmt nicht den Buchungsstatus. Bewahren Sie die Nummer auf.'],
       ['3. Abholung per WhatsApp bestätigen', 'Etwa 24 Stunden vor der Abholung fragen wir Sie per WhatsApp, ob Ihre Fahrt wie geplant stattfindet. Antworten Sie kurz zur Bestätigung oder teilen Sie uns Änderungen mit.'],
       ['4. Flugverfolgung und Flughafenabholung', 'Bei Abholungen am Flughafen verfolgt Ihr Fahrer den Flugstatus und bereitet sich auf Ihre Ankunft vor. Ihr Fahrer wartet nach der Landung 60 Minuten kostenlos. Den Treffpunkt finden Sie in Ihren Abholhinweisen.'],
       ['5. Fahrer treffen', 'Ihr Fahrer erwartet Sie am in den Abholhinweisen genannten Treffpunkt am Flughafen. Wenn Sie nach der Landung Hilfe brauchen, erreichen Sie ihn direkt über die angegebenen Kontaktdaten. Bei Hotelabholungen gelten die bestätigten Abholhinweise.'],
@@ -32,10 +32,10 @@ const copy = {
   },
   ru: {
     title: 'Как проходит ваш трансфер?',
-    intro: 'От заявки на бронирование до встречи в аэропорту и прибытия: как проходит ваш индивидуальный трансфер.',
+    intro: 'От бронирования до встречи в аэропорту и прибытия: как проходит ваш индивидуальный трансфер.',
     steps: [
-      ['1. Отправьте заявку', 'Выберите маршрут, автомобиль, время подачи и укажите контакты. Заявка считается подтверждённой только после ответа нашей команды.'],
-      ['2. Получите подтверждение', 'Мы письменно подтвердим детали поездки, цену и условия отмены. Сохраните номер бронирования.'],
+      ['1. Отправьте бронирование', 'Выберите маршрут, автомобиль, время подачи и укажите контакты. Проверьте опубликованную цену и отправьте данные. Бронирование подтверждается после успешного сохранения.'],
+      ['2. Сохраните подтверждение', 'На странице результата указаны сохранённый статус и номер бронирования. Письмо подтверждает сохранённые данные, но его доставка не определяет статус бронирования. Сохраните номер.'],
       ['3. Подтвердите поездку в WhatsApp', 'Примерно за 24 часа до подачи машины мы напишем вам в WhatsApp и уточним, всё ли в силе. Подтвердите поездку ответным сообщением или сообщите нам об изменениях.'],
       ['4. Отслеживание рейса и встреча в аэропорту', 'При встрече в аэропорту водитель отслеживает статус вашего рейса и готовится к прибытию. Водитель бесплатно ждёт 60 минут после посадки самолёта. Место встречи указано в инструкции по трансферу.'],
       ['5. Встреча с водителем', 'Водитель встретит вас в указанном в инструкции месте аэропорта. После приземления при необходимости свяжитесь с ним напрямую по предоставленным контактам. При встрече у отеля следуйте подтверждённым инструкциям.'],

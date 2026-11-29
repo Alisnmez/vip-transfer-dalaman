@@ -55,7 +55,7 @@ function BookingRecords() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-admin-primary">Booking management</h1>
-            <p className="text-on-surface-variant">{visibleBookings.length} shown · {totalElements} total requests</p>
+            <p className="text-on-surface-variant">{visibleBookings.length} shown · {totalElements} total bookings</p>
           </div>
           {lastUpdatedAt !== null && <span className="text-xs text-on-surface-variant">Last updated: {new Date(lastUpdatedAt).toLocaleTimeString()}</span>}
           <Link to="/admin/calendar" className="rounded-lg bg-admin-primary px-4 py-2 font-semibold text-white">Calendar</Link>
@@ -76,14 +76,14 @@ function BookingRecords() {
         <div className="mt-4 grid gap-4 sm:flex sm:flex-wrap sm:items-end">
           <label className="text-sm font-semibold">View
             <select value={sort} onChange={event => updateFilter('sort', event.target.value)} className="mt-2 block min-h-11 w-full rounded-lg border border-outline-variant bg-white px-3 py-3">
-              <option value="newest">Newest requests first</option>
+              <option value="newest">Newest bookings first</option>
               <option value="upcoming">Upcoming pickups · nearest first</option>
             </select>
           </label>
           <label className="text-sm font-semibold">Status
             <select aria-label="Status" value={statusFilter} onChange={event => { updateFilter('status', event.target.value) }} className="mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-outline-variant bg-white px-3 py-3">
               <option value="all">All statuses</option>
-              {["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED"].map(status => <option key={status} value={status}>{adminBookingStatusLabel(status)}</option>)}
+              {["CONFIRMED", "COMPLETED", "CANCELLED", "PENDING"].map(status => <option key={status} value={status}>{adminBookingStatusLabel(status)}</option>)}
             </select>
           </label>
           <label className="text-sm font-semibold">Transfer date from (Turkey)
@@ -97,9 +97,9 @@ function BookingRecords() {
         <p className="mt-2 text-xs text-on-surface-variant">Search, status and transfer date filters apply across all bookings.</p>
       </section>
       <section className="min-w-0 flex-1 p-4 sm:overflow-auto sm:p-6">
-        {loading && <p>Loading booking requests...</p>}
+        {loading && <p>Loading bookings...</p>}
         {error && <div role="alert" className="space-y-3 text-error"><p>Unable to load bookings: {error}</p><ProcessingButton type="button" onClick={refresh} processing={loading} processingLabel="Retrying..." className="rounded-lg border px-4 py-2 font-semibold disabled:opacity-50">Try again</ProcessingButton></div>}
-        {!loading && !error && visibleBookings.length === 0 && <p>No booking requests found.</p>}
+        {!loading && !error && visibleBookings.length === 0 && <p>No bookings found.</p>}
         {!loading && !error && visibleBookings.length > 0 && (
           <><div className="space-y-3 md:hidden">{visibleBookings.map(booking => (
             <article key={booking.id} className="min-w-0 rounded-xl border border-outline-variant bg-white p-4 shadow-sm">

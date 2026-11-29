@@ -1,0 +1,166 @@
+package com.viptransfer.pricing;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.viptransfer.booking.TransferPricingService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+// Standalone MVC: no application context, live database, booking creation or email jobs.
+class RoutePriceControllerTest {
+    private static final String AIRPORT = "Dalaman Airport";
+    private static final String DESTINATION = "Marmaris(Any Hotel)";
+    private static final String VEHICLE = "vip-minivan";
+    private final ObjectMapper mapper = new ObjectMapper();
+    private RoutePriceRepository repository;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        repository = mock(RoutePriceRepository.class);
+        when(repository.findByOriginAndDestinationAndVehicleType(AIRPORT, DESTINATION, VEHICLE)).thenReturn(Optional.empty());
+        when(repository.saveAndFlush(any(RoutePrice.class))).thenAnswer(invocation -> {
+            RoutePrice row = invocation.getArgument(0);
+            row.version = row.version == null ? 0L : row.version + 1;
+            return row;
+        });
+        TransferPricingService pricing = new TransferPricingService(mapper, repository);
+        mvc = MockMvcBuilders.standaloneSetup(new RoutePriceController(pricing, repository)).build();
+    }
+
+    private Map<String, Object> edit(Object oneWay, long version) {
+        return new HashMap<>(Map.of("destination", DESTINATION, "vehicleId", VEHICLE, "oneWay", oneWay, "version", version));
+    }
+
+    private String json(Map<String, Object> value) throws Exception { return mapper.writeValueAsString(value); }
+
+    @Test
+    void publishedApiDerivesRoundTripEvenForIncompleteLegacyOverride() throws Exception {
+        RoutePrice row = existingRow("60.25", null, 7L);
+        when(repository.findByOrigin(AIRPORT)).thenReturn(List.of(row));
+        String body = mvc.perform(get("/route-prices")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var catalogue = mapper.readTree(body);
+        assertEquals(531, catalogue.size());
+        for (var entry : catalogue) {
+            assertEquals(0, entry.get("oneWay").decimalValue().multiply(BigDecimal.valueOf(2)).compareTo(entry.get("roundTrip").decimalValue()));
+            if (DESTINATION.equals(entry.get("destination").asText()) && VEHICLE.equals(entry.get("vehicleId").asText())) {
+                assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("oneWay").decimalValue()));
+                assertEquals(7L, entry.get("version").asLong());
+            }
+        }
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void acceptsCompatibleClientRoundTripAndPersistsDerivedValue() throws Exception {
+        var payload = edit("60.25", -1);
+        payload.put("roundTrip", "120.5");
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.oneWay").value(60.25))
+            .andExpect(jsonPath("$.roundTrip").value(120.5)).andExpect(jsonPath("$.version").value(0));
+        verify(repository).saveAndFlush(argThat(row -> row.price.equals(new BigDecimal("60.25"))
+            && row.roundTripPrice.equals(new BigDecimal("120.50")) && "GBP".equals(row.currency)));
+    }
+
+    @Test
+    void oneWayOnlyClientCanOmitRoundTrip() throws Exception {
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit("60.25", -1))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.roundTrip").value(120.5));
+        verify(repository).saveAndFlush(argThat(row -> row.roundTripPrice.equals(new BigDecimal("120.50"))));
+    }
+
+    @Test
+    void rejectsIndependentlyEditedRoundTripBeforeAnyDatabaseWrite() throws Exception {
+        for (String roundTrip : List.of("115.50", "120.49", "120.51", "60.25", "0", "-1", "120.501")) {
+            var payload = edit("60.25", -1);
+            payload.put("roundTrip", roundTrip);
+            mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload)))
+                .andExpect(status().isBadRequest());
+        }
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void derivedFareSupportsTheLargestValidOneWayWithoutOverflowingTheDatabaseField() throws Exception {
+        var payload = edit("999999999.99", -1);
+        payload.put("roundTrip", "1999999999.98");
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.roundTrip").value(1999999999.98));
+    }
+
+    @Test
+    void rejectsInvalidOneWayMissingVersionAndUnknownRoute() throws Exception {
+        for (String oneWay : List.of("0", "-1", "0.001", "60.251", "1000000000")) {
+            mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit(oneWay, -1))))
+                .andExpect(status().isBadRequest());
+        }
+        var payload = edit("60.25", -1);
+        payload.remove("version");
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload))).andExpect(status().isBadRequest());
+        payload = edit("60.25", -1);
+        payload.put("oneWay", null);
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload))).andExpect(status().isBadRequest());
+        payload = edit("60.25", -1);
+        payload.put("destination", "Unknown place");
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(payload))).andExpect(status().isBadRequest());
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void staleVersionCannotOverwriteAnIncompleteOverride() throws Exception {
+        RoutePrice row = existingRow("60.25", null, 7L);
+        when(repository.findByOriginAndDestinationAndVehicleType(AIRPORT, DESTINATION, VEHICLE)).thenReturn(Optional.of(row));
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit("65", 6))))
+            .andExpect(status().isConflict());
+        assertEquals(new BigDecimal("60.25"), row.price);
+        assertNull(row.roundTripPrice);
+        assertEquals(7L, row.version);
+        verify(repository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void matchingVersionUpdatesOneWayAndNormalizesStaleRoundTrip() throws Exception {
+        RoutePrice row = existingRow("60.25", "115.50", 7L);
+        when(repository.findByOriginAndDestinationAndVehicleType(AIRPORT, DESTINATION, VEHICLE)).thenReturn(Optional.of(row));
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit("65.25", 7))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.oneWay").value(65.25))
+            .andExpect(jsonPath("$.roundTrip").value(130.5)).andExpect(jsonPath("$.version").value(8));
+        assertEquals(new BigDecimal("130.50"), row.roundTripPrice);
+    }
+
+    @Test
+    void concurrentRepositoryUpdateAndInsertConflictsRemainHttp409() throws Exception {
+        when(repository.saveAndFlush(any())).thenThrow(new ObjectOptimisticLockingFailureException(RoutePrice.class, 1L));
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit("65", -1))))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.message").value("Price changed. Refresh before editing again."));
+        doThrow(new DataIntegrityViolationException("duplicate route")).when(repository).saveAndFlush(any());
+        mvc.perform(put("/route-prices").contentType(MediaType.APPLICATION_JSON).content(json(edit("65", -1))))
+            .andExpect(status().isConflict());
+    }
+
+    private RoutePrice existingRow(String price, String roundTrip, long version) {
+        RoutePrice row = new RoutePrice();
+        row.destination = DESTINATION;
+        row.vehicleType = VEHICLE;
+        row.price = new BigDecimal(price);
+        row.roundTripPrice = roundTrip == null ? null : new BigDecimal(roundTrip);
+        row.version = version;
+        return row;
+    }
+}

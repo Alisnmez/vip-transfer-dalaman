@@ -31,10 +31,8 @@ public class BookingEmails {
         String email = booking.getEmail();
         if (email == null || email.isBlank() || email.toLowerCase(java.util.Locale.ROOT).endsWith(".invalid")) return;
         String description = switch (event) {
-            case "RECEIVED" -> "Thank you for choosing DalamanWay! Your booking request has been successfully submitted. Your journey details are listed below. Please keep your booking reference for future communication. Our team will arrange your transfer.";
-            case "CONFIRMED" -> "Your transfer booking has been confirmed by the operator.";
+            case "CONFIRMED" -> "Thank you for choosing DalamanWay! Your transfer booking is confirmed. Your journey details are listed below. Please keep your booking reference for future communication. Our team will arrange your transfer.";
             case "CANCELLED" -> "Your booking has been cancelled by the operator.";
-            case "PENDING" -> "Your booking is now pending operator confirmation.";
             case "COMPLETED" -> "Thank you for choosing DalamanWay for your transfer. We hope you enjoyed a comfortable journey and look forward to welcoming you again.";
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
@@ -44,15 +42,14 @@ public class BookingEmails {
                 + "\nPickup time (Turkey local time): " + booking.getTransferDateTime()
                 + (booking.getReturnDateTime() == null ? "" : "\nReturn time (Turkey local time): " + booking.getReturnDateTime())
                 + "\nPassengers: " + booking.getPassengerCount()
-                + "\nPublished fare: GBP " + booking.getPrice().toPlainString();
+                + ("round-trip".equals(booking.getTripType()) ? "\nQuoted total fare: GBP " : "\nQuoted fare: GBP ")
+                + booking.getPrice().toPlainString();
         String text = "DalamanWay\n\n" + description + "\n\n" + details
-                + "\n\nNo online payment has been collected. Payment terms are confirmed by the operator."
+                + "\n\n" + paymentTerms(booking)
                 + "\nFor questions, reply to this email quoting your booking reference.\nhttps://dalamanway.com";
         String subject = switch (event) {
-            case "RECEIVED" -> "Your booking request was successfully submitted";
             case "CONFIRMED" -> "Your airport transfer is confirmed";
             case "CANCELLED" -> "Your transfer booking has been cancelled";
-            case "PENDING" -> "Update: your booking is awaiting confirmation";
             case "COMPLETED" -> "Thank you for travelling with DalamanWay";
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
@@ -153,12 +150,29 @@ public class BookingEmails {
                 + "If you did not request this change, reply to this email.";
         String text = "DalamanWay\n\n" + description + "\n\nChanges:\n" + changes
                 + "\n\nBooking reference: " + booking.getReference()
-                + "\nNo online payment has been collected. Payment arrangements are confirmed by our team.";
+                + "\n" + paymentTerms(booking);
         String html = customerHtml(booking, "UPDATED", description)
                 .replace("DETAIL_CHANGES", "<div style='white-space:pre-line;padding:14px;background:#f1f5f9;color:#1E3A5F;font-size:14px'>"
                         + escape(changes).replace("\n", "<br>") + "</div>");
         enqueue(booking.getId(), "UPDATED", booking.getEmail(),
                 "DalamanWay | Your transfer details have been updated (" + booking.getReference() + ")", text, html);
+    }
+
+    /** Display the persisted quote, never recalculate a fare from the current catalogue. */
+    private static String paymentTerms(Booking booking) {
+        String noOnlinePayment = "No online payment has been collected.";
+        if ("CANCELLED".equals(booking.getStatus())) return noOnlinePayment;
+        var total = booking.getPrice().setScale(2, java.math.RoundingMode.HALF_UP);
+        if ("round-trip".equals(booking.getTripType())) {
+            var outbound = total.divide(java.math.BigDecimal.valueOf(2), 2, java.math.RoundingMode.HALF_UP);
+            var returning = total.subtract(outbound);
+            return noOnlinePayment + " Your quoted round-trip total is GBP " + total.toPlainString()
+                    + ". Payment is in cash in GBP: 50% (GBP " + outbound.toPlainString()
+                    + ") on the outbound service day and the remaining 50% (GBP " + returning.toPlainString()
+                    + ") on the return service day.";
+        }
+        return noOnlinePayment + " The quoted fare of GBP " + total.toPlainString()
+                + " is paid in cash in GBP on the service day.";
     }
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("EEE, d MMM yyyy 'at' HH:mm", Locale.UK);
@@ -177,10 +191,8 @@ public class BookingEmails {
 
     private static String customerHtml(Booking booking, String event, String description) {
         String headline = switch (event) {
-            case "RECEIVED" -> "Your booking request was successfully submitted";
             case "CONFIRMED" -> "Your transfer is confirmed";
             case "CANCELLED" -> "Your booking has been cancelled";
-            case "PENDING" -> "Your booking is awaiting confirmation";
             case "COMPLETED" -> "Thank you for travelling with us";
             case "UPDATED" -> "Your transfer details have been updated";
             case "MANAGEMENT_RECEIVED" -> "We received your booking request";
@@ -190,7 +202,6 @@ public class BookingEmails {
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
         String status = switch (event) {
-            case "RECEIVED" -> "BOOKING REQUEST SUCCESSFUL";
             case "MANAGEMENT_RECEIVED" -> "REQUEST RECEIVED";
             case "CHANGE_APPROVED" -> "CHANGE APPROVED";
             case "CHANGE_DECLINED" -> "CHANGE NOT APPROVED";
@@ -198,7 +209,7 @@ public class BookingEmails {
             default -> event;
         };
         String statusColor = switch (event) {
-            case "RECEIVED", "CONFIRMED", "COMPLETED", "UPDATED", "CHANGE_APPROVED", "MANAGEMENT_RECEIVED" -> "#2A9D8F";
+            case "CONFIRMED", "COMPLETED", "UPDATED", "CHANGE_APPROVED", "MANAGEMENT_RECEIVED" -> "#2A9D8F";
             case "CHANGE_DECLINED", "CANCELLATION_DECLINED" -> "#B42318";
             case "CANCELLED" -> "#B42318";
             default -> "#A16207";
@@ -212,7 +223,8 @@ public class BookingEmails {
                 + row("Passengers", String.valueOf(booking.getPassengerCount()))
                 + (booking.getVehicleId() == null || booking.getVehicleId().isBlank() ? "" : row("Vehicle", booking.getVehicleId()))
                 + (booking.getFlightNumber() == null || booking.getFlightNumber().isBlank() ? "" : row("Flight number", booking.getFlightNumber()))
-                + row("Quoted fare", "£" + booking.getPrice().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+                + row("round-trip".equals(booking.getTripType()) ? "Quoted total fare" : "Quoted fare",
+                    "£" + booking.getPrice().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
         return """
                 <!doctype html><html lang="en"><head><meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -228,7 +240,7 @@ public class BookingEmails {
                 <h1 style="font-size:25px;line-height:1.3;margin:20px 0 12px;color:#1E3A5F">HEADLINE_TEXT</h1>
                 <p style="font-size:15px;line-height:1.7;color:#475569;margin:0 0 24px">DESCRIPTION_TEXT</p>
                 DETAIL_CHANGES<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0">DETAIL_ROWS</table>
-                <p style="font-size:13px;line-height:1.7;color:#64748b;margin:24px 0 0">No online payment has been collected. Payment arrangements are confirmed by our team.</p>
+                <p style="font-size:13px;line-height:1.7;color:#64748b;margin:24px 0 0">PAYMENT_TERMS</p>
                 <p style="font-size:14px;line-height:1.7;color:#475569;margin:16px 0 0">Need help? Simply reply to this email and include your booking reference.</p>
                 <p style="margin:24px 0 0"><a href="https://dalamanway.com" style="display:inline-block;background:#2A9D8F;color:#fff;text-decoration:none;padding:13px 22px;border-radius:7px;font-size:14px;font-weight:700">Visit DalamanWay</a></p>
                 </td></tr><tr><td style="background:#f1f5f9;padding:22px 32px;text-align:center;color:#64748b;font-size:12px;line-height:1.7">
@@ -236,7 +248,7 @@ public class BookingEmails {
                 </td></tr></table></td></tr></table></body></html>
                 """.replace("STATUS_COLOR", statusColor).replace("STATUS_TEXT", escape(status))
                 .replace("HEADLINE_TEXT", escape(headline)).replace("DESCRIPTION_TEXT", escape(description))
-                .replace("DETAIL_ROWS", rows);
+                .replace("DETAIL_ROWS", rows).replace("PAYMENT_TERMS", escape(paymentTerms(booking)));
     }
 
     private void enqueue(Long bookingId, String event, String recipient, String subject, String text, String html) {

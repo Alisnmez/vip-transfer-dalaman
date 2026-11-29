@@ -94,7 +94,7 @@ class BookingIntegrationTests {
 
 
     @Test
-    void adminCanConfirmAndCancelBookingButCannotReopenCancelledBooking() throws Exception {
+    void newlyConfirmedBookingCanBeCancelledButCannotReturnToPendingOrReopenAfterCancellation() throws Exception {
         String auth = "Basic " + Base64.getEncoder()
                 .encodeToString("admin:test-admin-password".getBytes(StandardCharsets.UTF_8));
         String request = objectMapper.writeValueAsString(Map.of(
@@ -111,11 +111,11 @@ class BookingIntegrationTests {
         String created = mockMvc.perform(post("/bookings")
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andReturn().getResponse().getContentAsString();
         long id = objectMapper.readTree(created).get("id").asLong();
         org.junit.jupiter.api.Assertions.assertEquals(
-                "PENDING", bookingRepository.findById(id).orElseThrow().getStatus());
+                "CONFIRMED", bookingRepository.findById(id).orElseThrow().getStatus());
 
         // The same persisted booking must also be visible in the admin's paginated list.
         mockMvc.perform(get("/bookings/page")
@@ -123,7 +123,7 @@ class BookingIntegrationTests {
                         .param("search", Long.toString(id)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[?(@.id == " + id + ")].status")
-                        .value(org.hamcrest.Matchers.hasItem("PENDING")));
+                        .value(org.hamcrest.Matchers.hasItem("CONFIRMED")));
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .patch("/bookings/{id}/status", id).with(csrf())
@@ -140,6 +140,14 @@ class BookingIntegrationTests {
                 .andExpect(jsonPath("$.status").value("CONFIRMED"));
         org.junit.jupiter.api.Assertions.assertEquals(
                 "CONFIRMED", bookingRepository.findById(id).orElseThrow().getStatus());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/bookings/{id}/status", id).with(csrf())
+                        .header("Authorization", auth)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "PENDING"))))
+                .andExpect(status().isBadRequest());
+        assertEquals("CONFIRMED", bookingRepository.findById(id).orElseThrow().getStatus());
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .patch("/bookings/{id}/status", id).with(csrf())
@@ -169,7 +177,44 @@ class BookingIntegrationTests {
     }
 
     @Test
-    void pendingBookingCanBeCancelledButNotReopened() throws Exception {
+    void historicalPendingBookingRemainsReadableAndExplicitConfirmationPreservesQuotedFare() throws Exception {
+        Booking booking = new Booking();
+        booking.setCustomerName("Historical Pending Test");
+        booking.setEmail("historical@example.invalid");
+        booking.setStatus("PENDING");
+        booking.setPrice(new java.math.BigDecimal("85.50"));
+        booking.setTripType("round-trip");
+        long id = bookingRepository.saveAndFlush(booking).getId();
+        String auth = "Basic " + Base64.getEncoder()
+                .encodeToString("admin:test-admin-password".getBytes(StandardCharsets.UTF_8));
+
+        mockMvc.perform(get("/bookings/{id}", id).header("Authorization", auth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.price").value(85.5));
+        mockMvc.perform(get("/bookings/page").header("Authorization", auth)
+                        .param("status", "PENDING").param("search", Long.toString(id)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[?(@.id == " + id + ")].status")
+                        .value(org.hamcrest.Matchers.hasItem("PENDING")));
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/bookings/{id}/status", id).with(csrf())
+                        .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "PENDING"))))
+                .andExpect(status().isBadRequest());
+        assertEquals("PENDING", bookingRepository.findById(id).orElseThrow().getStatus());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .patch("/bookings/{id}/status", id).with(csrf())
+                        .header("Authorization", auth).contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("status", "CONFIRMED"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.price").value(85.5));
+        assertEquals(new java.math.BigDecimal("85.50"), bookingRepository.findById(id).orElseThrow().getPrice());
+    }
+
+    @Test
+    void historicalPendingBookingCanBeCancelledButNotReopened() throws Exception {
         Booking booking = new Booking();
         booking.setCustomerName("Cancellation Test");
         booking.setStatus("PENDING");
@@ -221,13 +266,14 @@ class BookingIntegrationTests {
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.customerName").value("Integration Test"))
                 .andExpect(jsonPath("$.price").value(42.5))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andReturn().getResponse().getContentAsString();
 
         Long id = objectMapper.readTree(response).get("id").asLong();
         // Verify the booking was actually persisted, not merely returned by the API.
         Booking persisted = bookingRepository.findById(id).orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals("Integration Test", persisted.getCustomerName());
-        org.junit.jupiter.api.Assertions.assertEquals("PENDING", persisted.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("CONFIRMED", persisted.getStatus());
 
         // Customer-created bookings must remain inaccessible without admin credentials.
         mockMvc.perform(get("/bookings/{id}", id))
@@ -243,7 +289,7 @@ class BookingIntegrationTests {
                 .andExpect(jsonPath("$.customerName").value("Integration Test"))
                 .andExpect(jsonPath("$.dropOffLocation").value("Fethiye City Center(Any Hotel)"))
                 .andExpect(jsonPath("$.passengerCount").value(2))
-                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty())
                 .andExpect(jsonPath("$.email").value("guest@example.com"))
                 .andExpect(jsonPath("$.countryOfResidence").value("Lithuania"))
@@ -624,7 +670,9 @@ class BookingIntegrationTests {
                         .content(request))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.returnDateTime").value(returning.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))))
-                .andExpect(jsonPath("$.tripType").value("round-trip"));
+                .andExpect(jsonPath("$.tripType").value("round-trip"))
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.price").value(85.0)); // Marmaris: GBP 42.50 each way.
     }
 
     @Test
@@ -687,11 +735,13 @@ class BookingIntegrationTests {
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andReturn().getResponse().getContentAsString();
         String second = mockMvc.perform(post("/bookings")
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andReturn().getResponse().getContentAsString();
         org.junit.jupiter.api.Assertions.assertEquals(
                 objectMapper.readTree(first).get("id").asLong(),
@@ -707,7 +757,7 @@ class BookingIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(savedId))
                 .andExpect(jsonPath("$.customerName").value("Retry Test"))
-                .andExpect(jsonPath("$.status").value("PENDING"));
+                .andExpect(jsonPath("$.status").value("CONFIRMED"));
 
     }
 

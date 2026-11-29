@@ -2075,3 +2075,15 @@ Yeni analitik izninde yalnız mevcut güvenli kamu sayfasının bir kez sayılma
 Kullanıcı mevcut ilk rezervasyon e-postası ve sürüş sonrası e-postayı kullandığını açıkladı. Ek CONFIRMED e-posta değişikliği bu pakete alınmadı; backend davranışı korunur. Admin CONFIRMED etiketi artık Driver Assigned ile karıştırılmaz; crew dispatch ayrıdır. WhatsApp'tan iki gün önce doğrulama siteye yeni vaat olarak yazılmaz.
 
 Son %50/%50 ödeme odaklı 18 test, TypeScript ve scoped ESLint geçti. Tam frontend test/lint/SEO build ve PR CI ardından TEST tarayıcı kontrolü yapılacak; tamamlanmış TEST veya canlı sonuç sayılmaz. Önceki %20 paketi için 141/141 test ve tam build geçmiş olması yeni modelin kanıtı değildir. Ayrıntılar `docs/AD_READINESS.md`. Üretim için ayrı açık kullanıcı onayı gerekir.
+
+## 30 Kasım 2026 — Onaylı rezervasyon ve tam iki kat gidiş-dönüş tarifesi takip paketi
+
+Önceki PR #89, kaynak `db1feae`, merge `9f50989`: 141 frontend testi, lint/tam SEO build, 27 tarayıcı smoke ve 7 CI kontrolü geçti. TEST frontend/API aynı merge committe 29 Kasım 22:13:36/22:15:53 UTC'de live. Gerçek TEST'te yedi mobil rota, iki masaüstü rota, üç dilde politika ve bir sentetik ön-gönderim özeti doğrulandı; müşteri rezervasyonu veya e-postası gönderilmedi. Üretim frontend `97dae4d`/API `e3fa8d1` değişmedi.
+
+Yeni kullanıcı kararı önceki PENDING ve bağımsız dönüş tarifesi varsayımını değiştirir: **yeni rezervasyon kaydedildiğinde CONFIRMED, ilk e-posta tek gerçek onay; tüm rota/araçlarda gidiş-dönüş tek-yönün tam iki katı**. GBP tek-yönler korunur. EUR'da önce tek-yön GBP × 106/85 bir sonraki €0,50'ye yukarı yuvarlanır, toplam iki katıdır. £42,50/€53 tek-yön → £85/€106 toplam, gelişte £42,50/€53 ve dönüşte aynı tutar. Eski kaydedilmiş rezervasyon bedelleri topluca yeniden fiyatlanmaz; tarihi PENDING kayıtları silinmez veya sessizce onaylanmaz. Yeni PENDING hedef geçişi kapatılır; yorum/e-posta kuyruğu PENDING farklı kavramdır.
+
+Kullanıcı ilk %50'nin kullanılan ilk hizmet bedeli olduğunu ve ayrıca iade/kapora kaybı bilgisi istemediğini açıkladı. Bu konuda önceki açık teyit sorusu ve ödeme özetindeki gereksiz açıklama kaldırılır; genel değişiklik/iptal talebi prosedürü ve zorunlu haklar korunur. WhatsApp iki gün doğrulaması siteye eklenmez.
+
+Dal `feature/confirmed-bookings-double-fares`, taban PR #89 merge `9f50989`. Ortak ödeme, politika, SSS ve prerender kaynağı korunur. Yeni kodun test/CI ve TEST kanıtı ayrıca tamamlanacak; önceki PR #89 kanıtı yeni backend akışının testi değildir. Üretim ve ücretli Ads için ayrı onay hâlâ gereklidir. Ayrıntı `docs/AD_READINESS.md`.
+
+Yeni takip paketi yerel kaynak doğrulaması: 171/171 frontend testi, tam ESLint ve production-SEO build geçti. 35/35 izole rezervasyon browser smoke, 19 ödeme/politika regresyonu; backend rezervasyon 47 ve fiyatlama 35 birim testi geçti. 531 katalog tek-yön tutarı korundu, 97 bağımsız dönüş fiyatı iki kat kurala düzeltildi. İlk onay e-postasının gerçek şablonu sentetik veriyle mobil çizildi; taşma yok. PostgreSQL/Flyway ve son PR CI ile gerçek TEST sonuçları bu kayıt anında henüz bekliyor; canlıya alınmadı.

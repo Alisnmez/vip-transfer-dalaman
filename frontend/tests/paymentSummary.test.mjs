@@ -37,9 +37,10 @@ test('round-trip summary shows only combined total and two exact 50/50 cash paym
   assert.ok(text.includes('£85.50 or €107.00'))
   assert.equal(text.split('£42.75 or €53.50').length - 1, 2)
   assert.equal((html.match(/<dt>/g) || []).length, 2)
-  for (const key of ['roundTripTerms', 'arrivalPayment', 'returnBalance', 'eurQuoteTerms', 'refundHandling', 'splitRounding']) {
+  for (const key of ['roundTripTerms', 'arrivalPayment', 'returnBalance', 'eurQuoteTerms', 'splitRounding']) {
     assert.ok(text.includes(paymentCopy.en[key]), key)
   }
+  assert.ok(!text.includes(paymentCopy.en.refundHandling))
   assert.doesNotMatch(text, /20%|deposit|Option 1|Option 2|arrival-leg fare|published one-way|indicative|provisional/i)
   assert.match(html, /href="\/booking-policy"/)
   assert.doesNotMatch(html, /<button|<input|<select|checkout|purchase/i)
@@ -48,7 +49,7 @@ test('round-trip summary shows only combined total and two exact 50/50 cash paym
 test('cash summary and 50/50 schedule render in EN/DE/RU without English fallback', () => {
   for (const locale of ['en', 'de', 'ru']) {
     const text = plain(renderSummary({ amountGbp: 85, tripType: 'round-trip' }, locale))
-    for (const key of ['cashSummary', 'roundTripTerms', 'arrivalPayment', 'returnBalance', 'refundHandling', 'eurQuoteTerms']) {
+    for (const key of ['cashSummary', 'roundTripTerms', 'arrivalPayment', 'returnBalance', 'eurQuoteTerms']) {
       assert.ok(text.includes(paymentCopy[locale][key]), `${locale}:${key}`)
     }
     assert.equal(text.split(`£42.50 ${paymentCopy[locale].or} €53.00`).length - 1, 2)
@@ -86,4 +87,12 @@ test('reverse-start round trips keep total 50/50 amounts and first/second labels
     assert.equal((html.match(/<dt>/g) || []).length, 2)
     assert.doesNotMatch(text, /20%|deposit|published one-way|indicative|provisional/i)
   }
+})
+
+test('top EUR quote equals the doubled one-way total and both service-day payments', () => {
+  const text = plain(renderSummary({ amountGbp: 57, tripType: 'round-trip' }))
+  assert.ok(text.includes('EUR cash alternative: €72.00'))
+  assert.ok(text.includes('£57.00 or €72.00'))
+  assert.equal(text.split('£28.50 or €36.00').length - 1, 2)
+  assert.ok(!text.includes('€71.50'))
 })

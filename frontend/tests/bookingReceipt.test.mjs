@@ -36,3 +36,29 @@ test('invalid references are rejected and cleared', () => {
   assert.equal(readReceiptFromStorages([store]), null)
   assert.equal(store.getItem(RECEIPT_KEY), null)
 })
+
+test('the server confirmed status survives a receipt reload', () => {
+  const store = storage()
+  const value = { ...receipt('T7K2MA8'), status: 'CONFIRMED' }
+  saveReceiptToStorages(value, [store])
+  assert.deepEqual(readReceiptFromStorages([store], value.savedAt), value)
+})
+
+test('legacy statusless and pending receipts never acquire a fabricated confirmed status', () => {
+  for (const status of [undefined, null, 'PENDING', 'UNKNOWN']) {
+    const store = storage()
+    const value = { ...receipt('T7K2MA8'), ...(status !== undefined ? { status } : {}) }
+    saveReceiptToStorages(value, [store])
+    assert.deepEqual(readReceiptFromStorages([store], value.savedAt), value)
+    assert.notEqual(readReceiptFromStorages([store], value.savedAt).status, 'CONFIRMED')
+  }
+})
+
+test('malformed receipt status is rejected rather than shown as confirmed', () => {
+  for (const status of [true, 42, {}, []]) {
+    const store = storage()
+    saveReceiptToStorages({ ...receipt('T7K2MA8'), status }, [store])
+    assert.equal(readReceiptFromStorages([store]), null)
+    assert.equal(store.getItem(RECEIPT_KEY), null)
+  }
+})

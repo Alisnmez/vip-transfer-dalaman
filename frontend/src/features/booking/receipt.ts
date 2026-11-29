@@ -4,6 +4,7 @@ export const RECEIPT_MAX_AGE_MS = 24 * 60 * 60 * 1000
 export type BookingReceipt = {
   id: number
   reference: string
+  status?: string | null
   customerName: string
   pickUpLocation: string
   dropOffLocation: string
@@ -29,6 +30,7 @@ export function readReceiptFromStorages(storages: readonly ReceiptStorage[], now
           typeof receipt.savedAt !== 'number' || !Number.isFinite(receipt.savedAt) ||
           receipt.savedAt > now || now - receipt.savedAt > RECEIPT_MAX_AGE_MS ||
           (typeof receipt.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(receipt.reference)) ||
+          (receipt.status !== undefined && receipt.status !== null && typeof receipt.status !== 'string') ||
           typeof receipt.customerName !== 'string' ||
           typeof receipt.pickUpLocation !== 'string' ||
           typeof receipt.dropOffLocation !== 'string' ||

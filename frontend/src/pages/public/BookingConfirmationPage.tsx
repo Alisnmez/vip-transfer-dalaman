@@ -10,6 +10,7 @@ import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { createBooking } from '../../features/booking/api'
+import { adminBookingStatusLabel, bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
@@ -42,7 +43,7 @@ function readSavedDetails<T>(key: string): T {
 export function BookingConfirmationPage() {
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
-  const [confirmed, setConfirmed] = useState(false)
+  const [detailsAccepted, setDetailsAccepted] = useState(false)
   const { processing, run } = useAsyncAction()
   const [receipt, setReceipt] = useState<BookingReceipt | null>(readReceipt)
 
@@ -63,7 +64,7 @@ export function BookingConfirmationPage() {
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
   function handleConfirm() {
-    if (!confirmed || receipt !== null || pricesLoading || pricesError || catalogPrice === null) return
+    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null) return
     void run(async () => {
     setError('')
     setSubmissionUncertain(false)
@@ -130,6 +131,7 @@ export function BookingConfirmationPage() {
       const savedReceipt: BookingReceipt = {
         id: booking.id,
         reference: booking.reference,
+        status: bookingStatus(booking.status),
         savedAt: Date.now(),
         customerName: passengerData.customerName,
         pickUpLocation: transferData.pickUpLocation,
@@ -163,9 +165,10 @@ export function BookingConfirmationPage() {
         {receipt !== null ? (
           <section role="status" className="mx-auto max-w-2xl rounded-2xl border border-green-200 bg-white p-10 text-center shadow-lg">
             <div className="mb-5 text-6xl text-green-600" aria-hidden="true">✓</div>
-            <h1 className="text-3xl font-bold text-admin-primary mb-3">{t("Your Transfer Booking Details Are Received!")}</h1>
-            <p className="mb-3 text-on-surface-variant">{t("Thank you for booking with DalamanWay! Our team is reviewing your transfer arrangements. We will email you once everything is confirmed. Please keep your booking reference.")}</p>
-            <p className="mb-6 text-sm text-on-surface-variant">{import.meta.env.VITE_EMAIL_NOTIFICATIONS_ENABLED === 'true' ? t("Booking updates will be sent by email. Please check your inbox and spam folder, and keep this reference.") : t("Automatic confirmation emails are not available yet. Please keep this reference and contact us if you need an update.")}</p>
+            <h1 className="text-3xl font-bold text-admin-primary mb-3">{t(receipt.status === 'CONFIRMED' ? "Your Transfer Booking Is Confirmed!" : "Your Booking Has Been Saved!")}</h1>
+            <p className="mb-3 text-on-surface-variant">{t(bookingStatusMessage(receipt.status))}</p>
+            <p className="mb-6 text-sm text-on-surface-variant">{t("Email delivery is separate from booking status. Please check your inbox and spam folder, and contact us if your booking email does not arrive.")}</p>
+            <p className="text-sm uppercase tracking-wide">{t("Booking status when saved")}: <strong>{t(adminBookingStatusLabel(receipt.status))}</strong></p>
             <p className="text-sm uppercase tracking-wide">{t("Booking Reference")}</p>
             <p className="text-4xl font-bold text-admin-primary mb-8">{receipt.reference}</p>
             <div className="mb-6 flex flex-wrap justify-center gap-3">
@@ -184,7 +187,7 @@ export function BookingConfirmationPage() {
               </button>
               <a
                 className="rounded-lg bg-admin-primary px-5 py-2 font-semibold text-white"
-                href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Booking request ${receipt.reference}`)}&body=${encodeURIComponent(`Hello, I am contacting you about booking request ${receipt.reference}.\n\nPlease let me know the status of my request.\n\nThank you.`)}`}
+                href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Booking ${receipt.reference}`)}&body=${encodeURIComponent(`Hello, I am contacting you about booking ${receipt.reference}.\n\nPlease help with my booking.\n\nThank you.`)}`}
               >
                 {t("Contact About This Booking")}
               </a>
@@ -199,7 +202,7 @@ export function BookingConfirmationPage() {
               <p><strong>{t("Destination:")}</strong> {t(display(receipt.dropOffLocation))}</p>
               {receipt.returnSchedule && <p><strong>{t("Return:")}</strong> {receipt.returnSchedule} ({receipt.dropOffLocation} → {receipt.pickUpLocation})</p>}
               <p><strong>{t("Schedule:")}</strong> {receipt.schedule}</p>
-              <p className="text-sm text-on-surface-variant">{t("Keep this reference for your records. Our team will confirm your transfer arrangements by email.")}</p>
+              <p className="text-sm text-on-surface-variant">{t("Keep this reference for your records. Use Manage Booking to view your current booking details.")}</p>
             </div>
             <Link to="/" className="mt-8 inline-block rounded-full bg-admin-primary px-8 py-3 text-white">{t("Back to Home")}</Link>
           </section>
@@ -209,10 +212,10 @@ export function BookingConfirmationPage() {
 
         <header className="text-center mb-12">
           <h1 className="font-title-lg text-title-lg text-admin-primary mb-2">
-            {t("Review Your Booking Request")}
+            {t("Review Your Booking")}
           </h1>
           <p className="font-body-md text-body-md text-on-surface-variant">
-            {t("Please review your details before sending a transfer request. The operator will confirm availability.")}
+            {t("Please review your details before submitting. Your booking will be confirmed once it is successfully saved.")}
           </p>
         </header>
 
@@ -325,7 +328,7 @@ export function BookingConfirmationPage() {
             <div className="flex-grow space-y-4">
               <CashPaymentSummary amountGbp={catalogPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
               <p className="font-label-sm text-on-surface-variant">
-                {t("Submitting a booking request does not mean the transfer has been confirmed.")}
+                {t("Your booking will be confirmed after a successful save. No separate operator approval is required.")}
               </p>
             </div>
           </section>
@@ -336,9 +339,9 @@ export function BookingConfirmationPage() {
           <div className="flex flex-col items-center gap-6">
             <label className="flex items-center gap-3 cursor-pointer group">
               <input
-                checked={confirmed}
+                checked={detailsAccepted}
                 className="w-6 h-6 rounded border-outline-variant text-admin-primary focus:ring-admin-primary transition-standard"
-                onChange={(event) => setConfirmed(event.target.checked)}
+                onChange={(event) => setDetailsAccepted(event.target.checked)}
                 type="checkbox"
               />
               <span className="font-body-md text-on-surface-variant group-hover:text-on-surface">
@@ -351,14 +354,14 @@ export function BookingConfirmationPage() {
               processing={processing}
               processingLabel={t("PROCESSING...")}
               className="w-full md:w-auto px-12 py-5 bg-admin-primary text-on-primary font-title-md text-title-md rounded-full shadow-lg hover:shadow-xl transition-standard active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!confirmed || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null}
+              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null}
               onClick={handleConfirm}
               type="button"
             >
-              {t("SUBMIT BOOKING REQUEST")}
+              {t("CONFIRM BOOKING")}
             </ProcessingButton>
             <p className="font-label-xs text-label-xs text-outline">
-              {t("By submitting, you confirm the details above are accurate and request a transfer.")}
+              {t("By submitting, you confirm the details above are accurate. Your booking is confirmed only after it is successfully saved.")}
             </p>
           </div>
         </section>

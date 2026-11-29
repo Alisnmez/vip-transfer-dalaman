@@ -53,8 +53,13 @@ class TransferPricingServiceTests {
         assertEquals(531, catalogue.size());
         assertEquals(59, catalogue.stream().map(TransferPricingService.PublishedPrice::destination).distinct().count());
         for (var row : catalogue) {
-            assertEquals(row.oneWay(), pricingService.calculatePrice("Dalaman Airport", row.destination(), row.vehicleId(), "one-way", 1));
-            assertEquals(row.roundTrip(), pricingService.calculatePrice(row.destination(), "Dalaman Airport", row.vehicleId(), "round-trip", 1));
+            assertEquals(0, row.oneWay().multiply(BigDecimal.valueOf(2)).compareTo(row.roundTrip()), row.toString());
+            for (boolean airportPickup : java.util.List.of(true, false)) {
+                String pickup = airportPickup ? "Dalaman Airport" : row.destination();
+                String destination = airportPickup ? row.destination() : "Dalaman Airport";
+                assertEquals(row.oneWay(), pricingService.calculatePrice(pickup, destination, row.vehicleId(), "one-way", 1));
+                assertEquals(row.roundTrip(), pricingService.calculatePrice(pickup, destination, row.vehicleId(), "round-trip", 1));
+            }
         }
     }
 
@@ -69,7 +74,7 @@ class TransferPricingServiceTests {
     void calculatesRoundTripPriceFromCatalog() {
         BigDecimal price = pricingService.calculatePrice(
                 "Dalaman Airport", "Marmaris(Any Hotel)", "vip-minivan", "round-trip", 2);
-        assertEquals(0, new BigDecimal("85.5").compareTo(price));
+        assertEquals(0, new BigDecimal("85.0").compareTo(price));
     }
 
     @Test

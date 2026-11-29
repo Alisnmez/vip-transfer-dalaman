@@ -1,7 +1,7 @@
 import { adminBookingStatusLabel } from '../formatters'
 
 const colors: Record<string, string> = {
-  'New Request': 'bg-amber-100 text-amber-950',
+  'Legacy pending': 'bg-amber-100 text-amber-950',
   'Confirmed': 'bg-emerald-100 text-emerald-900',
   Completed: 'bg-slate-200 text-slate-700',
   Cancelled: 'bg-rose-100 text-rose-900',

@@ -48,12 +48,19 @@ class BookingEmailIntegrationTest {
         var dto = request(); String key = UUID.randomUUID().toString();
         Booking booking = bookings.createBooking(dto, key);
         assertEquals(booking.getId(), bookings.createBooking(dto, key).getId());
+        assertEquals("CONFIRMED", booking.getStatus());
+        assertEquals("CONFIRMED", bookings.getBooking(booking.getId()).getStatus());
         assertEquals(2, count("PENDING")); // Customer and operator, never a shared To list.
+        assertEquals(2L, jdbc.queryForObject("SELECT count(*) FROM booking_email_outbox WHERE event_type='CONFIRMED'", Long.class));
+        assertEquals(0L, jdbc.queryForObject("SELECT count(*) FROM booking_email_outbox WHERE event_type='RECEIVED'", Long.class));
+        var quotedFare = booking.getPrice();
         bookings.updateStatus(booking.getId(), "CONFIRMED");
         bookings.updateStatus(booking.getId(), "CONFIRMED");
-        assertEquals(2, count("PENDING")); // Driver assignment does not queue email.
+        assertEquals(2, count("PENDING")); // Confirmation retries do not queue email.
+        bookings.updateStatus(booking.getId(), "CANCELLED");
         bookings.updateStatus(booking.getId(), "CANCELLED");
         assertEquals(4, count("PENDING"));
+        assertEquals(quotedFare, bookings.getBooking(booking.getId()).getPrice());
         verifyNoInteractions(gateway); // No network request in booking transaction.
     }
     @Test void bookingAndQueuedMessagesRollBackTogether() {
@@ -67,7 +74,7 @@ class BookingEmailIntegrationTest {
         assertEquals(0, count("PENDING"));
     }
 
-    @Test void customerReceivesBookingDetailsAndCompletionButNoDriverAssignmentEmail() throws Exception {
+    @Test void customerReceivesInitialConfirmationAndCompletionButNoRepeatedConfirmationEmail() throws Exception {
         when(gateway.send(anyString(), anyString())).thenReturn("provider-test-id");
         String key = UUID.randomUUID().toString();
         var dto = request();
@@ -77,7 +84,7 @@ class BookingEmailIntegrationTest {
         var payloads = org.mockito.ArgumentCaptor.forClass(String.class);
         dispatcher.dispatch();
         verify(gateway, times(2)).send(anyString(), payloads.capture());
-        assertEquals("PENDING", bookings.getBooking(booking.getId()).getStatus());
+        assertEquals("CONFIRMED", bookings.getBooking(booking.getId()).getStatus());
         var mapper = new ObjectMapper();
         var messages = new ArrayList<JsonNode>();
         for (String payload : payloads.getAllValues()) {
@@ -85,10 +92,13 @@ class BookingEmailIntegrationTest {
             if (message.path("to").path(0).asText().equals(dto.getEmail())) messages.add(message);
         }
         assertEquals(1, messages.size());
-        assertEquals("DalamanWay | Your booking request was successfully submitted (" + booking.getReference() + ")",
+        assertEquals("DalamanWay | Your airport transfer is confirmed (" + booking.getReference() + ")",
                 messages.getFirst().path("subject").asText());
-        assertTrue(messages.getFirst().path("text").asText().contains("successfully submitted"));
-        assertTrue(messages.getFirst().path("html").asText().contains("BOOKING REQUEST SUCCESSFUL"));
+        assertTrue(messages.getFirst().path("text").asText().contains("Your transfer booking is confirmed"));
+        assertTrue(messages.getFirst().path("html").asText().contains(">CONFIRMED<"));
+        assertTrue(messages.getFirst().path("html").asText().contains("Your transfer is confirmed"));
+        assertFalse(messages.getFirst().path("text").asText().contains("successfully submitted"));
+        assertFalse(messages.getFirst().path("html").asText().contains("BOOKING REQUEST SUCCESSFUL"));
         assertFalse(messages.getFirst().path("html").asText().contains(">PENDING<"));
         assertTrue(messages.getFirst().path("html").asText().contains("color:#2A9D8F"));
 
@@ -96,7 +106,8 @@ class BookingEmailIntegrationTest {
         bookings.updateStatus(booking.getId(), "CONFIRMED");
         dispatcher.dispatch();
         verify(gateway, times(2)).send(anyString(), anyString());
-        assertEquals(1, messages.size()); // Assignment stays internal.
+        assertEquals(1, messages.size()); // No extra confirmation.
+        bookings.updateStatus(booking.getId(), "COMPLETED");
         bookings.updateStatus(booking.getId(), "COMPLETED");
         dispatcher.dispatch();
         var completedPayloads = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -133,7 +144,7 @@ class BookingEmailIntegrationTest {
         Booking booking = bookings.createBooking(request(), UUID.randomUUID().toString());
         when(gateway.send(anyString(), anyString())).thenThrow(new ResendGateway.DeliveryFailure("HTTP_429", true));
         dispatcher.dispatch();
-        assertEquals(2, count("PENDING")); assertEquals("PENDING", bookings.getBooking(booking.getId()).getStatus());
+        assertEquals(2, count("PENDING")); assertEquals("CONFIRMED", bookings.getBooking(booking.getId()).getStatus());
         var first = org.mockito.ArgumentCaptor.forClass(String.class);
         var payload = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(gateway, times(2)).send(first.capture(), payload.capture());

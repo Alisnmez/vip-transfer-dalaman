@@ -207,16 +207,20 @@ class BookingAdminUpdateTest {
         booking.setStatus("PENDING");
         Booking updated = service.updateStatus(10L, "CONFIRMED");
         assertEquals("CONFIRMED", updated.getStatus());
+        assertEquals(new BigDecimal("67.50"), updated.getPrice());
         verify(repository).save(booking);
+        verifyNoInteractions(pricing, bookingEmails);
     }
 
     @Test
-    void confirmedBookingCanBeReturnedToPending() {
+    void confirmedBookingCannotBeReturnedToPending() {
         booking.setStatus("CONFIRMED");
-        Booking updated = service.updateStatus(10L, "PENDING");
-        assertEquals("PENDING", updated.getStatus());
-        verify(repository).save(booking);
-        verify(bookingEmails, never()).queue(any(), anyString());
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(10L, "PENDING"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals("CONFIRMED", booking.getStatus());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(pricing, bookingEmails);
     }
 
     @Test
@@ -227,11 +231,14 @@ class BookingAdminUpdateTest {
     }
 
     @Test
-    void completedBookingCanBeReopenedAsPending() {
+    void completedBookingCannotBeReopenedAsPending() {
         booking.setStatus("COMPLETED");
-        Booking updated = service.updateStatus(10L, "PENDING");
-        assertEquals("PENDING", updated.getStatus());
-        verify(repository).save(booking);
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(10L, "PENDING"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals("COMPLETED", booking.getStatus());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(pricing, bookingEmails);
     }
 
     @Test
@@ -240,6 +247,8 @@ class BookingAdminUpdateTest {
         Booking updated = service.updateStatus(10L, "CONFIRMED");
         assertEquals("CONFIRMED", updated.getStatus());
         verify(repository).save(booking);
+        assertEquals(new BigDecimal("67.50"), updated.getPrice());
+        verifyNoInteractions(pricing, bookingEmails);
     }
 
     @Test
@@ -264,7 +273,46 @@ class BookingAdminUpdateTest {
     void sameStatusIsIdempotent() {
         Booking updated = service.updateStatus(10L, "CONFIRMED");
         assertEquals("CONFIRMED", updated.getStatus());
+        assertEquals(new BigDecimal("67.50"), updated.getPrice());
         verify(repository, never()).save(any());
+        verifyNoInteractions(pricing, bookingEmails);
+    }
+
+    @Test
+    void historicalPendingBookingRemainsReadableWithoutRepricingOrConfirmation() {
+        booking.setStatus("PENDING");
+        Booking found = service.getBooking(10L);
+        assertEquals("PENDING", found.getStatus());
+        assertEquals(new BigDecimal("67.50"), found.getPrice());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(pricing, bookingEmails);
+    }
+
+    @Test
+    void historicalPendingBookingCannotBeTargetedEvenAsASameStatusRetry() {
+        booking.setStatus("PENDING");
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(10L, "PENDING"));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        assertEquals("PENDING", booking.getStatus());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(pricing, bookingEmails);
+    }
+
+    @Test
+    void statusTransitionsPreservePersistedRoundTripQuoteAndNotifyOnlyOncePerTransition() {
+        booking.setTripType("round-trip");
+        booking.setPrice(new BigDecimal("85.50")); // Historical quote, not the new catalogue fare.
+        service.updateStatus(10L, "COMPLETED");
+        service.updateStatus(10L, "COMPLETED");
+        service.updateStatus(10L, "CONFIRMED");
+        service.updateStatus(10L, "CANCELLED");
+        service.updateStatus(10L, "CANCELLED");
+        assertEquals(new BigDecimal("85.50"), booking.getPrice());
+        verifyNoInteractions(pricing);
+        verify(bookingEmails).queue(booking, "COMPLETED");
+        verify(bookingEmails).queue(booking, "CANCELLED");
+        verifyNoMoreInteractions(bookingEmails);
     }
 
     @Test

@@ -87,7 +87,7 @@ export function DashboardPage() {
           <p className="mt-1 text-sm text-on-surface-variant">Pickup and return times are shown in Turkey time.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/admin/bookings?status=PENDING" className="rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-white">New requests{summary && ` (${summary.pending})`}</Link>
+          <Link to="/admin/bookings?status=PENDING" className="rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-white">Legacy pending{summary && ` (${summary.pending})`}</Link>
           <Link to="/admin/bookings?sort=upcoming" className="rounded-lg border border-outline-variant bg-white px-4 py-3 text-sm font-semibold text-admin-primary">Upcoming transfers</Link>
           <Link to="/admin/calendar" className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">Open calendar</Link>
           <Link to="/admin/bookings" className="rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white">All bookings</Link>
@@ -103,8 +103,8 @@ export function DashboardPage() {
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
             {[
               ['Open pickups today', summary.today],
-              ['Pending confirmation', summary.pending],
-              ['Total booking requests', summary.total],
+              ['Legacy pending', summary.pending],
+              ['Total bookings', summary.total],
             ].map(([label, value]) => (
               <div key={label} className="rounded-xl border border-outline-variant bg-white p-4">
                 <dt className="text-sm font-medium text-on-surface-variant">{label}</dt>

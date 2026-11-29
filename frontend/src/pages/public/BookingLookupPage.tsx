@@ -7,6 +7,8 @@ import { isValidEmail } from '../../shared/utils/inputValidation'
 import { BookingApiError } from '../../features/booking/api/errors'
 import { submitBookingManagementRequest, lookupPublicBooking } from '../../features/booking/api'
 import { downloadBookingPdf } from '../../features/booking/bookingPdf'
+import { adminBookingStatusLabel, bookingStatusMessage } from '../../features/booking/formatters'
+import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import type { PublicBookingView } from '../../features/booking/types'
 import { useLanguage } from '../../shared/localization/language'
@@ -89,6 +91,7 @@ function createRequestKey() {
 export function BookingLookupPage() {
   const { language } = useLanguage()
   const text = copy[language]
+  const t = useBookingCopy()
   const [bookingReference, setBookingReference] = useState('')
   const [email, setEmail] = useState('')
   const [requestType, setRequestType] = useState<'CHANGE' | 'CANCEL'>('CHANGE')
@@ -173,7 +176,7 @@ export function BookingLookupPage() {
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
               <h3 className="text-lg font-bold text-admin-primary">Booking {bookingDetails.reference}</h3>
-              <p className="mt-1 font-semibold">{bookingDetails.status === 'CONFIRMED' ? 'Confirmed' : bookingDetails.status === 'PENDING' ? 'Pending Confirmation' : bookingDetails.status}</p>
+              <p className="mt-1 font-semibold">{t(adminBookingStatusLabel(bookingDetails.status))}</p>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {([
                   ['Passenger', bookingDetails.customerName],
@@ -192,7 +195,7 @@ export function BookingLookupPage() {
                   <div key={label}><dt className="text-on-surface-variant">{label}</dt><dd className="font-semibold">{value}</dd></div>
                 ))}
               </dl>
-              <p className="mt-4 text-sm text-on-surface-variant">{bookingDetails.status === 'CONFIRMED' ? 'Your transfer has been confirmed.' : 'Your transfer is not confirmed until our team confirms it in writing.'}</p>
+              <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>
               <button type="button" onClick={() => downloadBookingPdf(bookingDetails)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">Download Booking PDF</button>
             </div>
           )}

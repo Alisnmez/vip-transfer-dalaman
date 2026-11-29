@@ -1,4 +1,5 @@
 import { vehicleLabel } from './bookingVehicles.ts'
+import { adminBookingStatusLabel, bookingStatusMessage } from './formatters.ts'
 import type { PublicBookingView } from './types'
 
 /** Small, offline, single-page PDF: no external CDN or customer-data upload. */
@@ -8,7 +9,7 @@ export function bookingPdfBytes(booking: PublicBookingView): Uint8Array {
     'BOOKING SUMMARY - NOT A PAYMENT RECEIPT',
     '',
     'Reference: ' + booking.reference,
-    'Status: ' + (booking.status || 'PENDING'),
+    'Status: ' + adminBookingStatusLabel(booking.status),
     'Passenger: ' + booking.customerName,
     'Passengers: ' + booking.passengerCount,
     'Pickup: ' + booking.pickUpLocation,
@@ -22,7 +23,7 @@ export function bookingPdfBytes(booking: PublicBookingView): Uint8Array {
     ...(booking.hotelName ? ['Hotel: ' + booking.hotelName] : []),
     ...(booking.transferAddress ? ['Transfer address: ' + booking.transferAddress] : []),
     '',
-    booking.status === 'CONFIRMED' ? 'Booking confirmed by operator.' : 'Booking is not confirmed until operator approval.',
+    bookingStatusMessage(booking.status),
     'Changes and cancellations require written confirmation.',
     'dalamanway.com',
   ]

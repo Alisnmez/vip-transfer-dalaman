@@ -7,7 +7,7 @@ import { siteFaq } from '../src/features/info/siteFaq.ts'
 const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
 const obsolete = /20\s*%|deposit|Anzahlung|депозит|full combined fare or|Option 1|Option 2|published one-way|Indicative split|Vorläufige Aufteilung|Предварительный расчёт|WhatsApp.*(?:2 days|two days|48 hours)/i
 
-test('EN/DE/RU dictionaries use combined-total 50/50 and operator-confirmed refunds, never obsolete forfeiture', () => {
+test('EN/DE/RU dictionaries use twice-one-way total 50/50 without unnecessary first-payment refund claims', () => {
   for (const locale of ['en', 'de', 'ru']) {
     const text = paymentCopy[locale]
     assert.deepEqual(Object.keys(text).sort(), Object.keys(paymentCopy.en).sort())
@@ -22,12 +22,13 @@ test('EN/DE/RU dictionaries use combined-total 50/50 and operator-confirmed refu
   assert.match(paymentCopy.en.cashSummary, /No online payment/)
   assert.match(paymentCopy.en.roundTripTerms, /50% of the combined quoted total/)
   assert.match(paymentCopy.en.roundTripTerms, /arrival transfer service day.*remaining 50%.*return transfer service day/)
-  assert.match(paymentCopy.en.refundHandling, /including how any first payment is treated/)
-  assert.match(paymentCopy.en.refundHandling, /must be confirmed by the operator before you accept/)
+  assert.match(paymentCopy.en.roundTripTerms, /exactly twice the one-way fare/)
+  assert.doesNotMatch(paymentCopy.en.refundHandling, /first payment|before you accept|automatic refund/)
   assert.match(paymentCopy.en.refundHandling, /mandatory consumer rights/)
-  assert.match(paymentCopy.en.refundHandling, /no automatic refund of all payments is promised/)
+  assert.match(paymentCopy.en.refundHandling, /booking remains unchanged/)
+  assert.match(paymentCopy.en.bookingRequest, /confirmed after it has been successfully saved/)
   assert.match(paymentCopy.en.earlyCancellation, /no additional DalamanWay service charge/)
-  assert.match(paymentCopy.en.earlyCancellation, /not a promise of an automatic refund/)
+  assert.match(paymentCopy.en.earlyCancellation, /does not change or cancel/)
   const policy = source('pages/public/BookingPolicyPage.tsx')
   assert.match(policy, /payment\.refundHandling/)
   assert.match(policy, /payment\.roundTripTerms/)
@@ -60,11 +61,13 @@ test('shared site FAQ covers cash, combined 50/50, reverse starts and neutral ca
   }
 })
 
-test('receipt privacy, email feature gate and cancellation request-vs-confirmation remain in place', () => {
+test('receipt privacy, honest email delivery and cancellation request-vs-confirmation remain in place', () => {
   const confirmation = source('pages/public/BookingConfirmationPage.tsx')
   assert.match(confirmation, /try \{ storages.push\(sessionStorage\) \}/)
   assert.doesNotMatch(confirmation, /storages.push\(localStorage\)/)
-  assert.match(confirmation, /VITE_EMAIL_NOTIFICATIONS_ENABLED === 'true'/)
+  assert.match(confirmation, /Email delivery is separate from booking status/)
+  assert.match(confirmation, /receipt.status === 'CONFIRMED'/)
+  assert.doesNotMatch(confirmation, /We will email you once everything is confirmed/)
   assert.match(confirmation, /Your booking remains unchanged until the operator confirms/)
   const lookup = source('pages/public/BookingLookupPage.tsx')
   assert.match(lookup, /does not change or cancel the booking/)

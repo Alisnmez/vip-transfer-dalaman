@@ -40,7 +40,7 @@ public class Booking {
     private Integer babySeatCount;
     private String vehicleId;
     private String tripType;
-    private String status = "PENDING";
+    private String status = "CONFIRMED";
 
     @jakarta.persistence.Column(name = "reference", length = 7, unique = true)
     private String reference;
