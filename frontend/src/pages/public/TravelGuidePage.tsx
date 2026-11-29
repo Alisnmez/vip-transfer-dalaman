@@ -18,7 +18,7 @@ export function TravelGuidePage({ guide }: { guide: Guide }) {
     <>
       <PublicNavbar />
       <main className="bg-background">
-        <article className="mx-auto max-w-4xl px-gutter py-12 sm:py-16">
+        <article className="mx-auto max-w-4xl px-gutter pb-12 pt-32 sm:pb-16">
           <nav aria-label="Breadcrumb" className="mb-6 text-sm text-on-surface-variant">
             <Link className="underline" to="/">Home</Link> <span aria-hidden="true">/</span>{' '}
             <Link className="underline" to="/guides">Travel Guides</Link> <span aria-hidden="true">/</span> {guide.destination}
