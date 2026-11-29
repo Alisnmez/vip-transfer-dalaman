@@ -2,6 +2,7 @@ import { WhatsAppButton } from '../../features/booking/WhatsAppButton'
 import { VehiclePhoto } from './VehiclePhoto'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
+import { siteFaq } from '../../features/info/siteFaq'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -36,18 +37,6 @@ const infoCopy = {
     faqTitle: "Frequently Asked Questions",
     faqLabel: "Frequently asked questions",
     faqIntro: "Answers to common questions about booking a Dalaman airport transfer.",
-    how: "How do I book a transfer?",
-    howAnswer: "Choose your route, travel date, vehicle category and passenger details in the online booking form. Review the details before submitting your request.",
-    canReturn: "Can I book a return transfer?",
-    canReturnAnswer: "Yes. Select Round Trip and enter your return date and time.",
-    delayed: "What if my flight is delayed?",
-    delayedAnswer: "We track your flight. If it is delayed, there is no extra charge for the delay. Your driver will wait free of charge for 60 minutes after your actual landing time. Please contact your driver if you need more time.",
-    seat: "Can I request a child seat?",
-    seatAnswer: "Yes. Child seats are free of charge. Select the number of baby seats in the booking form. Availability will be confirmed with your booking.",
-    cancelFaq: "How can I change or cancel my booking?",
-    cancelAnswer: "Use Manage Booking with your booking reference and booking email. Requests made at least 24 hours before the affected pickup (Türkiye local time) have no DalamanWay service fee. Requests within 24 hours are still reviewed, with any applicable cost confirmed before you decide. The booking is unchanged until we confirm in writing.",
-    confirmed: "How will I know my booking is confirmed?",
-    confirmedAnswer: "After submitting your request, keep the booking reference. The operator will confirm the booking details separately.",
     book: "Book Your Transfer",
     bookVehicle: "Book a Transfer",
     fleet: "Our Vehicles",
@@ -87,18 +76,6 @@ const infoCopy = {
     faqTitle: "Häufig gestellte Fragen",
     faqLabel: "Häufig gestellte Fragen",
     faqIntro: "Antworten auf häufige Fragen zur Buchung eines Transfers am Flughafen Dalaman.",
-    how: "Wie buche ich einen Transfer?",
-    howAnswer: "Wählen Sie Strecke, Reisedatum und Fahrzeugkategorie und geben Sie die Fahrgastdaten ein. Prüfen Sie alles vor dem Absenden.",
-    canReturn: "Kann ich auch die Rückfahrt buchen?",
-    canReturnAnswer: "Ja. Wählen Sie Hin- und Rückfahrt und geben Sie Datum und Uhrzeit der Rückfahrt ein.",
-    delayed: "Was passiert bei einer Flugverspätung?",
-    delayedAnswer: "Wir verfolgen Ihren Flug. Bei einer Flugverspätung entstehen keine zusätzlichen Kosten für die Verspätung. Ihr Fahrer wartet ab der tatsächlichen Landung 60 Minuten kostenlos. Kontaktieren Sie Ihren Fahrer, wenn Sie mehr Zeit benötigen.",
-    seat: "Kann ich einen Kindersitz anfragen?",
-    seatAnswer: "Ja. Kindersitze sind kostenlos. Wählen Sie die Anzahl der Kindersitze im Buchungsformular. Die Verfügbarkeit wird mit der Buchung bestätigt.",
-    cancelFaq: "Wie kann ich meine Buchung ändern oder stornieren?",
-    cancelAnswer: "Nutzen Sie „Buchung verwalten“ mit Buchungsnummer und Buchungs-E-Mail. Anfragen mindestens 24 Stunden vor der betroffenen Abholung (Ortszeit Türkiye) sind ohne DalamanWay-Servicegebühr möglich. Anfragen innerhalb von 24 Stunden prüfen wir weiterhin und nennen mögliche Kosten, bevor Sie entscheiden. Die Buchung bleibt bis zu unserer schriftlichen Bestätigung unverändert.",
-    confirmed: "Woran erkenne ich, dass meine Buchung bestätigt wurde?",
-    confirmedAnswer: "Bewahren Sie nach dem Absenden Ihre Buchungsnummer auf. Der Anbieter bestätigt die Buchungsdaten separat.",
     book: "Transfer buchen",
     bookVehicle: "Transfer buchen",
     fleet: "Unsere Fahrzeuge",
@@ -138,18 +115,6 @@ const infoCopy = {
     faqTitle: "Часто задаваемые вопросы",
     faqLabel: "Часто задаваемые вопросы",
     faqIntro: "Ответы на частые вопросы о бронировании трансфера из аэропорта Даламан.",
-    how: "Как забронировать трансфер?",
-    howAnswer: "Укажите маршрут, дату, категорию автомобиля и данные пассажиров в онлайн-форме. Проверьте данные перед отправкой.",
-    canReturn: "Можно ли заказать обратный трансфер?",
-    canReturnAnswer: "Да. Выберите поездку туда и обратно и укажите дату и время обратного трансфера.",
-    delayed: "Что делать, если рейс задерживается?",
-    delayedAnswer: "Мы отслеживаем ваш рейс. За задержку рейса дополнительная плата не взимается. Водитель бесплатно ждёт 60 минут с момента фактической посадки самолёта. Если вам нужно больше времени, свяжитесь с водителем.",
-    seat: "Можно ли заказать детское кресло?",
-    seatAnswer: "Да. Детские кресла предоставляются бесплатно. Укажите количество детских кресел в форме. Наличие подтвердят при бронировании.",
-    cancelFaq: "Как изменить или отменить бронирование?",
-    cancelAnswer: "Откройте управление бронированием и укажите номер бронирования и электронную почту из заказа. Запросы не позднее чем за 24 часа до затронутой подачи (местное время Турции) принимаются без сервисного сбора DalamanWay. Запросы менее чем за 24 часа также рассматриваются; возможную стоимость сообщим до вашего решения. Бронирование не отменено, пока мы письменно это не подтвердим.",
-    confirmed: "Как узнать, что бронирование подтверждено?",
-    confirmedAnswer: "После отправки заявки сохраните номер бронирования. Оператор подтвердит детали отдельно.",
     book: "Забронировать трансфер",
     bookVehicle: "Забронировать трансфер",
     fleet: "Наши автомобили",
@@ -194,17 +159,6 @@ function pageContent(copy: InfoCopy) {
   }
 }
 
-function frequentlyAskedQuestions(copy: InfoCopy) {
-  return [
-    [copy.how, copy.howAnswer],
-    [copy.canReturn, copy.canReturnAnswer],
-    [copy.delayed, copy.delayedAnswer],
-    [copy.seat, copy.seatAnswer],
-    [copy.cancelFaq, copy.cancelAnswer],
-    [copy.confirmed, copy.confirmedAnswer],
-  ]
-}
-
 const fleetCopy = {
   de: {
     feature: (count: number) => `Privater Transfer für bis zu ${count} Fahrgäste.`,
@@ -226,7 +180,7 @@ export function FAQPage() {
         <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">{copy.faqTitle}</h1>
         <p className="text-on-surface-variant mb-8">{copy.faqIntro}</p>
         <section aria-label={copy.faqLabel} className="space-y-3">
-          {frequentlyAskedQuestions(copy).map(([question, answer]) => (
+          {siteFaq[language].map(([question, answer]) => (
             <details key={question} className="rounded-xl border border-outline-variant bg-white p-5">
               <summary className="cursor-pointer font-semibold text-admin-primary">{question}</summary>
               <p className="mt-3 text-on-surface-variant">{answer}</p>

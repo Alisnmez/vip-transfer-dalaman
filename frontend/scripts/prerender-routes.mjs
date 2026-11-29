@@ -5,8 +5,12 @@ import { join } from 'node:path'
 import airportArrivalNotes from '../src/features/route-price/airport-arrival-notes.json' with { type: 'json' }
 import { isLocalizedRoute, localizedRouteCopy, routeAlternates, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
 import { travelGuides } from '../src/content/guides/index.ts'
-import { breadcrumbData, guideArticleData, jsonLdScript, organizationData, routeServiceData } from './structured-data.mjs'
+import { routeDestinationName, routeJourneyContent } from '../src/features/route-price/routeJourney.ts'
+import { siteFaq } from '../src/features/info/siteFaq.ts'
+import { breadcrumbData, faqPageData, guideArticleData, jsonLdScript, organizationData, routeServiceData } from './structured-data.mjs'
 
+// Page text can contain quotes and ampersands, so it is escaped before it goes into HTML.
+const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 const site = (process.env.VITE_PUBLIC_SITE_URL ?? '').trim().replace(/\/$/, '')
 const production = /^https:\/\/[a-z0-9.-]+$/i.test(site) && !/onrender\.com|localhost|127\.0\.0\.1/i.test(site)
 const pages = destinationRoutes.map(({ slug, name, intro }) => [slug, name, intro])
@@ -51,8 +55,9 @@ for (const [slug, name, intro] of pages) {
     const breadcrumbs = language === 'en'
       ? [{ name: 'Home', path: '/' }, { name: 'Routes', path: '/routes' }, { name, path }]
       : [{ name: 'Home', path: '/' }, { name: heading, path }]
+    const journey = routeJourneyContent(slug, language)
     const structuredData = production
-      ? jsonLdScript(routeServiceData(site, { heading, description, path, language, destinationName: name })) + jsonLdScript(breadcrumbData(site, breadcrumbs))
+      ? jsonLdScript(routeServiceData(site, { heading, description, path, language, destinationName: name })) + jsonLdScript(breadcrumbData(site, breadcrumbs)) + jsonLdScript(faqPageData(journey.faqs))
       : ''
     const labels = routeLanguageLabels[language]
     const vehicleRows = fleetCatalogue.map(vehicle =>
@@ -67,13 +72,16 @@ for (const [slug, name, intro] of pages) {
     const relatedGuideLinks = relatedGuides.length
       ? `<section><h2>Related travel guides</h2><ul>${relatedGuides.map(guide => `<li><a href="${guide.path}">${guide.title}</a></li>`).join('')}</ul></section>`
       : ''
+    const aboutSection = journey.about ? `<section><h2>${escapeHtml(journey.aboutHeading)}</h2><p>${escapeHtml(journey.about)}</p></section>` : ''
+    const journeySection = `<section><h2>${escapeHtml(journey.journeyHeading)}</h2><p>${escapeHtml(journey.driveTime)}</p><ul>${journey.included.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></section>`
+    const faqSection = `<section><h2>${escapeHtml(journey.faqHeading)}</h2>${journey.faqs.map(([question, answer]) => `<div><h3>${escapeHtml(question)}</h3><p>${escapeHtml(answer)}</p></div>`).join('')}</section>`
     const html = template
       .replace('<html lang="en">', `<html lang="${language}">`)
       .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
       .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
       .replace('</head>', `${canonical}${alternates}<meta property="og:type" content="website" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${production ? `<meta property="og:url" content="${site}${path}" />` : ''}<meta name="twitter:card" content="summary" />${structuredData}</head>`)
-      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${fleet}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink} ${languageLinks}</main></div>`)
+      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink} ${languageLinks}</main></div>`)
     const folder = join('dist', path.slice(1))
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'index.html'), html)
@@ -97,7 +105,7 @@ const landingPages = [
   { path: 'vehicles', title: 'Airport Transfer Vehicles | DalamanWay', description: 'Explore vehicle categories for private Dalaman airport transfers and request the right option for your passengers and luggage.', heading: 'Private Airport Transfer Vehicles', body: 'Choose a vehicle category based on passenger count and luggage needs. Vehicle availability and details will be confirmed before travel.', links: '<a href="/booking">Choose a vehicle</a>' },
   { path: 'services', title: 'Private Dalaman Airport Transfer Services | DalamanWay', description: 'Arrange airport pickup, hotel transfers and return journeys from Dalaman Airport to nearby holiday destinations.', heading: 'Dalaman Airport Transfer Services', body: 'Request airport pickup, hotel transfers and return journeys. Add flight details and accommodation information in the booking form.', links: '<a href="/booking">Request a transfer</a>' },
   { path: 'contact', title: 'Contact DalamanWay | Airport Transfer Support', description: 'Contact DalamanWay about airport transfer booking requests, changes and cancellations.', heading: 'Contact DalamanWay', body: 'For new transfer requests use the booking form. For changes or cancellations, contact us with your booking reference.', links: '<a href="/booking">Make a booking request</a>' },
-  { path: 'faq', title: 'Dalaman Airport Transfer FAQ | DalamanWay', description: 'Answers about Dalaman airport transfer bookings, return trips, flight details, child seats and changes.', heading: 'Frequently Asked Questions', body: '<h2>How do I book a transfer?</h2><p>Choose your route, travel date, vehicle category and passenger details in the online booking form.</p><h2>Can I book a return transfer?</h2><p>Yes. Select Round Trip and enter your return date and time.</p><h2>What if my flight is delayed?</h2><p>Include your flight number and contact us if your travel details change. Pickup arrangements will be confirmed by the operator.</p><h2>Can I request a child seat?</h2><p>Yes. Select baby seats in the booking form. Availability will be confirmed with your booking.</p><h2>How can I change or cancel my booking?</h2><p>Contact us with your booking reference. Any applicable terms will be confirmed by the operator.</p><h2>How will I know my booking is confirmed?</h2><p>Keep your booking reference. The operator will confirm the details separately.</p>', links: '<a href="/booking">Book a transfer</a> <a href="/contact">Contact us</a>' },
+  { path: 'faq', title: 'Dalaman Airport Transfer FAQ | DalamanWay', description: 'Answers about Dalaman airport transfer bookings, return trips, flight details, child seats and changes.', heading: 'Frequently Asked Questions', body: siteFaq.en.map(([question, answer]) => `<h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p>`).join(''), faq: siteFaq.en, links: '<a href="/booking">Book a transfer</a> <a href="/contact">Contact us</a>' },
   { path: 'reviews', title: 'Customer Reviews | DalamanWay', description: 'Read customer feedback and learn how to share your experience with DalamanWay.', heading: 'Customer Reviews', body: 'Share feedback about your Dalaman airport transfer experience. Genuine reviews are published with permission.', links: '<a href="/contact">Contact us</a> <a href="/booking">Book a transfer</a>' },
   { path: 'routes', title: 'Dalaman Airport Transfer Routes | DalamanWay', description: 'Explore private transfers from Dalaman Airport to Marmaris, Fethiye, Oludeniz, Gocek, Icmeler, Dalyan and Sarigerme.', heading: 'Dalaman Airport Transfer Routes', body: 'Explore popular destinations from Dalaman Airport.', links: destinationLinks },
 ]
@@ -106,13 +114,14 @@ for (const page of landingPages) {
   const canonical = indexable ? `<link rel="canonical" href="${site}/${page.path}" />` : ''
   const robots = indexable ? 'index,follow' : 'noindex,nofollow'
   const organization = production && page.path === ''
-    ? jsonLdScript(organizationData(site))
+    ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en'))))
     : ''
+  const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq)) : ''
   const html = (page.path === 'booking' ? bookingTemplate : template)
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${page.description}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
-    .replace('</head>', `${canonical}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}</head>`)
+    .replace('</head>', `${canonical}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
     .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links}</main></div>`)
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
@@ -123,7 +132,6 @@ for (const page of landingPages) {
 }
 console.log(`Generated ${landingPages.length} landing HTML pages`)
 
-const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 for (const guide of travelGuides) {
   const guideSections = guide.sections.map((section) => {
     let content = `<h2>${escapeHtml(section.heading)}</h2>`
