@@ -187,6 +187,7 @@ export function RoutesPage() {
             </div>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {loading && featuredDestinations.map(({ slug }) => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-2xl border border-outline-variant bg-slate-100" data-testid="popular-destination-placeholder" key={slug} />)}
             {featuredRoutes.map((route, index) => (
               <article className="group flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
                 <div className="flex items-start justify-between gap-4">
