@@ -27,7 +27,8 @@ async function render(siteUrl) {
     const pages = new Map(await Promise.all(publicPaths.map(async path => [
       path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8'),
     ])))
-    return { pages, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
+    const lookup = await readFile(join(dir, 'dist/booking/lookup/index.html'), 'utf8')
+    return { pages, lookup, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -61,7 +62,6 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.deepEqual(JSON.parse(organization), {
     '@context': 'https://schema.org', '@type': 'Organization', name: 'DalamanWay', url: origin + '/',
   })
-  assert.doesNotMatch(pages.get('routes/dalyan'), /application\/ld\+json/)
   assert.match(pages.get('faq'), /<h1>Frequently Asked Questions<\/h1>/)
   const guide = pages.get('guides/dalaman-airport-to-marmaris')
   assert.match(guide, /<title>Marmaris Old Town: Castle, Harbour and a Slower First Day \| DalamanWay<\/title>/)
@@ -142,4 +142,41 @@ test('SPA fallback keeps the application entry point and excludes homepage SEO m
     assert.match(shell, /src="\/assets\/app\.js"/)
     assert.doesNotMatch(shell, /rel="canonical"|property="og:|name="twitter:|data-prerender-fallback/)
   }
+})
+
+const structuredData = html => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1]))
+test('production route pages describe the transfer service and breadcrumbs without prices or ratings', async () => {
+  const origin = 'https://dalamanway.com'
+  const { pages } = await render(origin)
+  const [service, breadcrumbs] = structuredData(pages.get('routes/dalyan'))
+  assert.equal(service['@type'], 'Service')
+  assert.equal(service.url, origin + '/routes/dalyan')
+  assert.equal(service.inLanguage, 'en')
+  assert.equal(service.areaServed.name, 'Dalyan')
+  assert.equal(service.provider.name, 'DalamanWay')
+  assert.deepEqual(breadcrumbs.itemListElement.map(item => item.item), [origin + '/', origin + '/routes', origin + '/routes/dalyan'])
+  assert.doesNotMatch(pages.get('routes/dalyan'), /"(?:offers|price|aggregateRating|telephone|address)"/)
+  const [german] = structuredData(pages.get('de/routes/marmaris'))
+  assert.equal(german.inLanguage, 'de')
+  assert.equal(german.url, origin + '/de/routes/marmaris')
+})
+test('production guides carry Article and breadcrumb data with an ISO review date', async () => {
+  const origin = 'https://dalamanway.com'
+  const { pages } = await render(origin)
+  const [article, breadcrumbs] = structuredData(pages.get('guides/dalaman-airport-to-fethiye'))
+  assert.equal(article['@type'], 'Article')
+  assert.equal(article.headline, 'Fethiye in One Day: Telmessos, Paspatur and the Harbour')
+  assert.equal(article.dateModified, '2026-11-21')
+  assert.equal(article.mainEntityOfPage, origin + '/guides/dalaman-airport-to-fethiye')
+  assert.deepEqual(breadcrumbs.itemListElement.map(item => item.position), [1, 2, 3])
+})
+test('English route pages link to their related travel guides', async () => {
+  const { pages } = await render('https://dalamanway.com')
+  assert.match(pages.get('routes/fethiye'), /<h2>Related travel guides<\/h2>.*href="\/guides\/dalaman-airport-to-fethiye"/)
+  assert.doesNotMatch(pages.get('de/routes/fethiye'), /Related travel guides/)
+})
+test('the booking lookup page stays noindex in production and has no canonical or social URL', async () => {
+  const { lookup } = await render('https://dalamanway.com')
+  assert.match(lookup, /<meta name="robots" content="noindex,nofollow"/)
+  assert.doesNotMatch(lookup, /rel="canonical"|property="og:url"|application\/ld\+json/)
 })

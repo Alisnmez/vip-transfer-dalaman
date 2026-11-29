@@ -49,3 +49,16 @@ test('analytics requires consent and never sends private page paths', async () =
     await cleanup()
   }
 })
+test('analytics reports guides, FAQ and translated routes but never booking or admin pages', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true)
+    const reported = ['/guides', '/guides/dalaman-airport-to-fethiye/', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek']
+    const notReported = ['/booking', '/booking/lookup', '/booking/confirmation', '/admin', '/guides/Some_Page', '/de/routes/unknown']
+    for (const path of [...reported, ...notReported]) analytics.trackPublicPage(path)
+    const pages = window.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view').map(args => args[2].page_path)
+    assert.deepEqual(pages, ['/guides', '/guides/dalaman-airport-to-fethiye', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek'])
+  } finally {
+    await cleanup()
+  }
+})
