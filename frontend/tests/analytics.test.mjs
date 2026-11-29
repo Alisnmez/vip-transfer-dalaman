@@ -62,3 +62,53 @@ test('analytics reports guides, FAQ and translated routes but never booking or a
     await cleanup()
   }
 })
+
+test('granting consent reports the current public page once without query parameters', async () => {
+  const { analytics, scripts, cleanup } = await setup()
+  try {
+    window.location = {
+      pathname: '/de/routes/marmaris',
+      hostname: 'dalamanway.com',
+      search: '?bookingReference=PRIVATE',
+    }
+    analytics.trackPublicPage(window.location.pathname)
+    assert.equal(scripts.length, 0)
+    analytics.setAnalyticsConsent(true)
+    analytics.setAnalyticsConsent(true)
+    const pages = window.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view')
+    assert.equal(pages.length, 1)
+    assert.deepEqual(pages[0][2], { page_path: '/de/routes/marmaris' })
+    assert.equal(JSON.stringify(pages).includes('PRIVATE'), false)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('granting consent on a booking page never replays a private page view or missed event', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    window.location = { pathname: '/booking/confirmation', hostname: 'dalamanway.com' }
+    analytics.trackAnalyticsEvent('booking_started')
+    analytics.setAnalyticsConsent(true)
+    assert.equal(window.dataLayer.filter(args => args[0] === 'event').length, 0)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('revocation stops reporting and a fresh grant reports only the current safe page', async () => {
+  const { analytics, scripts, cleanup } = await setup()
+  try {
+    window.location = { pathname: '/routes/fethiye', hostname: 'dalamanway.com' }
+    analytics.setAnalyticsConsent(true)
+    analytics.setAnalyticsConsent(false)
+    window.location.pathname = '/guides/dalaman-airport-to-fethiye'
+    analytics.trackPublicPage(window.location.pathname)
+    analytics.setAnalyticsConsent(true)
+    const pages = window.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view')
+    assert.deepEqual(pages.map(args => args[2].page_path), ['/routes/fethiye', '/guides/dalaman-airport-to-fethiye'])
+    assert.equal(scripts.length, 1)
+  } finally {
+    await cleanup()
+  }
+})

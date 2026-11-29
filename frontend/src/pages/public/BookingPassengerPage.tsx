@@ -12,6 +12,9 @@ import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 
+import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { isValidCashFare } from '../../features/booking/paymentTerms'
 
 const dialingCodes = [
   { code: '+90', label: '🇹🇷 +90' },
@@ -470,6 +473,7 @@ function FormField({
 
 function PassengerSummary() {
   const t = useBookingCopy()
+  const { findPrice } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
   const [transfer] = useState<Record<string, unknown>>(() => {
     try {
@@ -480,7 +484,10 @@ function PassengerSummary() {
       return {}
     }
   })
-  const price = typeof transfer.price === 'number' && Number.isFinite(transfer.price) ? `£${transfer.price.toFixed(2)}` : t("Price to be confirmed")
+  const destination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
+  const tripType = transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'
+  const priceGbp = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPrice(destination, transfer.vehicleId, tripType) : null
+  const price = isValidCashFare(priceGbp) ? `£${priceGbp.toFixed(2)}` : t("Price to be confirmed")
   return (
     <div className="lg:col-span-4">
       <div className="sticky top-24 space-y-gutter-grid">
@@ -535,6 +542,7 @@ function PassengerSummary() {
                 </span>
               </div>
             </div>
+            <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
             <div className="flex items-center gap-3 text-status-closed bg-white/5 p-3 rounded-lg">
               <span translate="no"
                 className="material-symbols-outlined"

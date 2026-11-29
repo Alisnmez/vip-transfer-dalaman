@@ -3,6 +3,7 @@ import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { transferPrices } from '../../features/booking/pricing'
+import { convertGbpToEur } from '../../features/booking/paymentTerms'
 import airportArrivalNotes from '../../features/route-price/airport-arrival-notes.json'
 import { routeJourneyContent } from '../../features/route-price/routeJourney'
 import { useLanguage } from '../../shared/localization/language'
@@ -59,7 +60,7 @@ const routeCopy = {
     routes: "Маршруты",
     plan: "Планирование поездки",
     planDetails: "Сравните доступные автомобили и актуальные цены на странице маршрутов. Вы можете заказать поездку в одну сторону или туда и обратно. Наша команда проверит заявку перед подтверждением.",
-    request: "Заказать трансфер",
+    request: "Запросить трансфер",
     compare: "Сравнить маршруты и цены",
     prepare: "Что нужно подготовить",
     arrival: "Где вас высадить?",
@@ -77,9 +78,24 @@ const airportWaitingCopy = {
 }
 
 const fareCopy = {
-  en: { oneWay: 'One way', roundTrip: 'Return', unit: 'Prices in GBP per vehicle', loading: 'Loading current prices…', error: 'Current prices could not be loaded.', missing: 'Unavailable' },
-  de: { oneWay: 'Hinfahrt', roundTrip: 'Hin und zurück', unit: 'Preise in GBP pro Fahrzeug', loading: 'Aktuelle Preise werden geladen…', error: 'Aktuelle Preise konnten nicht geladen werden.', missing: 'Nicht verfügbar' },
-  ru: { oneWay: 'В одну сторону', roundTrip: 'Туда и обратно', unit: 'Цены в GBP за автомобиль', loading: 'Загружаются актуальные цены…', error: 'Не удалось загрузить актуальные цены.', missing: 'Недоступно' },
+  en: {
+    oneWay: 'One way', roundTrip: 'Return', unit: 'Prices in GBP per vehicle',
+    loading: 'Loading current prices…', error: 'Current prices could not be loaded.', missing: 'Unavailable',
+    quote: 'Request the current fare from our team.', eurCash: 'EUR cash alternative',
+    payment: 'Pay in GBP or EUR cash on the service day. The team confirms availability and your fare after reviewing your request.',
+  },
+  de: {
+    oneWay: 'Hinfahrt', roundTrip: 'Hin und zurück', unit: 'Preise in GBP pro Fahrzeug',
+    loading: 'Aktuelle Preise werden geladen…', error: 'Aktuelle Preise konnten nicht geladen werden.', missing: 'Nicht verfügbar',
+    quote: 'Fragen Sie den aktuellen Preis bei unserem Team an.', eurCash: 'Barzahlung alternativ in EUR',
+    payment: 'Barzahlung in GBP oder EUR am Tag der Fahrt. Das Team bestätigt Verfügbarkeit und Preis nach Prüfung Ihrer Anfrage.',
+  },
+  ru: {
+    oneWay: 'В одну сторону', roundTrip: 'Туда и обратно', unit: 'Цены в GBP за автомобиль',
+    loading: 'Загружаются актуальные цены…', error: 'Не удалось загрузить актуальные цены.', missing: 'Недоступно',
+    quote: 'Уточните актуальную стоимость у нашей команды.', eurCash: 'Оплата наличными в EUR',
+    payment: 'Оплата наличными в GBP или EUR в день поездки. Команда подтвердит наличие автомобиля и стоимость после проверки заявки.',
+  },
 }
 
 const fareFaq = {
@@ -96,7 +112,7 @@ export function RouteDetailPage() {
   const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
   const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan'].includes(route.slug)
-  const { findPrice, loading, error } = useTransferPrices(showFares)
+  const { findPrice, loading, error } = useTransferPrices(!!route)
   const fares = fareCopy[language]
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
 
@@ -116,29 +132,41 @@ export function RouteDetailPage() {
   const journey = routeJourneyContent(route.slug, language)
   const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению' }[language]
   const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.name)}#all-routes` : '/routes'
-  const oneWayFares = route.slug === 'marmaris' && !loading && !error
+  const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
+  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language]
+  const formatCurrency = (price: number, currency: 'GBP' | 'EUR') => new Intl.NumberFormat(locale, {
+    style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(price)
+  const formatFare = (price: number | null) => price === null || !Number.isFinite(price) || price <= 0 ? fares.missing : formatCurrency(price, 'GBP')
+  const oneWayFares = !loading && !error
     ? fleetCatalogue.map(vehicle => findPrice(route.match, vehicle.bookingVehicleId, 'one-way'))
       .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
     : []
-  const startingFare = oneWayFares.length ? '£' + Math.min(...oneWayFares).toFixed(2) : null
+  const startingFare = oneWayFares.length ? Math.min(...oneWayFares) : null
   const fareHeadline = {
-    en: `From ${startingFare} per vehicle · One way · Pay on arrival`,
-    de: `Ab ${startingFare} pro Fahrzeug · Einfache Fahrt · Zahlung bei Ankunft`,
-    ru: `От ${startingFare} за автомобиль · В одну сторону · Оплата по прибытии`,
+    en: `From ${formatFare(startingFare)} per vehicle · One way`,
+    de: `Ab ${formatFare(startingFare)} pro Fahrzeug · Hinfahrt`,
+    ru: `От ${formatFare(startingFare)} за автомобиль · В одну сторону`,
   }[language]
-  const formatFare = (price: number | null) => price === null ? fares.missing : `£${price.toFixed(2)}`
 
   return (
     <>
       {!localized && <><title>{title}</title><meta name="description" content={description} /></>}
       <PublicNavbar />
-      <main className="mx-auto max-w-5xl px-5 pb-20 pt-36 sm:px-8">
-        <nav aria-label={copy.breadcrumb} className="mb-8 text-sm text-on-surface-variant"><Link className="underline" to="/routes">{copy.routes}</Link> / {language === 'ru' ? route.russianName : route.name}</nav>
-        <h1 className="max-w-3xl text-4xl font-bold text-admin-primary sm:text-5xl">{heading}</h1>
-        {startingFare && <div className="mt-5 flex flex-wrap items-center gap-4">
-          <p className="text-xl font-bold text-admin-primary">{fareHeadline}</p>
-          <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to={`/booking?destination=${encodeURIComponent(route.match)}`}>{copy.request}</Link>
-        </div>}
+      <main className="mx-auto max-w-5xl px-5 pb-20 pt-28 sm:px-8 sm:pt-36">
+        <nav aria-label={copy.breadcrumb} className="mb-5 text-sm text-on-surface-variant sm:mb-8"><Link className="underline" to="/routes">{copy.routes}</Link> / {language === 'ru' ? route.russianName : route.name}</nav>
+        <h1 className="max-w-3xl text-3xl font-bold text-admin-primary sm:text-5xl">{heading}</h1>
+        <div className="mt-5 max-w-3xl" data-route-landing-hero>
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
+            <p id="route-starting-fare" role="status" className="text-lg font-bold leading-snug text-admin-primary sm:text-xl">
+              {loading ? fares.loading : error ? fares.error : startingFare !== null ? fareHeadline : fares.quote}
+            </p>
+            <Link className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary sm:w-auto"
+              aria-describedby="route-starting-fare route-payment-terms" to={bookingPath}>{copy.request}</Link>
+          </div>
+          {startingFare !== null && <p className="mt-3 text-sm text-on-surface-variant">{fares.eurCash}: {formatCurrency(convertGbpToEur(startingFare), 'EUR')}</p>}
+          <p id="route-payment-terms" className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">{fares.payment}</p>
+        </div>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed">{localized?.copy?.intro ?? route.intro[language]}</p>
         {localized && <nav className="mt-4 flex flex-wrap gap-4 text-sm">
           {routeLanguages.map(option => <Link key={option} lang={option} hrefLang={option}
@@ -180,7 +208,7 @@ export function RouteDetailPage() {
           <h2 className="text-2xl font-bold text-admin-primary">{copy.plan}</h2>
           <p className="mt-3 leading-relaxed">{copy.planDetails}</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            {!startingFare && <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to={`/booking?destination=${encodeURIComponent(route.match)}`}>{copy.request}</Link>}
+            <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to={bookingPath}>{copy.request}</Link>
             <Link className="rounded-lg border border-outline-variant px-6 py-3 font-semibold text-admin-primary" to={farePath}>{copy.compare}</Link>
           </div>
         </section>

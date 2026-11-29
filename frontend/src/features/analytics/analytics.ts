@@ -33,6 +33,7 @@ export function initializeAnalytics(): void {
 }
 
 export function setAnalyticsConsent(allowed: boolean): void {
+  const previouslyAllowed = analyticsConsent()
   try { localStorage.setItem(consentKey, allowed ? 'granted' : 'denied') } catch { /* Analytics remains optional. */ }
   if (!validId) return
   const disableKey = `ga-disable-${measurementId}`
@@ -40,6 +41,9 @@ export function setAnalyticsConsent(allowed: boolean): void {
   if (initialized) (window as AnalyticsWindow).gtag?.('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' })
   if (allowed) {
     initializeAnalytics()
+    // The router may have visited this page before consent. Never replay private paths.
+    const pathname = window.location?.pathname
+    if (!previouslyAllowed && typeof pathname === 'string') trackPublicPage(pathname)
     return
   }
   const host = window.location?.hostname ?? ''

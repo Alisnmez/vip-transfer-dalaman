@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { test } from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import ts from 'typescript'
+import { transferPrices } from '../src/features/booking/pricing.ts'
+import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
+
+const source = readFileSync(new URL('../src/pages/public/RouteDetailPage.tsx', import.meta.url), 'utf8')
+const require = createRequire(import.meta.url)
+const compiled = ts.transpileModule(source, {
+  fileName: 'RouteDetailPage.tsx',
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
+}).outputText
+const routes = {
+  marmaris: 'Marmaris(Any Hotel)', fethiye: 'Fethiye City Center(Any Hotel)',
+  oludeniz: 'Oludeniz(Any Hotel)', gocek: 'Gocek', icmeler: 'Icmeler(Any Hotel)',
+  dalyan: 'Dalyan', sarigerme: 'Sarigerme',
+}
+const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }
+const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер' }
+const currency = (value, language, code) => new Intl.NumberFormat(locales[language], {
+  style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2,
+}).format(value)
+
+// Import-boundary mocks keep this focused on the real page implementation. No hooks,
+// network calls, production submissions, shared browser or helper file edits are needed.
+function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error = '', priceLookup, localized = false } = {}) {
+  const conversionInputs = []
+  const mockedImports = {
+    'react-router-dom': {
+      Link: ({ to, children, ...props }) => createElement('a', { ...props, href: to }, children),
+      useParams: () => ({ slug: localized ? undefined : slug }),
+      useLocation: () => ({ pathname: localized ? `/${language}/dalaman-${slug}-transfer` : `/routes/${slug}` }),
+    },
+    '../../content/guides': { travelGuides: [] },
+    '../../features/vehicle-type/fleetCatalogue': { fleetCatalogue },
+    '../../features/booking/pricing': { transferPrices },
+    '../../features/booking/useTransferPrices': {
+      useTransferPrices: enabled => {
+        assert.equal(enabled, slug in routes, 'Live fares must be enabled for every supported route')
+        return {
+          loading, error,
+          findPrice: priceLookup ?? ((destination, vehicleId, tripType) => {
+            const row = transferPrices.find(price => price.destination === destination && price.vehicleId === vehicleId)
+            return row ? row[tripType === 'round-trip' ? 'roundTrip' : 'oneWay'] : null
+          }),
+        }
+      },
+    },
+    '../../features/booking/paymentTerms': {
+      // Deliberately not a real exchange rate: proves the page delegates conversion
+      // to the agreed shared API rather than duplicating or parsing a formatted fare.
+      convertGbpToEur: amount => { conversionInputs.push(amount); return amount + 7.25 },
+    },
+    '../../features/route-price/airport-arrival-notes.json': {
+      __esModule: true,
+      default: Object.fromEntries(Object.keys(routes).map(key => [key, { en: 'Arrival details', de: 'Ankunft', ru: 'Прибытие' }])),
+    },
+    '../../features/route-price/routeJourney': { routeJourneyContent: () => null },
+    '../../shared/localization/language': { useLanguage: () => ({ language, setLanguage: () => {} }) },
+    './PublicNavbar': { PublicNavbar: () => null },
+    '../../shared/localization/route-locales': {
+      matchLocalizedRoute: () => localized ? { slug, copy: { heading: 'Localized transfer heading', intro: 'Localized introduction' } } : null,
+      routeLanguageLabels: Object.fromEntries(Object.keys(locales).map(key => [key, { name: key, fleet: 'Fleet', vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage', fare: 'Fares' }])),
+      routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
+    },
+  }
+  const module = { exports: {} }
+  new Function('require', 'module', 'exports', compiled)(
+    name => Object.hasOwn(mockedImports, name) ? mockedImports[name] : require(name), module, module.exports,
+  )
+  const html = renderToStaticMarkup(createElement(module.exports.RouteDetailPage))
+  const hero = html.slice(html.indexOf('data-route-landing-hero'), html.indexOf('<p class="mt-6 max-w-3xl'))
+  return { html, hero, conversionInputs }
+}
+
+function assertRequest(hero, slug, language) {
+  assert.ok(hero.includes(`href="/booking?destination=${encodeURIComponent(routes[slug])}"`), `${slug}/${language}: exact booking destination`)
+  assert.ok(hero.includes(`>${requests[language]}</a>`), `${slug}/${language}: visible route request link`)
+  assert.match(hero, /min-h-12 w-full/)
+  assert.match(hero, /aria-describedby="route-starting-fare route-payment-terms"/)
+  assert.doesNotMatch(hero, /fixed|sticky|z-\d+/)
+}
+
+test('all seven route heroes expose a request CTA and current GBP/EUR fare in EN, DE and RU', () => {
+  for (const [slug, destination] of Object.entries(routes)) {
+    for (const language of Object.keys(locales)) {
+      const { html, hero, conversionInputs } = renderRoute({ slug, language })
+      assertRequest(hero, slug, language)
+      const vehicleIds = new Set(fleetCatalogue.map(vehicle => vehicle.bookingVehicleId))
+      const minimum = Math.min(...transferPrices.filter(price => price.destination === destination && vehicleIds.has(price.vehicleId)).map(price => price.oneWay))
+      assert.ok(hero.includes(currency(minimum, language, 'GBP')), `${slug}/${language}: GBP primary fare`)
+      assert.ok(hero.includes(currency(minimum + 7.25, language, 'EUR')), `${slug}/${language}: helper-derived EUR alternative`)
+      assert.deepEqual(conversionInputs, [minimum])
+      assert.ok(hero.indexOf(currency(minimum, language, 'GBP')) < hero.indexOf(currency(minimum + 7.25, language, 'EUR')))
+      assert.ok(html.indexOf('<h1') < html.indexOf('data-route-landing-hero'))
+      assert.ok(html.indexOf('data-route-landing-hero') < html.indexOf('<section'))
+    }
+  }
+})
+
+test('loading and error states keep the hero CTA and never display catalogue fallback fares', () => {
+  for (const slug of Object.keys(routes)) {
+    for (const language of Object.keys(locales)) {
+      for (const state of [{ loading: true }, { error: 'Network failed' }]) {
+        const { hero, conversionInputs } = renderRoute({ slug, language, ...state, priceLookup: () => 999 })
+        assertRequest(hero, slug, language)
+        assert.match(hero, /role="status"/)
+        assert.doesNotMatch(hero, /999|£|€/)
+        assert.deepEqual(conversionInputs, [])
+      }
+    }
+  }
+  assert.match(renderRoute({ loading: true }).hero, /Loading current prices…/)
+  assert.match(renderRoute({ error: 'Network failed' }).hero, /Current prices could not be loaded\./)
+})
+
+test('missing, non-numeric and invalid live fares show a quote request without fabricated prices', () => {
+  for (const value of [null, undefined, NaN, Infinity, -1, 0, '42.50']) {
+    const { hero, conversionInputs } = renderRoute({ priceLookup: () => value })
+    assertRequest(hero, 'fethiye', 'en')
+    assert.match(hero, /Request the current fare from our team\./)
+    assert.doesNotMatch(hero, /£|€|NaN|Infinity|42\.50/)
+    assert.deepEqual(conversionInputs, [])
+  }
+})
+
+test('starting fare comes from exact route numeric live prices, not another Fethiye area or static catalogue', () => {
+  const lookups = []
+  const { hero, conversionInputs } = renderRoute({
+    priceLookup: (destination, vehicleId, tripType) => {
+      lookups.push(destination)
+      return tripType === 'one-way' ? vehicleId === 'vip-minivan' ? 63.75 : 90 : 180
+    },
+  })
+  assert.ok(lookups.every(destination => destination === routes.fethiye))
+  assert.match(hero, /From £63\.75 per vehicle · One way/)
+  assert.deepEqual(conversionInputs, [63.75])
+  assert.doesNotMatch(hero, /Calis|Çalış|£42\.50/)
+  assert.match(source, /import \{ convertGbpToEur \} from '\.\.\/\.\.\/features\/booking\/paymentTerms'/)
+})
+
+test('localized route resolution retains the same destination CTA and translated cash confirmation copy', () => {
+  const terms = {
+    en: /GBP or EUR cash on the service day\. The team confirms availability and your fare after reviewing your request\./,
+    de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Das Team bestätigt Verfügbarkeit und Preis nach Prüfung Ihrer Anfrage\./,
+    ru: /Оплата наличными в GBP или EUR в день поездки\. Команда подтвердит наличие автомобиля и стоимость после проверки заявки\./,
+  }
+  for (const language of Object.keys(locales)) {
+    const { hero, html } = renderRoute({ language, localized: true })
+    assertRequest(hero, 'fethiye', language)
+    assert.match(hero, terms[language])
+    assert.match(html, /Localized transfer heading/)
+    assert.doesNotMatch(hero, /instant confirmation|instantly confirmed|free cancellation|sofort bestätigt|kostenlose Stornierung|мгновенное подтверждение|бесплатная отмена/i)
+  }
+})
+
+test('mobile hero reduces top/heading space and retains a second request link lower down', () => {
+  const { html } = renderRoute()
+  assert.match(html, /pt-28 sm:px-8 sm:pt-36/)
+  assert.match(html, /text-3xl font-bold text-admin-primary sm:text-5xl/)
+  assert.equal(html.split(`href="/booking?destination=${encodeURIComponent(routes.fethiye)}"`).length - 1, 2)
+})

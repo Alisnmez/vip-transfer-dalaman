@@ -1,30 +1,38 @@
 // Site-wide FAQ shown on /faq and read by the prerender script, so the first HTML and the
 // rendered page contain exactly the same questions and answers.
+import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
+
 export type FaqEntry = readonly [question: string, answer: string]
 
 export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
   en: [
     ["How do I book a transfer?", "Choose your route, travel date, vehicle category and passenger details in the online booking form. Review the details before submitting your request."],
     ["Can I book a return transfer?", "Yes. Select Round Trip and enter your return date and time."],
+    [paymentCopy.en.paymentQuestion, `${paymentCopy.en.cashSummary} ${paymentCopy.en.eurTerms}`],
+    [paymentCopy.en.roundTripQuestion, `${paymentCopy.en.roundTripTerms} ${paymentCopy.en.reverseTerms} ${paymentCopy.en.refundHandling}`],
     ["What if my flight is delayed?", "We track your flight. If it is delayed, there is no extra charge for the delay. Your driver will wait free of charge for 60 minutes after your actual landing time. Please contact your driver if you need more time."],
     ["Can I request a child seat?", "Yes. Child seats are free of charge. Select the number of baby seats in the booking form. Availability will be confirmed with your booking."],
-    ["How can I change or cancel my booking?", "Use Manage Booking with your booking reference and booking email. Requests made at least 24 hours before the affected pickup (Türkiye local time) have no DalamanWay service fee. Requests within 24 hours are still reviewed, with any applicable cost confirmed before you decide. The booking is unchanged until we confirm in writing."],
+    ["How can I change or cancel my booking?", `Use Manage Booking with your booking reference and booking email. ${paymentCopy.en.earlyCancellation} Requests within 24 hours are still reviewed, with any applicable cost confirmed before you decide. The booking is unchanged until we confirm in writing.`],
     ["How will I know my booking is confirmed?", "After submitting your request, keep the booking reference. The operator will confirm the booking details separately."],
   ],
   de: [
     ["Wie buche ich einen Transfer?", "Wählen Sie Strecke, Reisedatum und Fahrzeugkategorie und geben Sie die Fahrgastdaten ein. Prüfen Sie alles vor dem Absenden."],
     ["Kann ich auch die Rückfahrt buchen?", "Ja. Wählen Sie Hin- und Rückfahrt und geben Sie Datum und Uhrzeit der Rückfahrt ein."],
+    [paymentCopy.de.paymentQuestion, `${paymentCopy.de.cashSummary} ${paymentCopy.de.eurTerms}`],
+    [paymentCopy.de.roundTripQuestion, `${paymentCopy.de.roundTripTerms} ${paymentCopy.de.reverseTerms} ${paymentCopy.de.refundHandling}`],
     ["Was passiert bei einer Flugverspätung?", "Wir verfolgen Ihren Flug. Bei einer Flugverspätung entstehen keine zusätzlichen Kosten für die Verspätung. Ihr Fahrer wartet ab der tatsächlichen Landung 60 Minuten kostenlos. Kontaktieren Sie Ihren Fahrer, wenn Sie mehr Zeit benötigen."],
     ["Kann ich einen Kindersitz anfragen?", "Ja. Kindersitze sind kostenlos. Wählen Sie die Anzahl der Kindersitze im Buchungsformular. Die Verfügbarkeit wird mit der Buchung bestätigt."],
-    ["Wie kann ich meine Buchung ändern oder stornieren?", "Nutzen Sie „Buchung verwalten“ mit Buchungsnummer und Buchungs-E-Mail. Anfragen mindestens 24 Stunden vor der betroffenen Abholung (Ortszeit Türkiye) sind ohne DalamanWay-Servicegebühr möglich. Anfragen innerhalb von 24 Stunden prüfen wir weiterhin und nennen mögliche Kosten, bevor Sie entscheiden. Die Buchung bleibt bis zu unserer schriftlichen Bestätigung unverändert."],
+    ["Wie kann ich meine Buchung ändern oder stornieren?", `Nutzen Sie „Buchung verwalten“ mit Buchungsnummer und Buchungs-E-Mail. ${paymentCopy.de.earlyCancellation} Anfragen innerhalb von 24 Stunden prüfen wir weiterhin und nennen mögliche Kosten, bevor Sie entscheiden. Die Buchung bleibt bis zu unserer schriftlichen Bestätigung unverändert.`],
     ["Woran erkenne ich, dass meine Buchung bestätigt wurde?", "Bewahren Sie nach dem Absenden Ihre Buchungsnummer auf. Der Anbieter bestätigt die Buchungsdaten separat."],
   ],
   ru: [
     ["Как забронировать трансфер?", "Укажите маршрут, дату, категорию автомобиля и данные пассажиров в онлайн-форме. Проверьте данные перед отправкой."],
     ["Можно ли заказать обратный трансфер?", "Да. Выберите поездку туда и обратно и укажите дату и время обратного трансфера."],
+    [paymentCopy.ru.paymentQuestion, `${paymentCopy.ru.cashSummary} ${paymentCopy.ru.eurTerms}`],
+    [paymentCopy.ru.roundTripQuestion, `${paymentCopy.ru.roundTripTerms} ${paymentCopy.ru.reverseTerms} ${paymentCopy.ru.refundHandling}`],
     ["Что делать, если рейс задерживается?", "Мы отслеживаем ваш рейс. За задержку рейса дополнительная плата не взимается. Водитель бесплатно ждёт 60 минут с момента фактической посадки самолёта. Если вам нужно больше времени, свяжитесь с водителем."],
     ["Можно ли заказать детское кресло?", "Да. Детские кресла предоставляются бесплатно. Укажите количество детских кресел в форме. Наличие подтвердят при бронировании."],
-    ["Как изменить или отменить бронирование?", "Откройте управление бронированием и укажите номер бронирования и электронную почту из заказа. Запросы не позднее чем за 24 часа до затронутой подачи (местное время Турции) принимаются без сервисного сбора DalamanWay. Запросы менее чем за 24 часа также рассматриваются; возможную стоимость сообщим до вашего решения. Бронирование не отменено, пока мы письменно это не подтвердим."],
+    ["Как изменить или отменить бронирование?", `Откройте управление бронированием и укажите номер бронирования и электронную почту из заказа. ${paymentCopy.ru.earlyCancellation} Запросы менее чем за 24 часа также рассматриваются; возможную стоимость сообщим до вашего решения. Бронирование не отменено, пока мы письменно это не подтвердим.`],
     ["Как узнать, что бронирование подтверждено?", "После отправки заявки сохраните номер бронирования. Оператор подтвердит детали отдельно."],
   ],
 }

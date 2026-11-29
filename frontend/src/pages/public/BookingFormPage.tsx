@@ -18,6 +18,10 @@ import { destinationGroups } from '../../features/booking/destinationGroups'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 
+import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
+import { useLanguage } from '../../shared/localization/language'
+
 type TransferDraft = {
   tripType?: 'one-way' | 'round-trip'
   vehicleId?: string
@@ -395,6 +399,8 @@ export function BookingFormPage() {
             pickUpDate={pickUpDate}
             pickUpTime={pickUpTime}
             priceLabel={priceLabel}
+            priceGbp={price}
+            tripType={tripType}
           />
         </div>
         <div className="mt-6"><BookingPolicyLinks /></div>
@@ -558,6 +564,8 @@ function BookingSummary({
   pickUpDate,
   pickUpTime,
   priceLabel,
+  priceGbp,
+  tripType,
 }: {
   babySeats: number
   passengers: number
@@ -567,8 +575,11 @@ function BookingSummary({
   pickUpDate: string
   pickUpTime: string
   priceLabel: string
+  priceGbp: number | null
+  tripType: 'one-way' | 'round-trip'
 }) {
   const t = useBookingCopy()
+  const { language } = useLanguage()
   return (
     <aside className="lg:col-span-4 sticky top-24">
       <div className="bg-white border border-outline-variant rounded-xl overflow-hidden booking-card">
@@ -641,6 +652,8 @@ function BookingSummary({
             </div>
           </div>
 
+          <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={pickUpLocation === 'Dalaman Airport'} />
+
           <div className="flex items-center gap-3 p-3 bg-secondary/10 rounded-lg">
             <span translate="no"
               className="material-symbols-outlined text-secondary"
@@ -649,7 +662,7 @@ function BookingSummary({
               verified_user
             </span>
             <span className="text-[12px] text-slate-800 font-medium leading-tight">
-              {t("This is a booking request. Cancellation terms will be confirmed by the operator. Payment is made in cash to the driver at the end of the journey.")}
+              {paymentCopy[language].bookingRequest}
             </span>
           </div>
         </div>

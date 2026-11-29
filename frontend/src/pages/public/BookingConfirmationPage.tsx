@@ -17,6 +17,8 @@ import type { TransferDetails, PassengerDetails } from '../../features/booking/v
 import { readReceiptFromStorages, saveReceiptToStorages } from '../../features/booking/receipt'
 import type { BookingReceipt, ReceiptStorage } from '../../features/booking/receipt'
 
+import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+
 function availableReceiptStorages(): ReceiptStorage[] {
   const storages: ReceiptStorage[] = []
   try { storages.push(sessionStorage) } catch { /* Storage may be disabled. */ }
@@ -321,9 +323,7 @@ export function BookingConfirmationPage() {
               <h2 className="font-title-md text-title-md">{t("Payment Information")}</h2>
             </div>
             <div className="flex-grow space-y-4">
-              <p className="font-body-md text-on-surface-variant">
-                {t("Payment is made in cash to the driver at the end of the journey.")}
-              </p>
+              <CashPaymentSummary amountGbp={catalogPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
               <p className="font-label-sm text-on-surface-variant">
                 {t("Submitting a booking request does not mean the transfer has been confirmed.")}
               </p>
