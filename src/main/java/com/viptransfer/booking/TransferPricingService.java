@@ -51,15 +51,24 @@ public class TransferPricingService {
             String destination = entry.path("destination").asText();
             String vehicleId = entry.path("vehicleId").asText();
             RoutePrice row = overrides.get(destination + "\u0000" + vehicleId);
-            boolean completeOverride = isUsableOverride(row);
-            result.add(new PublishedPrice(destination, vehicleId, completeOverride ? row.price : entry.path("oneWay").decimalValue(),
-                completeOverride ? row.roundTripPrice : entry.path("roundTrip").decimalValue(), row == null ? -1 : row.version));
+            BigDecimal oneWay = effectiveOneWay(entry, row);
+            result.add(new PublishedPrice(destination, vehicleId, oneWay,
+                roundTripPrice(oneWay), row == null ? -1 : row.version));
         }
         return result;
     }
 
     private boolean isUsableOverride(RoutePrice row) {
-        return row != null && "GBP".equals(row.currency) && row.roundTripPrice != null;
+        // Legacy round_trip_price is not authoritative, even if absent or stale.
+        return row != null && "GBP".equals(row.currency) && row.price != null && row.price.signum() > 0;
+    }
+
+    private BigDecimal effectiveOneWay(JsonNode entry, RoutePrice row) {
+        return isUsableOverride(row) ? row.price : entry.path("oneWay").decimalValue();
+    }
+
+    public static BigDecimal roundTripPrice(BigDecimal oneWay) {
+        return oneWay.multiply(BigDecimal.valueOf(2));
     }
 
     public void validateLuggageCapacity(String vehicleId, Integer luggageCount) {
@@ -118,8 +127,8 @@ public class TransferPricingService {
         for (JsonNode entry : prices) {
             if (pricedDestination.equals(entry.path("destination").asText()) && vehicleId.equals(entry.path("vehicleId").asText())) {
                 RoutePrice row = repository == null ? null : repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", pricedDestination, vehicleId).orElse(null);
-                if (isUsableOverride(row)) return "round-trip".equals(tripType) ? row.roundTripPrice : row.price;
-                return entry.path("round-trip".equals(tripType) ? "roundTrip" : "oneWay").decimalValue();
+                BigDecimal oneWay = effectiveOneWay(entry, row);
+                return "round-trip".equals(tripType) ? roundTripPrice(oneWay) : oneWay;
             }
         }
         throw new IllegalArgumentException("No price found for the selected destination and vehicle.");

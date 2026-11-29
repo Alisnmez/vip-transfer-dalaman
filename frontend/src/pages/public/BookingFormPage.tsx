@@ -647,7 +647,7 @@ function BookingSummary({
                 </div>
               </div>
               <div className="text-[10px] text-slate-600 text-right">
-                {t("Final terms will be confirmed by the operator")}
+                {t("Review the published fare before submitting")}
               </div>
             </div>
           </div>
@@ -722,7 +722,7 @@ function BookingFooter() {
           {t("Private airport transfer booking requests for Dalaman and nearby destinations.")}
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
-          {t("Prices are shown in GBP. Your request is subject to operator confirmation.")}
+          {t("Prices are shown in GBP. Your booking is confirmed after it is successfully saved.")}
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
           {t("Contact:")} <a href={`mailto:${supportEmail}`} className="underline">{supportEmail}</a>

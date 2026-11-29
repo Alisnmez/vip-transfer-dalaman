@@ -44,7 +44,7 @@ class RoutePriceIntegrationTest {
 
     @Test void persistsPriceAndRejectsStaleVersionWithoutOverwriting() throws Exception {
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit("60.25", "115.50", -1)))
+            .contentType(MediaType.APPLICATION_JSON).content(edit("60.25", "120.50", -1)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content(edit(1, 2, -1))).andExpect(status().isConflict());
@@ -101,7 +101,7 @@ class RoutePriceIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(42.5)).andReturn().getResponse().getContentAsString();
         long originalId = mapper.readTree(before).get("id").asLong();
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 115, -1))).andExpect(status().isOk());
+            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, -1))).andExpect(status().isOk());
         mvc.perform(post("/bookings").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(60));
         request.put("pickUpLocation", "Marmaris(Any Hotel)"); request.put("dropOffLocation", "Dalaman Airport");
@@ -109,7 +109,7 @@ class RoutePriceIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(60));
         request.put("tripType", "round-trip"); request.put("returnDateTime", LocalDateTime.now().plusDays(7).withNano(0).toString());
         mvc.perform(post("/bookings").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(115));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(120));
         mvc.perform(get("/bookings/" + originalId).with(httpBasic("testadmin", "testpassword")))
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(42.5));
     }

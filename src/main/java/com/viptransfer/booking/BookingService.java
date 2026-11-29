@@ -125,6 +125,7 @@ public class BookingService {
 
     private Booking createNewBooking(BookingRequestDto dto, String key, String fingerprint) {
         Booking booking = new Booking();
+        booking.setStatus("CONFIRMED");
         booking.setIdempotencyKey(key);
         booking.setRequestFingerprint(fingerprint);
         booking.setCustomerName(dto.getCustomerName());
@@ -157,7 +158,7 @@ public class BookingService {
         }
         if (booking.getReference() == null) throw new IllegalStateException("Could not allocate a unique booking reference.");
         Booking saved = bookingRepository.saveAndFlush(booking);
-        bookingEmails.queue(saved, "RECEIVED");
+        bookingEmails.queue(saved, "CONFIRMED");
         return saved;
     }
 
@@ -358,7 +359,7 @@ public class BookingService {
 
     @Transactional
     public Booking updateStatus(Long id, String status) {
-        if (status == null || !java.util.Set.of("PENDING", "CONFIRMED", "COMPLETED", "CANCELLED").contains(status)) {
+        if (status == null || !java.util.Set.of("CONFIRMED", "COMPLETED", "CANCELLED").contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking status.");
         }
         Booking booking = bookingRepository.findByIdForUpdate(id)
@@ -367,10 +368,12 @@ public class BookingService {
         if (current.equals(status)) {
             return booking;
         }
+        // Historical PENDING rows remain readable and can be explicitly confirmed or cancelled.
+        // New bookings and status updates never enter PENDING.
         boolean allowed = switch (current) {
             case "PENDING" -> "CONFIRMED".equals(status) || "CANCELLED".equals(status);
-            case "CONFIRMED" -> "PENDING".equals(status) || "COMPLETED".equals(status) || "CANCELLED".equals(status);
-            case "COMPLETED" -> "CONFIRMED".equals(status) || "PENDING".equals(status);
+            case "CONFIRMED" -> "COMPLETED".equals(status) || "CANCELLED".equals(status);
+            case "COMPLETED" -> "CONFIRMED".equals(status);
             default -> false;
         };
         if (!allowed) {
@@ -379,7 +382,8 @@ public class BookingService {
         }
         booking.setStatus(status);
         Booking saved = bookingRepository.save(booking);
-        // Driver assignment is an internal operation; notify only for completion or cancellation.
+        // Creation already queues confirmation. Status retries/reopening and separate driver
+        // assignment must not send another confirmation; notify only for completion/cancellation.
         if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {
             bookingEmails.queue(saved, status);
         }

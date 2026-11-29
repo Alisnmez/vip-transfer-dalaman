@@ -1,6 +1,6 @@
 // GBP catalogue: verified source fares plus owner-authorized distance estimates.
 // Provenance and reproduction: docs/pricing/SOURCE_COVERAGE_2026-11-18.md.
-// Prices are per vehicle, not per passenger.
+// Prices are per vehicle, not per passenger. Round trip is exactly 2 x one way.
 export const transferVehicles = [
   {
     "id": "taxi",
@@ -63,31 +63,31 @@ export const transferPrices = [
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "taxi",
     "oneWay": 42.5,
-    "roundTrip": 85
+    "roundTrip": 85.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
@@ -99,7 +99,7 @@ export const transferPrices = [
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "vip-minibus",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Marmaris(Any Hotel)",
@@ -111,37 +111,37 @@ export const transferPrices = [
     "destination": "Marmaris(Any Hotel)",
     "vehicleId": "minibus-long",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "taxi",
     "oneWay": 42.5,
-    "roundTrip": 85
+    "roundTrip": 85.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
@@ -153,7 +153,7 @@ export const transferPrices = [
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "vip-minibus",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Icmeler(Any Hotel)",
@@ -165,37 +165,37 @@ export const transferPrices = [
     "destination": "Icmeler(Any Hotel)",
     "vehicleId": "minibus-long",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Netsel Marina",
     "vehicleId": "taxi",
     "oneWay": 42.5,
-    "roundTrip": 85
+    "roundTrip": 85.0
   },
   {
     "destination": "Netsel Marina",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Netsel Marina",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Netsel Marina",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Netsel Marina",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Netsel Marina",
@@ -207,7 +207,7 @@ export const transferPrices = [
     "destination": "Netsel Marina",
     "vehicleId": "vip-minibus",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Netsel Marina",
@@ -219,25 +219,25 @@ export const transferPrices = [
     "destination": "Netsel Marina",
     "vehicleId": "minibus-long",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Albatros Marina",
     "vehicleId": "taxi",
     "oneWay": 45.5,
-    "roundTrip": 90
+    "roundTrip": 91.0
   },
   {
     "destination": "Albatros Marina",
     "vehicleId": "vip-minivan",
     "oneWay": 45.5,
-    "roundTrip": 90.0
+    "roundTrip": 91.0
   },
   {
     "destination": "Albatros Marina",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 55.0,
-    "roundTrip": 109.0
+    "roundTrip": 110.0
   },
   {
     "destination": "Albatros Marina",
@@ -249,13 +249,13 @@ export const transferPrices = [
     "destination": "Albatros Marina",
     "vehicleId": "maybach-plus",
     "oneWay": 77.5,
-    "roundTrip": 155
+    "roundTrip": 155.0
   },
   {
     "destination": "Albatros Marina",
     "vehicleId": "minibus",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Albatros Marina",
@@ -279,37 +279,37 @@ export const transferPrices = [
     "destination": "Yacht Marina",
     "vehicleId": "taxi",
     "oneWay": 62.5,
-    "roundTrip": 125
+    "roundTrip": 125.0
   },
   {
     "destination": "Yacht Marina",
     "vehicleId": "vip-minivan",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Yacht Marina",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Yacht Marina",
     "vehicleId": "maybach",
     "oneWay": 80.5,
-    "roundTrip": 152.0
+    "roundTrip": 161.0
   },
   {
     "destination": "Yacht Marina",
     "vehicleId": "maybach-plus",
     "oneWay": 97.5,
-    "roundTrip": 195
+    "roundTrip": 195.0
   },
   {
     "destination": "Yacht Marina",
     "vehicleId": "minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Yacht Marina",
@@ -321,7 +321,7 @@ export const transferPrices = [
     "destination": "Yacht Marina",
     "vehicleId": "vip-minibus-long",
     "oneWay": 128.0,
-    "roundTrip": 256.5
+    "roundTrip": 256.0
   },
   {
     "destination": "Yacht Marina",
@@ -333,37 +333,37 @@ export const transferPrices = [
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "taxi",
     "oneWay": 62.5,
-    "roundTrip": 125
+    "roundTrip": 125.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "vip-minivan",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "maybach",
     "oneWay": 80.5,
-    "roundTrip": 152.0
+    "roundTrip": 161.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "maybach-plus",
     "oneWay": 97.5,
-    "roundTrip": 195
+    "roundTrip": 195.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
@@ -375,7 +375,7 @@ export const transferPrices = [
     "destination": "Cook's Club Adakoy&Adakoy Marina",
     "vehicleId": "vip-minibus-long",
     "oneWay": 128.0,
-    "roundTrip": 256.5
+    "roundTrip": 256.0
   },
   {
     "destination": "Cook's Club Adakoy&Adakoy Marina",
@@ -387,37 +387,37 @@ export const transferPrices = [
     "destination": "Turunc",
     "vehicleId": "taxi",
     "oneWay": 62.5,
-    "roundTrip": 125
+    "roundTrip": 125.0
   },
   {
     "destination": "Turunc",
     "vehicleId": "vip-minivan",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Turunc",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Turunc",
     "vehicleId": "maybach",
     "oneWay": 80.5,
-    "roundTrip": 152.0
+    "roundTrip": 161.0
   },
   {
     "destination": "Turunc",
     "vehicleId": "maybach-plus",
     "oneWay": 97.5,
-    "roundTrip": 195
+    "roundTrip": 195.0
   },
   {
     "destination": "Turunc",
     "vehicleId": "minibus",
     "oneWay": 90.0,
-    "roundTrip": 180.5
+    "roundTrip": 180.0
   },
   {
     "destination": "Turunc",
@@ -441,19 +441,19 @@ export const transferPrices = [
     "destination": "D Maris Bay",
     "vehicleId": "taxi",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "D Maris Bay",
     "vehicleId": "vip-minivan",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "D Maris Bay",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "D Maris Bay",
@@ -465,7 +465,7 @@ export const transferPrices = [
     "destination": "D Maris Bay",
     "vehicleId": "maybach-plus",
     "oneWay": 147.5,
-    "roundTrip": 295
+    "roundTrip": 295.0
   },
   {
     "destination": "D Maris Bay",
@@ -477,37 +477,37 @@ export const transferPrices = [
     "destination": "D Maris Bay",
     "vehicleId": "vip-minibus",
     "oneWay": 118.5,
-    "roundTrip": 237.5
+    "roundTrip": 237.0
   },
   {
     "destination": "D Maris Bay",
     "vehicleId": "vip-minibus-long",
     "oneWay": 166.0,
-    "roundTrip": 332.5
+    "roundTrip": 332.0
   },
   {
     "destination": "D Maris Bay",
     "vehicleId": "minibus-long",
     "oneWay": 118.5,
-    "roundTrip": 237.5
+    "roundTrip": 237.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "taxi",
     "oneWay": 22.5,
-    "roundTrip": 45
+    "roundTrip": 45.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "vip-minivan",
     "oneWay": 26.5,
-    "roundTrip": 52.0
+    "roundTrip": 53.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 31.0,
-    "roundTrip": 61.5
+    "roundTrip": 62.0
   },
   {
     "destination": "Sarigerme",
@@ -519,43 +519,43 @@ export const transferPrices = [
     "destination": "Sarigerme",
     "vehicleId": "maybach-plus",
     "oneWay": 47.5,
-    "roundTrip": 95
+    "roundTrip": 95.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "minibus",
     "oneWay": 36.0,
-    "roundTrip": 71.0
+    "roundTrip": 72.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "vip-minibus",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "vip-minibus-long",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Sarigerme",
     "vehicleId": "minibus-long",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Gocek",
     "vehicleId": "taxi",
     "oneWay": 30.5,
-    "roundTrip": 60
+    "roundTrip": 61.0
   },
   {
     "destination": "Gocek",
     "vehicleId": "vip-minivan",
     "oneWay": 33.0,
-    "roundTrip": 66.5
+    "roundTrip": 66.0
   },
   {
     "destination": "Gocek",
@@ -573,13 +573,13 @@ export const transferPrices = [
     "destination": "Gocek",
     "vehicleId": "maybach-plus",
     "oneWay": 57.5,
-    "roundTrip": 115
+    "roundTrip": 115.0
   },
   {
     "destination": "Gocek",
     "vehicleId": "minibus",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Gocek",
@@ -591,7 +591,7 @@ export const transferPrices = [
     "destination": "Gocek",
     "vehicleId": "vip-minibus-long",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Gocek",
@@ -603,7 +603,7 @@ export const transferPrices = [
     "destination": "Dalyan",
     "vehicleId": "taxi",
     "oneWay": 25.5,
-    "roundTrip": 50
+    "roundTrip": 51.0
   },
   {
     "destination": "Dalyan",
@@ -627,13 +627,13 @@ export const transferPrices = [
     "destination": "Dalyan",
     "vehicleId": "maybach-plus",
     "oneWay": 57.5,
-    "roundTrip": 115
+    "roundTrip": 115.0
   },
   {
     "destination": "Dalyan",
     "vehicleId": "minibus",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Dalyan",
@@ -645,7 +645,7 @@ export const transferPrices = [
     "destination": "Dalyan",
     "vehicleId": "vip-minibus-long",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Dalyan",
@@ -657,31 +657,31 @@ export const transferPrices = [
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "taxi",
     "oneWay": 42.5,
-    "roundTrip": 85
+    "roundTrip": 85.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "maybach",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "maybach-plus",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
@@ -693,7 +693,7 @@ export const transferPrices = [
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "vip-minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Fethiye City Center(Any Hotel)",
@@ -705,13 +705,13 @@ export const transferPrices = [
     "destination": "Fethiye City Center(Any Hotel)",
     "vehicleId": "minibus-long",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "taxi",
     "oneWay": 37.5,
-    "roundTrip": 75
+    "roundTrip": 75.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
@@ -723,49 +723,49 @@ export const transferPrices = [
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "minibus",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "vip-minibus",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "vip-minibus-long",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Fethiye Liberty Fabay , Liberty Signa",
     "vehicleId": "minibus-long",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "taxi",
     "oneWay": 37.5,
-    "roundTrip": 75
+    "roundTrip": 75.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
@@ -777,61 +777,61 @@ export const transferPrices = [
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "minibus",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "vip-minibus",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "vip-minibus-long",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Fethiye Sensatori Barut Akra, XO Arnna",
     "vehicleId": "minibus-long",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "taxi",
     "oneWay": 47.5,
-    "roundTrip": 95
+    "roundTrip": 95.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "vip-minivan",
     "oneWay": 45.5,
-    "roundTrip": 90.0
+    "roundTrip": 91.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 55.0,
-    "roundTrip": 109.0
+    "roundTrip": 110.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
@@ -843,13 +843,13 @@ export const transferPrices = [
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "maybach-plus",
     "oneWay": 87.5,
-    "roundTrip": 175
+    "roundTrip": 175.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
@@ -861,7 +861,7 @@ export const transferPrices = [
     "destination": "Oludeniz(Any Hotel)",
     "vehicleId": "vip-minibus-long",
     "oneWay": 118.5,
-    "roundTrip": 237.5
+    "roundTrip": 237.0
   },
   {
     "destination": "Oludeniz(Any Hotel)",
@@ -873,13 +873,13 @@ export const transferPrices = [
     "destination": "Kalkan",
     "vehicleId": "taxi",
     "oneWay": 80.5,
-    "roundTrip": 160
+    "roundTrip": 161.0
   },
   {
     "destination": "Kalkan",
     "vehicleId": "vip-minivan",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Kalkan",
@@ -891,13 +891,13 @@ export const transferPrices = [
     "destination": "Kalkan",
     "vehicleId": "maybach",
     "oneWay": 118.5,
-    "roundTrip": 237.5
+    "roundTrip": 237.0
   },
   {
     "destination": "Kalkan",
     "vehicleId": "maybach-plus",
     "oneWay": 157.5,
-    "roundTrip": 315
+    "roundTrip": 315.0
   },
   {
     "destination": "Kalkan",
@@ -927,13 +927,13 @@ export const transferPrices = [
     "destination": "Kas",
     "vehicleId": "taxi",
     "oneWay": 90.5,
-    "roundTrip": 180
+    "roundTrip": 181.0
   },
   {
     "destination": "Kas",
     "vehicleId": "vip-minivan",
     "oneWay": 90.0,
-    "roundTrip": 180.5
+    "roundTrip": 180.0
   },
   {
     "destination": "Kas",
@@ -951,13 +951,13 @@ export const transferPrices = [
     "destination": "Kas",
     "vehicleId": "maybach-plus",
     "oneWay": 177.5,
-    "roundTrip": 355
+    "roundTrip": 355.0
   },
   {
     "destination": "Kas",
     "vehicleId": "minibus",
     "oneWay": 166.0,
-    "roundTrip": 332.5
+    "roundTrip": 332.0
   },
   {
     "destination": "Kas",
@@ -981,31 +981,31 @@ export const transferPrices = [
     "destination": "Akyaka",
     "vehicleId": "taxi",
     "oneWay": 40.5,
-    "roundTrip": 80
+    "roundTrip": 81.0
   },
   {
     "destination": "Akyaka",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Akyaka",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Akyaka",
     "vehicleId": "maybach",
     "oneWay": 71.0,
-    "roundTrip": 142.5
+    "roundTrip": 142.0
   },
   {
     "destination": "Akyaka",
     "vehicleId": "maybach-plus",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Akyaka",
@@ -1017,7 +1017,7 @@ export const transferPrices = [
     "destination": "Akyaka",
     "vehicleId": "vip-minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Akyaka",
@@ -1029,13 +1029,13 @@ export const transferPrices = [
     "destination": "Akyaka",
     "vehicleId": "minibus-long",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Datça",
     "vehicleId": "taxi",
     "oneWay": 102.5,
-    "roundTrip": 205
+    "roundTrip": 205.0
   },
   {
     "destination": "Datça",
@@ -1059,7 +1059,7 @@ export const transferPrices = [
     "destination": "Datça",
     "vehicleId": "maybach-plus",
     "oneWay": 197.5,
-    "roundTrip": 395
+    "roundTrip": 395.0
   },
   {
     "destination": "Datça",
@@ -1089,7 +1089,7 @@ export const transferPrices = [
     "destination": "Bozburun / Sogut",
     "vehicleId": "taxi",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Bozburun / Sogut",
@@ -1113,7 +1113,7 @@ export const transferPrices = [
     "destination": "Bozburun / Sogut",
     "vehicleId": "maybach-plus",
     "oneWay": 172.5,
-    "roundTrip": 345
+    "roundTrip": 345.0
   },
   {
     "destination": "Bozburun / Sogut",
@@ -1143,19 +1143,19 @@ export const transferPrices = [
     "destination": "Selimiye",
     "vehicleId": "taxi",
     "oneWay": 77.5,
-    "roundTrip": 155
+    "roundTrip": 155.0
   },
   {
     "destination": "Selimiye",
     "vehicleId": "vip-minivan",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Selimiye",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 109.0,
-    "roundTrip": 218.5
+    "roundTrip": 218.0
   },
   {
     "destination": "Selimiye",
@@ -1167,13 +1167,13 @@ export const transferPrices = [
     "destination": "Selimiye",
     "vehicleId": "maybach-plus",
     "oneWay": 162.5,
-    "roundTrip": 325
+    "roundTrip": 325.0
   },
   {
     "destination": "Selimiye",
     "vehicleId": "minibus",
     "oneWay": 109.0,
-    "roundTrip": 218.5
+    "roundTrip": 218.0
   },
   {
     "destination": "Selimiye",
@@ -1185,7 +1185,7 @@ export const transferPrices = [
     "destination": "Selimiye",
     "vehicleId": "vip-minibus-long",
     "oneWay": 232.5,
-    "roundTrip": 465.5
+    "roundTrip": 465.0
   },
   {
     "destination": "Selimiye",
@@ -1197,7 +1197,7 @@ export const transferPrices = [
     "destination": "Angels Marmaris Hotel",
     "vehicleId": "taxi",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Angels Marmaris Hotel",
@@ -1221,7 +1221,7 @@ export const transferPrices = [
     "destination": "Angels Marmaris Hotel",
     "vehicleId": "maybach-plus",
     "oneWay": 137.5,
-    "roundTrip": 275
+    "roundTrip": 275.0
   },
   {
     "destination": "Angels Marmaris Hotel",
@@ -1239,7 +1239,7 @@ export const transferPrices = [
     "destination": "Angels Marmaris Hotel",
     "vehicleId": "vip-minibus-long",
     "oneWay": 213.5,
-    "roundTrip": 427.5
+    "roundTrip": 427.0
   },
   {
     "destination": "Angels Marmaris Hotel",
@@ -1251,19 +1251,19 @@ export const transferPrices = [
     "destination": "Fethiye Kayakoy",
     "vehicleId": "taxi",
     "oneWay": 47.5,
-    "roundTrip": 95
+    "roundTrip": 95.0
   },
   {
     "destination": "Fethiye Kayakoy",
     "vehicleId": "vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Fethiye Kayakoy",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Fethiye Kayakoy",
@@ -1275,13 +1275,13 @@ export const transferPrices = [
     "destination": "Fethiye Kayakoy",
     "vehicleId": "maybach-plus",
     "oneWay": 107.5,
-    "roundTrip": 215
+    "roundTrip": 215.0
   },
   {
     "destination": "Fethiye Kayakoy",
     "vehicleId": "minibus",
     "oneWay": 80.5,
-    "roundTrip": 161.5
+    "roundTrip": 161.0
   },
   {
     "destination": "Fethiye Kayakoy",
@@ -1305,7 +1305,7 @@ export const transferPrices = [
     "destination": "Kabak",
     "vehicleId": "taxi",
     "oneWay": 92.5,
-    "roundTrip": 185
+    "roundTrip": 185.0
   },
   {
     "destination": "Kabak",
@@ -1329,7 +1329,7 @@ export const transferPrices = [
     "destination": "Kabak",
     "vehicleId": "maybach-plus",
     "oneWay": 172.5,
-    "roundTrip": 345
+    "roundTrip": 345.0
   },
   {
     "destination": "Kabak",
@@ -1359,7 +1359,7 @@ export const transferPrices = [
     "destination": "Faralya",
     "vehicleId": "taxi",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Faralya",
@@ -1383,7 +1383,7 @@ export const transferPrices = [
     "destination": "Faralya",
     "vehicleId": "maybach-plus",
     "oneWay": 157.5,
-    "roundTrip": 315
+    "roundTrip": 315.0
   },
   {
     "destination": "Faralya",
@@ -1413,7 +1413,7 @@ export const transferPrices = [
     "destination": "Bozburun",
     "vehicleId": "taxi",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Bozburun",
@@ -1437,7 +1437,7 @@ export const transferPrices = [
     "destination": "Bozburun",
     "vehicleId": "maybach-plus",
     "oneWay": 172.5,
-    "roundTrip": 345
+    "roundTrip": 345.0
   },
   {
     "destination": "Bozburun",
@@ -1467,7 +1467,7 @@ export const transferPrices = [
     "destination": "Sogut",
     "vehicleId": "taxi",
     "oneWay": 82.5,
-    "roundTrip": 165
+    "roundTrip": 165.0
   },
   {
     "destination": "Sogut",
@@ -1491,7 +1491,7 @@ export const transferPrices = [
     "destination": "Sogut",
     "vehicleId": "maybach-plus",
     "oneWay": 172.5,
-    "roundTrip": 345
+    "roundTrip": 345.0
   },
   {
     "destination": "Sogut",
@@ -1521,31 +1521,31 @@ export const transferPrices = [
     "destination": "Marmaris Cruise Port",
     "vehicleId": "taxi",
     "oneWay": 42.5,
-    "roundTrip": 85
+    "roundTrip": 85.0
   },
   {
     "destination": "Marmaris Cruise Port",
     "vehicleId": "vip-minivan",
     "oneWay": 42.5,
-    "roundTrip": 85.5
+    "roundTrip": 85.0
   },
   {
     "destination": "Marmaris Cruise Port",
     "vehicleId": "premium-vip-minivan",
     "oneWay": 52.0,
-    "roundTrip": 104.5
+    "roundTrip": 104.0
   },
   {
     "destination": "Marmaris Cruise Port",
     "vehicleId": "maybach",
     "oneWay": 61.5,
-    "roundTrip": 123.5
+    "roundTrip": 123.0
   },
   {
     "destination": "Marmaris Cruise Port",
     "vehicleId": "maybach-plus",
     "oneWay": 72.5,
-    "roundTrip": 145
+    "roundTrip": 145.0
   },
   {
     "destination": "Marmaris Cruise Port",
@@ -1557,7 +1557,7 @@ export const transferPrices = [
     "destination": "Marmaris Cruise Port",
     "vehicleId": "vip-minibus",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Marmaris Cruise Port",
@@ -1569,7 +1569,7 @@ export const transferPrices = [
     "destination": "Marmaris Cruise Port",
     "vehicleId": "minibus-long",
     "oneWay": 78.5,
-    "roundTrip": 156.5
+    "roundTrip": 157.0
   },
   {
     "destination": "Turunc Kumlubuk",
@@ -3249,5 +3249,5 @@ export const transferPrices = [
 
 export function findTransferPrice(destination: string, vehicleId: string, tripType: 'one-way' | 'round-trip') {
   const price = transferPrices.find((item) => item.destination === destination && item.vehicleId === vehicleId)
-  return price ? (tripType === 'one-way' ? price.oneWay : price.roundTrip) : null
+  return price ? (tripType === 'one-way' ? price.oneWay : price.oneWay * 2) : null
 }

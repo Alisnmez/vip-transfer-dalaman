@@ -19,8 +19,8 @@ const pricedDestinations = [...new Set(transferPrices.map(price => price.destina
 const airport = 'Dalaman Airport'
 const nextStatuses: Record<string, string[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PENDING', 'COMPLETED', 'CANCELLED'],
-  COMPLETED: ['CONFIRMED', 'PENDING'],
+  CONFIRMED: ['COMPLETED', 'CANCELLED'],
+  COMPLETED: ['CONFIRMED'],
   CANCELLED: [],
 }
 
@@ -61,10 +61,10 @@ export function BookingDetailPage() {
 
   async function changeStatus(status: string) {
     if (!booking || status === bookingStatus(booking.status)) return
-    if (bookingStatus(booking.status) === 'CONFIRMED' && status === 'PENDING' && !window.confirm('Move this confirmed booking back to New Request? No status email will be sent.')) return
-    if (bookingStatus(booking.status) === 'PENDING' && status === 'CONFIRMED' && !window.confirm('Mark this booking as confirmed? This status change does not send an additional confirmation email. Driver assignment is separate.')) return
+    if (!(nextStatuses[bookingStatus(booking.status)] ?? []).includes(status)) return
+    if (bookingStatus(booking.status) === 'PENDING' && status === 'CONFIRMED' && !window.confirm('Confirm this legacy pending booking? Driver assignment is separate. Check email history for notification status.')) return
     if (status === 'COMPLETED' && !window.confirm('Mark this transfer as completed? A thank-you email will be queued if email is enabled and the customer address is eligible.')) return
-    if (status === 'CANCELLED' && !window.confirm('Cancel this booking request?')) return
+    if (status === 'CANCELLED' && !window.confirm('Cancel this booking?')) return
     if (bookingStatus(booking.status) === 'COMPLETED' && !window.confirm(`Reopen this completed booking as ${adminBookingStatusLabel(status)}? Only do this to correct an incorrectly completed booking. No new confirmation email will be queued.`)) return
     await runSaving(async () => {
       setError(''); setNotice('')
@@ -135,7 +135,7 @@ export function BookingDetailPage() {
   return (
     <section className="min-w-0 max-w-4xl p-4 sm:p-8">
       <Link className="text-admin-primary underline" to={{pathname:'/admin/bookings',search:location.state?.dispatchQuery || ''}}>Back to bookings</Link>
-      <h1 className="mt-6 mb-5 text-2xl font-bold">Booking request #{bookingId}</h1>
+      <h1 className="mt-6 mb-5 text-2xl font-bold">Booking #{bookingId}</h1>
       {(!Number.isSafeInteger(id) || id < 1) && <p role="alert">Invalid booking reference.</p>}
       {loading && Number.isSafeInteger(id) && id > 0 && <p>Loading booking...</p>}
       {error && <p role="alert" className="text-error">Error while {errorAction}: {error}</p>}
@@ -153,7 +153,7 @@ export function BookingDetailPage() {
           catch { setNotice('Clipboard unavailable in this browser.') }
         }}>Copy trip details</button>
         <button type="button" disabled={saving} onClick={editing ? () => setEditing(false) : beginEdit} className="rounded-lg border border-outline-variant bg-white px-4 py-3 font-semibold text-gray-900">{editing ? 'Cancel editing' : 'Edit booking details'}</button>
-        <p className="w-full text-sm text-on-surface-variant">Confirmed means the operator has accepted the customer booking. Crew dispatch and driver assignment are separate operations below. Check email history for notification status; confirmation does not prove email delivery.</p>
+        <p className="w-full text-sm text-on-surface-variant">New bookings are confirmed when successfully saved. Crew dispatch and driver assignment are separate operations below. Check email history for notification status; confirmation does not prove email delivery.</p>
       </div>}
       {booking && <DispatchDetails key={booking.id} id={booking.id} readNoticeLeg={location.state?.readNoticeLeg} />}
       {editing && draft && <form onSubmit={event => { void saveDetails(event) }} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-outline-variant bg-white p-4 sm:grid-cols-2 sm:p-6">
@@ -172,7 +172,7 @@ export function BookingDetailPage() {
           <label key={key} className="text-sm font-semibold">{key === 'pickUpLocation' ? 'Pickup' : 'Destination'}
             <select required value={draft[key]} onChange={event => setDraft(current => current ? { ...current, [key]: event.target.value } : current)} className="mt-2 block w-full rounded-lg border border-outline-variant bg-white p-3 text-gray-900">
               <option value="">Select location</option>
-              {[airport, ...pricedDestinations].map(location => <option key={location} value={location}>{location}</option>)}
+              {[...new Set([airport, ...pricedDestinations, ...(booking ? [booking.pickUpLocation, booking.dropOffLocation] : [])])].map(location => <option key={location} value={location}>{location}</option>)}
             </select>
           </label>
         ))}
@@ -192,7 +192,7 @@ export function BookingDetailPage() {
           <p className="text-lg font-bold">£{Number(booking?.price ?? 0).toFixed(2)}</p>
           <p className="mt-2 text-sm text-on-surface-variant">New fare for selected destination, vehicle and trip type</p>
           <p className="text-xl font-bold">{previewFare === null ? 'Unavailable — check route and capacity' : `£${previewFare.toFixed(2)}`}</p>
-          <p className="mt-1 text-xs text-on-surface-variant">Preview from the published price list; the server recalculates the final amount on save.</p>
+          <p className="mt-1 text-xs text-on-surface-variant">Preview from the published price list. The server recalculates the fare only when pricing inputs change; other edits keep the saved fare.</p>
         </div>
         <div className="sm:col-span-2"><p className="mb-3 text-sm text-on-surface-variant">Contact and flight edits keep the original fare. Changing route, vehicle, trip type or passenger count recalculates the fare; changing dates requires a future pickup.</p><ProcessingButton type="submit" processing={saving} processingLabel="Saving booking..." className="rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">Save booking details</ProcessingButton></div>
       </form>}
@@ -242,7 +242,7 @@ export function BookingDetailPage() {
           </article>)}
         </div>}
       </section>}
-      <p className="mt-6 text-sm text-on-surface-variant">Status changes and customer detail edits are separate. Editing details only recalculates the fare when pricing inputs change. Verify the new fare with the customer before confirming.</p>
+      <p className="mt-6 text-sm text-on-surface-variant">Status changes and customer detail edits are separate. Editing details only recalculates the fare when pricing inputs change. Verify the new fare with the customer before saving fare-changing edits.</p>
     </section>
   )
 }

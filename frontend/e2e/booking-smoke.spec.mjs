@@ -39,7 +39,7 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
   const yesterday = turkeyDate.format(new Date(Date.now() - 86_400_000))
   const booking = { id: 901, customerName: 'Menu test passenger', passengerCount: 2,
     pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: `${day}T15:30:00`,
-    price: 50, status: 'PENDING', phoneNumber: '+447700900123', email: 'test@example.invalid',
+    price: 50, status: 'CONFIRMED', phoneNumber: '+447700900123', email: 'test@example.invalid',
     transferAddress: 'Test hotel', vehicleId: 'mercedes-vito', tripType: 'one-way' }
   const dashboardBooking = { ...booking, transferDateTime: `${tomorrow}T15:30:00` }
   const later = { ...dashboardBooking, id: 899, customerName: 'Later pickup', transferDateTime: `${tomorrow}T18:30:00` }
@@ -60,7 +60,7 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
     }
     if (!['/route-prices', '/admin/auth-check', '/admin/session/login', '/admin/session/csrf', '/admin/session/logout', '/bookings/dashboard', '/bookings/page', '/bookings/calendar', '/bookings/901', '/bookings/901/status', '/bookings/901/email-status', '/reviews/moderation'].includes(path) && !/^\/reviews\/\d+\/moderation$/.test(path)) return route.continue()
     if (req.isNavigationRequest()) return route.continue()
-    requests.push({ path, search: url.search, method: req.method() })
+    requests.push({ path, search: url.search, method: req.method(), body: req.postData() })
     const reply = body => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
     if (path === '/route-prices' && req.method() === 'GET') return reply(prices)
     if (path === '/admin/session/login') {
@@ -80,19 +80,26 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
     }
     if (path === '/route-prices') {
       const edited = req.postDataJSON()
+      expect(edited.roundTrip).toBe(Number((edited.oneWay * 2).toFixed(2)))
       const row = prices.find(item => item.destination === edited.destination && item.vehicleId === edited.vehicleId)
       if (row.version !== edited.version) return route.fulfill({ status: 409, contentType: 'application/json', body: '{}' })
       Object.assign(row, edited, { version: row.version + 1 })
       return reply(row)
     }
     if (path === '/bookings/dashboard') return reply(extraDashboardBookings
-      ? { total: 4, pending: 3, today: 0, upcoming: [later, dashboardBooking, earlier], started: [started] }
-      : { total: 1, pending: 1, today: 0, upcoming: [dashboardBooking] })
+      ? { total: 4, pending: 0, today: 0, upcoming: [later, dashboardBooking, earlier], started: [started] }
+      : { total: 1, pending: 0, today: 0, upcoming: [dashboardBooking] })
     if (path === '/bookings/page') return reply({ content: [booking], totalElements: 1, totalPages: 1, number: 0 })
     if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [booking] : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
-    if (path === '/bookings/901') return reply(booking)
+    if (path === '/bookings/901') {
+      if (req.method() === 'PUT') {
+        expect(req.postDataJSON()).not.toHaveProperty('price')
+        Object.assign(booking, req.postDataJSON())
+      }
+      return reply(booking)
+    }
     if (path === '/reviews/moderation') {
       const filtered = reviews.filter(r => r.status === url.searchParams.get('status'))
       const number = Number(url.searchParams.get('page'))
@@ -112,18 +119,19 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
 
 test('admin Dashboard renders API counts, refreshes and opens booking details', async ({ page }) => {
   const { requests } = await adminFixture(page)
-  await expect(page.getByText('Total booking requests', { exact: true })).toBeVisible()
+  await expect(page.getByText('Total bookings', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect.poll(() => requests.filter(r => r.path === '/bookings/dashboard').length).toBe(2)
   await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
-  await expect(page.getByRole('heading', { name: 'Booking request #901' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
   page.once('dialog', async dialog => {
-    expect(dialog.message()).toContain('This status change does not send an additional confirmation email.')
+    expect(dialog.message()).toContain('Mark this transfer as completed?')
     await dialog.accept()
   })
-  await page.getByLabel('Booking status', { exact: true }).selectOption('CONFIRMED')
-  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('CONFIRMED')
-  await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH')).toBe(true)
+  await expect(page.getByLabel('Booking status', { exact: true }).locator('option')).toHaveText(['Confirmed', 'Completed', 'Cancelled'])
+  await page.getByLabel('Booking status', { exact: true }).selectOption('COMPLETED')
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
+  await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH' && JSON.parse(r.body).status === 'COMPLETED')).toBe(true)
 })
 
 test('admin Dashboard puts the nearest pickup first on mobile and separates past pickups', async ({ page }) => {
@@ -147,12 +155,12 @@ test('admin Bookings combines search, status and date filters and clears them', 
   await page.getByRole('link', { name: 'Search booking records' }).click()
   await expect(page.getByRole('heading', { name: 'Booking management' })).toBeVisible()
   await page.getByLabel('Search all bookings').fill('Menu test')
-  await page.getByLabel('Status', { exact: true }).selectOption('PENDING')
+  await page.getByLabel('Status', { exact: true }).selectOption('COMPLETED')
   await page.getByLabel('Transfer date from (Turkey)').fill('2026-11-01')
   await page.getByLabel('Transfer date to (Turkey)').fill('2026-11-30')
   await expect.poll(() => requests.some(r => {
     const p = new URLSearchParams(r.search)
-    return r.path === '/bookings/page' && p.get('search') === 'Menu test' && p.get('status') === 'PENDING' && p.get('from') === '2026-11-01' && p.get('to') === '2026-11-30'
+    return r.path === '/bookings/page' && p.get('search') === 'Menu test' && p.get('status') === 'COMPLETED' && p.get('from') === '2026-11-01' && p.get('to') === '2026-11-30'
   })).toBe(true)
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
@@ -246,11 +254,13 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await page.getByLabel('Vehicle', { exact: true }).selectOption({ label: 'Standard Vito' })
   await page.getByRole('button', { name: 'Edit Marmaris(Any Hotel) Standard Vito', exact: true }).click()
   await page.getByLabel('One-way price (GBP)', { exact: true }).fill('60.25')
-  await page.getByLabel('Round-trip price (GBP)', { exact: true }).fill('115.50')
+  await expect(page.getByLabel('Round-trip price (GBP)', { exact: true })).toHaveAttribute('readonly', '')
+  await expect(page.getByLabel('Round-trip price (GBP)', { exact: true })).toHaveValue('120.50')
   await page.getByRole('button', { name: 'Save prices', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('Prices saved for Marmaris')
   await page.getByRole('button', { name: 'Refresh prices', exact: true }).click()
   await expect(page.getByRole('cell', { name: '£60.25', exact: true })).toBeVisible()
+  await expect(page.getByRole('cell', { name: '£120.50', exact: true })).toBeVisible()
   await page.getByLabel('Search route or vehicle').fill('no-such-destination')
   await expect(page.getByText('No prices match your filters.')).toBeVisible()
   await page.goto('http://127.0.0.1:4173/routes')
@@ -411,10 +421,13 @@ test('session booking drafts survive reload but are not persistent or shared wit
 })
 
 test('successful booking clears both drafts and keeps the receipt in the current tab', async ({ page, context }) => {
+  let releaseSave
+  const saveReady = new Promise(resolve => { releaseSave = resolve })
   await page.route('**/bookings', async route => {
     expect(route.request().method()).toBe('POST')
     expect(route.request().postDataJSON().email).toBe('booking@example.invalid')
-    await route.fulfill({ json: { id: 902, reference: 'ABCD123' } })
+    await saveReady
+    await route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
   })
   await page.goto('http://127.0.0.1:4173/booking')
   const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -432,26 +445,33 @@ test('successful booking clears both drafts and keeps the receipt in the current
   await page.getByPlaceholder('e.g. Green Nature Diamond Hotel, Siteler, Marmaris', { exact: true }).fill('Example Hotel, Marmaris')
   const continueButton = page.getByRole('button', { name: 'Continue to Confirmation' })
   await continueButton.click()
-  await expect(page.getByRole('heading', { name: 'Review Your Booking Request' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
   await page.goBack()
   await expect(page.getByLabel(/Email Address/)).toHaveValue('booking@example.invalid')
   await continueButton.click()
   await page.getByRole('checkbox', { name: 'I confirm that all information provided is correct.' }).check()
-  await page.getByRole('button', { name: 'Submit booking request' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
+  await expect(page.locator('button[aria-busy="true"]')).toBeDisabled()
+  await expect(page.locator('button[aria-busy="true"]').getByRole('status')).toHaveText('PROCESSING...')
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
+  releaseSave()
   await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Details Are Received!' })).toBeVisible()
-  await expect(page.getByText('Thank you for booking with DalamanWay! Our team is reviewing your transfer arrangements. We will email you once everything is confirmed. Please keep your booking reference.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  await expect(page.getByText('Your transfer booking is confirmed. Please keep your booking reference.')).toBeVisible()
   const storage = await page.evaluate(() => ({
     transfer: sessionStorage.getItem('bookingTransferInfo'),
     passenger: sessionStorage.getItem('bookingPassengerInfo'),
     persistent: ['bookingTransferInfo', 'bookingPassengerInfo', 'lastBookingReceipt'].map(key => localStorage.getItem(key)),
   }))
   expect(storage).toEqual({ transfer: null, passenger: null, persistent: [null, null, null] })
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).status)).toBe('CONFIRMED')
   await page.reload()
   await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
   const freshTab = await context.newPage()
   await freshTab.goto('http://127.0.0.1:4173/booking/confirmation')
-  await expect(freshTab.getByRole('heading', { name: 'Review Your Booking Request' })).toBeVisible()
+  await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
   await expect(freshTab.getByText('ABCD123', { exact: true })).toHaveCount(0)
   await freshTab.close()
 })
@@ -540,4 +560,138 @@ test.describe('mobile dispatch filters', () => {
     await expect(page.getByLabel('Assignment',{exact:true})).toHaveValue('unassigned')
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   })
+})
+
+async function savedDraftFixture(page, language = 'en') {
+  await page.addInitScript(language => {
+    localStorage.setItem('dalamanway-language', language)
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(Date.now() + 86_400_000))
+    sessionStorage.setItem('bookingTransferInfo', JSON.stringify({
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris(Any Hotel)', pickUpDate: tomorrow,
+      pickUpTime: '15:30', vehicleId: 'vip-minivan', passengerCount: 2, luggageCount: 2, babySeatCount: 0, tripType: 'one-way',
+    }))
+    sessionStorage.setItem('bookingPassengerInfo', JSON.stringify({
+      customerName: 'Fixture Passenger', phoneNumber: '+447700900123', email: 'fixture@example.invalid',
+      countryOfResidence: 'United Kingdom', transferAddress: 'Fixture Hotel, Marmaris',
+    }))
+  }, language)
+}
+
+for (const [language, reviewHeading, button, successHeading, message] of [
+  ['en', 'Review Your Booking', 'CONFIRM BOOKING', 'Your Transfer Booking Is Confirmed!', 'Your transfer booking is confirmed. Please keep your booking reference.'],
+  ['de', 'Buchung prüfen', 'BUCHUNG BESTÄTIGEN', 'Ihre Transferbuchung ist bestätigt!', 'Ihre Transferbuchung ist bestätigt. Bitte bewahren Sie Ihre Buchungsnummer auf.'],
+  ['ru', 'Проверьте бронирование', 'ПОДТВЕРДИТЬ БРОНИРОВАНИЕ', 'Ваш трансфер подтверждён!', 'Ваш трансфер подтверждён. Сохраните номер бронирования.'],
+]) {
+  test(`${language} booking is confirmed only after the successful server save`, async ({ page }) => {
+    await savedDraftFixture(page, language)
+    let submissions = 0
+    await page.route('**/bookings', route => {
+      submissions++
+      expect(route.request().postDataJSON()).not.toHaveProperty('status')
+      return route.fulfill({ json: { id: 903, reference: 'T7K2MA8', status: 'CONFIRMED' } })
+    })
+    await page.goto('http://127.0.0.1:4173/booking/confirmation')
+    await expect(page.getByRole('heading', { name: reviewHeading, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: successHeading, exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: button, exact: true })).toBeDisabled()
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: button, exact: true }).click()
+    await expect(page.getByRole('heading', { name: successHeading, exact: true })).toBeVisible()
+    await expect(page.getByText(message, { exact: true })).toBeVisible()
+    expect(submissions).toBe(1)
+    await expect(page.getByRole('status')).not.toContainText('reviewing your transfer')
+  })
+}
+
+test('successful save with missing server status is saved but never presented as confirmed', async ({ page }) => {
+  await savedDraftFixture(page)
+  await page.route('**/bookings', route => route.fulfill({ json: { id: 904, reference: 'UNK0123' } }))
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your Booking Has Been Saved!', exact: true })).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('The booking status is unspecified.')
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).status)).toBe('UNKNOWN')
+  await page.reload()
+  await expect(page.getByRole('status')).toContainText('Unspecified')
+})
+
+for (const [status, label, phrase] of [
+  [undefined, 'Unspecified', 'The booking status is unspecified.'],
+  ['PENDING', 'Legacy pending', 'This legacy booking is awaiting confirmation.'],
+  ['COMPLETED', 'Completed', 'This transfer has been completed.'],
+  ['CANCELLED', 'Cancelled', 'This booking has been cancelled.'],
+]) {
+  test(`historical receipt ${status ?? 'without status'} does not become confirmed on reload`, async ({ page }) => {
+    await page.addInitScript(status => sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+      id: 905, reference: 'OLD0123', status, savedAt: Date.now(), customerName: 'Legacy Passenger',
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+    })), status)
+    await page.goto('http://127.0.0.1:4173/booking/confirmation')
+    await expect(page.getByRole('heading', { name: 'Your Booking Has Been Saved!', exact: true })).toBeVisible()
+    await expect(page.getByRole('status')).toContainText(label)
+    await expect(page.getByRole('status')).toContainText(phrase)
+    await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
+  })
+}
+
+test('failed booking save retains the draft and never displays a confirmation', async ({ page }) => {
+  await savedDraftFixture(page)
+  await page.route('**/bookings', route => route.fulfill({ status: 503, json: { message: 'Fixture failure' } }))
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('may have saved your request')
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
+  expect(await page.evaluate(() => sessionStorage.getItem('lastBookingReceipt'))).toBeNull()
+  expect(await page.evaluate(() => sessionStorage.getItem('bookingTransferInfo'))).not.toBeNull()
+})
+
+test('admin completed bookings can reopen only to confirmed, never pending', async ({ page }) => {
+  const { booking, requests } = await adminFixture(page)
+  booking.status = 'COMPLETED'
+  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await expect(page.getByLabel('Booking status', { exact: true }).locator('option')).toHaveText(['Completed', 'Confirmed'])
+  page.once('dialog', async dialog => {
+    expect(dialog.message()).toContain('Reopen this completed booking as Confirmed?')
+    await dialog.accept()
+  })
+  await page.getByLabel('Booking status', { exact: true }).selectOption('CONFIRMED')
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('CONFIRMED')
+  await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && JSON.parse(r.body).status === 'CONFIRMED')).toBe(true)
+})
+
+test('admin contact editing preserves the saved booking fare', async ({ page }) => {
+  const { booking, requests } = await adminFixture(page)
+  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await page.getByRole('button', { name: 'Edit booking details', exact: true }).click()
+  await expect(page.getByText('£50.00', { exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Destination', exact: true })).toHaveValue('Marmaris')
+  await page.getByLabel('Customer name', { exact: true }).fill('Updated Passenger')
+  await page.getByRole('button', { name: 'Save booking details', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Booking details saved.')
+  expect(booking.price).toBe(50)
+  const write = requests.find(r => r.path === '/bookings/901' && r.method === 'PUT')
+  expect(JSON.parse(write.body)).not.toHaveProperty('price')
+  await expect(page.getByText('£50.00', { exact: true })).toBeVisible()
+})
+
+test('admin derived return price supports the full valid one-way input range', async ({ page }) => {
+  const { requests } = await adminFixture(page)
+  await page.getByRole('link', { name: 'Route Prices', exact: true }).click()
+  for (const [oneWay, expectedReturn] of [['500000000', '1000000000.00'], ['999999999.99', '1999999999.98']]) {
+    await page.getByRole('button', { name: 'Edit Marmaris(Any Hotel) Standard Vito', exact: true }).click()
+    await page.getByLabel('One-way price (GBP)', { exact: true }).fill(oneWay)
+    const returnInput = page.getByLabel('Round-trip price (GBP)', { exact: true })
+    await expect(returnInput).toHaveValue(expectedReturn)
+    await expect(returnInput).toHaveAttribute('max', '1999999999.98')
+    await page.getByRole('button', { name: 'Save prices', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('Prices saved for Marmaris')
+    const update = requests.filter(request => request.path === '/route-prices' && request.method === 'PUT').at(-1)
+    expect(JSON.parse(update.body).oneWay).toBe(Number(oneWay))
+    expect(JSON.parse(update.body).roundTrip).toBe(Number(expectedReturn))
+  }
+  expect(requests.filter(request => request.path === '/route-prices' && request.method === 'PUT')).toHaveLength(2)
 })

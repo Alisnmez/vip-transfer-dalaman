@@ -14,6 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 class DispatchIntegrationTest {
   @Autowired BookingRepository bookings;
   @Autowired DispatchController dispatch;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.viptransfer.email.BookingEmails bookingEmails;
 
   @Test
   void reviewingAnUrgentLegDoesNotAssignItAndReturnCanUseAnotherDriver() {
@@ -39,7 +41,9 @@ class DispatchIntegrationTest {
         "return",
         new DispatchController.Update("B", "456", "B1", 4, "Assigned", false, false, 0, null));
     assertEquals("B", dispatch.details(id).get(1).get("driver"));
-    assertEquals("PENDING", b.getStatus());
+    assertEquals("CONFIRMED", b.getStatus());
+    assertEquals("CONFIRMED", bookings.findById(id).orElseThrow().getStatus());
+    org.mockito.Mockito.verifyNoInteractions(bookingEmails);
     assertThrows(
         ResponseStatusException.class,
         () ->

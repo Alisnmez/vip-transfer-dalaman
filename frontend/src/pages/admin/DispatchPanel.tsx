@@ -9,6 +9,7 @@ import {
   type DispatchRow,
 } from '../../features/booking/api'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
+import { adminBookingStatusLabel } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 
 const views = {
@@ -16,7 +17,7 @@ const views = {
   critical: 'Critical attention',
   urgent: 'Urgent',
   unread: 'Unread notices',
-  new: 'New requests',
+  new: 'Legacy pending',
   unassigned: 'Driver required',
   today: 'Today’s transfers',
   next24: 'Next 24 hours',
@@ -52,7 +53,7 @@ function StatusTag({ label, tone }: { label: string; tone: string }) {
   return <span className={'inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ' + (tones[tone] || tones.archived)}>{label}</span>
 }
 function TransferSummary({ row }: { row: DispatchRow }) {
-  const status = row.status === 'PENDING' ? 'New request' : row.status === 'CONFIRMED' ? 'Confirmed' : row.status === 'COMPLETED' ? 'Completed' : 'Cancelled'
+  const status = adminBookingStatusLabel(row.status)
   const statusTone = row.status === 'PENDING' ? 'new' : row.status === 'CONFIRMED' ? 'confirmed' : row.status === 'CANCELLED' ? 'critical' : 'archived'
   return (
     <div className="space-y-2">
@@ -309,7 +310,7 @@ function QueueResults({
           }}
         >
           {select('status', 'Booking status', {
-            PENDING: 'New',
+            PENDING: 'Legacy pending',
             CONFIRMED: 'Confirmed',
             COMPLETED: 'Completed',
             CANCELLED: 'Cancelled',

@@ -145,15 +145,16 @@ test('starting fare comes from exact route numeric live prices, not another Feth
 
 test('localized route resolution retains the same destination CTA and translated cash confirmation copy', () => {
   const terms = {
-    en: /GBP or EUR cash on the service day\. The team confirms availability and your fare after reviewing your request\./,
-    de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Das Team bestätigt Verfügbarkeit und Preis nach Prüfung Ihrer Anfrage\./,
-    ru: /Оплата наличными в GBP или EUR в день поездки\. Команда подтвердит наличие автомобиля и стоимость после проверки заявки\./,
+    en: /GBP or EUR cash on the service day\. Review the published fare before submitting; your booking is confirmed after a successful save\./,
+    de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Prüfen Sie vor dem Absenden den veröffentlichten Preis\. Ihre Buchung wird nach erfolgreicher Speicherung bestätigt\./,
+    ru: /Оплата наличными в GBP или EUR в день поездки\. Проверьте опубликованную цену перед отправкой\. Бронирование подтверждается после успешного сохранения\./,
   }
   for (const language of Object.keys(locales)) {
     const { hero, html } = renderRoute({ language, localized: true })
     assertRequest(hero, 'fethiye', language)
     assert.match(hero, terms[language])
     assert.match(html, /Localized transfer heading/)
+    assert.doesNotMatch(hero, /after reviewing your request|nach Prüfung Ihrer Anfrage|после проверки заявки/)
     assert.doesNotMatch(hero, /instant confirmation|instantly confirmed|free cancellation|sofort bestätigt|kostenlose Stornierung|мгновенное подтверждение|бесплатная отмена/i)
   }
 })

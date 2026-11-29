@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Reproduce the owner's distance-based GBP tariff; no live network requests.
 
-The frozen original catalogue is the calibration input. Existing catalogue rows
-are never overwritten, including prices later changed through the admin panel.
+The frozen original catalogue is the calibration input for new estimates.
+Existing static one-way fares take precedence over historical source fares;
+every round-trip fare is derived as exactly twice the retained one-way fare.
 This script changes static files only; it does not access a database.
 """
 import bisect
@@ -36,14 +37,23 @@ def interpolate(points, km):
 
 def main():
     original = read(DOCS / 'original-catalogue-2026-11-18.json')
+    catalogue_path = ROOT / 'src/main/resources/transfer-prices.json'
+    existing = read(catalogue_path) if catalogue_path.exists() else []
+    existing_one_way = {(r['destination'], r['vehicleId']): r['oneWay'] for r in existing}
+
+    def retained_fare(row):
+        amount = existing_one_way.get((row['destination'], row['vehicleId']), row['oneWay'])
+        return {**row, 'oneWay': amount, 'roundTrip': amount * 2}
+
+    source = [retained_fare(row) for row in original]
     inputs = read(DOCS / 'distance-inputs-2026-11-18.json')
     lookup = {(r['destination'], r['vehicleId']): r for r in original}
-    vehicles = list(dict.fromkeys(r['vehicleId'] for r in original))
-    rows = list(original)
+    vehicles = list(dict.fromkeys(r['vehicleId'] for r in source))
+    rows = list(source)
     audit = []
     for destination, reference in [('Bozburun', 'Bozburun / Sogut'), ('Sogut', 'Bozburun / Sogut'), ('Marmaris Cruise Port', 'Marmaris(Any Hotel)')]:
         for vehicle in vehicles:
-            row = {**lookup[reference, vehicle], 'destination': destination}
+            row = retained_fare({**lookup[reference, vehicle], 'destination': destination})
             rows.append(row)
             audit.append({**row, 'method': 'verified combined source zone' if destination != 'Marmaris Cruise Port' else ('verified source taxi fare' if vehicle == 'taxi' else 'estimated same Marmaris zone'), 'reference': reference})
     errors = {}
@@ -56,12 +66,13 @@ def main():
         errors[vehicle] = {'leaveOneOutMeanAbsoluteErrorGbp': round(sum(residuals)/len(residuals), 2), 'maxAbsoluteErrorGbp': round(max(residuals), 2)}
         for target in inputs['newDestinations']:
             amount = math.ceil(interpolate(points, target['distanceKm']) / 2.5 - 1e-9) * 2.5
-            row = {'destination': target['destination'], 'vehicleId': vehicle, 'oneWay': amount, 'roundTrip': amount * 2}
+            row = retained_fare({'destination': target['destination'], 'vehicleId': vehicle, 'oneWay': amount})
             rows.append(row)
             audit.append({**row, **{k: v for k, v in target.items() if k != 'destination'}, 'method': 'estimated distance interpolation' if target['distanceKm'] <= 164 else 'estimated long-distance proportional extrapolation'})
     assert len(rows) == 531 and len({(r['destination'], r['vehicleId']) for r in rows}) == 531
-    assert rows[:len(original)] == original
-    write(ROOT / 'src/main/resources/transfer-prices.json', rows)
+    assert all(row['oneWay'] == existing_one_way.get((row['destination'], row['vehicleId']), row['oneWay']) for row in rows)
+    assert all(row['roundTrip'] == row['oneWay'] * 2 for row in rows)
+    write(catalogue_path, rows)
     pricing_path = ROOT / 'frontend/src/features/booking/pricing.ts'
     text = pricing_path.read_text()
     start = text.index('export const transferPrices = ')
@@ -69,8 +80,8 @@ def main():
     text = text[:start] + 'export const transferPrices = ' + json.dumps(rows, ensure_ascii=False, indent=2) + text[end:]
     text = text.replace('// Fixed GBP prices from the supplied competitor price list.\n// One way: competitor - £2.50; round trip: competitor - £5.00.', '// GBP catalogue: verified source fares plus owner-authorized distance estimates.\n// Provenance and reproduction: docs/pricing/SOURCE_COVERAGE_2026-11-18.md.')
     pricing_path.write_text(text)
-    write(DOCS / 'generated-fare-audit-2026-11-18.json', {'generatedFrom': 'distance-inputs-2026-11-18.json', 'currency': 'GBP', 'roundTripRule': '2 x oneWay for new estimates; no additional competitor discount', 'validation': errors, 'newFares': audit})
-    print('59 destinations; 531 fares. Original 225 unchanged. Error metrics:', errors)
+    write(DOCS / 'generated-fare-audit-2026-11-18.json', {'generatedFrom': 'distance-inputs-2026-11-18.json', 'currency': 'GBP', 'roundTripRule': '2 x oneWay for every fare; existing static one-way prices retained', 'validation': errors, 'newFares': audit})
+    print('59 destinations; 531 fares. Existing static one-way fares unchanged. Error metrics:', errors)
 
 if __name__ == '__main__':
     main()

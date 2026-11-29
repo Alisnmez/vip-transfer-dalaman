@@ -13,7 +13,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
     ["What if my flight is delayed?", "We track your flight. If it is delayed, there is no extra charge for the delay. Your driver will wait free of charge for 60 minutes after your actual landing time. Please contact your driver if you need more time."],
     ["Can I request a child seat?", "Yes. Child seats are free of charge. Select the number of baby seats in the booking form. Availability will be confirmed with your booking."],
     ["How can I change or cancel my booking?", `Use Manage Booking with your booking reference and booking email. ${paymentCopy.en.earlyCancellation} Requests within 24 hours are still reviewed, with any applicable cost confirmed before you decide. The booking is unchanged until we confirm in writing.`],
-    ["How will I know my booking is confirmed?", "After submitting your request, keep the booking reference. The operator will confirm the booking details separately."],
+    ["How will I know my booking is confirmed?", "Your booking is confirmed once it is successfully saved. The success screen shows the saved booking status and reference. Keep the reference; email delivery is separate from booking confirmation."],
   ],
   de: [
     ["Wie buche ich einen Transfer?", "Wählen Sie Strecke, Reisedatum und Fahrzeugkategorie und geben Sie die Fahrgastdaten ein. Prüfen Sie alles vor dem Absenden."],
@@ -23,7 +23,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
     ["Was passiert bei einer Flugverspätung?", "Wir verfolgen Ihren Flug. Bei einer Flugverspätung entstehen keine zusätzlichen Kosten für die Verspätung. Ihr Fahrer wartet ab der tatsächlichen Landung 60 Minuten kostenlos. Kontaktieren Sie Ihren Fahrer, wenn Sie mehr Zeit benötigen."],
     ["Kann ich einen Kindersitz anfragen?", "Ja. Kindersitze sind kostenlos. Wählen Sie die Anzahl der Kindersitze im Buchungsformular. Die Verfügbarkeit wird mit der Buchung bestätigt."],
     ["Wie kann ich meine Buchung ändern oder stornieren?", `Nutzen Sie „Buchung verwalten“ mit Buchungsnummer und Buchungs-E-Mail. ${paymentCopy.de.earlyCancellation} Anfragen innerhalb von 24 Stunden prüfen wir weiterhin und nennen mögliche Kosten, bevor Sie entscheiden. Die Buchung bleibt bis zu unserer schriftlichen Bestätigung unverändert.`],
-    ["Woran erkenne ich, dass meine Buchung bestätigt wurde?", "Bewahren Sie nach dem Absenden Ihre Buchungsnummer auf. Der Anbieter bestätigt die Buchungsdaten separat."],
+    ["Woran erkenne ich, dass meine Buchung bestätigt wurde?", "Ihre Buchung wird bestätigt, sobald sie erfolgreich gespeichert wurde. Die Erfolgsseite zeigt den gespeicherten Status und die Buchungsnummer. Bewahren Sie die Nummer auf. Die E-Mail-Zustellung ist von der Buchungsbestätigung unabhängig."],
   ],
   ru: [
     ["Как забронировать трансфер?", "Укажите маршрут, дату, категорию автомобиля и данные пассажиров в онлайн-форме. Проверьте данные перед отправкой."],
@@ -33,6 +33,6 @@ export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
     ["Что делать, если рейс задерживается?", "Мы отслеживаем ваш рейс. За задержку рейса дополнительная плата не взимается. Водитель бесплатно ждёт 60 минут с момента фактической посадки самолёта. Если вам нужно больше времени, свяжитесь с водителем."],
     ["Можно ли заказать детское кресло?", "Да. Детские кресла предоставляются бесплатно. Укажите количество детских кресел в форме. Наличие подтвердят при бронировании."],
     ["Как изменить или отменить бронирование?", `Откройте управление бронированием и укажите номер бронирования и электронную почту из заказа. ${paymentCopy.ru.earlyCancellation} Запросы менее чем за 24 часа также рассматриваются; возможную стоимость сообщим до вашего решения. Бронирование не отменено, пока мы письменно это не подтвердим.`],
-    ["Как узнать, что бронирование подтверждено?", "После отправки заявки сохраните номер бронирования. Оператор подтвердит детали отдельно."],
+    ["Как узнать, что бронирование подтверждено?", "Бронирование подтверждается после успешного сохранения. На странице результата указаны сохранённый статус и номер бронирования. Сохраните номер. Доставка письма не влияет на подтверждение бронирования."],
   ],
 }

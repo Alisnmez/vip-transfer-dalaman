@@ -23,7 +23,7 @@ export function CashPaymentSummary({
 
   return (
     <div className="space-y-3 text-sm leading-6">
-      {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{convertGbpToEur(amountGbp).toFixed(2)}</p>}
+      {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{(split ? split.totalEur : convertGbpToEur(amountGbp)).toFixed(2)}</p>}
       {validTotal && <p className="text-xs leading-5">{text.eurQuoteTerms}</p>}
       <p>{text.cashSummary}</p>
       {tripType === 'round-trip' && (
@@ -46,7 +46,6 @@ export function CashPaymentSummary({
               <p className="text-xs leading-5">{text.splitRounding}</p>
             </div>
           )}
-          <p>{text.refundHandling}</p>
         </>
       )}
       <Link to="/booking-policy" className="inline-block underline underline-offset-2">{text.policyLink}</Link>
