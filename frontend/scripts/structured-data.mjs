@@ -1,5 +1,5 @@
 // schema.org JSON-LD for prerendered public pages.
-// Only facts that are already visible on the page are included: no prices, ratings, phone numbers or addresses.
+// Only facts that are already visible on the page are included: no prices, ratings, phone numbers or addresses (add them only once they are confirmed and shown on the site).
 
 const brandName = 'DalamanWay'
 
@@ -8,8 +8,28 @@ export function jsonLdScript(data) {
   return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
 }
 
-export function organizationData(site) {
-  return { '@context': 'https://schema.org', '@type': 'Organization', name: brandName, url: `${site}/` }
+// areaServed lists the destinations the site publishes routes for.
+export function organizationData(site, destinationNames = []) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Organization',
+    name: brandName,
+    url: `${site}/`,
+    logo: `${site}/dalamanway-logo.svg`,
+    description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz, Göcek, İçmeler, Dalyan and Sarıgerme.',
+    ...(destinationNames.length ? { areaServed: destinationNames.map(name => ({ '@type': 'Place', name })) } : {}),
+  }
+}
+
+// entries: [[question, answer]] exactly as shown on the page.
+export function faqPageData(entries) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: entries.map(([question, answer]) => ({
+      '@type': 'Question', name: question, acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  }
 }
 
 // items: [{ name, path }] ordered from the home page to the current page.

@@ -59,9 +59,13 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.match(pages.get('routes/dalyan'), /Use the full address for your riverside hotel/)
   assert.match(pages.get('routes/sarigerme'), /hotel confirmation gives a resort entrance/)
   const organization = pages.get('').match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1]
-  assert.deepEqual(JSON.parse(organization), {
-    '@context': 'https://schema.org', '@type': 'Organization', name: 'DalamanWay', url: origin + '/',
-  })
+  const organizationData = JSON.parse(organization)
+  assert.equal(organizationData['@type'], 'Organization')
+  assert.equal(organizationData.url, origin + '/')
+  assert.equal(organizationData.logo, origin + '/dalamanway-logo.svg')
+  assert.deepEqual(organizationData.areaServed.map(place => place.name),
+    ['Marmaris', 'Fethiye', 'Ölüdeniz', 'Göcek', 'İçmeler', 'Dalyan', 'Sarıgerme'])
+  assert.doesNotMatch(organization, /"(?:telephone|address|aggregateRating)"/)
   assert.match(pages.get('faq'), /<h1>Frequently Asked Questions<\/h1>/)
   const guide = pages.get('guides/dalaman-airport-to-marmaris')
   assert.match(guide, /<title>Marmaris Old Town: Castle, Harbour and a Slower First Day \| DalamanWay<\/title>/)
@@ -179,4 +183,44 @@ test('the booking lookup page stays noindex in production and has no canonical o
   const { lookup } = await render('https://dalamanway.com')
   assert.match(lookup, /<meta name="robots" content="noindex,nofollow"/)
   assert.doesNotMatch(lookup, /rel="canonical"|property="og:url"|application\/ld\+json/)
+})
+
+const textOf = html => html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ')
+const faqPage = html => structuredData(html).find(item => item['@type'] === 'FAQPage')
+test('route pages carry about, journey and FAQ content in the first HTML, matching their FAQPage data', async () => {
+  const { pages } = await render('https://dalamanway.com')
+  for (const path of publicPaths.filter(path => /routes\/[a-z]+$/.test(path) && path.includes('/'))) {
+    const html = pages.get(path)
+    const visible = textOf(html)
+    assert.ok(!/\{(?:name|minutes)\}/.test(visible), path + ': unreplaced placeholder')
+    const faq = faqPage(html)
+    assert.ok(faq.mainEntity.length >= 4, path)
+    // Structured data must only describe content that is visible on the page.
+    for (const question of faq.mainEntity) {
+      assert.ok(visible.includes(question.name), path + ': ' + question.name)
+      assert.ok(visible.includes(question.acceptedAnswer.text), path + ': answer for ' + question.name)
+    }
+    assert.ok(visible.split(' ').length > 300, path + ': prerender text is too thin')
+  }
+  assert.match(pages.get('routes/fethiye'), /<h2>About Fethiye<\/h2>/)
+  assert.match(pages.get('routes/fethiye'), /Approximate drive time from Dalaman Airport: 50 minutes/)
+  assert.match(pages.get('routes/marmaris'), /about 90–115 minutes by road/)
+  assert.doesNotMatch(pages.get('de/routes/fethiye'), /<h2>About /)
+  assert.match(pages.get('de/routes/fethiye'), /Ungefähre Fahrzeit vom Flughafen Dalaman: 50 Minuten/)
+})
+test('the FAQ page uses the shared site FAQ and publishes matching FAQPage data', async () => {
+  const { siteFaq } = await import('../src/features/info/siteFaq.ts')
+  const { pages } = await render('https://dalamanway.com')
+  const html = pages.get('faq')
+  const faq = faqPage(html)
+  assert.deepEqual(faq.mainEntity.map(item => [item.name, item.acceptedAnswer.text]), siteFaq.en.map(([question, answer]) => [question, answer]))
+  for (const [question, answer] of siteFaq.en) assert.ok(textOf(html).includes(answer), question)
+  // The earlier prerendered answer contradicted the rendered page.
+  assert.doesNotMatch(html, /Pickup arrangements will be confirmed by the operator/)
+  const infoPages = await readFile(resolve('src/pages/public/InfoPages.tsx'), 'utf8')
+  assert.match(infoPages, /siteFaq\[language\]/)
+})
+test('staging builds publish no FAQPage data', async () => {
+  const { pages } = await render('https://vip-transfer-dalaman-test.onrender.com')
+  for (const path of ['faq', 'routes/fethiye']) assert.doesNotMatch(pages.get(path), /application\/ld\+json/)
 })
