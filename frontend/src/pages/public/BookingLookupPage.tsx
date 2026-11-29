@@ -10,6 +10,7 @@ import { downloadBookingPdf } from '../../features/booking/bookingPdf'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import type { PublicBookingView } from '../../features/booking/types'
 import { useLanguage } from '../../shared/localization/language'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { PublicNavbar } from './PublicNavbar'
 
 const copy = {
@@ -29,7 +30,7 @@ const copy = {
     another: 'Submit another request',
     error: 'We could not send the request. Please try again. If the issue continues, email our team with your booking reference.',
     policyTitle: 'Our change and cancellation policy',
-    policy: 'Request a free change or cancellation at least 24 hours before the affected pickup time (Türkiye local time). Changes depend on availability; any fare difference will be shown before you approve it. Requests made within 24 hours are still accepted, but availability and any applicable charge must be confirmed by our team. Sending a request does not change or cancel the booking. Wait for written confirmation.',
+    policy: `${paymentCopy.en.earlyCancellation} Changes depend on availability; any fare difference will be shown before you approve it. Requests made within 24 hours are still accepted, but availability and any applicable charge must be confirmed by our team. Sending a request does not change or cancel the booking. Wait for written confirmation.`,
     policyLink: 'Read the full policy',
     security: 'For your privacy, booking details are shown only when the reference and booking email match. Never share card details, passwords or verification codes.',
     newBooking: 'New booking', contact: 'Contact us',
@@ -50,7 +51,7 @@ const copy = {
     another: 'Weitere Anfrage senden',
     error: 'Die Anfrage konnte nicht gesendet werden. Bitte versuchen Sie es erneut. Falls das Problem bleibt, schreiben Sie uns mit Ihrer Buchungsnummer.',
     policyTitle: 'Regeln für Änderungen und Stornierungen',
-    policy: 'Änderungs- und Stornierungswünsche sind bis mindestens 24 Stunden vor der jeweiligen Abholzeit (Ortszeit Türkiye) kostenlos möglich. Änderungen hängen von der Verfügbarkeit ab; einen möglichen Preisunterschied zeigen wir vor Ihrer Zustimmung. Anfragen innerhalb von 24 Stunden nehmen wir weiterhin an; Verfügbarkeit und mögliche Kosten bestätigt unser Team. Die Anfrage allein ändert oder storniert die Buchung nicht. Warten Sie auf unsere schriftliche Bestätigung.',
+    policy: `${paymentCopy.de.earlyCancellation} Änderungen hängen von der Verfügbarkeit ab; einen möglichen Preisunterschied zeigen wir vor Ihrer Zustimmung. Anfragen innerhalb von 24 Stunden nehmen wir weiterhin an; Verfügbarkeit und mögliche Kosten bestätigt unser Team. Die Anfrage allein ändert oder storniert die Buchung nicht. Warten Sie auf unsere schriftliche Bestätigung.`,
     policyLink: 'Vollständige Richtlinie lesen',
     security: 'Zum Schutz Ihrer Daten werden Buchungsdetails nur bei Übereinstimmung von Buchungsnummer und E-Mail-Adresse angezeigt. Senden Sie niemals Kartendaten, Passwörter oder Bestätigungscodes.',
     newBooking: 'Neue Buchung', contact: 'Kontakt',
@@ -71,7 +72,7 @@ const copy = {
     another: 'Отправить ещё один запрос',
     error: 'Не удалось отправить запрос. Попробуйте ещё раз. Если проблема повторится, напишите нам и укажите номер бронирования.',
     policyTitle: 'Правила изменения и отмены',
-    policy: 'Запрос на бесплатное изменение или отмену нужно отправить не позднее чем за 24 часа до соответствующего времени подачи автомобиля (местное время Турции). Изменения зависят от наличия автомобиля; возможную разницу в цене мы сообщим до вашего согласия. Запросы менее чем за 24 часа также принимаются, но наличие и возможные расходы подтвердит наша команда. Отправка запроса сама по себе не меняет и не отменяет бронирование. Дождитесь письменного подтверждения.',
+    policy: `${paymentCopy.ru.earlyCancellation} Изменения зависят от наличия автомобиля; возможную разницу в цене мы сообщим до вашего согласия. Запросы менее чем за 24 часа также принимаются, но наличие и возможные расходы подтвердит наша команда. Отправка запроса сама по себе не меняет и не отменяет бронирование. Дождитесь письменного подтверждения.`,
     policyLink: 'Полные правила',
     security: 'Для защиты данных сведения о поездке отображаются только при совпадении номера бронирования и адреса электронной почты. Не отправляйте данные карты, пароли или коды подтверждения.',
     newBooking: 'Новое бронирование', contact: 'Связаться с нами',

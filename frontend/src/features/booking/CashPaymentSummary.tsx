@@ -1,0 +1,55 @@
+import { Link } from 'react-router-dom'
+import { useLanguage } from '../../shared/localization/language'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
+import { convertGbpToEur, getRoundTripPaymentSplit, isValidCashFare } from './paymentTerms'
+
+type CashPaymentSummaryProps = {
+  amountGbp: number | null
+  tripType: 'one-way' | 'round-trip'
+  startsAtAirport?: boolean
+  showEurTotal?: boolean
+}
+
+/** Display only: never writes a currency, payment choice or paid amount to a booking. */
+export function CashPaymentSummary({
+  amountGbp, tripType, startsAtAirport = true, showEurTotal = true,
+}: CashPaymentSummaryProps) {
+  const { language } = useLanguage()
+  const text = paymentCopy[language]
+  const validTotal = isValidCashFare(amountGbp)
+  const split = tripType === 'round-trip' && validTotal
+    ? getRoundTripPaymentSplit(amountGbp) : null
+  const amounts = (gbp: number, eur: number) => `£${gbp.toFixed(2)} ${text.or} €${eur.toFixed(2)}`
+
+  return (
+    <div className="space-y-3 text-sm leading-6">
+      {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{convertGbpToEur(amountGbp).toFixed(2)}</p>}
+      {validTotal && <p className="text-xs leading-5">{text.eurQuoteTerms}</p>}
+      <p>{text.cashSummary}</p>
+      {tripType === 'round-trip' && (
+        <>
+          <p>{startsAtAirport ? text.roundTripTerms : text.reverseTerms}</p>
+          {split && (
+            <div className="space-y-2 rounded-lg border border-current/20 p-3">
+              <p><strong>{text.totalFare}:</strong> {amounts(split.totalGbp, split.totalEur)}</p>
+              <p className="font-semibold">{text.paymentSchedule}</p>
+              <dl className="space-y-1">
+                {[
+                  [startsAtAirport ? text.arrivalPayment : text.firstPayment, split.arrivalDayGbp, split.arrivalDayEur],
+                  [startsAtAirport ? text.returnBalance : text.secondPayment, split.returnDayGbp, split.returnDayEur],
+                ].map(([label, gbp, eur]) => (
+                  <div key={String(label)} className="flex flex-wrap justify-between gap-x-3">
+                    <dt>{label}</dt><dd className="font-medium">{amounts(Number(gbp), Number(eur))}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="text-xs leading-5">{text.splitRounding}</p>
+            </div>
+          )}
+          <p>{text.refundHandling}</p>
+        </>
+      )}
+      <Link to="/booking-policy" className="inline-block underline underline-offset-2">{text.policyLink}</Link>
+    </div>
+  )
+}

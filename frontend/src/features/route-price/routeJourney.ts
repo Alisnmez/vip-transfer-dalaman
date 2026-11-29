@@ -2,6 +2,7 @@
 // so crawlers and visitors read the same text. Only facts already published
 // elsewhere on the site are used (drive times, waiting time, included items).
 import type { FaqEntry } from '../info/siteFaq.ts'
+import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
 export type RouteJourneyLanguage = 'en' | 'de' | 'ru'
 
 const destinations = {
@@ -13,7 +14,7 @@ const destinations = {
   fethiye: {
     minutes: '50',
     names: { en: 'Fethiye', de: 'Fethiye', ru: 'Фетхие' },
-    about: 'Fethiye is a harbour town on the Gulf of Fethiye. The harbour front and the old quarter, Paspatur, form the town centre, while the beach areas of Çalış and Ölüdeniz are separate drop-offs. Choose Fethiye city centre only if your hotel is in town; for Çalış or Ölüdeniz choose that resort so the fare matches your actual destination.',
+    about: 'Fethiye is a harbour town on the Gulf of Fethiye. The harbour front and the old quarter, Paspatur, form the town centre, while the beach areas of Çalış and Ölüdeniz are separate drop-offs. Choose Fethiye city centre only if your hotel is in town. Ölüdeniz is listed separately and can be selected for that destination. If your hotel or resort is not listed, including Çalış, contact the team for the correct route and fare; do not assume the Fethiye city-centre fare applies.',
   },
   oludeniz: {
     minutes: '65–75',
@@ -55,7 +56,7 @@ const labels = {
       'Your driver tracks your flight and waits free of charge for 60 minutes after your actual landing time.',
       'Child seats are free of charge on request; availability is confirmed with your booking.',
       'Night transfers, parking and road tolls are included in the listed prices.',
-      'No DalamanWay service fee for changes or cancellations requested at least 24 hours before pickup (Türkiye local time).',
+      paymentCopy.en.earlyCancellation,
     ],
     faq: [
       ['How long does the transfer from Dalaman Airport to {name} take?', 'Allow about {minutes} minutes by road. Traffic, the time of day and your exact drop-off in {name} can change this.'],
@@ -73,7 +74,7 @@ const labels = {
       'Ihr Fahrer verfolgt Ihren Flug und wartet nach der tatsächlichen Landung 60 Minuten kostenlos.',
       'Kindersitze sind auf Anfrage kostenlos; die Verfügbarkeit wird mit Ihrer Buchung bestätigt.',
       'Nachttransfers, Parken und Mautgebühren sind in den angezeigten Preisen enthalten.',
-      'Keine DalamanWay-Servicegebühr für Änderungen oder Stornierungen, die mindestens 24 Stunden vor der Abholung angefragt werden (Ortszeit Türkei).',
+      paymentCopy.de.earlyCancellation,
     ],
     faq: [
       ['Wie lange dauert der Transfer vom Flughafen Dalaman nach {name}?', 'Rechnen Sie mit etwa {minutes} Minuten Fahrzeit. Verkehr, Tageszeit und Ihr genauer Zielort in {name} können das ändern.'],
@@ -91,7 +92,7 @@ const labels = {
       'Водитель отслеживает ваш рейс и бесплатно ждёт 60 минут после фактической посадки самолёта.',
       'Детские кресла предоставляются бесплатно по запросу; наличие подтверждается вместе с бронированием.',
       'Ночные трансферы, парковка и платные дороги включены в указанные цены.',
-      'Без сервисного сбора DalamanWay за изменение или отмену, запрошенные не позднее чем за 24 часа до подачи (местное время Турции).',
+      paymentCopy.ru.earlyCancellation,
     ],
     faq: [
       ['Сколько занимает трансфер из аэропорта Даламан до пункта «{name}»?', 'Рассчитывайте примерно на {minutes} минут в пути. Трафик, время суток и точный адрес высадки могут изменить это время.'],
@@ -129,6 +130,7 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
   const copy = labels[language]
   const values = { name: destination.names[language], minutes: destination.minutes }
   const specific = destinationFaq[slug as RouteJourneySlug]?.[language]
+  const payment = paymentCopy[language]
   return {
     minutes: destination.minutes,
     // The descriptive paragraph is written in English only.
@@ -138,7 +140,12 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
     journeyHeading: copy.journeyHeading,
     driveTime: fill(copy.driveTime, values),
     included: copy.included,
-    faqs: [...(specific ? [specific] : []), ...copy.faq.map(([question, answer]): FaqEntry => [fill(question, values), fill(answer, values)])],
+    faqs: [
+      ...(specific ? [specific] : []),
+      ...copy.faq.map(([question, answer]): FaqEntry => [fill(question, values), fill(answer, values)]),
+      [payment.paymentQuestion, `${payment.cashSummary} ${payment.eurTerms}`] as FaqEntry,
+      [payment.roundTripQuestion, `${payment.roundTripTerms} ${payment.reverseTerms} ${payment.refundHandling}`] as FaqEntry,
+    ],
   }
 }
 

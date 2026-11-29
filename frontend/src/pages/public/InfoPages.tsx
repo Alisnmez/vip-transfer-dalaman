@@ -3,6 +3,7 @@ import { VehiclePhoto } from './VehiclePhoto'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
 import { siteFaq } from '../../features/info/siteFaq'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -24,7 +25,7 @@ const infoCopy = {
     flight: "Flight Details",
     flightDetails: "Add your flight number when submitting a booking request.",
     change: "Changes and Cancellations",
-    changeDetails: "Use Manage Booking with your booking reference and booking email. Request a free change or cancellation at least 24 hours before the affected pickup (Türkiye local time). Within 24 hours, requests are still reviewed; availability and any applicable cost are confirmed before you decide. The booking stays unchanged until written confirmation.",
+    changeDetails: "Use Manage Booking with your booking reference and booking email. Request a change or cancellation with no additional DalamanWay service charge at least 24 hours before the affected pickup (Türkiye local time). Within 24 hours, requests are still reviewed; availability and any applicable cost are confirmed before you decide. The booking stays unchanged until written confirmation.",
     contact: "Contact",
     contactTitle: "Contact DalamanWay",
     contactIntro: "Share your route, travel date, passenger count, and flight number through the booking request form.",
@@ -252,7 +253,8 @@ export function VehiclesPage() {
 export function ServicesPage() {
   const { language } = useLanguage()
   const copy = infoCopy[language]
-  return <InfoPage content={pageContent(copy).services} copy={copy} isContact={false} />
+  const content = pageContent({ ...copy, changeDetails: `${copy.changeDetails} ${paymentCopy[language].earlyCancellation}` }).services
+  return <InfoPage content={content} copy={copy} isContact={false} />
 }
 
 export function ContactPage() {

@@ -1,0 +1,87 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
+import { siteFaq } from '../src/features/info/siteFaq.ts'
+
+const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
+const obsolete = /20\s*%|deposit|Anzahlung|депозит|full combined fare or|Option 1|Option 2|published one-way|Indicative split|Vorläufige Aufteilung|Предварительный расчёт|WhatsApp.*(?:2 days|two days|48 hours)/i
+
+test('EN/DE/RU dictionaries use combined-total 50/50 and operator-confirmed refunds, never obsolete forfeiture', () => {
+  for (const locale of ['en', 'de', 'ru']) {
+    const text = paymentCopy[locale]
+    assert.deepEqual(Object.keys(text).sort(), Object.keys(paymentCopy.en).sort())
+    for (const value of Object.values(text)) assert.ok(typeof value === 'string' && value.trim())
+    assert.equal((text.roundTripTerms.match(/50%/g) || []).length, 2)
+    assert.equal((text.reverseTerms.match(/50%/g) || []).length, 2)
+    assert.match(text.eurTerms, /106\/85/)
+    assert.match(text.eurTerms, /0[.,]50/)
+    assert.match(text.earlyCancellation, /24/)
+    assert.doesNotMatch(Object.values(text).join(' '), obsolete)
+  }
+  assert.match(paymentCopy.en.cashSummary, /No online payment/)
+  assert.match(paymentCopy.en.roundTripTerms, /50% of the combined quoted total/)
+  assert.match(paymentCopy.en.roundTripTerms, /arrival transfer service day.*remaining 50%.*return transfer service day/)
+  assert.match(paymentCopy.en.refundHandling, /including how any first payment is treated/)
+  assert.match(paymentCopy.en.refundHandling, /must be confirmed by the operator before you accept/)
+  assert.match(paymentCopy.en.refundHandling, /mandatory consumer rights/)
+  assert.match(paymentCopy.en.refundHandling, /no automatic refund of all payments is promised/)
+  assert.match(paymentCopy.en.earlyCancellation, /no additional DalamanWay service charge/)
+  assert.match(paymentCopy.en.earlyCancellation, /not a promise of an automatic refund/)
+  const policy = source('pages/public/BookingPolicyPage.tsx')
+  assert.match(policy, /payment\.refundHandling/)
+  assert.match(policy, /payment\.roundTripTerms/)
+  assert.match(policy, /payment\.reverseTerms/)
+  assert.doesNotMatch(policy, obsolete)
+})
+
+test('all pre-submit booking steps use the shared total-only cash summary and keep GBP display-only', () => {
+  for (const file of ['BookingFormPage.tsx', 'BookingPassengerPage.tsx', 'BookingConfirmationPage.tsx']) {
+    const page = source(`pages/public/${file}`)
+    assert.match(page, /<CashPaymentSummary/)
+    assert.doesNotMatch(page, /arrivalFareGbp|returnFareGbp|cash to the driver at the end of the journey/)
+    assert.doesNotMatch(page, /currency: 'EUR'/)
+  }
+  const passenger = source('pages/public/BookingPassengerPage.tsx')
+  assert.match(passenger, /useTransferPrices/)
+  assert.match(passenger, /findPrice\(destination, transfer\.vehicleId, tripType\)/)
+  const home = source('pages/public/HomePage.tsx')
+  assert.match(home, /paymentCopy\[language\]\.roundTripTerms/)
+  assert.match(home, /paymentCopy\[language\]\.reverseTerms/)
+})
+
+test('shared site FAQ covers cash, combined 50/50, reverse starts and neutral cancellation in all locales', () => {
+  for (const locale of ['en', 'de', 'ru']) {
+    const answers = siteFaq[locale].map(([, answer]) => answer).join(' ')
+    for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'earlyCancellation', 'refundHandling']) {
+      assert.ok(answers.includes(paymentCopy[locale][key]), `${locale}:${key}`)
+    }
+    assert.doesNotMatch(answers, obsolete)
+  }
+})
+
+test('receipt privacy, email feature gate and cancellation request-vs-confirmation remain in place', () => {
+  const confirmation = source('pages/public/BookingConfirmationPage.tsx')
+  assert.match(confirmation, /try \{ storages.push\(sessionStorage\) \}/)
+  assert.doesNotMatch(confirmation, /storages.push\(localStorage\)/)
+  assert.match(confirmation, /VITE_EMAIL_NOTIFICATIONS_ENABLED === 'true'/)
+  assert.match(confirmation, /Your booking remains unchanged until the operator confirms/)
+  const lookup = source('pages/public/BookingLookupPage.tsx')
+  assert.match(lookup, /does not change or cancel the booking/)
+})
+
+test('shared route first-HTML FAQs use cash 50/50 and neutral refund handling without obsolete deposits', async () => {
+  const { routeJourneyContent } = await import('../src/features/route-price/routeJourney.ts')
+  for (const locale of ['en', 'de', 'ru']) {
+    const route = routeJourneyContent('fethiye', locale)
+    assert.ok(route.included.includes(paymentCopy[locale].earlyCancellation))
+    const answers = route.faqs.map(([, answer]) => answer).join(' ')
+    for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'refundHandling']) {
+      assert.ok(answers.includes(paymentCopy[locale][key]), `${locale}:${key}`)
+    }
+    assert.doesNotMatch(answers, obsolete)
+  }
+  const about = routeJourneyContent('fethiye', 'en').about
+  assert.doesNotMatch(about, /for Çalış or Ölüdeniz choose that resort/)
+  assert.match(about, /not listed.*contact.*route and fare/i)
+})

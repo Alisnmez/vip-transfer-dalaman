@@ -2061,3 +2061,17 @@ Türkiye ve Litvanya dışarıda tutulur. 18–24 Kasım: kalan 69 gösterim, 0 
 - **29 Kasım 2026 — PRODUCTION yayını #2** (Ali'nin açık onayıyla): `dalamanway-prod` deploy `dep-dc68r6mi0phs73864bc0`, commit `97dae4d` (PR #87: zengin rota içeriği, FAQPage, ortak SSS kaynağı). Yalnızca statik site; API'ye dokunulmadı.
 - Canlı doğrulama: `audit-live-seo.mjs` 36 sitemap URL'si, 0 hata. Rota sayfaları EN 500 / DE 387 / RU 375 kelime; `FAQPage`, `Service`, `BreadcrumbList`, `Organization` JSON-LD var; `/faq` sayfasında `FAQPage` var.
 - Açık işler: LocalBusiness için doğrulanmış adres/telefon/saat; AggregateRating için yorumların doğrulanabilir kaynağı (Ali yorumların gerçek olduğunu belirtti, kaynak/tarih kanıtı hâlâ gerekir); Search Console'da sitemap yeniden gönderimi.
+
+## 29 Kasım 2026 — Reklam hazırlığı, nakit ödeme ve mobil rota CTA (PR/TEST hazırlığı)
+
+Dal `feature/ad-readiness-cash-policy`, taban `feature/booking-integration` `68d48ae`. Kullanıcı isteğiyle hazırlanır; üretim yayını ve reklam başlatma yetkisi yoktur.
+
+Son kullanıcı düzeltmesiyle gidiş-dönüş toplamının %50'si gelişte, kalan %50'si dönüşte hizmet günü nakit. Önceki geliş + dönüşün %20 kaporası modeli kaldırıldı. GBP API/katalog fiyatları değişmedi. Sabit EUR alternatif tarife GBP × 106/85, ardından bir sonraki €0,50'ye yukarı yuvarlama. £42,50 → €53; £85,50 toplam → €107. İki ödeme toplamı aynı fiyatla mutabık; parçalar ayrıca tarife yuvarlamasına tabi değil. EN/DE/RU booking/politika/ortak SSS ve prerender aynı ödeme kaynağını kullanır. Yeni ilk %50 ödeme iptal/iade kapsamı henüz kullanıcıdan kesinleşmedi; tüm ilk ödeme için kapora kaybı veya otomatik iade hükmü uydurulmadı.
+
+Yedi rotanın üst bölümünde mobil, en az 48 px CTA; API'den güncel GBP başlangıç fiyatı ve EUR alternatifi; açık yükleme/hata durumu. Mevcut gerçek destinasyon önseçimleri korunur. Çalış formda bulunmadığından kullanıcıya olmayan seçenek veya aynı Fethiye fiyatı önerilmez; liste dışı resort için ekipten gerçek rota/fiyat istenir.
+
+Yeni analitik izninde yalnız mevcut güvenli kamu sayfasının bir kez sayılması; geçmiş booking olayı/özel sayfa replay yok. GA4 booking_request_submitted anahtar olayı 21:48 UTC oluşturuldu, ONCE_PER_EVENT ve parasal varsayılan değer yok; talep satış değildir, Ads import/primary doğrulanmadı.
+
+Kullanıcı mevcut ilk rezervasyon e-postası ve sürüş sonrası e-postayı kullandığını açıkladı. Ek CONFIRMED e-posta değişikliği bu pakete alınmadı; backend davranışı korunur. Admin CONFIRMED etiketi artık Driver Assigned ile karıştırılmaz; crew dispatch ayrıdır. WhatsApp'tan iki gün önce doğrulama siteye yeni vaat olarak yazılmaz.
+
+Son %50/%50 ödeme odaklı 18 test, TypeScript ve scoped ESLint geçti. Tam frontend test/lint/SEO build ve PR CI ardından TEST tarayıcı kontrolü yapılacak; tamamlanmış TEST veya canlı sonuç sayılmaz. Önceki %20 paketi için 141/141 test ve tam build geçmiş olması yeni modelin kanıtı değildir. Ayrıntılar `docs/AD_READINESS.md`. Üretim için ayrı açık kullanıcı onayı gerekir.

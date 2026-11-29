@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useLanguage } from '../../shared/localization/language'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { GuestPhotos } from './GuestPhotos'
 import { PublicNavbar } from './PublicNavbar'
 import { HomeReviewStrip } from './HomeReviewStrip'
@@ -236,6 +237,7 @@ export function HomePage() {
                 <p className="font-body-md text-on-surface-variant">
                   {copy.estimateDetail}
                 </p>
+                <p className="mt-2 text-sm text-on-surface-variant">{paymentCopy[language].cashSummary} {paymentCopy[language].roundTripTerms} {paymentCopy[language].reverseTerms} <Link className="underline" to="/booking-policy">{paymentCopy[language].policyLink}</Link></p>
               </div>
             </div>
             <div className="flex items-center gap-stack-md group">
