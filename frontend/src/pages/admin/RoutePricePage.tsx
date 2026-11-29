@@ -54,7 +54,7 @@ export function RoutePricePage() {
   function savePrice(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!editing) return
-    if (![oneWay, roundTrip].every(value => /^\d{1,9}(\.\d{1,2})?$/.test(value) && Number(value) > 0)) {
+    if (!/^\d{1,9}(\.\d{1,2})?$/.test(oneWay) || Number(oneWay) <= 0) {
       setSaveError('Enter positive GBP prices with no more than two decimal places.'); return
     }
     void run(async () => {
@@ -137,7 +137,7 @@ export function RoutePricePage() {
           <h2 className="font-bold">Edit {editing.destination} · {vehicleNames.get(editing.vehicleId)}</h2>
           <div className="flex flex-wrap gap-4">
             <label>One-way price (GBP)<input autoFocus required type="number" min="0.01" max="999999999.99" step="0.01" value={oneWay} disabled={processing} onChange={event => setOneWay(event.target.value)} className="block rounded-lg border p-3" /></label>
-            <label>Round-trip price (GBP)<input required type="number" min="0.01" max="999999999.99" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
+            <label>Round-trip price (GBP)<input required type="number" min="0.02" max="1999999999.98" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
           </div>
           <p className="text-sm">Round trip is always twice the one-way GBP price. Changes apply to new bookings in both directions. Existing booking fares stay unchanged.</p>
           <button type="submit" disabled={processing || loading} className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{processing ? 'Saving...' : 'Save prices'}</button>

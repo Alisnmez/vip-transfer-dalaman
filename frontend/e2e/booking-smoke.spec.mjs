@@ -677,3 +677,21 @@ test('admin contact editing preserves the saved booking fare', async ({ page }) 
   expect(JSON.parse(write.body)).not.toHaveProperty('price')
   await expect(page.getByText('£50.00', { exact: true })).toBeVisible()
 })
+
+test('admin derived return price supports the full valid one-way input range', async ({ page }) => {
+  const { requests } = await adminFixture(page)
+  await page.getByRole('link', { name: 'Route Prices', exact: true }).click()
+  for (const [oneWay, expectedReturn] of [['500000000', '1000000000.00'], ['999999999.99', '1999999999.98']]) {
+    await page.getByRole('button', { name: 'Edit Marmaris(Any Hotel) Standard Vito', exact: true }).click()
+    await page.getByLabel('One-way price (GBP)', { exact: true }).fill(oneWay)
+    const returnInput = page.getByLabel('Round-trip price (GBP)', { exact: true })
+    await expect(returnInput).toHaveValue(expectedReturn)
+    await expect(returnInput).toHaveAttribute('max', '1999999999.98')
+    await page.getByRole('button', { name: 'Save prices', exact: true }).click()
+    await expect(page.getByRole('status')).toContainText('Prices saved for Marmaris')
+    const update = requests.filter(request => request.path === '/route-prices' && request.method === 'PUT').at(-1)
+    expect(JSON.parse(update.body).oneWay).toBe(Number(oneWay))
+    expect(JSON.parse(update.body).roundTrip).toBe(Number(expectedReturn))
+  }
+  expect(requests.filter(request => request.path === '/route-prices' && request.method === 'PUT')).toHaveLength(2)
+})

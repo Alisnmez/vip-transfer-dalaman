@@ -60,7 +60,8 @@ class BookingEmailIntegrationTest {
         bookings.updateStatus(booking.getId(), "CANCELLED");
         bookings.updateStatus(booking.getId(), "CANCELLED");
         assertEquals(4, count("PENDING"));
-        assertEquals(quotedFare, bookings.getBooking(booking.getId()).getPrice());
+        assertEquals(0, quotedFare.compareTo(bookings.getBooking(booking.getId()).getPrice()),
+                "Status retries must preserve the quoted amount, regardless of database decimal scale.");
         verifyNoInteractions(gateway); // No network request in booking transaction.
     }
     @Test void bookingAndQueuedMessagesRollBackTogether() {
