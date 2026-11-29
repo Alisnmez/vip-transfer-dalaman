@@ -9,7 +9,7 @@ export function GuidesIndexPage() {
     <>
       <PublicNavbar />
       <main className="bg-background">
-        <section className="mx-auto max-w-container-max px-gutter py-12 sm:py-16">
+        <section className="mx-auto max-w-container-max px-gutter pb-12 pt-32 sm:pb-16">
           <nav aria-label="Breadcrumb" className="mb-6 text-sm text-on-surface-variant"><Link className="underline" to="/">Home</Link> <span aria-hidden="true">/</span> Travel Guides</nav>
           <header className="mb-10 max-w-3xl">
             <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-secondary">Dalaman & the Turquoise Coast</p>

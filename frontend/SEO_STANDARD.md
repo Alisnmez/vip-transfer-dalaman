@@ -2047,3 +2047,4 @@ Türkiye ve Litvanya dışarıda tutulur. 18–24 Kasım: kalan 69 gösterim, 0 
 - `/booking/lookup` her ortamda `noindex,nofollow`, canonical yok, sitemap'ten çıkarıldı (36 URL). `/booking` ve `/booking-policy` indekslenebilir kalır.
 - GA4 sayfa görüntüleme izin listesi genişletildi: faq, reviews, guides, guides/<slug>, booking-policy, /de|/ru rotaları. Rezervasyon, admin ve müşteri sayfaları hâlâ izlenmez. Onay (consent) şartı değişmedi; düşük GA4 sayısı kısmen bundandır.
 - Yerel doğrulama: `npm run lint` temiz; `npm test` 111/111; production URL'li build'de 53 JSON-LD bloğunun tamamı geçerli JSON. CI sonucu PR'dan eklenecek.
+- 29 Kasım (ek): `/guides` ve 5 rehber sayfasında breadcrumb sabit navbar'ın (80 px) altında kalıyordu (üst boşluk 48 px). Üst boşluk diğer genel sayfalarla aynı `pt-32` yapıldı. Playwright ölçümü: breadcrumb üstü 64 px → 128 px (masaüstü, 768, 390 px). Dosyalar: `GuidesIndexPage.tsx`, `TravelGuidePage.tsx`.
