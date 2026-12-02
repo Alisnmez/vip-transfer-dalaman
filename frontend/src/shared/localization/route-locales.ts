@@ -2,6 +2,11 @@ export const routeLanguages = ['en', 'de', 'ru'] as const
 type RouteLanguage = typeof routeLanguages[number]
 
 export const localizedRouteCopy = {
+  kalkan: {
+    destination: 'Kalkan',
+    de: { heading: 'Privater Transfer vom Flughafen Dalaman nach Kalkan', intro: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse und Hinweise zur Zufahrt an.' },
+    ru: { heading: 'Индивидуальный трансфер из аэропорта Даламан в Калкан', intro: 'Запланируйте поездку до виллы или отеля в Калкане. Укажите точный адрес и инструкции по подъезду.' },
+  },
   marmaris: {
     destination: 'Marmaris(Any Hotel)',
     de: { heading: 'Privater Transfer vom Flughafen Dalaman nach Marmaris', intro: 'Marmaris ist ein Badeort mit Hotels, Jachthafen und belebter Uferpromenade. Geben Sie bei der Anfrage Ihre genaue Zieladresse an.' },
