@@ -33,5 +33,10 @@
     "en": "Check whether your hotel confirmation gives a resort entrance or a village address. Enter the hotel or property name and the pickup point for the return trip if it differs from your drop-off.",
     "de": "Prüfen Sie, ob Ihre Hotelbestätigung einen Eingang zur Ferienanlage oder eine Adresse im Ort nennt. Geben Sie den Namen der Unterkunft und gegebenenfalls einen abweichenden Abholpunkt für die Rückfahrt an.",
     "ru": "Проверьте, указан ли в подтверждении бронирования вход в курортный комплекс или адрес в посёлке. Укажите название жилья и место подачи на обратную поездку, если оно отличается от места высадки."
+  },
+  "kalkan": {
+    "en": "Provide the villa or hotel address and any access instructions from your host. Confirm the meeting point for your return journey.",
+    "de": "Geben Sie die Adresse Ihrer Villa oder Ihres Hotels und Hinweise zur Zufahrt an. Bestätigen Sie den Treffpunkt für die Rückfahrt.",
+    "ru": "Укажите адрес виллы или отеля и инструкции по подъезду. Уточните место встречи для обратной поездки."
   }
 }
