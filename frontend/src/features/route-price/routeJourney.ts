@@ -6,6 +6,11 @@ import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
 export type RouteJourneyLanguage = 'en' | 'de' | 'ru'
 
 const destinations = {
+  kalkan: {
+    minutes: '110',
+    names: { en: 'Kalkan', de: 'Kalkan', ru: 'Калкан' },
+    about: 'Kalkan is a hillside coastal town with villas, apartments and hotels overlooking the Mediterranean. Give your accommodation name, full address and any access instructions from your host, especially if the property is on a steep or narrow road.',
+  },
   marmaris: {
     minutes: '90–115',
     names: { en: 'Marmaris', de: 'Marmaris', ru: 'Мармарис' },
