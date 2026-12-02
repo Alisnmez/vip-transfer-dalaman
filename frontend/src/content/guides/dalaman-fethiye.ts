@@ -3,16 +3,20 @@ export const dalamanFethiyeGuide = {
   destination: 'Fethiye',
   destinationSlug: 'fethiye',
   transferDestination: 'Fethiye',
-  category: 'Lycian history & waterfront',
-  cardDescription: 'Connect the ancient city of Telmessos with Paspatur’s old streets and the harbour.',
-  title: "Dalaman Airport to Fethiye: Getting to Your Hotel",
-  description: "Compare private transfers and coaches from Dalaman Airport to Fethiye, check your hotel location and plan a first day around Telmessos and Paspatur.",
-  intro: "Flying to Fethiye? Dalaman Airport (DLM) is the arrival airport for this transfer. Allow around 50 minutes by private vehicle to Fethiye town centre, depending on traffic and your drop-off. The MUTTAŞ coach goes to Fethiye Otogar, the coach station. Check your hotel address before choosing a transfer. For Ölüdeniz, select the separate resort fare.",
-  reviewed: '21 November 2026',
+  category: 'Airport transfers & local travel',
+  cardDescription: 'Compare airport transport options and plan your first day in Fethiye.',
+  title: 'Dalaman Airport to Fethiye: Getting to Your Hotel',
+  description: 'Compare private transfers and coaches from Dalaman Airport to Fethiye, check your hotel location and plan a first day around Telmessos and Paspatur.',
+  intro: 'Flying to Fethiye? Dalaman Airport (DLM) is the arrival airport for this transfer. Allow around 50 minutes by private vehicle to Fethiye town centre, depending on traffic and your drop-off. The MUTTAŞ coach goes to Fethiye Otogar, the coach station. Check your hotel address before choosing a transfer. For Ölüdeniz, select the separate resort fare.',
+  reviewed: '2 December 2026',
   sections: [
     {
-      heading: "Getting from Dalaman Airport to Fethiye",
-      paragraphs: ["Compare vehicle fares on our Fethiye route page. If you are staying in Çalış and your hotel is not listed, contact us for the correct fare before booking.","Check current coach fares and departures with MUTTAŞ and plan your onward journey from the coach station to your hotel.","Fethiye’s most rewarding town day is a meeting of layers: Lycian rock-cut tombs above the modern streets, remains of ancient Telmessos, the old bazaar quarter and a working harbour. Rather than rushing between a checklist of sights, follow the story from the hillside back towards the sea."],
+      heading: 'Getting from Dalaman Airport to Fethiye',
+      paragraphs: [
+        'Compare vehicle fares on our Fethiye route page. If you are staying in Çalış and your hotel is not listed, contact us for the correct fare before booking.',
+        'Check current coach fares and departures with MUTTAŞ and plan your onward journey from the coach station to your hotel.',
+        'Fethiye’s most rewarding town day is a meeting of layers: Lycian rock-cut tombs above the modern streets, remains of ancient Telmessos, the old bazaar quarter and a working harbour. Rather than rushing between a checklist of sights, follow the story from the hillside back towards the sea.',
+      ],
     },
     {
       heading: 'Start with the Lycian hillside',
