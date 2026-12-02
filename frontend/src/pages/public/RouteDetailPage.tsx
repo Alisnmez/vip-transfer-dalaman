@@ -11,6 +11,7 @@ import { PublicNavbar } from './PublicNavbar'
 import { matchLocalizedRoute, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../../shared/localization/route-locales'
 
 const destinations = [
+  { slug: 'kalkan', name: 'Kalkan', match: 'Kalkan', russianName: 'Калкан', intro: { en: 'Plan a private transfer to your villa or hotel in Kalkan. Provide the exact address and any access instructions.', de: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse an.', ru: 'Запланируйте поездку до виллы или отеля в Калкане. Укажите точный адрес.' } },
   { slug: 'marmaris', name: 'Marmaris', match: 'Marmaris(Any Hotel)', russianName: "Мармарис", intro: { en: 'Marmaris is a coastal resort town with hotels, a marina and a lively waterfront. Choose your vehicle before requesting an airport pickup.', de: "Marmaris ist ein Badeort mit Hotels, Jachthafen und belebter Uferpromenade. Wählen Sie Ihr Fahrzeug, bevor Sie die Abholung am Flughafen anfragen.", ru: "Мармарис — курорт с отелями, яхтенной гаванью и оживлённой набережной. Выберите автомобиль перед бронированием трансфера из аэропорта." } },
   { slug: 'fethiye', name: 'Fethiye', match: 'Fethiye City Center(Any Hotel)', russianName: "Фетхие", intro: { en: 'Fethiye offers a harbour, town centre and access to the surrounding coast. Include your hotel or exact address in the booking request.', de: "Fethiye bietet einen Hafen, ein Stadtzentrum und Zugang zur umliegenden Küste. Geben Sie bei der Buchungsanfrage Ihr Hotel oder die genaue Adresse an.", ru: "В Фетхие есть порт, центр города и удобный доступ к побережью. Укажите в заявке отель или точный адрес." } },
   { slug: 'oludeniz', name: 'Oludeniz', match: 'Oludeniz(Any Hotel)', russianName: "Олюдениз", intro: { en: 'Oludeniz is known for its lagoon and beach area. Share your accommodation details so the transfer team can review your pickup or drop-off.', de: "Ölüdeniz ist für seine Lagune und seinen Strand bekannt. Geben Sie Ihre Unterkunft an, damit das Transferteam die Abholung oder Rückfahrt prüfen kann.", ru: "Олюдениз известен лагуной и пляжем. Укажите адрес проживания, чтобы команда уточнила место посадки или высадки." } },
@@ -111,7 +112,7 @@ export function RouteDetailPage() {
   const { slug } = useParams()
   const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
-  const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan'].includes(route.slug)
+  const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan', 'kalkan'].includes(route.slug)
   const { findPrice, loading, error } = useTransferPrices(!!route)
   const fares = fareCopy[language]
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
