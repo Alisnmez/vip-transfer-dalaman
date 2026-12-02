@@ -3,16 +3,20 @@ export const dalamanMarmarisGuide = {
   destination: 'Marmaris',
   destinationSlug: 'marmaris',
   transferDestination: 'Marmaris',
-  category: 'History, harbour & old town',
-  cardDescription: 'A considered first-day plan around Marmaris Castle, the old streets and the waterfront.',
-  title: "Dalaman Airport to Marmaris: Journey Time and Transfer Guide",
-  description: "Plan your journey from Dalaman Airport to Marmaris, compare private transfers and coaches, and explore the castle and harbour on your first day.",
-  intro: "Allow around 90–115 minutes by private transfer from Dalaman Airport to Marmaris, depending on traffic and your drop-off. Our Standard Vito fare is shown per vehicle, with space for up to five passengers and five bags. MUTTAŞ also operates a coach to Marmaris; allow for onward travel from the coach station to your hotel. If you are joining a boat, provide the marina name and entrance when booking.",
-  reviewed: '21 November 2026',
+  category: 'Airport transfers & local travel',
+  cardDescription: 'Compare airport transport options and plan a first day around the castle and harbour.',
+  title: 'Dalaman Airport to Marmaris: Journey Time and Transfer Guide',
+  description: 'Plan your journey from Dalaman Airport to Marmaris, compare private transfers and coaches, and explore the castle and harbour on your first day.',
+  intro: 'Allow around 90–115 minutes by private transfer from Dalaman Airport to Marmaris, depending on traffic and your drop-off. Our Standard Vito fare is shown per vehicle, with space for up to five passengers and five bags. MUTTAŞ also operates a coach to Marmaris; allow for onward travel from the coach station to your hotel. If you are joining a boat, provide the marina name and entrance when booking.',
+  reviewed: '2 December 2026',
   sections: [
     {
-      heading: "Getting from Dalaman Airport to Marmaris",
-      paragraphs: ["Compare private vehicle fares on our Marmaris route page. A private transfer takes you to your agreed drop-off rather than the coach station.","Check current MUTTAŞ fares and departure information before travelling. Allow extra time for baggage collection and the onward journey to your accommodation.","Marmaris is more than a beach stop. Its castle sits above a compact old-town quarter beside the harbour, making a good first outing for travellers who want history, sea views and an unhurried meal in one part of town."],
+      heading: 'Getting from Dalaman Airport to Marmaris',
+      paragraphs: [
+        'Compare private vehicle fares on our Marmaris route page. A private transfer takes you to your agreed drop-off rather than the coach station.',
+        'Check current MUTTAŞ fares and departure information before travelling. Allow extra time for baggage collection and the onward journey to your accommodation.',
+        'Marmaris is more than a beach stop. Its castle sits above a compact old-town quarter beside the harbour, making a good first outing for travellers who want history, sea views and an unhurried meal in one part of town.',
+      ],
     },
     {
       heading: 'Begin above the harbour at Marmaris Castle',
