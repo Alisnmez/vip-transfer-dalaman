@@ -14,8 +14,8 @@ import { TransferJourneyGuide } from './TransferJourneyGuide'
 
 const homeCopy = {
   en: {
-    hero: "Professional Airport Transfers from Dalaman",
-    intro: "Request a private airport transfer across the Turquoise Coast. Review your route and vehicle options before submitting.",
+    hero: "Private Dalaman Airport Transfers",
+    intro: "Travel from Dalaman Airport to your hotel, villa or marina in a private vehicle. Compare one-way and return fares in GBP for Marmaris, Fethiye, Ölüdeniz and nearby resorts before booking.",
     book: "Book Now",
     routes: "View Routes & Prices",
     assistance: "Booking Assistance",
@@ -23,7 +23,7 @@ const homeCopy = {
     estimates: "Clear Route Prices",
     estimateDetail: "See the published price for your selected route and vehicle before submitting your request.",
     drivers: "Professional Drivers",
-    driversDetail: "Vehicle options for private airport transfers.",
+    driversDetail: "Flight tracking and 60 minutes of free waiting after landing.",
     vehicles: "Our Vehicles",
     vehiclesIntro: "Explore vehicle options for your transfer.",
     allVehicles: "View All Vehicles",
@@ -70,7 +70,7 @@ const homeCopy = {
     estimates: "Klare Streckenpreise",
     estimateDetail: "Sehen Sie den veröffentlichten Preis für Ihre Strecke und Ihr Fahrzeug, bevor Sie Ihre Anfrage senden.",
     drivers: "Professionelle Fahrer",
-    driversDetail: "Fahrzeugoptionen für private Flughafentransfers.",
+    driversDetail: "Flugverfolgung und 60 Minuten kostenlose Wartezeit nach der Landung.",
     vehicles: "Unsere Fahrzeuge",
     vehiclesIntro: "Entdecken Sie die Fahrzeugoptionen für Ihren Transfer.",
     allVehicles: "Alle Fahrzeuge ansehen",
@@ -117,7 +117,7 @@ const homeCopy = {
     estimates: "Цены на маршруты",
     estimateDetail: "Посмотрите опубликованную цену для выбранного маршрута и автомобиля перед отправкой заявки.",
     drivers: "Профессиональные водители",
-    driversDetail: "Варианты автомобилей для индивидуального трансфера.",
+    driversDetail: "Отслеживание рейса и 60 минут бесплатного ожидания после посадки.",
     vehicles: "Наши автомобили",
     vehiclesIntro: "Посмотрите варианты автомобилей для поездки.",
     allVehicles: "Смотреть все автомобили",
@@ -168,8 +168,8 @@ export function HomePage() {
       meta.setAttribute('name', 'description')
       document.head.appendChild(meta)
     }
-    document.title = 'Dalaman Airport Private Transfers | DalamanWay'
-    meta.setAttribute('content', 'Book private transfers from Dalaman Airport to Fethiye, Gocek, Marmaris and Oludeniz. Explore routes and arrange your airport pickup.')
+    document.title = 'Private Dalaman Airport Transfers | DalamanWay'
+    meta.setAttribute('content', 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz and nearby resorts. Compare vehicle fares in GBP, with flight tracking and free child seats on request.')
     return () => {
       document.title = previousTitle
       if (!existingMeta) meta.remove()
