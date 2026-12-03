@@ -54,7 +54,7 @@ test('staging landing pages keep noindex and do not advertise canonical URLs', a
 test('production landing pages have distinct initial HTML metadata', async () => {
   const home = await run('https://example.com', '')
   const routes = await run('https://example.com', 'routes')
-  assert.match(home, /<title>Dalaman Airport Transfers \| DalamanWay<\/title>/)
+  assert.match(home, /<title>Private Dalaman Airport Transfers \| DalamanWay<\/title>/)
   assert.match(home, /rel="canonical" href="https:\/\/example.com\/"/)
   assert.match(routes, /rel="canonical" href="https:\/\/example.com\/routes"/)
   assert.match(routes, /href="\/routes\/fethiye"/)
@@ -63,7 +63,7 @@ test('production landing pages have distinct initial HTML metadata', async () =>
 })
 
 test('all supported route pages have unique production canonicals', async () => {
-  const slugs = ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme']
+  const slugs = ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme', 'kalkan']
   for (const slug of slugs) {
     const html = await run('https://example.com/', `routes/${slug}`)
     assert.match(html, new RegExp(`rel="canonical" href="https://example.com/routes/${slug}"`))

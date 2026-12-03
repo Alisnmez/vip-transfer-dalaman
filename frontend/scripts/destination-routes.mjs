@@ -1,4 +1,5 @@
 export const destinationRoutes = [
+  { slug: 'kalkan', name: 'Kalkan', intro: 'Plan a private transfer to your villa or hotel in Kalkan. Provide the exact address and any access instructions.' },
   { slug: 'marmaris', name: 'Marmaris', intro: 'Marmaris is a coastal resort town with hotels, a marina and a lively waterfront.' },
   { slug: 'fethiye', name: 'Fethiye', intro: 'Fethiye offers a harbour, town centre and access to the surrounding coast.' },
   { slug: 'oludeniz', name: 'Oludeniz', intro: 'Oludeniz is known for its lagoon and beach area.' },

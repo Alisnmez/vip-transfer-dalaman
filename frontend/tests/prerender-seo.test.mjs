@@ -7,11 +7,11 @@ import { spawnSync } from 'node:child_process'
 
 const script = resolve('scripts/prerender-routes.mjs')
 const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/oludeniz',
-  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'vehicles', 'services', 'contact', 'faq', 'reviews',
+  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'faq', 'reviews',
   'de/routes/marmaris', 'ru/routes/marmaris', 'de/routes/gocek', 'ru/routes/gocek',
   'de/routes/fethiye', 'ru/routes/fethiye', 'de/routes/oludeniz', 'ru/routes/oludeniz',
   'de/routes/icmeler', 'ru/routes/icmeler', 'de/routes/dalyan', 'ru/routes/dalyan', 'de/routes/sarigerme', 'ru/routes/sarigerme',
-  'guides', 'guides/dalaman-airport-to-marmaris', 'guides/dalaman-airport-to-fethiye', 'guides/kayakoy-oludeniz-day-plan', 'guides/dalyan-kaunos-iztuzu']
+  'guides', 'guides/dalaman-airport-to-kalkan', 'guides/dalaman-airport-to-marmaris', 'guides/dalaman-airport-to-fethiye', 'guides/kayakoy-oludeniz-day-plan', 'guides/dalyan-kaunos-iztuzu']
 const template = '<!doctype html><html lang="en"><head><title>Template</title><meta name="description" content="Template" /><meta name="robots" content="noindex,nofollow" /></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>'
 
 async function render(siteUrl) {
@@ -64,21 +64,21 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.equal(organizationData.url, origin + '/')
   assert.equal(organizationData.logo, origin + '/dalamanway-logo.svg')
   assert.deepEqual(organizationData.areaServed.map(place => place.name),
-    ['Marmaris', 'Fethiye', 'Ölüdeniz', 'Göcek', 'İçmeler', 'Dalyan', 'Sarıgerme'])
+    ['Kalkan', 'Marmaris', 'Fethiye', 'Ölüdeniz', 'Göcek', 'İçmeler', 'Dalyan', 'Sarıgerme'])
   assert.doesNotMatch(organization, /"(?:telephone|address|aggregateRating)"/)
   assert.match(pages.get('faq'), /<h1>Frequently Asked Questions<\/h1>/)
   const guide = pages.get('guides/dalaman-airport-to-marmaris')
-  assert.match(guide, /<title>Marmaris Old Town: Castle, Harbour and a Slower First Day \| DalamanWay<\/title>/)
-  assert.match(guide, /<h1>Marmaris Old Town: Castle, Harbour and a Slower First Day<\/h1>/)
+  assert.match(guide, /<title>Dalaman Airport to Marmaris: Journey Time and Transfer Guide \| DalamanWay<\/title>/)
+  assert.match(guide, /<h1>Dalaman Airport to Marmaris: Journey Time and Transfer Guide<\/h1>/)
   assert.match(guide, /Marmaris Museum/)
-  assert.doesNotMatch(guide, /HAVAŞ|MUTTAŞ|shuttle|public transport/i)
+  assert.match(guide, /MUTTAŞ/)
   assert.match(guide, /href="\/routes\/marmaris"/)
   assert.match(guide, /name="robots" content="index,follow"/)
   const fethiyeGuide = pages.get('guides/dalaman-airport-to-fethiye')
-  assert.match(fethiyeGuide, /<title>Fethiye in One Day: Telmessos, Paspatur and the Harbour \| DalamanWay<\/title>/)
-  assert.match(fethiyeGuide, /<h1>Fethiye in One Day: Telmessos, Paspatur and the Harbour<\/h1>/)
+  assert.match(fethiyeGuide, /<title>Dalaman Airport to Fethiye: Getting to Your Hotel \| DalamanWay<\/title>/)
+  assert.match(fethiyeGuide, /<h1>Dalaman Airport to Fethiye: Getting to Your Hotel<\/h1>/)
   assert.match(fethiyeGuide, /Amyntas Tomb/)
-  assert.doesNotMatch(fethiyeGuide, /HAVAŞ|MUTTAŞ|shuttle|public transport/i)
+  assert.match(fethiyeGuide, /MUTTAŞ/)
   assert.match(fethiyeGuide, /href="\/routes\/fethiye"/)
   assert.match(fethiyeGuide, /href="\/guides"/)
   assert.match(pages.get('guides/kayakoy-oludeniz-day-plan'), /heritage-and-coast/i)
@@ -99,7 +99,7 @@ test('homepage and travel guide hub discover all original destination guides', a
   const { pages } = await render('https://dalamanway.com')
   assert.match(pages.get(''), /href="\/guides"/)
   const hub = pages.get('guides')
-  for (const path of ['dalaman-airport-to-marmaris', 'dalaman-airport-to-fethiye', 'kayakoy-oludeniz-day-plan', 'dalyan-kaunos-iztuzu']) {
+  for (const path of ['dalaman-airport-to-kalkan', 'dalaman-airport-to-marmaris', 'dalaman-airport-to-fethiye', 'kayakoy-oludeniz-day-plan', 'dalyan-kaunos-iztuzu']) {
     assert.match(hub, new RegExp(`href="/guides/${path}"`))
   }
   const { robots, sitemap } = await (async () => {
@@ -113,6 +113,8 @@ test('homepage and travel guide hub discover all original destination guides', a
       await rm(dir, { recursive: true, force: true })
     }
   })()
+  assert.ok(sitemap.includes('<loc>https://dalamanway.com/routes/kalkan</loc>'))
+  assert.ok(sitemap.includes('<loc>https://dalamanway.com/guides/dalaman-airport-to-kalkan</loc>'))
   assert.match(robots, /Sitemap: https:\/\/dalamanway\.com\/sitemap\.xml/)
   assert.match(sitemap, /<loc>https:\/\/dalamanway\.com\/guides<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/dalamanway\.com\/guides\/dalaman-airport-to-marmaris<\/loc>/)
@@ -124,7 +126,7 @@ test('homepage and travel guide hub discover all original destination guides', a
 test('pilot route languages have reciprocal alternates and localized initial HTML', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
-  for (const slug of ['marmaris', 'gocek', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme']) {
+  for (const slug of ['marmaris', 'gocek', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'kalkan']) {
     const variants = { en: `routes/${slug}`, de: `de/routes/${slug}`, ru: `ru/routes/${slug}` }
     for (const [language, path] of Object.entries(variants)) {
       const html = pages.get(path)
@@ -169,8 +171,8 @@ test('production guides carry Article and breadcrumb data with an ISO review dat
   const { pages } = await render(origin)
   const [article, breadcrumbs] = structuredData(pages.get('guides/dalaman-airport-to-fethiye'))
   assert.equal(article['@type'], 'Article')
-  assert.equal(article.headline, 'Fethiye in One Day: Telmessos, Paspatur and the Harbour')
-  assert.equal(article.dateModified, '2026-11-21')
+  assert.equal(article.headline, 'Dalaman Airport to Fethiye: Getting to Your Hotel')
+  assert.equal(article.dateModified, '2026-12-02')
   assert.equal(article.mainEntityOfPage, origin + '/guides/dalaman-airport-to-fethiye')
   assert.deepEqual(breadcrumbs.itemListElement.map(item => item.position), [1, 2, 3])
 })

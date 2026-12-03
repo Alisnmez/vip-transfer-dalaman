@@ -15,6 +15,7 @@ const featuredDestinations = [
   { name: 'Icmeler', slug: 'icmeler', minutes: '95–115' },
   { name: 'Dalyan', slug: 'dalyan', minutes: '35–45' },
   { name: 'Sarigerme', slug: 'sarigerme', minutes: '20–30' },
+  { name: 'Kalkan', slug: 'kalkan', minutes: '110' },
 ]
 function priceLabel(price: number) {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2 }).format(price)

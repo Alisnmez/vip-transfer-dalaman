@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - feature/booking-integration
+      - feature/seo-phase2-20261202
   pull_request:
   workflow_dispatch:
 
