@@ -122,7 +122,7 @@ test('admin Dashboard renders API counts, refreshes and opens booking details', 
   await expect(page.getByText('Total bookings', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect.poll(() => requests.filter(r => r.path === '/bookings/dashboard').length).toBe(2)
-  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
   page.once('dialog', async dialog => {
     expect(dialog.message()).toContain('Mark this transfer as completed?')
@@ -152,7 +152,7 @@ test('admin Dashboard puts the nearest pickup first on mobile and separates past
 test('admin Bookings combines search, status and date filters and clears them', async ({ page }) => {
   const { requests } = await adminFixture(page)
   await page.getByRole('link', { name: 'Bookings', exact: true }).click()
-  await page.getByRole('link', { name: 'Search booking records' }).click()
+  await page.getByRole('link', { name: 'All bookings · newest first' }).click()
   await expect(page.getByRole('heading', { name: 'Booking management' })).toBeVisible()
   await page.getByLabel('Search all bookings').fill('Menu test')
   await page.getByLabel('Status', { exact: true }).selectOption('COMPLETED')
@@ -536,7 +536,7 @@ test('booking uses the seven public fleet categories with their existing fares a
 
 test('admin vehicle editing offers the current fleet and preserves only the saved old category', async ({ page }) => {
   await adminFixture(page)
-  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   await page.getByRole('button', { name: 'Edit booking details', exact: true }).click()
   const vehicle = page.getByRole('combobox', { name: 'Vehicle', exact: true })
   await expect(vehicle).toHaveValue('mercedes-vito')
@@ -551,12 +551,12 @@ test.describe('mobile dispatch filters', () => {
     await page.route('**/admin/auth-check',r=>r.fulfill({json:{}}))
     await page.route('**/bookings/dispatch**',r=>r.fulfill({json:r.request().url().includes('/counts')?{}:{rows:[],total:0}}))
     await page.goto('http://127.0.0.1:4173/admin/bookings')
-    await page.getByRole('button',{name:'Filters',exact:true}).tap()
+    await page.getByRole('button',{name:'Advanced filters',exact:true}).tap()
     await page.getByLabel('Assignment',{exact:true}).selectOption('unassigned')
     await page.getByRole('button',{name:'Show results'}).tap()
     await expect(page).toHaveURL(/assignment=unassigned/)
     await page.reload()
-    await page.getByRole('button',{name:'Filters',exact:true}).tap()
+    await page.getByRole('button',{name:'Advanced filters',exact:true}).tap()
     await expect(page.getByLabel('Assignment',{exact:true})).toHaveValue('unassigned')
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   })
@@ -615,14 +615,14 @@ test('successful save with missing server status is saved but never presented as
   await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
   expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).status)).toBe('UNKNOWN')
   await page.reload()
-  await expect(page.getByRole('status')).toContainText('Unspecified')
+  await expect(page.getByRole('status')).toContainText('The booking status is unspecified.')
 })
 
-for (const [status, label, phrase] of [
-  [undefined, 'Unspecified', 'The booking status is unspecified.'],
-  ['PENDING', 'Legacy pending', 'This legacy booking is awaiting confirmation.'],
-  ['COMPLETED', 'Completed', 'This transfer has been completed.'],
-  ['CANCELLED', 'Cancelled', 'This booking has been cancelled.'],
+for (const [status, phrase] of [
+  [undefined, 'The booking status is unspecified.'],
+  ['PENDING', 'This legacy booking is awaiting confirmation.'],
+  ['COMPLETED', 'This transfer has been completed.'],
+  ['CANCELLED', 'This booking has been cancelled.'],
 ]) {
   test(`historical receipt ${status ?? 'without status'} does not become confirmed on reload`, async ({ page }) => {
     await page.addInitScript(status => sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
@@ -631,7 +631,8 @@ for (const [status, label, phrase] of [
     })), status)
     await page.goto('http://127.0.0.1:4173/booking/confirmation')
     await expect(page.getByRole('heading', { name: 'Your Booking Has Been Saved!', exact: true })).toBeVisible()
-    await expect(page.getByRole('status')).toContainText(label)
+    await expect(page.getByRole('status')).not.toContainText('Booking status when saved:')
+    await expect(page.getByRole('heading', { name: 'Booking Reference', exact: true })).toHaveCount(0)
     await expect(page.getByRole('status')).toContainText(phrase)
     await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
   })
@@ -652,7 +653,7 @@ test('failed booking save retains the draft and never displays a confirmation', 
 test('admin completed bookings can reopen only to confirmed, never pending', async ({ page }) => {
   const { booking, requests } = await adminFixture(page)
   booking.status = 'COMPLETED'
-  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   await expect(page.getByLabel('Booking status', { exact: true }).locator('option')).toHaveText(['Completed', 'Confirmed'])
   page.once('dialog', async dialog => {
     expect(dialog.message()).toContain('Reopen this completed booking as Confirmed?')
@@ -665,7 +666,7 @@ test('admin completed bookings can reopen only to confirmed, never pending', asy
 
 test('admin contact editing preserves the saved booking fare', async ({ page }) => {
   const { booking, requests } = await adminFixture(page)
-  await page.getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   await page.getByRole('button', { name: 'Edit booking details', exact: true }).click()
   await expect(page.getByText('£50.00', { exact: true })).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Destination', exact: true })).toHaveValue('Marmaris')
