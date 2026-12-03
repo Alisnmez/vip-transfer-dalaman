@@ -1,4 +1,6 @@
 import { DispatchCards, DashboardWork } from './DispatchPanel'
+import { useBookingPage } from '../../features/booking/useBookingPage'
+import { formatBookingReceivedAt } from '../../features/booking/formatters'
 import { Link } from 'react-router-dom'
 
 import { ProcessingButton } from '../../components/ProcessingButton'
@@ -67,6 +69,7 @@ function TransferList({ bookings, nowMs }: { bookings: Booking[]; nowMs: number 
 }
 
 export function DashboardPage() {
+  const recent = useBookingPage({ sort: 'newest' })
   const nowMs = useBookingClock()
   const { summary, loading, refreshing, error, refresh } = useDashboardSummary()
 
@@ -90,10 +93,28 @@ export function DashboardPage() {
           <Link to="/admin/bookings?status=PENDING" className="rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-white">Legacy pending{summary && ` (${summary.pending})`}</Link>
           <Link to="/admin/bookings?sort=upcoming" className="rounded-lg border border-outline-variant bg-white px-4 py-3 text-sm font-semibold text-admin-primary">Upcoming transfers</Link>
           <Link to="/admin/calendar" className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">Open calendar</Link>
-          <Link to="/admin/bookings" className="rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white">All bookings</Link>
-          <ProcessingButton type="button" onClick={() => { void refresh(true) }} processing={loading || refreshing} processingLabel="Refreshing..." className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary disabled:opacity-50">Refresh</ProcessingButton>
+          <Link to="/admin/bookings?sort=newest" className="rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white">All bookings</Link>
+          <ProcessingButton type="button" onClick={() => { void refresh(true); recent.refresh() }} processing={loading || refreshing} processingLabel="Refreshing..." className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary disabled:opacity-50">Refresh</ProcessingButton>
         </div>
       </header>
+      <section className="rounded-xl border border-outline-variant bg-white p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-xl font-bold text-admin-primary">Latest bookings</h2><p className="text-sm text-on-surface-variant">Newest received first · Turkey time</p></div>
+          <Link className="font-semibold text-admin-primary underline" to="/admin/bookings?sort=newest">View all bookings</Link>
+        </div>
+        {recent.loading && <p role="status">Loading latest bookings…</p>}
+        {recent.error && <p role="alert">{recent.error}</p>}
+        {!recent.loading && !recent.error && recent.bookings.length === 0 && <p>No bookings yet.</p>}
+        {!recent.loading && !recent.error && <ul className="mt-3 divide-y divide-outline-variant">
+          {recent.bookings.slice(0, 8).map(booking => <li key={booking.id}>
+            <Link to={`/admin/bookings/${booking.id}`} className="block rounded-lg px-2 py-3 hover:bg-surface-container-low">
+              <div className="flex flex-wrap justify-between gap-2"><strong>#{booking.id} · {booking.customerName}</strong><BookingStatusIndicators status={booking.status} transferDateTime={undefined} nowMs={nowMs} /></div>
+              <p className="text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
+              <p className="text-sm text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)} · Pickup: {formatTransferDateTime(booking.transferDateTime)}</p>
+            </Link>
+          </li>)}
+        </ul>}
+      </section>
       <DispatchCards />
       <DashboardWork />
       {error && <p role="alert" className="rounded-lg border border-error p-4 text-error">Could not load booking data: {error}</p>}
