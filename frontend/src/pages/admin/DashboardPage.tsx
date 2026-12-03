@@ -97,9 +97,9 @@ export function DashboardPage() {
           <ProcessingButton type="button" onClick={() => { void refresh(true); recent.refresh() }} processing={loading || refreshing} processingLabel="Refreshing..." className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary disabled:opacity-50">Refresh</ProcessingButton>
         </div>
       </header>
-      <section className="rounded-xl border border-outline-variant bg-white p-4 sm:p-6">
+      <section aria-labelledby="latest-bookings" className="rounded-xl border border-outline-variant bg-white p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-xl font-bold text-admin-primary">Latest bookings</h2><p className="text-sm text-on-surface-variant">Newest received first · Turkey time</p></div>
+          <div><h2 id="latest-bookings" className="text-xl font-bold text-admin-primary">Latest bookings</h2><p className="text-sm text-on-surface-variant">Newest received first · Turkey time</p></div>
           <Link className="font-semibold text-admin-primary underline" to="/admin/bookings?sort=newest">View all bookings</Link>
         </div>
         {recent.loading && <p role="status">Loading latest bookings…</p>}
