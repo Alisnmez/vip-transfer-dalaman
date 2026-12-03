@@ -460,7 +460,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
   return (
     <section className="mb-5 space-y-3">
       <h2 className="text-xl font-bold">Driver assignment</h2>
-      <p className="text-sm text-slate-600">Choose a status and save. Driver details are optional.</p>
+      <p className="text-sm text-slate-600">Set the driver status for each transfer leg and save. Driver details are optional.</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {data?.map((row) => (
@@ -533,7 +533,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             <small>Leave empty to reserve one hour from pickup.</small>
           </label>
           <label>
-            Driver status
+            Driver assignment status
             <select name="stage" className={field} defaultValue={row.stage}>
               {[
                 'Unassigned',
@@ -542,7 +542,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
                 'In progress',
                 'Finished',
               ].map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>{v === 'Assigned' ? 'Driver Assigned' : v}</option>
               ))}
             </select>
           </label>
