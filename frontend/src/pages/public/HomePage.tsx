@@ -21,6 +21,8 @@ const homeCopy = {
     assistance: "Booking Assistance",
     assistanceDetail: "Send your transfer details with your booking request.",
     estimates: "Clear Route Prices",
+    paymentHighlight: "No online payment. Pay your driver in cash (GBP or quoted EUR).",
+    returnHighlight: "Return trips: 50% on each transfer day.",
     estimateDetail: "See the published price for your selected route and vehicle before submitting your request.",
     drivers: "Professional Drivers",
     driversDetail: "Flight tracking and 60 minutes of free waiting after landing.",
@@ -68,6 +70,8 @@ const homeCopy = {
     assistance: "Hilfe bei der Buchung",
     assistanceDetail: "Geben Sie die Transferdetails in Ihrer Buchungsanfrage an.",
     estimates: "Klare Streckenpreise",
+    paymentHighlight: "Keine Online-Zahlung. Barzahlung beim Fahrer (GBP oder angegebener EUR-Preis).",
+    returnHighlight: "Hin- und Rückfahrt: 50% an jedem Transfertag.",
     estimateDetail: "Sehen Sie den veröffentlichten Preis für Ihre Strecke und Ihr Fahrzeug, bevor Sie Ihre Anfrage senden.",
     drivers: "Professionelle Fahrer",
     driversDetail: "Flugverfolgung und 60 Minuten kostenlose Wartezeit nach der Landung.",
@@ -115,6 +119,8 @@ const homeCopy = {
     assistance: "Помощь с бронированием",
     assistanceDetail: "Укажите детали поездки в заявке на бронирование.",
     estimates: "Цены на маршруты",
+    paymentHighlight: "Без онлайн-оплаты. Оплата водителю наличными (GBP или указанная цена в EUR).",
+    returnHighlight: "Туда и обратно: 50% в каждый день трансфера.",
     estimateDetail: "Посмотрите опубликованную цену для выбранного маршрута и автомобиля перед отправкой заявки.",
     drivers: "Профессиональные водители",
     driversDetail: "Отслеживание рейса и 60 минут бесплатного ожидания после посадки.",
@@ -237,7 +243,11 @@ export function HomePage() {
                 <p className="font-body-md text-on-surface-variant">
                   {copy.estimateDetail}
                 </p>
-                <p className="mt-2 text-sm text-on-surface-variant">{paymentCopy[language].cashSummary} {paymentCopy[language].roundTripTerms} {paymentCopy[language].reverseTerms} <Link className="underline" to="/booking-policy">{paymentCopy[language].policyLink}</Link></p>
+                <div className="mt-2 space-y-1 text-sm text-on-surface-variant">
+                  <p className="font-medium">{copy.paymentHighlight}</p>
+                  <p>{copy.returnHighlight}</p>
+                  <Link className="inline-block underline underline-offset-4" to="/booking-policy">{paymentCopy[language].policyLink}</Link>
+                </div>
               </div>
             </div>
             <div className="flex items-center gap-stack-md group">
