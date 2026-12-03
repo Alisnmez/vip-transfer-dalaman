@@ -10,7 +10,7 @@ import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { createBooking } from '../../features/booking/api'
-import { adminBookingStatusLabel, bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
+import { bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
@@ -168,8 +168,6 @@ export function BookingConfirmationPage() {
             <h1 className="text-3xl font-bold text-admin-primary mb-3">{t(receipt.status === 'CONFIRMED' ? "Your Transfer Booking Is Confirmed!" : "Your Booking Has Been Saved!")}</h1>
             <p className="mb-3 text-on-surface-variant">{t(bookingStatusMessage(receipt.status))}</p>
             <p className="mb-6 text-sm text-on-surface-variant">{t("Email delivery is separate from booking status. Please check your inbox and spam folder, and contact us if your booking email does not arrive.")}</p>
-            <p className="text-sm uppercase tracking-wide">{t("Booking status when saved")}: <strong>{t(adminBookingStatusLabel(receipt.status))}</strong></p>
-            <p className="text-sm uppercase tracking-wide">{t("Booking Reference")}</p>
             <p className="text-4xl font-bold text-admin-primary mb-8">{receipt.reference}</p>
             <div className="mb-6 flex flex-wrap justify-center gap-3">
               <button
