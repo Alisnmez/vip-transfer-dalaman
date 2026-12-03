@@ -167,6 +167,7 @@ export function BookingConfirmationPage() {
             <div className="mb-5 text-6xl text-green-600" aria-hidden="true">✓</div>
             <h1 className="text-3xl font-bold text-admin-primary mb-3">{t(receipt.status === 'CONFIRMED' ? "Your Transfer Booking Is Confirmed!" : "Your Booking Has Been Saved!")}</h1>
             <p className="mb-3 text-on-surface-variant">{t(bookingStatusMessage(receipt.status))}</p>
+            <p className="mb-6 text-sm text-on-surface-variant">{t("Email delivery is separate from booking status. Please check your inbox and spam folder, and contact us if your booking email does not arrive.")}</p>
             <p className="text-4xl font-bold text-admin-primary mb-8">{receipt.reference}</p>
             <div className="mb-6 flex flex-wrap justify-center gap-3">
               <button
