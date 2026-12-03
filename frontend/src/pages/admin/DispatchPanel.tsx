@@ -13,15 +13,15 @@ import { adminBookingStatusLabel } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 
 const views = {
-  all: 'Smart priority',
-  critical: 'Critical attention',
-  urgent: 'Urgent',
-  unread: 'Unread notices',
-  new: 'Legacy pending',
-  unassigned: 'Driver required',
+  all: 'All transfers',
+  critical: 'Critical issues',
+  urgent: 'Urgent transfers',
+  unread: 'Unread notifications',
+  new: 'Awaiting confirmation',
+  unassigned: 'No driver assigned',
   today: 'Today’s transfers',
   next24: 'Next 24 hours',
-  active: 'Active transfers',
+  active: 'Transfers in progress',
 }
 const priorities = [
   'Critical',
@@ -268,17 +268,22 @@ function QueueResults({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          Filters
+          {open ? 'Hide advanced filters' : 'Advanced filters'}
         </button>
         <Link className={action} to="/admin/bookings?sort=newest">
-          Search booking records
+          All bookings · newest first
         </Link>
         <Link className={action} to="/admin/management-requests">
           Customer requests
         </Link>
       </div>
-      <nav aria-label="Transfer queues" className="flex gap-2 overflow-x-auto pb-2 sm:flex-wrap">
-        {Object.entries(views).map(([k, v]) => (
+      <nav aria-label="Transfer queues" className="space-y-3">
+        {[
+          { title: "Transfer overview", keys: ["all", "today", "next24", "active"] },
+          { title: "Needs your attention", keys: ["critical", "urgent", "unread", "new", "unassigned"] },
+        ].map(group => <div key={group.title}><h2 className="mb-2 text-sm font-semibold text-slate-700">{group.title}</h2><div className="flex flex-wrap gap-2">{group.keys.map(k => {
+          const v = views[k as keyof typeof views]
+          return (
           <button
             key={k}
             aria-pressed={(params.get('view') || 'all') === k}
@@ -286,14 +291,12 @@ function QueueResults({
               action + ' shrink-0 whitespace-nowrap ' + (tones[k] || '') + ' aria-pressed:ring-2 aria-pressed:ring-admin-primary'
             }
             onClick={() => {
-              params.set('view', k)
-              params.delete('page')
-              apply(params)
+              apply(new URLSearchParams({ view: k }))
             }}
           >
             {v}
           </button>
-        ))}
+        )})}</div></div>)}
       </nav>
       {open && (
         <form
@@ -379,11 +382,15 @@ function QueueResults({
         </form>
       )}
       <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">Pickup date (Turkey)</span>
+        <Link className={action} to="/admin/bookings?view=all">Clear filters</Link>
         {['Today', 'Tomorrow', 'Next 7 days'].map((label, i) => (
           <button
             key={label}
             className={action}
             onClick={() => {
+              params.set('view', 'all')
+              params.delete('horizon')
               const now = Date.now(),
                 day = 86400000
               params.set(
@@ -402,7 +409,7 @@ function QueueResults({
       {error && <p role="alert">{error}</p>}
       {data ? (
         <>
-          <p>{data.total} transfer legs</p>
+          <p className="text-sm text-slate-600">{data.total} transfer legs · Operational priority order, not booking arrival order.</p>
           <ul className="space-y-2">
             {data.rows.map((row) => (
               <li key={row.id + row.leg}>
