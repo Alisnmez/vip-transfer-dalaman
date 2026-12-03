@@ -46,9 +46,23 @@ test('all pre-submit booking steps use the shared total-only cash summary and ke
   const passenger = source('pages/public/BookingPassengerPage.tsx')
   assert.match(passenger, /useTransferPrices/)
   assert.match(passenger, /findPrice\(destination, transfer\.vehicleId, tripType\)/)
+})
+
+test('homepage shows a concise payment summary and links to full payment policy', () => {
   const home = source('pages/public/HomePage.tsx')
-  assert.match(home, /paymentCopy\[language\]\.roundTripTerms/)
-  assert.match(home, /paymentCopy\[language\]\.reverseTerms/)
+  assert.match(home, /copy\.paymentHighlight/)
+  assert.match(home, /copy\.returnHighlight/)
+  assert.match(home, /to="\/booking-policy">\{paymentCopy\[language\]\.policyLink\}/)
+  assert.doesNotMatch(home, /paymentCopy\[language\]\.(roundTripTerms|reverseTerms)/)
+  const summaries = [...home.matchAll(/paymentHighlight: "([^"]+)",\s*returnHighlight: "([^"]+)"/g)]
+  assert.equal(summaries.length, 3)
+  for (const [, cash, split] of summaries) {
+    assert.match(cash, /GBP.*EUR/)
+    assert.match(split, /50%/)
+    assert.ok(cash.length + split.length < 180)
+  }
+  assert.match(summaries[0][1], /No online payment.*cash/)
+  assert.match(summaries[0][2], /50% on each transfer day/)
 })
 
 test('shared site FAQ covers cash, combined 50/50, reverse starts and neutral cancellation in all locales', () => {
