@@ -163,7 +163,7 @@ public class BookingService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Fare has changed. Please confirm a new quote.");
             }
             booking.setPrice(quote.total());
-            if (quote.offerId() != null) booking.snapshotOffer(quote.original(), quote.discount(), quote.offerId(), quote.partnerId());
+            if (quote.offerId() != null) booking.snapshotOffer(quote.original(), quote.discount(), quote.offerId(), quote.partnerId(), quote.commissionPerLeg());
         }
 
         for (int attempt = 0; attempt < 30; attempt++) {
