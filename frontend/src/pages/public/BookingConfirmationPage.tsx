@@ -62,15 +62,12 @@ export function BookingConfirmationPage() {
   const [coupon, setCoupon] = useState(() => new URLSearchParams(window.location.search).get('coupon') || '')
   const [quote, setQuote] = useState<{ original: number; discount: number; total: number } | null>(null)
   const [quoteError, setQuoteError] = useState('')
-  const [quoteLoading, setQuoteLoading] = useState(false)
+  const [quoteLoading, setQuoteLoading] = useState(true)
   const [revision, setRevision] = useState(0)
   useEffect(() => {
     if (receipt || !transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime) return
     let live = true
     const params = new URLSearchParams({pickup: transfer.pickUpLocation, destination: transfer.dropOffLocation, vehicle: transfer.vehicleId, trip: transfer.tripType, passengers: String(transfer.passengerCount), travelAt: transfer.pickUpDate + 'T' + transfer.pickUpTime + ':00', coupon})
-    setQuoteLoading(true)
-    setQuoteError('')
-    setQuote(null)
     request<{ original: number; discount: number; total: number }>(`${import.meta.env.VITE_API_BASE_URL || ''}/campaigns/quote?${params}`)
       .then(value => { if (live) setQuote(value) })
       .catch(err => { if (live) setQuoteError(bookingErrorMessage(err, 'create')) })
@@ -298,10 +295,10 @@ export function BookingConfirmationPage() {
               <h3 className="font-title-md text-title-md text-primary-fixed-dim mb-2">
                 {t("Price Details")}
               </h3>
-              <label className="block mb-3">{t("Coupon code")}<input className="block w-full rounded border p-2 text-on-surface bg-white" maxLength={64} disabled={processing || submissionUncertain} value={coupon} onChange={event => { setQuote(null); setDetailsAccepted(false); setCoupon(event.target.value.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase()) }} /></label>
+              <label className="block mb-3">{t("Coupon code")}<input className="block w-full rounded border p-2 text-on-surface bg-white" maxLength={64} disabled={processing || submissionUncertain} value={coupon} onChange={event => { setQuote(null); setQuoteLoading(true); setQuoteError(''); setDetailsAccepted(false); setCoupon(event.target.value.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase()) }} /></label>
               {quoteLoading && <p role="status">{t("Loading current prices...")}</p>}
               {quoteError && <p role="alert">{t(quoteError)}</p>}
-              <button type="button" disabled={processing || submissionUncertain} onClick={() => { setQuote(null); setDetailsAccepted(false); setRevision(v => v + 1) }}>{t("Refresh prices")}</button>
+              <button type="button" disabled={processing || submissionUncertain} onClick={() => { setQuote(null); setQuoteLoading(true); setQuoteError(''); setDetailsAccepted(false); setRevision(v => v + 1) }}>{t("Refresh prices")}</button>
               {quote && quote.discount > 0 && <p><s>£{quote.original.toFixed(2)}</s> · −£{quote.discount.toFixed(2)}</p>}
               <p className="font-label-xs text-label-xs opacity-70 mb-4 uppercase">
                 {t("Published Route Price")}
