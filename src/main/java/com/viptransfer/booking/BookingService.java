@@ -28,6 +28,8 @@ public class BookingService {
     private final TransferPricingService transferPricingService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.viptransfer.pricing.OfferQuoteService offerQuotes;
 
     public BookingService(BookingRepository bookingRepository, TransferPricingService transferPricingService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
@@ -147,7 +149,21 @@ public class BookingService {
         booking.setBabySeatCount(dto.getBabySeatCount());
         booking.setVehicleId(dto.getVehicleId());
         booking.setTripType(dto.getTripType());
-        booking.setPrice(transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(), dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount()));
+        if (dto.getExpectedPrice() == null) {
+            if (dto.getCouponCode() != null && !dto.getCouponCode().isBlank()) {
+                throw new IllegalArgumentException("Confirm the quoted fare before using a coupon.");
+            }
+            booking.setPrice(transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(), dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount()));
+        } else {
+            var quote = offerQuotes.reserve(dto.getPickUpLocation(), dto.getDropOffLocation(),
+                    dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount(), java.time.Instant.now(),
+                    dto.getTransferDateTime().atZone(java.time.ZoneId.of("Europe/Istanbul")).toInstant(),
+                    dto.getCouponCode());
+            if (quote.total().compareTo(dto.getExpectedPrice()) != 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Fare has changed. Please confirm a new quote.");
+            }
+            booking.setPrice(quote.total());
+        }
 
         for (int attempt = 0; attempt < 30; attempt++) {
             String candidate = BookingReference.generate();
