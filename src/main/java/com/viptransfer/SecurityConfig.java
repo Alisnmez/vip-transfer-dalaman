@@ -61,6 +61,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/campaigns", config);
         return source;
     }
 
