@@ -36,6 +36,33 @@ public class PartnerCommissionController {
             """, partnerId);
     }
 
+    @GetMapping("/commissions/summary")
+    public Map<String,Object> summary() {
+        return jdbc.queryForMap("""
+            SELECT COALESCE(SUM(GREATEST(balance,0)),0) AS outstanding,
+                   COALESCE(SUM(paid),0) AS paid,
+                   COALESCE(SUM(GREATEST(-balance,0)),0) AS credit
+            FROM (
+                SELECT COALESCE(p.paid,0) AS paid,
+                       CASE WHEN l.reversed_at IS NULL THEN l.amount ELSE 0 END
+                           - COALESCE(p.paid,0) AS balance
+                FROM partner_commission_legs l
+                LEFT JOIN (SELECT booking_id,leg,SUM(amount) paid
+                           FROM partner_commission_payments GROUP BY booking_id,leg) p
+                ON p.booking_id=l.booking_id AND p.leg=l.leg
+            ) ledger
+            """);
+    }
+
+    @GetMapping("/{partnerId}/commissions/payments")
+    public List<Map<String,Object>> payments(@PathVariable Long partnerId) {
+        return jdbc.queryForList("""
+            SELECT p.id,p.booking_id,b.reference,p.leg,p.amount,p.paid_at
+            FROM partner_commission_payments p JOIN booking b ON b.id=p.booking_id
+            WHERE b.pricing_partner_id=? ORDER BY p.paid_at DESC,p.id DESC
+            """,partnerId);
+    }
+
     public record LegChange(String leg) {}
     public record Payment(String leg, BigDecimal amount, String requestKey) {}
 
