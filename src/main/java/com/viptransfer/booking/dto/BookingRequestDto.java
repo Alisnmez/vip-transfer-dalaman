@@ -87,6 +87,14 @@ public class BookingRequestDto {
     public String getCouponCode() { return couponCode; }
     public void setCouponCode(String value) { this.couponCode = value; }
 
+    @jakarta.validation.constraints.DecimalMin("0.01")
+    @jakarta.validation.constraints.Digits(integer = 8, fraction = 2)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private java.math.BigDecimal expectedPrice;
+
+    public java.math.BigDecimal getExpectedPrice() { return expectedPrice; }
+    public void setExpectedPrice(java.math.BigDecimal value) { this.expectedPrice = value; }
+
     public BookingRequestDto() {
     }
 
