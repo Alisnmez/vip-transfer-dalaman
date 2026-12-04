@@ -28,7 +28,7 @@ public class PartnerCommissionController {
             SELECT b.id AS booking_id, b.reference, b.status, b.trip_type, b.commission_per_leg,
                    l.leg, l.amount, l.earned_at, l.reversed_at,
                    COALESCE(p.paid,0) AS paid,
-                   CASE WHEN l.reversed_at IS NULL THEN COALESCE(l.amount,0) ELSE 0 END - COALESCE(p.paid,0) AS balance
+                   CASE WHEN l.reversed_at IS NULL AND b.status <> 'CANCELLED' THEN COALESCE(l.amount,0) ELSE 0 END - COALESCE(p.paid,0) AS balance
             FROM booking b LEFT JOIN partner_commission_legs l ON l.booking_id=b.id
             LEFT JOIN (SELECT booking_id,leg,SUM(amount) paid FROM partner_commission_payments GROUP BY booking_id,leg) p
             ON p.booking_id=l.booking_id AND p.leg=l.leg
@@ -44,9 +44,9 @@ public class PartnerCommissionController {
                    COALESCE(SUM(GREATEST(-balance,0)),0) AS credit
             FROM (
                 SELECT COALESCE(p.paid,0) AS paid,
-                       CASE WHEN l.reversed_at IS NULL THEN l.amount ELSE 0 END
+                       CASE WHEN l.reversed_at IS NULL AND b.status <> 'CANCELLED' THEN l.amount ELSE 0 END
                            - COALESCE(p.paid,0) AS balance
-                FROM partner_commission_legs l
+                FROM partner_commission_legs l JOIN booking b ON b.id=l.booking_id
                 LEFT JOIN (SELECT booking_id,leg,SUM(amount) paid
                            FROM partner_commission_payments GROUP BY booking_id,leg) p
                 ON p.booking_id=l.booking_id AND p.leg=l.leg
@@ -91,6 +91,7 @@ public class PartnerCommissionController {
     public void pay(@PathVariable Long partnerId,@PathVariable Long bookingId,@RequestBody Payment payment) {
         var b = locked(partnerId,bookingId);
         validateLeg(payment.leg(),b.getTripType());
+        if (!"COMPLETED".equals(b.getStatus())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Booking is not completed.");
         if(payment.amount()==null || payment.amount().signum()<=0 || payment.amount().scale()>2 || payment.requestKey()==null || !payment.requestKey().matches("[A-Za-z0-9_-]{1,64}"))
             throw new IllegalArgumentException("Invalid payment.");
         var previous=jdbc.queryForList("SELECT booking_id,leg,amount FROM partner_commission_payments WHERE request_key=?",payment.requestKey());
