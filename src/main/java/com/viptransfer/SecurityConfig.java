@@ -52,6 +52,11 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/route-prices", "PUT").matches(request)
                     || new AntPathRequestMatcher("/reviews/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/reviews/*/moderation", "PATCH").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners/*", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners/*/archive", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/pricing-offers", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/pricing-offers/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/session/logout", "POST").matches(request);
         };
         return http
