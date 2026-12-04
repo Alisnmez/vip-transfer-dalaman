@@ -89,6 +89,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/admin/session/login").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/admin/session/logout").hasRole("ADMIN")
                         .requestMatchers("/bookings", "/bookings/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/partners", "/admin/partners/**", "/admin/pricing-offers", "/admin/pricing-offers/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
@@ -110,6 +111,11 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/admin/partners", config);
+        source.registerCorsConfiguration("/admin/partners/**", config);
+        source.registerCorsConfiguration("/admin/pricing-offers", config);
+        source.registerCorsConfiguration("/admin/pricing-offers/**", config);
+        source.registerCorsConfiguration("/campaigns", config);
         return source;
     }
 
