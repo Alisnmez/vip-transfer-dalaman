@@ -696,3 +696,35 @@ test('admin derived return price supports the full valid one-way input range', a
   }
   expect(requests.filter(request => request.path === '/route-prices' && request.method === 'PUT')).toHaveLength(2)
 })
+
+
+for (const language of ['en', 'de', 'ru']) {
+  test('featured route cards show exact catalogue fares, durations and links in ' + language, async ({ page }) => {
+    await page.addInitScript(lang => localStorage.setItem('dalamanway-language', lang), language)
+    await page.setViewportSize({ width: language === 'en' ? 1280 : 390, height: 844 })
+    await page.goto('http://127.0.0.1:4173/routes')
+    const section = page.locator('section[aria-labelledby="popular-routes-heading"]')
+    const expected = [
+      ['Marmaris(Any Hotel)', 'marmaris', '90–115'],
+      ['Fethiye City Center(Any Hotel)', 'fethiye', '50'],
+      ['Oludeniz(Any Hotel)', 'oludeniz', '65–75'],
+      ['Gocek', 'gocek', '30'],
+      ['Icmeler(Any Hotel)', 'icmeler', '95–115'],
+      ['Dalyan', 'dalyan', '35–45'],
+      ['Sarigerme', 'sarigerme', '20–30'],
+      ['Kalkan', 'kalkan', '110'],
+    ]
+    await expect(section.locator('article')).toHaveCount(expected.length)
+    for (const [destination, slug, minutes] of expected) {
+      const card = section.locator('article').filter({ has: page.getByRole('heading', { name: destination, exact: true }) })
+      const publicFleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'minibus-long', 'vip-minibus', 'vip-minibus-long']
+      const rows = catalogue.filter(row => row.destination === destination && publicFleetIds.includes(row.vehicleId))
+      expect(rows.length).toBeGreaterThan(0)
+      const fare = Math.min(...rows.map(row => row.oneWay))
+      await expect(card).toHaveCount(1)
+      await expect(card).toContainText(new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(fare))
+      await expect(card).toContainText(minutes + (language === 'ru' ? ' мин' : ' min'))
+      await expect(card.getByRole('link')).toHaveAttribute('href', (language === 'en' ? '' : '/' + language) + '/routes/' + slug)
+    }
+  })
+}

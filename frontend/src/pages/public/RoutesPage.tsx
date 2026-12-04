@@ -6,16 +6,17 @@ import { useLanguage } from '../../shared/localization/language'
 import { routeLanguagePath } from '../../shared/localization/route-locales'
 import { PublicNavbar } from './PublicNavbar'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { routeJourneyContent } from '../../features/route-price/routeJourney'
 
 const featuredDestinations = [
-  { name: 'Marmaris', slug: 'marmaris', minutes: '90–115' },
-  { name: 'Fethiye', slug: 'fethiye', minutes: '50' },
-  { name: 'Oludeniz', slug: 'oludeniz', minutes: '65–75' },
-  { name: 'Gocek', slug: 'gocek', minutes: '30' },
-  { name: 'Icmeler', slug: 'icmeler', minutes: '95–115' },
-  { name: 'Dalyan', slug: 'dalyan', minutes: '35–45' },
-  { name: 'Sarigerme', slug: 'sarigerme', minutes: '20–30' },
-  { name: 'Kalkan', slug: 'kalkan', minutes: '110' },
+  { name: 'Marmaris(Any Hotel)', slug: 'marmaris' },
+  { name: 'Fethiye City Center(Any Hotel)', slug: 'fethiye' },
+  { name: 'Oludeniz(Any Hotel)', slug: 'oludeniz' },
+  { name: 'Gocek', slug: 'gocek' },
+  { name: 'Icmeler(Any Hotel)', slug: 'icmeler' },
+  { name: 'Dalyan', slug: 'dalyan' },
+  { name: 'Sarigerme', slug: 'sarigerme' },
+  { name: 'Kalkan', slug: 'kalkan' },
 ]
 function priceLabel(price: number) {
   return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2 }).format(price)
@@ -133,11 +134,12 @@ export function RoutesPage() {
   const featuredRoutes = useMemo(() => {
     const minimums = new Map<string, number>()
     for (const price of transferPrices.filter(row => bookingVehicles.some(vehicle => vehicle.id === row.vehicleId))) minimums.set(price.destination, Math.min(minimums.get(price.destination) ?? Infinity, price.oneWay))
-    return featuredDestinations.map(({ name, slug, minutes }) => {
-      const match = [...minimums].find(([destination]) => destination.toLowerCase().includes(name.toLowerCase()))
-      return match ? { destination: match[0], from: match[1], slug, minutes } : null
+    return featuredDestinations.map(({ name, slug }) => {
+      const from = minimums.get(name)
+      const journey = routeJourneyContent(slug, language)
+      return from !== undefined && journey ? { destination: name, from, slug, minutes: journey.minutes } : null
     }).filter((route): route is NonNullable<typeof route> => route !== null)
-  }, [transferPrices])
+  }, [transferPrices, language])
 
   const [searchParams] = useSearchParams()
   const [search, setSearch] = useState(() => searchParams.get('destination') ?? '')
