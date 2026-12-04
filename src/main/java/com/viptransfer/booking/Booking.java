@@ -25,6 +25,26 @@ public class Booking {
     private LocalDateTime transferDateTime;
     private LocalDateTime returnDateTime;
     private BigDecimal price;
+    @jakarta.persistence.Column(precision = 12, scale = 2)
+    private BigDecimal originalPrice;
+    @jakarta.persistence.Column(precision = 12, scale = 2)
+    private BigDecimal discountAmount;
+    private Long pricingOfferId;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Long pricingPartnerId;
+
+    public void snapshotOffer(BigDecimal original, BigDecimal discount, Long offerId, Long partnerId) {
+        this.originalPrice = original;
+        this.discountAmount = discount;
+        this.pricingOfferId = offerId;
+        this.pricingPartnerId = partnerId;
+    }
+    public BigDecimal getOriginalPrice() { return originalPrice; }
+    public BigDecimal getDiscountAmount() { return discountAmount; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Long getPricingOfferId() { return pricingOfferId; }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public Long getPricingPartnerId() { return pricingPartnerId; }
     private String phoneNumber;
     private String email;
     private String countryOfResidence;
