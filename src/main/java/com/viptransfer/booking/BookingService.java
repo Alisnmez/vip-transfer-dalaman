@@ -321,6 +321,9 @@ public class BookingService {
         }
         // Validate before mutating the managed entity. A failed request must not leave partial changes.
         transferPricingService.validateLuggageCapacity(dto.getVehicleId(), dto.getLuggageCount());
+        if (fareChanged && existingBooking.getPricingOfferId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Discounted booking fare changes require a new confirmed quote.");
+        }
         BigDecimal updatedFare = null;
         if (fareChanged) {
             updatedFare = transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(),
