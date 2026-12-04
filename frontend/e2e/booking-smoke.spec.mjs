@@ -717,7 +717,8 @@ for (const language of ['en', 'de', 'ru']) {
     await expect(section.locator('article')).toHaveCount(expected.length)
     for (const [destination, slug, minutes] of expected) {
       const card = section.locator('article').filter({ has: page.getByRole('heading', { name: destination, exact: true }) })
-      const rows = catalogue.filter(row => row.destination === destination)
+      const publicFleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'minibus-long', 'vip-minibus', 'vip-minibus-long']
+      const rows = catalogue.filter(row => row.destination === destination && publicFleetIds.includes(row.vehicleId))
       expect(rows.length).toBeGreaterThan(0)
       const fare = Math.min(...rows.map(row => row.oneWay))
       await expect(card).toHaveCount(1)
