@@ -121,6 +121,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/admin/pricing-offers", config);
         source.registerCorsConfiguration("/admin/pricing-offers/**", config);
         source.registerCorsConfiguration("/campaigns", config);
+        source.registerCorsConfiguration("/campaigns/quote", config);
         return source;
     }
 
