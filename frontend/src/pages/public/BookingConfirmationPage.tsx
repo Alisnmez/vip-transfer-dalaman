@@ -2,14 +2,14 @@ import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { Link } from 'react-router-dom'
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
-import { createBooking } from '../../features/booking/api'
+import { createBooking, request } from '../../features/booking/api'
 import { bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -59,12 +59,31 @@ export function BookingConfirmationPage() {
   const display = (v: unknown) => v == null || v === '' ? t('Not provided') : String(v)
   const routeDestination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
   const catalogPrice = routeDestination && transfer.vehicleId && transfer.tripType ? findTransferPrice(routeDestination, transfer.vehicleId, transfer.tripType) : null
-  const price = catalogPrice === null ? t("Price to be confirmed") : `£${catalogPrice.toFixed(2)}`
+  const [coupon, setCoupon] = useState(() => new URLSearchParams(window.location.search).get('coupon') || '')
+  const [quote, setQuote] = useState<{ original: number; discount: number; total: number } | null>(null)
+  const [quoteError, setQuoteError] = useState('')
+  const [quoteLoading, setQuoteLoading] = useState(false)
+  const [revision, setRevision] = useState(0)
+  useEffect(() => {
+    if (receipt || !transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime) return
+    let live = true
+    const params = new URLSearchParams({pickup: transfer.pickUpLocation, destination: transfer.dropOffLocation, vehicle: transfer.vehicleId, trip: transfer.tripType, passengers: String(transfer.passengerCount), travelAt: transfer.pickUpDate + 'T' + transfer.pickUpTime + ':00', coupon})
+    setQuoteLoading(true)
+    setQuoteError('')
+    setQuote(null)
+    request<{ original: number; discount: number; total: number }>(`${import.meta.env.VITE_API_BASE_URL || ''}/campaigns/quote?${params}`)
+      .then(value => { if (live) setQuote(value) })
+      .catch(err => { if (live) setQuoteError(bookingErrorMessage(err, 'create')) })
+      .finally(() => { if (live) setQuoteLoading(false) })
+    return () => { live = false }
+  }, [transfer, coupon, revision, receipt])
+  const finalPrice = quote?.total ?? null
+  const price = finalPrice === null ? t("Price to be confirmed") : `£${finalPrice.toFixed(2)}`
   const schedule = transfer.pickUpDate && transfer.pickUpTime ? transfer.pickUpDate + ' ' + transfer.pickUpTime : t("Not provided")
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
   function handleConfirm() {
-    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null) return
+    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null || !quote || quoteLoading || quoteError) return
     void run(async () => {
     setError('')
     setSubmissionUncertain(false)
@@ -122,6 +141,8 @@ export function BookingConfirmationPage() {
         hotelName: passengerData.hotelName || '',
         specialRequests: passengerData.specialRequests || '',
         tripType: transferData.tripType,
+        expectedPrice: quote.total,
+        ...(coupon ? { couponCode: coupon } : {}),
       })
       if (typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
         setSubmissionUncertain(true)
@@ -277,6 +298,11 @@ export function BookingConfirmationPage() {
               <h3 className="font-title-md text-title-md text-primary-fixed-dim mb-2">
                 {t("Price Details")}
               </h3>
+              <label className="block mb-3">{t("Coupon code")}<input className="block w-full rounded border p-2 text-on-surface bg-white" maxLength={64} disabled={processing || submissionUncertain} value={coupon} onChange={event => { setQuote(null); setDetailsAccepted(false); setCoupon(event.target.value.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase()) }} /></label>
+              {quoteLoading && <p role="status">{t("Loading current prices...")}</p>}
+              {quoteError && <p role="alert">{t(quoteError)}</p>}
+              <button type="button" disabled={processing || submissionUncertain} onClick={() => { setQuote(null); setDetailsAccepted(false); setRevision(v => v + 1) }}>{t("Refresh prices")}</button>
+              {quote && quote.discount > 0 && <p><s>£{quote.original.toFixed(2)}</s> · −£{quote.discount.toFixed(2)}</p>}
               <p className="font-label-xs text-label-xs opacity-70 mb-4 uppercase">
                 {t("Published Route Price")}
               </p>
@@ -324,7 +350,7 @@ export function BookingConfirmationPage() {
               <h2 className="font-title-md text-title-md">{t("Payment Information")}</h2>
             </div>
             <div className="flex-grow space-y-4">
-              <CashPaymentSummary amountGbp={catalogPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
+              <CashPaymentSummary amountGbp={finalPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
               <p className="font-label-sm text-on-surface-variant">
                 {t("Your booking will be confirmed after a successful save. No separate operator approval is required.")}
               </p>
@@ -352,7 +378,7 @@ export function BookingConfirmationPage() {
               processing={processing}
               processingLabel={t("PROCESSING...")}
               className="w-full md:w-auto px-12 py-5 bg-admin-primary text-on-primary font-title-md text-title-md rounded-full shadow-lg hover:shadow-xl transition-standard active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null}
+              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null || !quote || quoteLoading || !!quoteError}
               onClick={handleConfirm}
               type="button"
             >
