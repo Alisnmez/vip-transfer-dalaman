@@ -8,6 +8,8 @@ import { BookingApiError } from '../features/booking/api/errors'
 import { ProcessingButton } from '../components/ProcessingButton'
 
 const navItems = [
+  { to: '/admin/partners', label: 'Partners', icon: 'handshake' },
+  { to: '/admin/campaigns', label: 'Campaigns & Coupons', icon: 'local_offer' },
   { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/admin/calendar', label: 'Calendar', icon: 'calendar_month' },
   { to: '/admin/bookings', label: 'Bookings', icon: 'list_alt' },

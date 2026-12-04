@@ -52,6 +52,11 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/route-prices", "PUT").matches(request)
                     || new AntPathRequestMatcher("/reviews/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/reviews/*/moderation", "PATCH").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners/*", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/admin/partners/*/archive", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/pricing-offers", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/pricing-offers/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/session/logout", "POST").matches(request);
         };
         return http
@@ -89,6 +94,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/admin/session/login").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/admin/session/logout").hasRole("ADMIN")
                         .requestMatchers("/bookings", "/bookings/**").hasRole("ADMIN")
+                        .requestMatchers("/admin/partners", "/admin/partners/**", "/admin/pricing-offers", "/admin/pricing-offers/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
@@ -110,6 +116,11 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/admin/partners", config);
+        source.registerCorsConfiguration("/admin/partners/**", config);
+        source.registerCorsConfiguration("/admin/pricing-offers", config);
+        source.registerCorsConfiguration("/admin/pricing-offers/**", config);
+        source.registerCorsConfiguration("/campaigns", config);
         return source;
     }
 
