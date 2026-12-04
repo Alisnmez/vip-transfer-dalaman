@@ -19,6 +19,10 @@ const ReviewModerationPage = lazy(() => import('../pages/admin/ReviewModerationP
 const RoutePricePage = lazy(() => import('../pages/admin/RoutePricePage').then((module) => ({ default: module.RoutePricePage })))
 // eslint-disable-next-line react-refresh/only-export-components
 const DashboardPage = lazy(() => import('../pages/admin/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+// eslint-disable-next-line react-refresh/only-export-components
+const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((module) => ({ default: module.PartnersPage })))
+// eslint-disable-next-line react-refresh/only-export-components
+const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
@@ -140,6 +144,8 @@ export const router = createBrowserRouter([
       { path: 'reviews', element: <Suspense fallback={<div role="status">Loading...</div>}><ReviewModerationPage /></Suspense> },
       { path: 'bookings/:bookingId', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingDetailPage /></Suspense> },
       { path: 'fleet-management', element: <Navigate to="/admin/bookings" replace /> },
+      { path: 'campaigns', element: <Suspense fallback={<div role="status">Loading...</div>}><CampaignsPage /></Suspense> },
+      { path: 'partners', element: <Suspense fallback={<div role="status">Loading...</div>}><PartnersPage /></Suspense> },
       { path: 'route-prices', element: <Suspense fallback={<div role="status">Loading...</div>}><RoutePricePage /></Suspense> },
       { path: 'dispatch-hub', element: <Navigate to="/admin/bookings" replace /> },
       { path: 'analytics', element: <Navigate to="/admin/bookings" replace /> },

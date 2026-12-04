@@ -1,0 +1,18 @@
+import { request } from './api'
+
+const base = import.meta.env.VITE_API_BASE_URL || ''
+export type Partner = { id: number; name: string; active: boolean; archived: boolean; version: number }
+export type PartnerChange = { name: string; active: boolean; version?: number }
+export type PricingOffer = {
+  id: number; partnerId: number | null; code: string | null; name: string; active: boolean;
+  startsAt: string | null; endsAt: string | null; dateBasis: 'BOOKING' | 'TRAVEL';
+  discountType: 'PERCENTAGE' | 'FIXED'; discountValue: number;
+  commissionType: 'PERCENTAGE' | 'FIXED' | null; commissionValue: number | null;
+  usageLimit: number | null; usedCount: number; destinations: string[]; vehicles: string[]; version: number
+}
+export type OfferChange = Omit<PricingOffer, 'id' | 'usedCount' | 'version'> & { version?: number }
+export const listPartners = () => request<Partner[]>(base + '/admin/partners', {}, true)
+export const savePartner = (change: PartnerChange, id?: number) => request<Partner>(base + '/admin/partners' + (id === undefined ? '' : '/' + id), { method: id === undefined ? 'POST' : 'PUT', body: JSON.stringify(change) }, true)
+export const archivePartner = (partner: Partner) => request<Partner>(base + '/admin/partners/' + partner.id + '/archive', { method: 'POST', body: JSON.stringify({ version: partner.version }) }, true)
+export const listOffers = () => request<PricingOffer[]>(base + '/admin/pricing-offers', {}, true)
+export const saveOffer = (change: OfferChange, id?: number) => request<PricingOffer>(base + '/admin/pricing-offers' + (id === undefined ? '' : '/' + id), { method: id === undefined ? 'POST' : 'PUT', body: JSON.stringify(change) }, true)

@@ -41,7 +41,7 @@ public class SecurityConfig {
                         // Customer support uses external messaging, not public booking APIs.
                         .requestMatchers("/bookings/support/**").denyAll()
                         .requestMatchers(HttpMethod.DELETE, "/bookings/**").denyAll()
-                        .requestMatchers("/bookings", "/bookings/**", "/admin/auth-check").hasRole("ADMIN")
+                        .requestMatchers("/bookings", "/bookings/**", "/admin/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
                 .httpBasic(Customizer.withDefaults())
                 .build();
@@ -57,10 +57,11 @@ public class SecurityConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/bookings/**", config);
         source.registerCorsConfiguration("/bookings", config);
-        source.registerCorsConfiguration("/admin/auth-check", config);
+        source.registerCorsConfiguration("/admin/**", config);
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/campaigns", config);
         return source;
     }
 

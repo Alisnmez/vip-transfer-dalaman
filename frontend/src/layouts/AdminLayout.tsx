@@ -11,6 +11,8 @@ const navItems = [
   { to: '/admin/calendar', label: 'Calendar', icon: 'calendar_month' },
   { to: '/admin/bookings', label: 'Bookings', icon: 'list_alt' },
   { to: '/admin/route-prices', label: 'Route Prices', icon: 'payments' },
+  { to: '/admin/campaigns', label: 'Campaigns & Coupons', icon: 'local_offer' },
+  { to: '/admin/partners', label: 'Partners', icon: 'handshake' },
   { to: '/admin/reviews', label: 'Customer Reviews', icon: 'rate_review' }
 ]
 

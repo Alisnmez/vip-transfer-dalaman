@@ -75,6 +75,13 @@ public class BookingRequestDto {
     public String getHotelName() { return hotelName; }
     public void setHotelName(String hotelName) { this.hotelName = hotelName; }
 
+    @jakarta.validation.constraints.Size(max = 64)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String couponCode;
+
+    public String getCouponCode() { return couponCode; }
+    public void setCouponCode(String value) { this.couponCode = value; }
+
     public BookingRequestDto() {
     }
 
