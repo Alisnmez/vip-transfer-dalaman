@@ -72,7 +72,7 @@ public class PartnerCommissionController {
         var b = locked(partnerId,bookingId);
         validateLeg(change.leg(), b.getTripType());
         var date = "return".equals(change.leg()) ? b.getReturnDateTime() : b.getTransferDateTime();
-        if (date == null || date.isAfter(LocalDateTime.now(ZoneId.of("Europe/Istanbul"))) || "CANCELLED".equals(b.getStatus()))
+        if (date == null || date.isAfter(LocalDateTime.now(ZoneId.of("Europe/Istanbul"))) || !"COMPLETED".equals(b.getStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Transfer is not eligible for settlement.");
         jdbc.update("INSERT INTO partner_commission_legs(booking_id,leg,amount) VALUES (?,?,?) ON CONFLICT (booking_id,leg) DO NOTHING",
             bookingId,change.leg(),b.getCommissionPerLeg());
