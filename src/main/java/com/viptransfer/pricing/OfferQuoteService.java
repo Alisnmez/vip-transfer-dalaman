@@ -12,6 +12,8 @@ public class OfferQuoteService {
     private final TransferPricingService prices;
     private final PricingOfferRepository offers;
     private final PartnerRepository partners;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     public OfferQuoteService(TransferPricingService prices, PricingOfferRepository offers, PartnerRepository partners) {
         this.prices = prices;
@@ -45,6 +47,29 @@ public class OfferQuoteService {
             if (candidate.total().compareTo(best.total()) <= 0) best = candidate;
         }
         return best;
+    }
+
+    /**
+     * Reserve the selected offer within the caller's booking transaction.
+     * A changed or exhausted offer requires a fresh quote rather than silently
+     * charging a different fare.
+     */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Quote reserve(String pickup, String destination, String vehicle, String trip, int passengers,
+                         Instant bookedAt, Instant travelAt, String coupon) {
+        Quote selected = quote(pickup, destination, vehicle, trip, passengers, bookedAt, travelAt, coupon);
+        if (selected.offerId() == null) return selected;
+        PricingOffer locked = offers.findForUpdate(selected.offerId())
+            .orElseThrow(() -> new IllegalArgumentException("Offer is no longer available."));
+        // Refresh the managed entity after acquiring the database lock.
+        entityManager.refresh(locked, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        Quote current = quote(pickup, destination, vehicle, trip, passengers, bookedAt, travelAt, coupon);
+        if (!selected.equals(current)) {
+            throw new IllegalArgumentException("Offer has changed. Please request a new quote.");
+        }
+        locked.usedCount = Math.addExact(locked.usedCount, 1L);
+        offers.saveAndFlush(locked);
+        return current;
     }
 
     private boolean eligible(PricingOffer offer, Instant bookedAt, Instant travelAt, String route, String vehicle) {
