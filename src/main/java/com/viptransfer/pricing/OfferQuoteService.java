@@ -21,7 +21,7 @@ public class OfferQuoteService {
         this.partners = partners;
     }
 
-    public record Quote(BigDecimal original, BigDecimal discount, BigDecimal total, Long offerId, Long partnerId) {}
+    public record Quote(BigDecimal original, BigDecimal discount, BigDecimal total, Long offerId, Long partnerId, BigDecimal commissionPerLeg) {}
 
     @Transactional(readOnly = true)
     public Quote quote(String pickup, String destination, String vehicle, String trip, int passengers,
@@ -30,7 +30,7 @@ public class OfferQuoteService {
         BigDecimal base = prices.calculatePrice(pickup, destination, vehicle, "one-way", passengers);
         String route = "Dalaman Airport".equals(pickup) ? destination : pickup;
         BigDecimal multiplier = "round-trip".equals(trip) ? BigDecimal.valueOf(2) : BigDecimal.ONE;
-        Quote best = new Quote(original, BigDecimal.ZERO, original, null, null);
+        Quote best = new Quote(original, BigDecimal.ZERO, original, null, null, null);
         for (PricingOffer offer : offers.findByPartnerIdIsNullAndActiveTrue()) {
             if (!eligible(offer, bookedAt, travelAt, route, vehicle)) continue;
             Quote candidate = candidate(offer, original, base, multiplier);
@@ -85,6 +85,13 @@ public class OfferQuoteService {
             return null;
         }
         if (total.compareTo(original) >= 0) return null;
-        return new Quote(original, original.subtract(total), total, offer.id, offer.partnerId);
+        BigDecimal commission = null;
+        if (offer.partnerId != null) {
+            BigDecimal legFare = total.divide(multiplier);
+            commission = (offer.commissionType == DiscountCalculator.Type.PERCENTAGE
+                ? legFare.multiply(offer.commissionValue).movePointLeft(2)
+                : offer.commissionValue).setScale(2, java.math.RoundingMode.HALF_UP);
+        }
+        return new Quote(original, original.subtract(total), total, offer.id, offer.partnerId, commission);
     }
 }
