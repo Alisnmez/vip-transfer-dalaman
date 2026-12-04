@@ -29,16 +29,22 @@ public class Booking {
     private BigDecimal originalPrice;
     @jakarta.persistence.Column(precision = 12, scale = 2)
     private BigDecimal discountAmount;
+    @jakarta.persistence.Column(precision = 12, scale = 2)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private BigDecimal commissionPerLeg;
     private Long pricingOfferId;
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Long pricingPartnerId;
 
-    public void snapshotOffer(BigDecimal original, BigDecimal discount, Long offerId, Long partnerId) {
+    public void snapshotOffer(BigDecimal original, BigDecimal discount, Long offerId, Long partnerId, BigDecimal commissionPerLeg) {
         this.originalPrice = original;
         this.discountAmount = discount;
         this.pricingOfferId = offerId;
         this.pricingPartnerId = partnerId;
+        this.commissionPerLeg = commissionPerLeg;
     }
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    public BigDecimal getCommissionPerLeg() { return commissionPerLeg; }
     public BigDecimal getOriginalPrice() { return originalPrice; }
     public BigDecimal getDiscountAmount() { return discountAmount; }
     @com.fasterxml.jackson.annotation.JsonIgnore
