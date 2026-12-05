@@ -96,6 +96,7 @@ const destinationLinks = destinationRoutes
   .join(' ')
 const guideLinks = '<a href="/guides">Explore local travel guides</a>'
 const landingPages = [
+  { path: 'partners', title: 'DalamanWay Partner Programme | Villa, Hotel & Travel Partners', description: 'Refer guests for private Dalaman airport transfers. Partner discount codes, reservation commissions, campaign bonuses and weekly performance reports.', heading: 'A better arrival for your guests. A rewarding partnership for you.', body: 'For villa hosts, hotels, travel advisors and local businesses. Refer guests to a private Dalaman Airport transfer with your own customer discount code. Applications are reviewed by our team.', links: '<a href="/partners#partner-application">Apply to become a partner</a> <a href="/contact">Contact us</a>' },
   { path: 'booking', title: 'Book a Dalaman Airport Transfer', description: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.', heading: 'Book a Dalaman Airport Transfer', body: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.', links: '<a href="/routes">Explore transfer routes</a>' },
   // Utility page for existing customers: reachable by link, but not meant for search results.
   { path: 'booking/lookup', indexable: false, title: 'Manage My Booking', description: 'Request a change or cancellation with your booking reference and email address.', heading: 'Manage My Booking', body: 'Request a change or cancellation with your booking reference and email address.', links: '<a href="/routes">Explore transfer routes</a>' },
@@ -126,7 +127,7 @@ for (const page of landingPages) {
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'index.html'), html)
-  if (['booking', 'booking/lookup', 'booking-policy'].includes(page.path)) {
+  if (['partners', 'booking', 'booking/lookup', 'booking-policy'].includes(page.path)) {
     await writeFile(join('dist', `${page.path}.html`), html)
   }
 }
