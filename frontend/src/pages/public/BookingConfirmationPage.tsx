@@ -9,10 +9,11 @@ import { PublicNavbar } from './PublicNavbar'
 import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
+import { PriceDisplay } from '../../components/PriceDisplay'
 import { createBooking, request } from '../../features/booking/api'
 import { bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
-import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
 import type { TransferDetails, PassengerDetails } from '../../features/booking/validateBookingDetails'
 import { readReceiptFromStorages, saveReceiptToStorages } from '../../features/booking/receipt'
@@ -74,8 +75,13 @@ export function BookingConfirmationPage() {
       .finally(() => { if (live) setQuoteLoading(false) })
     return () => { live = false }
   }, [transfer, coupon, revision, receipt])
+  useEffect(() => {
+    if (receipt) return
+    const refreshQuote = () => { setQuote(null); setQuoteError(''); setQuoteLoading(true); setRevision(value => value + 1) }
+    window.addEventListener(campaignPricingChangeEvent, refreshQuote)
+    return () => window.removeEventListener(campaignPricingChangeEvent, refreshQuote)
+  }, [receipt])
   const finalPrice = quote?.total ?? null
-  const price = finalPrice === null ? t("Price to be confirmed") : `£${finalPrice.toFixed(2)}`
   const schedule = transfer.pickUpDate && transfer.pickUpTime ? transfer.pickUpDate + ' ' + transfer.pickUpTime : t("Not provided")
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
@@ -299,15 +305,16 @@ export function BookingConfirmationPage() {
               {quoteLoading && <p role="status">{t("Loading current prices...")}</p>}
               {quoteError && <p role="alert">{t(quoteError)}</p>}
               <button type="button" disabled={processing || submissionUncertain} onClick={() => { setQuote(null); setQuoteLoading(true); setQuoteError(''); setDetailsAccepted(false); setRevision(v => v + 1) }}>{t("Refresh prices")}</button>
-              {quote && quote.discount > 0 && <p><s>£{quote.original.toFixed(2)}</s> · −£{quote.discount.toFixed(2)}</p>}
               <p className="font-label-xs text-label-xs opacity-70 mb-4 uppercase">
                 {t("Published Route Price")}
               </p>
             </div>
             <div className="py-6 border-y border-on-primary-container/20">
-              <div className="flex justify-between items-baseline">
+              <div className="flex flex-wrap justify-between items-center gap-3">
                 <span className="font-body-md text-body-md">{t("Published Price")}</span>
-                <span className="font-title-lg text-title-lg text-white">{price}</span>
+                <div className="rounded-lg bg-white p-4">
+                  {quote ? <PriceDisplay amount={quote.total} original={quote.original} saving={quote.discount} /> : <span className="text-admin-primary">{t("Price to be confirmed")}</span>}
+                </div>
               </div>
               <p className="font-label-xs text-label-xs text-primary-fixed-dim mt-2">
                 {t("This is the published fare for your selected route and vehicle. There are no extra charges.")}

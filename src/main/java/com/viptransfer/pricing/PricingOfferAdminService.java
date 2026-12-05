@@ -12,10 +12,12 @@ import java.util.*;
 public class PricingOfferAdminService {
  private final PricingOfferRepository offers;
  private final PartnerRepository partners;
- public PricingOfferAdminService(PricingOfferRepository offers, PartnerRepository partners){this.offers=offers;this.partners=partners;}
+ private final org.springframework.jdbc.core.JdbcTemplate jdbc;
+ public PricingOfferAdminService(PricingOfferRepository offers, PartnerRepository partners,org.springframework.jdbc.core.JdbcTemplate jdbc){this.offers=offers;this.partners=partners;this.jdbc=jdbc;}
  public record Change(Long partnerId,String code,String name,boolean active,Instant startsAt,Instant endsAt,String dateBasis,
  DiscountCalculator.Type discountType,BigDecimal discountValue,DiscountCalculator.Type commissionType,BigDecimal commissionValue,
- Long usageLimit,Set<String> destinations,Set<String> vehicles,Long version){}
+ Long usageLimit,Set<String> destinations,Set<String> vehicles,Long version,Boolean priceIncludesDiscount,
+ Boolean bannerEnabled,String bannerTemplate,String bannerBackground,String bannerTextColor,Map<String,String> bannerMessage,Integer bannerSpeed){}
   @Transactional(readOnly=true) public List<PricingOffer> list(){
   var result=offers.findAll(org.springframework.data.domain.Sort.by("id"));
   result.forEach(o->{o.destinations.size();o.vehicles.size();});return result;
@@ -47,8 +49,30 @@ public class PricingOfferAdminService {
    new DiscountCalculator.Discount(c.commissionType(),c.commissionValue());
   }else if(c.code()!=null||c.commissionType()!=null||c.commissionValue()!=null)throw new IllegalArgumentException("Campaign cannot have partner terms.");
   if(c.usageLimit()!=null&&c.usageLimit()<o.usedCount)throw new IllegalArgumentException("Limit below existing usage.");
+  boolean included=c.priceIncludesDiscount()==null?o.priceIncludesDiscount:c.priceIncludesDiscount();
+  boolean banner=c.bannerEnabled()==null?o.bannerEnabled:c.bannerEnabled();
+  if((included||banner)&&(c.partnerId()!=null||!"BOOKING".equals(basis)))throw new IllegalArgumentException("Tariff metadata and banners require a booking-date general campaign.");
+  if(included&&c.discountType()!=DiscountCalculator.Type.PERCENTAGE)throw new IllegalArgumentException("Included tariff discount must be a percentage.");
+  String template=c.bannerTemplate()==null?o.bannerTemplate:c.bannerTemplate();
+  if(!Set.of("MINIMAL","LUXURY","SEASONAL","MODERN").contains(template))throw new IllegalArgumentException("Invalid banner template.");
+  for(String color:new String[]{c.bannerBackground(),c.bannerTextColor()})if(color!=null&&!color.isBlank()&&!color.matches("#[0-9A-Fa-f]{6}"))throw new IllegalArgumentException("Invalid banner color.");
+  int speed=c.bannerSpeed()==null?o.bannerSpeed:c.bannerSpeed();
+  if(speed<8||speed>120)throw new IllegalArgumentException("Banner duration must be 8 to 120 seconds.");
+  Map<String,String> messages=c.bannerMessage()==null?o.bannerMessage:new HashMap<>(c.bannerMessage());
+  if(messages.size()>3||messages.entrySet().stream().anyMatch(e->!Set.of("en","de","ru").contains(e.getKey())||e.getValue()==null||e.getValue().length()>300))throw new IllegalArgumentException("Invalid localized banner message.");
+  if(c.partnerId()==null){
+   // Serialize create/activation checks across all administrators. Old booking snapshots are untouched.
+   jdbc.queryForList("SELECT pg_advisory_xact_lock(174120261307)");
+   if(c.active()&&offers.findByPartnerIdIsNullAndActiveTrue().stream().anyMatch(other->!Objects.equals(other.id,o.id)
+    &&(c.startsAt()==null||other.endsAt==null||c.startsAt().isBefore(other.endsAt))
+    &&(c.endsAt()==null||other.startsAt==null||other.startsAt.isBefore(c.endsAt))))
+    throw new ResponseStatusException(HttpStatus.CONFLICT,"General campaign periods cannot overlap.");
+  }
   o.partnerId=c.partnerId();o.code=code;o.name=c.name().trim();o.active=c.active();o.startsAt=c.startsAt();o.endsAt=c.endsAt();
   o.dateBasis=basis;o.discountType=c.discountType();o.discountValue=c.discountValue();o.commissionType=c.commissionType();o.commissionValue=c.commissionValue();o.usageLimit=c.usageLimit();
+  o.priceIncludesDiscount=included;o.bannerEnabled=banner;o.bannerTemplate=template;o.bannerSpeed=speed;o.bannerMessage=messages;
+  o.bannerBackground=c.bannerBackground()==null||c.bannerBackground().isBlank()?null:c.bannerBackground();
+  o.bannerTextColor=c.bannerTextColor()==null||c.bannerTextColor().isBlank()?null:c.bannerTextColor();
   o.destinations.clear();if(c.destinations()!=null)o.destinations.addAll(c.destinations());
   o.vehicles.clear();if(c.vehicles()!=null)o.vehicles.addAll(c.vehicles());
   return offers.saveAndFlush(o);

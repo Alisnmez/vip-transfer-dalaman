@@ -15,6 +15,7 @@ import { validateTransferSchedule } from '../../features/booking/validateTransfe
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { isValidCashFare } from '../../features/booking/paymentTerms'
+import { PriceDisplay } from '../../components/PriceDisplay'
 
 const dialingCodes = [
   { code: '+90', label: '🇹🇷 +90' },
@@ -473,7 +474,7 @@ function FormField({
 
 function PassengerSummary() {
   const t = useBookingCopy()
-  const { findPrice } = useTransferPrices()
+  const { findPriceDisplay } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
   const [transfer] = useState<Record<string, unknown>>(() => {
     try {
@@ -486,8 +487,8 @@ function PassengerSummary() {
   })
   const destination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
   const tripType = transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'
-  const priceGbp = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPrice(destination, transfer.vehicleId, tripType) : null
-  const price = isValidCashFare(priceGbp) ? `£${priceGbp.toFixed(2)}` : t("Price to be confirmed")
+  const priceDisplay = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPriceDisplay(destination, transfer.vehicleId, tripType) : null
+  const priceGbp = priceDisplay?.amount ?? null
   return (
     <div className="lg:col-span-4">
       <div className="sticky top-24 space-y-gutter-grid">
@@ -532,14 +533,14 @@ function PassengerSummary() {
                 value={typeof transfer.dropOffLocation === 'string' ? transfer.dropOffLocation : t("Not selected")}
               />
             </div>
-            <div className="bg-white/5 rounded-lg p-4 space-y-2">
-              <PriceLine label={t("Base Fare")} value={price} />
-              
-              <div className="flex justify-between items-center pt-2 border-t border-white/10">
+            <div className="bg-white rounded-lg p-4 space-y-2 text-admin-primary">
+              <div className="flex justify-between items-center gap-3">
+                <span className="font-label-sm text-label-sm">{t("Base Fare")}</span>
+                {isValidCashFare(priceGbp) ? <PriceDisplay amount={priceGbp} compact /> : t("Price to be confirmed")}
+              </div>
+              <div className="flex justify-between items-center gap-3 pt-2 border-t border-outline-variant">
                 <span className="font-title-md text-title-md">{t("Total")}</span>
-                <span className="font-title-md text-title-md text-secondary-fixed">
-                  {price}
-                </span>
+                {priceDisplay && isValidCashFare(priceGbp) ? <PriceDisplay {...priceDisplay} /> : t("Price to be confirmed")}
               </div>
             </div>
             <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
@@ -598,15 +599,6 @@ function SummaryPoint({
         <p className="font-body-md text-body-md">{value}</p>
         {meta && <p className="font-label-sm text-label-sm opacity-70">{meta}</p>}
       </div>
-    </div>
-  )
-}
-
-function PriceLine({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between items-center opacity-80">
-      <span className="font-label-sm text-label-sm">{label}</span>
-      <span className="font-label-sm text-label-sm">{value}</span>
     </div>
   )
 }

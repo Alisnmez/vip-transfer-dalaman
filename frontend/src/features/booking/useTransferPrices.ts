@@ -1,8 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { request } from './api'
 
-export type TransferPrice = { destination: string; vehicleId: string; oneWay: number; roundTrip: number; version: number }
+export type TransferPrice = {
+  destination: string
+  vehicleId: string
+  oneWay: number
+  roundTrip: number
+  version: number
+  originalOneWay?: number | null
+  tariffOneWay?: number | null
+  tariffRoundTrip?: number | null
+  originalRoundTrip?: number | null
+  savingOneWay?: number | null
+  savingRoundTrip?: number | null
+}
+export type TransferPriceDisplay = { amount: number; original: number | null; saving: number | null }
 const url = `${import.meta.env.VITE_API_BASE_URL || ''}/route-prices`
+export const campaignPricingChangeEvent = 'dw:campaign-pricing-change'
 
 export function updateTransferPrice(price: TransferPrice) {
   return request<TransferPrice>(url, { method: 'PUT', body: JSON.stringify(price) }, true)
@@ -25,14 +39,27 @@ export function useTransferPrices(enabled = true) {
     }).finally(() => { if (active) setLoadedRevision(revision) })
     return () => { active = false }
   }, [enabled, revision])
+  useEffect(() => {
+    if (!enabled) return
+    window.addEventListener(campaignPricingChangeEvent, refresh)
+    return () => window.removeEventListener(campaignPricingChangeEvent, refresh)
+  }, [enabled, refresh])
   const loading = enabled && loadedRevision !== revision
   function findPrice(destination: string, vehicleId: string, tripType: 'one-way' | 'round-trip') {
     if (loading || error) return null
     const entry = prices.find(item => item.destination === destination && item.vehicleId === vehicleId)
     return entry ? (tripType === 'round-trip' ? entry.roundTrip : entry.oneWay) : null
   }
+  function findPriceDisplay(destination: string, vehicleId: string, tripType: 'one-way' | 'round-trip'): TransferPriceDisplay | null {
+    if (loading || error) return null
+    const entry = prices.find(item => item.destination === destination && item.vehicleId === vehicleId)
+    if (!entry) return null
+    return tripType === 'round-trip'
+      ? { amount: entry.roundTrip, original: entry.originalRoundTrip ?? null, saving: entry.savingRoundTrip ?? null }
+      : { amount: entry.oneWay, original: entry.originalOneWay ?? null, saving: entry.savingOneWay ?? null }
+  }
   function replacePrice(updated: TransferPrice) {
     setPrices(current => current.map(item => item.destination === updated.destination && item.vehicleId === updated.vehicleId ? updated : item))
   }
-  return { prices: loading ? [] : prices, loading, error, refresh, findPrice, replacePrice }
+  return { prices: loading ? [] : prices, loading, error, refresh, findPrice, findPriceDisplay, replacePrice }
 }

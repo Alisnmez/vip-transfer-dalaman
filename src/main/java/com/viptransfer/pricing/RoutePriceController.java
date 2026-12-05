@@ -18,10 +18,15 @@ import java.util.Map;
 public class RoutePriceController {
     private final TransferPricingService pricing;
     private final RoutePriceRepository repository;
+    private final OfferQuoteService quotes;
+    private final PricingOfferRepository offers;
 
     public RoutePriceController(TransferPricingService pricing, RoutePriceRepository repository) {
-        this.pricing = pricing;
-        this.repository = repository;
+        this(pricing, repository, null, null);
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public RoutePriceController(TransferPricingService pricing, RoutePriceRepository repository, OfferQuoteService quotes, PricingOfferRepository offers) {
+        this.pricing = pricing; this.repository = repository; this.quotes = quotes; this.offers = offers;
     }
 
     public record PriceEdit(@NotBlank String destination, @NotBlank String vehicleId,
@@ -29,8 +34,22 @@ public class RoutePriceController {
         @DecimalMin("0.01") @Digits(integer = 10, fraction = 2) BigDecimal roundTrip,
         @NotNull @Min(-1) Long version) {}
 
-    @GetMapping
-    public List<TransferPricingService.PublishedPrice> list() { return pricing.publishedPrices(); }
+    public record DisplayedPrice(String destination,String vehicleId,BigDecimal oneWay,BigDecimal roundTrip,long version,
+        BigDecimal originalOneWay,BigDecimal originalRoundTrip,BigDecimal savingOneWay,BigDecimal savingRoundTrip,
+        BigDecimal tariffOneWay,BigDecimal tariffRoundTrip) {}
+    @GetMapping @Transactional(readOnly=true)
+    public List<DisplayedPrice> list() {
+        var campaigns = offers == null ? List.<PricingOffer>of() : offers.findByPartnerIdIsNullAndActiveTrue();
+        var now = java.time.Instant.now();
+        return pricing.publishedPrices().stream().map(row -> {
+            if (quotes == null) return new DisplayedPrice(row.destination(),row.vehicleId(),row.oneWay(),row.roundTrip(),row.version(),null,null,null,null,row.oneWay(),row.roundTrip());
+            var one = quotes.quote(row,"one-way",now,campaigns);
+            var round = quotes.quote(row,"round-trip",now,campaigns);
+            return new DisplayedPrice(row.destination(),row.vehicleId(),one.total(),round.total(),row.version(),
+                one.discount().signum()>0?one.original():null,round.discount().signum()>0?round.original():null,
+                one.discount().signum()>0?one.discount():null,round.discount().signum()>0?round.discount():null,row.oneWay(),row.roundTrip());
+        }).toList();
+    }
 
     @PutMapping
     @Transactional

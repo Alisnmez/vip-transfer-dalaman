@@ -53,9 +53,47 @@ class PartnerProgramIntegrationTest {
  @Test void allBonusMilestonesAreCumulativeAndUnique(){long p=partner();Long campaign=repo.campaignAt(Instant.parse("2026-12-05T00:00:00Z"));for(int i=0;i<1000;i++){Booking b=booking(p,"70","COMPLETED");jdbc.update("UPDATE partner_booking_accounts SET received=70,earned_at=now() WHERE booking_id=?",b.getId());}repo.bonuses(p);repo.bonuses(p);amount("1235",total(p,"bonus"));assertEquals(6,repo.awards(p).size());jdbc.update("UPDATE partner_booking_accounts SET reversed_at=now() WHERE partner_id=? AND booking_id IN(SELECT booking_id FROM partner_booking_accounts WHERE partner_id=? LIMIT 1)",p,p);repo.bonuses(p);amount("485",total(p,"bonus"));assertNotNull(campaign);}
  @Test void historicalBookingsAreNeverBackfilledOrRepriced(){long p=partner();Booking b=new Booking();b.setPrice(money("50"));b.snapshotOffer(money("60"),money("10"),null,p,money("7"));bookings.saveAndFlush(b);service.statusChanged(b);assertNull(repo.account(b.getId()));assertEquals(1,repo.legacy(p).size());amount("7",b.getCommissionPerLeg());}
  @Test void unknownCostsNeverProduceInventedProfit(){long p=partner();booking(p,"70","COMPLETED");assertNull(repo.totals(p).get("contribution"));}
- @Test void weeklyReportsAreUniqueAndDoNotContainCustomerDetails(){long p=partner();service.reportSettings(p,"qa@example.invalid",true);Booking b=booking(p,"70","CONFIRMED");b.setEmail("private-customer@example.invalid");bookings.flush();reports.generate(LocalDate.of(2026,12,14));reports.generate(LocalDate.of(2026,12,14));assertEquals(1,repo.reports(p).size());String payload=jdbc.queryForObject("SELECT payload FROM partner_weekly_reports WHERE partner_id=?",String.class,p);assertFalse(payload.contains("private-customer"));assertEquals("PENDING",repo.reports(p).getFirst().get("status"));assertTrue(repo.claimReports().isEmpty());}
+ @Test void weeklyReportsAreUniqueAndDoNotContainCustomerDetails(){
+  long p=partner();service.reportSettings(p,"qa@example.invalid",true);Booking b=booking(p,"70","CONFIRMED");
+  b.setEmail("private-customer@example.invalid");bookings.flush();reports.generate(LocalDate.of(2026,12,14));
+  String payload=jdbc.queryForObject("SELECT payload FROM partner_weekly_reports WHERE partner_id=?",String.class,p);
+  reports.generate(LocalDate.of(2026,12,15));assertEquals(1,repo.reports(p).size());
+  assertEquals(payload,jdbc.queryForObject("SELECT payload FROM partner_weekly_reports WHERE partner_id=?",String.class,p));
+  assertFalse(payload.contains("private-customer"));assertTrue(payload.contains("\"html\""));assertTrue(payload.contains("\"attachments\""));
+  assertEquals("PENDING",repo.reports(p).getFirst().get("status"));assertTrue(repo.claimReports().isEmpty());
+ }
  @Test void applicationReplayCannotSilentlyChangePayload(){String key=UUID.randomUUID().toString();service.apply("QA","qa@example.invalid","Test","Hello",key,"");service.apply("QA","qa@example.invalid","Test","Hello",key,"");assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM partner_applications WHERE request_key=?",Integer.class,key));assertThrows(ResponseStatusException.class,()->service.apply("Different","qa@example.invalid","Test","Hello",key,""));}
- @Test void financialEndpointsRequireAdminAndCsrf() throws Exception {mvc.perform(get("/admin/partner-program/summary")).andExpect(status().isUnauthorized());mvc.perform(post("/admin/partner-program/campaigns").with(httpBasic("testadmin","testpassword")).contentType("application/json").content("{}" )).andExpect(status().isForbidden());mvc.perform(get("/admin/partner-program/summary").with(httpBasic("testadmin","testpassword"))).andExpect(status().isOk());}
+ @Test void financialEndpointsRequireAdminAndCsrf() throws Exception {
+  mvc.perform(get("/admin/partner-program/summary")).andExpect(status().isUnauthorized());
+  mvc.perform(post("/admin/partner-program/campaigns").with(httpBasic("testadmin","testpassword")).contentType("application/json").content("{}" )).andExpect(status().isForbidden());
+  mvc.perform(get("/admin/partner-program/summary").with(httpBasic("testadmin","testpassword"))).andExpect(status().isOk());
+  assertEquals(531,jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE origin='Dalaman Airport'",Integer.class));
+  for(var tariff:new com.viptransfer.booking.TransferPricingService(json).publishedPrices()){
+   amount(tariff.oneWay().toPlainString(),jdbc.queryForObject("SELECT price FROM route_prices WHERE origin='Dalaman Airport' AND destination=? AND vehicle_type=?",BigDecimal.class,tariff.destination(),tariff.vehicleId()));
+   amount(tariff.roundTrip().toPlainString(),jdbc.queryForObject("SELECT round_trip_price FROM route_prices WHERE origin='Dalaman Airport' AND destination=? AND vehicle_type=?",BigDecimal.class,tariff.destination(),tariff.vehicleId()));
+  }
+  Map<String,Object> body=new HashMap<>();body.put("name","QA future campaign");body.put("active",true);body.put("startsAt","2045-01-01T00:00:00Z");body.put("endsAt","2045-02-01T00:00:00Z");
+  body.put("discountType","PERCENTAGE");body.put("discountValue",5);body.put("bannerEnabled",true);
+  mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.bannerTemplate").value("MINIMAL"));
+  body.put("name","QA overlapping campaign");body.put("startsAt","2045-01-15T00:00:00Z");
+  mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isConflict());
+  body.put("active",false);
+  String inactive=mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  var draft=json.readTree(inactive);body.put("active",true);body.put("version",draft.get("version").asLong());
+  mvc.perform(put("/admin/pricing-offers/"+draft.get("id").asLong()).with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isConflict());
+  body.put("name","QA adjacent campaign");body.put("startsAt","2045-02-01T00:00:00Z");body.put("endsAt","2045-03-01T00:00:00Z");body.remove("version");
+  mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isOk());
+  body.put("active",false);body.put("bannerBackground","#F8FAFC");body.put("bannerTextColor","#1E3A5F");body.put("bannerMessage",Map.of("en","{name} {discount} {endDate}","de","{name} {discount} {endDate}","ru","{name} {discount} {endDate}"));body.put("bannerSpeed",24);
+  for(String template:List.of("MINIMAL","LUXURY","SEASONAL","MODERN")){
+   body.put("name","QA template "+template);body.put("bannerTemplate",template);
+   mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.bannerTemplate").value(template));
+  }
+  body.put("bannerSpeed",7);
+  mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isBadRequest());
+  assertFalse(mvc.perform(get("/campaigns")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString().contains("QA future campaign"));
+ }
  @Test void snapshotCannotBeChangedBySql(){long p=partner();Booking b=booking(p,"70","CONFIRMED");assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("UPDATE partner_booking_accounts SET fare=1 WHERE booking_id=?",b.getId()));}
  @Test @Transactional(propagation=Propagation.NOT_SUPPORTED) void concurrentPaymentsCannotOverdraw() throws Exception {
   TransactionTemplate tx=new TransactionTemplate(manager);long p=tx.execute(s->{long id=partner();Booking b=booking(id,"80","COMPLETED");evidence(id,b,"80","0","NONE");return id;});ExecutorService pool=Executors.newFixedThreadPool(2);CountDownLatch start=new CountDownLatch(1);
@@ -66,18 +104,38 @@ class PartnerProgramIntegrationTest {
  @Autowired com.fasterxml.jackson.databind.ObjectMapper json;
  @Test void fixedAndPercentageCouponsUseDiscountedTotal() {
   long p=partner();var offer=new com.viptransfer.pricing.PricingOffer();offer.name="QA coupon";offer.code="QA"+p;offer.partnerId=p;offer.active=true;offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offer.commissionType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.commissionValue=money("9");offers.saveAndFlush(offer);
-  var first=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,Instant.now(),Instant.now(),offer.code);
+  Instant december=Instant.parse("2026-12-06T00:00:00Z");
+  var first=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,december,december,offer.code);
   amount("75",first.total());amount("2",first.commissionPerLeg());
   offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.PERCENTAGE;offer.discountValue=money("20");offers.saveAndFlush(offer);
-  var second=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,Instant.now(),Instant.now(),offer.code);
+  var second=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,december,december,offer.code);
   amount("68",second.total());amount("1.5",second.commissionPerLeg());
+  var campaign=new com.viptransfer.pricing.PricingOffer();campaign.name="QA general campaign";campaign.active=true;
+  campaign.startsAt=Instant.parse("2040-01-01T00:00:00Z");campaign.endsAt=Instant.parse("2040-02-01T00:00:00Z");
+  campaign.discountType=com.viptransfer.pricing.DiscountCalculator.Type.PERCENTAGE;campaign.discountValue=money("5");offers.saveAndFlush(campaign);
+  Instant booked=Instant.parse("2040-01-15T00:00:00Z");
+  var combined=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,booked,booked,offer.code);
+  amount("68",combined.total());amount("1.5",combined.commissionPerLeg());assertEquals(campaign.id,combined.campaignId());assertEquals(offer.id,combined.offerId());
+  offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offers.saveAndFlush(offer);
+  var fixed=quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,booked,booked,offer.code);
+  amount("75",fixed.total());amount("2",fixed.commissionPerLeg());
+  campaign.priceIncludesDiscount=true;offers.saveAndFlush(campaign);
+  amount("79",quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,booked,booked,offer.code).total());
+  long campaignUses=campaign.usedCount,couponUses=offer.usedCount;
+  amount("79",quotes.reserve("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,booked,booked,offer.code).total());
+  assertEquals(campaignUses+1,campaign.usedCount);assertEquals(couponUses+1,offer.usedCount);
+  campaign.active=false;offers.saveAndFlush(campaign);
+  amount("79",quotes.quote("Dalaman Airport","Marmaris(Any Hotel)","vip-minivan","round-trip",2,booked,booked,offer.code).total());
  }
  @Test void actualBookingApiPersistsSnapshotAndOfferChangesDoNotAlterIt() throws Exception {
+  // Keep the API test deterministic after December expires; never alter existing booking snapshots.
+  for(var existing:offers.findByPartnerIdIsNullAndActiveTrue()){existing.active=false;offers.saveAndFlush(existing);}
+  var general=new com.viptransfer.pricing.PricingOffer();general.name="QA booking general campaign";general.active=true;general.discountType=com.viptransfer.pricing.DiscountCalculator.Type.PERCENTAGE;general.discountValue=money("5");offers.saveAndFlush(general);
   long p=partner();var offer=new com.viptransfer.pricing.PricingOffer();offer.name="QA booking coupon";offer.code="QA"+p;offer.partnerId=p;offer.active=true;offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offer.commissionType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.commissionValue=money("9");offers.saveAndFlush(offer);
   Map<String,Object> body=new HashMap<>();body.put("customerName","QA partner booking");body.put("passengerCount",2);body.put("pickUpLocation","Dalaman Airport");body.put("dropOffLocation","Marmaris(Any Hotel)");body.put("transferDateTime",LocalDateTime.now().plusDays(60).toString());body.put("phoneNumber","+905551234567");body.put("email","qa@example.invalid");body.put("vehicleId","vip-minivan");body.put("tripType","one-way");body.put("couponCode",offer.code);body.put("expectedPrice",money("37.50"));
   String result=mvc.perform(post("/bookings").contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
   long id=json.readTree(result).get("id").asLong();assertNotNull(repo.account(id));amount("37.50",(BigDecimal)repo.account(id).get("fare"));amount("1.50",(BigDecimal)repo.account(id).get("commission"));
-  offer.active=false;offer.discountValue=money("10");offers.saveAndFlush(offer);amount("37.50",bookings.findById(id).orElseThrow().getPrice());amount("5",(BigDecimal)repo.account(id).get("discount"));
+  offer.active=false;offer.discountValue=money("10");offers.saveAndFlush(offer);amount("37.50",bookings.findById(id).orElseThrow().getPrice());amount("7",(BigDecimal)repo.account(id).get("discount"));
  }
  @Test void paymentHistoryCannotBeDeleted(){long p=partner();Booking b=booking(p,"70","COMPLETED");evidence(p,b,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1"),"2026-12",UUID.randomUUID().toString(),"QA immutable"));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("DELETE FROM partner_monthly_payments WHERE partner_id=?",p));}
  @Test void globalDebtsAndCreditsAreReportedSeparately(){long p=partner(),q=partner();Booking b=booking(p,"70","COMPLETED"),c=booking(q,"70","COMPLETED");evidence(p,b,"70","0","NONE");evidence(q,c,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1.5"),"2026-12",UUID.randomUUID().toString(),"QA credit"));evidence(p,b,"70","70","NONE");assertTrue(((BigDecimal)repo.totals(null).get("outstanding")).compareTo(money("1.5"))>=0);assertTrue(((BigDecimal)repo.totals(null).get("credit")).compareTo(money("1.5"))>=0);}

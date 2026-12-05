@@ -48,15 +48,26 @@ class PartnerLegacySchemaTest {
             var dataSource = new DriverManagerDataSource(legacyUrl, user,
                 System.getenv("SPRING_DATASOURCE_PASSWORD"));
             var jdbc = new JdbcTemplate(dataSource);
-            jdbc.execute("CREATE TABLE booking(id bigint PRIMARY KEY,price numeric(12,2),commission_per_leg numeric(12,2)); "
-                + "CREATE TABLE partners(id bigint PRIMARY KEY,name text,report_email varchar(254),weekly_reports boolean DEFAULT false); "
-                + "INSERT INTO booking VALUES(1,70,7); INSERT INTO partners(id,name) VALUES(1,'Existing partner')");
+            jdbc.execute("CREATE TABLE booking(id bigint PRIMARY KEY,price numeric(12,2),commission_per_leg numeric(12,2)); INSERT INTO booking VALUES(1,70,7)");
+            for(String file:java.util.List.of("V3__create_route_prices.sql","V4__route_price_editing.sql","V13__partner_and_offer_configuration.sql"))
+                jdbc.execute(new org.springframework.core.io.ClassPathResource("db/migration/"+file).getContentAsString(java.nio.charset.StandardCharsets.UTF_8));
+            jdbc.execute("ALTER TABLE partners ADD COLUMN report_email varchar(254), ADD COLUMN weekly_reports boolean DEFAULT false; INSERT INTO partners(id,name) VALUES(1,'Existing partner')");
+            jdbc.execute("INSERT INTO route_prices(origin,destination,vehicle_type,price,round_trip_price,currency,version) VALUES('Dalaman Airport','Fethiye City Center(Any Hotel)','vip-minivan',42.50,85,'GBP',1)");
+            jdbc.execute("INSERT INTO pricing_offers(partner_id,code,name,active,date_basis,discount_type,discount_value,commission_type,commission_value,used_count,usage_limit,version) VALUES(1,'DW_LEGACY_TEST','Existing coupon',true,'BOOKING','FIXED',5,'PERCENTAGE',7,2,2,5)");
+            // Simulate nullable columns already added by the existing TEST Hibernate updater.
+            jdbc.execute("ALTER TABLE pricing_offers ADD COLUMN price_includes_discount boolean, ADD COLUMN banner_enabled boolean, ADD COLUMN banner_template varchar(16), ADD COLUMN banner_background varchar(7), ADD COLUMN banner_text_color varchar(7), ADD COLUMN banner_message jsonb, ADD COLUMN banner_speed integer");
+            jdbc.execute("ALTER TABLE pricing_offers ALTER COLUMN used_count DROP DEFAULT, ALTER COLUMN version DROP DEFAULT");
             var migration = new PartnerProgramSchema(jdbc, new DataSourceTransactionManager(dataSource));
             migration.adopt("production-service");
             assertNull(jdbc.queryForObject("SELECT to_regclass('public.partner_booking_accounts')", String.class));
             migration.adopt(TEST_SERVICE);
             migration.adopt(TEST_SERVICE);
-            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM partner_test_schema_journal", Integer.class));
+            assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM partner_test_schema_journal", Integer.class));
+            assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
+            assertEquals(0,new java.math.BigDecimal("44.50").compareTo(jdbc.queryForObject("SELECT price FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='taxi'",java.math.BigDecimal.class)));
+            assertEquals(2,jdbc.queryForObject("SELECT version FROM route_prices WHERE destination='Fethiye City Center(Any Hotel)' AND vehicle_type='vip-minivan'",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM pricing_offers WHERE partner_id IS NULL AND active AND discount_value=5 AND NOT price_includes_discount AND banner_enabled AND banner_template='MINIMAL' AND banner_speed=24",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM pricing_offers WHERE code='DW_LEGACY_TEST' AND used_count=2 AND usage_limit=2 AND version=5",Integer.class));
             assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM partner_campaigns", Integer.class));
             assertEquals(7, jdbc.queryForObject("SELECT commission_per_leg FROM booking WHERE id=1", Integer.class));
             assertNull(jdbc.queryForObject("SELECT to_regclass('public.flyway_schema_history')", String.class));

@@ -3,6 +3,7 @@ import { useTransferPrices, updateTransferPrice } from '../../features/booking/u
 import type { TransferPrice } from '../../features/booking/useTransferPrices'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { BookingApiError } from '../../features/booking/api/errors'
+import { formatCurrency as formatPrice } from '../../features/booking/formatters'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 
@@ -10,16 +11,12 @@ const vehicleNames = new Map<string, string>(bookingVehicles.map((vehicle) => [v
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replaceAll('ı', 'i')
 const pageSize = 25
 
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 2,
-  }).format(value)
-}
-
 export function RoutePricePage() {
-  const { prices, loading, error, refresh, replacePrice } = useTransferPrices()
+  const { prices: publishedPrices, loading, error, refresh, replacePrice } = useTransferPrices()
+  // The public final fare can be discounted; admin edits only the authoritative base tariff.
+  const prices = useMemo(() => publishedPrices.map(item => ({
+    ...item, oneWay: item.tariffOneWay ?? item.oneWay, roundTrip: item.tariffRoundTrip ?? item.roundTrip,
+  })), [publishedPrices])
   const { processing, run } = useAsyncAction()
   const [editing, setEditing] = useState<TransferPrice | null>(null)
   const [oneWay, setOneWay] = useState('')
@@ -77,7 +74,7 @@ export function RoutePricePage() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p>
           <h1 className="font-title-lg text-title-lg text-on-surface">Route Prices</h1>
           <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
-            Review published transfer prices from Dalaman Airport to each destination. The same prices apply in the opposite direction.
+            Edit current normal transfer tariffs, not historical selling prices. Campaign and coupon discounts are applied separately; the same tariffs apply in the opposite direction.
           </p>
         </div>
         <span className="rounded-full border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">
@@ -139,7 +136,7 @@ export function RoutePricePage() {
             <label>One-way price (GBP)<input autoFocus required type="number" min="0.01" max="999999999.99" step="0.01" value={oneWay} disabled={processing} onChange={event => setOneWay(event.target.value)} className="block rounded-lg border p-3" /></label>
             <label>Round-trip price (GBP)<input required type="number" min="0.02" max="1999999999.98" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
           </div>
-          <p className="text-sm">Round trip is always twice the one-way GBP price. Changes apply to new bookings in both directions. Existing booking fares stay unchanged.</p>
+          <p className="text-sm">The base round-trip tariff is always twice the one-way GBP tariff. Additional discounts and final rounding are applied by the server. Existing booking fares stay unchanged.</p>
           <button type="submit" disabled={processing || loading} className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{processing ? 'Saving...' : 'Save prices'}</button>
           <button type="button" disabled={processing} onClick={() => setEditing(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel editing</button>
         </form>}

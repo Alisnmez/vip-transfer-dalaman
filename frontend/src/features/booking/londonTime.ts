@@ -9,3 +9,13 @@ export function londonInstant(value: string) {
  if(matches.length!==1) throw new Error('Choose an unambiguous UK time outside the clock-change hour.')
  return new Date(matches[0]).toISOString()
 }
+
+// Ends are exclusive: midnight on 1 January includes 31 December, not 1 January.
+export function londonCampaignEndDate(endsAt: string | null | undefined, language: string = 'en') {
+ const instant = endsAt ? Date.parse(endsAt) : NaN
+ if (!Number.isFinite(instant)) return ''
+ const locale = language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : 'en-GB'
+ return new Intl.DateTimeFormat(locale, {
+  timeZone: 'Europe/London', day: 'numeric', month: 'long', year: 'numeric',
+ }).format(new Date(instant - 1))
+}

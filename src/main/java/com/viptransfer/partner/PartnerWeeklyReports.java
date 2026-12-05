@@ -30,8 +30,7 @@ public class PartnerWeeklyReports {
   for(var p:repo.reportPartners())tx.executeWithoutResult(status->{
    long id=((Number)p.get("id")).longValue();repo.lockPartner(id);String recipient=(String)p.get("report_email");
    try{
-    String text="DalamanWay weekly partner report — week starting "+week+"\nGBP. Account totals as of "+day+"\n"+repo.totals(id)+"\nNew bookings that week: "+repo.weekBookings(id,week)+"\nOnly completed and paid reservations earn commission. No customer details are included.";
-    Map<String,Object> payload=new LinkedHashMap<>();payload.put("from",settings.from()==null?"":settings.from());payload.put("to",List.of(recipient));payload.put("reply_to",settings.replyTo()==null?"":settings.replyTo());payload.put("subject","DalamanWay weekly partner report — "+week);payload.put("text",text);
+    Map<String,Object> payload=PartnerReportTemplate.payload(settings,id,recipient,week,day,repo.totals(id),repo.weekBookings(id,week));
     repo.report(UUID.randomUUID(),id,week,recipient,json.writeValueAsString(payload));
    }catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalStateException("Report could not be prepared",e);}
   });
