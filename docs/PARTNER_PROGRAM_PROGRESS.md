@@ -73,3 +73,59 @@ The following results were observed directly in this session; earlier checkpoint
 - New correction commit/deployment and its CI outcomes are **pending**, not inferred from local tests. Direct-link response after deployment, wide desktop/narrow mobile visuals, admin application persistence/status, partner/coupon/booking/payment/refund/report lifecycle still require real-environment evidence.
 - Production was read only: frontend remains `434b29b96e2c7b578461223f589448f35598f064`; API remains `08b21e3e8484db6d530cc60e3baaade391b82c29`. No production deploy, environment/connection update, branch creation/deletion, force push, real payment or real email was performed.
 - Independent architecture-review workflow did not complete due to unavailable credits. No subagent report or comprehensive historical-branch review is claimed.
+
+
+## DW-TEST-LIFECYCLE-MAIL-20261205-kbJTA — yayın öncesi doğrulama
+
+### 1. Güncelleme tarihi ve saati
+2026-12-05T21:36:19+02:00. Saat bu oturumun güvenilir sistem saatinden alınmıştır. Aşağıdaki sonuçlar bu oturumda doğrudan doğrulandı; kullanıcı beyanı olarak aktarılmadı.
+
+### 2. Tamamlanan geliştirmeler
+Yalnız mevcut TEST dalı `feature/seo-phase2-20261202`, başlangıç HEAD `ed1d2e88640f2a047bb7bf18d1fe7c9bac3ae338`. Bu SHA'nın iki TEST deploy'u live ve yedi CI run'ı success olarak önceki paket geçişinde doğrulandı. Üç partner giriş URL'si HTTP200/prerender/noindex-nofollow doğrulandı. Gerçek TEST V17 geçiş kanıtı korundu; migration değiştirilmedi.
+
+Sentetik partner başvurusu sunucu GET sonrası CONTACTED, partner CREATE/EDIT sonrası `DW TEST Partner kbJTA verified`/Active olarak kalıcı doğrulandı. Aralık kampanyası UK 2026-12-01T00:00 → 2027-01-01T00:00 (hariç), mevcut tarife ve ikinci kampanya indirimi olmadan Active. Sentetik `DW_KBJTA_20261205` kuponu £5 fixed, BOOKING tarih esası, kullanım limiti2; iki rezervasyon sonrası gerçek GET tablosu **2/2**, ayak başına kullanım artışı yok.
+
+Tek yön #14/8H8DBGQ: kayıtlı fiyat £37.50, komisyon şartı £1.50. Tam £37.50 müşteri tahsilatı tek başına hak ediş oluşturmadı; genel COMPLETED geçişinden sonra £1.50 hak ediş oluştu. Çift yön #15/MV6LXVZ: kayıtlı toplam £75 ve rezervasyon başına bir kez £2. Outbound ve Return operasyon ayakları ayrı PUT/GET ve activity history ile Finished; genel COMPLETED sonrası sıfır ve yarım £37.50 tahsilatta £2 bekledi. Tam £75 tahsilat sonrası toplam hak ediş £3.50, uygun rezervasyon2/2 oldu. Muhasebe kodunun koruması genel booking COMPLETED + tam tahsilattır; bağımsız, zorunlu driver-stage kontrolü doğrulandı diye raporlanmıyor.
+
+Sentetik aylık £0.50 ve kalan £3.00 kayıtları kalıcı iki ödeme geçmişi satırında doğrulandı; toplam Paid£3.50/Available£0.00. Bunlar TEST defter kayıtlarıdır, para transferi değildir. Tek yön tam £37.50 iade sonrası hak ediş £2/recovery£1.50; kayıtlı fare/komisyon şartları değişmedi, ödeme geçmişi silinmedi. Çift yön £5 kısmi iade ilk kayıtta, aynı formda onay seçilse de PENDING oldu; ayrı onay audit satırı 21:33:21'de APPROVED ve hak ediş£2/recovery£1.50. İade £10'a değişince 21:33:42 audit satırı yeni PENDING doğrulandı. Bu son kayıt bilinçli yeni inceleme test verisi olarak bırakıldı: Earned£0/Pending£2/Paid£3.50/Available£0/Recovery£3.50/Eligible0/2. Genel ve partner toplamları aynı, iki ödeme geçmişi korunuyor.
+
+Haftalık hazırlama ayarı `partner.kbjta@example.invalid`/enabled, tam sayfa yenilemesi ve yeni partner GET sonrası kalıcı. Ayar kaydı doğrulandı; gerçek haftalık rapor üretimi veya e-posta teslimi bu oturumda çalıştırılmadı. Gerçek müşteri/operasyon/sürücü/para aktarımı kullanılmadı. Mevcut TEST .invalid mail guard korundu.
+
+Yeni dar kod düzeltmesi: eksik veya bilinmeyen mail outbox metadata durumunda salt okunur diagnostics GET açık HTTP503 döner; şema oluşturmaz, sahte boş geçmiş döndürmez. Şema mevcutken eski sınırlı ve gizlilik filtreli query korunur. Ekran ortak hata yardımcısıyla okunabilir unavailable mesajı ve mevcut oturum yetki mesajını kullanır; ham HTTP/SQL/iç hata ayrıntıları gösterilmez. Bu kodun yeni commit/deploy/canlı503 doğrulaması **bu kayıt tarihinde henüz yapılmadı**.
+
+### 3. Değiştirilen dosyalar
+Kod ve regresyonlar:
+- `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/src/main/java/com/viptransfer/email/BookingEmailDiagnosticsController.java`
+- `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/src/test/java/com/viptransfer/email/BookingEmailDiagnosticsTest.java`
+- `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/frontend/src/features/booking/api/errors.ts`
+- `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/frontend/src/pages/admin/BookingDetailPage.tsx`
+- `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/frontend/tests/bookingErrors.test.mjs`
+
+Belgeler: `/Users/ali/Parabellum/workspaces/dalamanway-inspection-kbJTA/docs/PARTNER_PROGRAM_PROGRESS.md`, `/Users/ali/Parabellum/deliverables/Dalamanway-gelistirme-20261205.md`, `/Users/ali/Parabellum/.private/dalamanway-development-context-kbJTA.md`, bu paketin yerel kopyası `/Users/ali/Parabellum/.private/dalamanway-acceptance-diagnostics-packet-kbJTA.md`.
+
+Test aracı: `/Users/ali/Parabellum/.private/dalamanway-diagnostics-runtime-kbJTA/run-backend-tests.sh`; yalnız yeni proje-özel disposable PG16 cluster. Yeni araç kurulumu: Yok. Render environment/DSN/production yapılandırma değişikliği: Yok. Bu build'in ürettiği tracked imageVariants manifesti HEAD'e geri alındı; üretilmiş WebP/robots/sitemap dosyaları stage edilmeyecek.
+
+### 4. Test sonuçları
+- JDK21 Maven focused `-Dtest=BookingEmailDiagnosticsTest test`: **3 PASS**,0 failure/error/skip. Aynı değişmemiş testler eski HEAD controller'ında **3 FAIL**: negatif regresyon kontrolü başarılı, testler zayıflatılmadı. Kanıt: `.private/dalamanway-email-diagnostics-focused-kbJTA.log`, `.private/dalamanway-email-diagnostics-negative-reports-kbJTA/TEST-com.viptransfer.email.BookingEmailDiagnosticsTest.xml`.
+- Yeni loopback/disposable PostgreSQL16 üzerinde iki ayrı DB ile `./mvnw -B -ntp ... test`: **200+200 PASS**,0 failure/error/skip; XML sayımları doğrudan kontrol edildi. Her DB'de legacy fixture DB count0, Flyway V17 count1. Cluster sonunda stopped. Kanıt: `/Users/ali/Parabellum/.private/dalamanway-diagnostics-runtime-kbJTA/reports-vip_integration_test`, `reports-vip_flyway_test`, iki `*-schema-check.txt`, `cluster-lifecycle.log`.
+- `npm run lint`: **PASS**. `VITE_PUBLIC_SITE_URL=https://vip-transfer-dalaman-test.onrender.com npm run build`: **182 PASS**,0 failure/skip; TypeScript/Vite/prerender/47 HTML asset integrity **PASS**, noindex staging. Kanıt: `/Users/ali/Parabellum/.private/dalamanway-email-diagnostics-frontend-lint-kbJTA.log`, `dalamanway-email-diagnostics-frontend-build-kbJTA.log`.
+- Yukarıdaki sentetik gerçek TEST yaşam döngüsü, ücret/komisyon snapshotları, tahsilat, ödeme geçmişi, tam/kısmi iade, yeni inceleme ve rapor ayarı **PASS**; gerçek sunucu readback/audit üzerinden doğrulandı. 21:35:42 mevcut yenilenmiş admin konsol sorgusu returned0/dropped0; önceki email-history HTTP500 bununla gizlenmedi.
+- `git diff --check`: **PASS**; V17/BookingEmails temiz. Yeni SHA için CI/deploy/canlı503: **Çalıştırılmadı**, sonraki paket. Geniş masaüstü ve dar mobil gerçek görsel kabul: **Doğrulanmadı**; yalnız823×891 kullanıldı. Gerçek haftalık üretim/teslim: **Çalıştırılmadı**.
+
+### 5. Karşılaşılan hatalar
+Gerçek TEST #14 email-history GET 21:17:29 HTTP500: Render kök neden `booking_email_outbox` tablosu yok. Yeni diagnostics readiness guard503 ve gizli ayrıntıları göstermeyen ekran mesajı yerelde düzeltildi; canlıda henüz doğrulanmadı. Eksik şemaya GET ile DDL uygulanmadı.
+
+İlk çift yön £80 beklentisi doğrulanmamış asistan varsayımıydı; bekleme assertion'ı FAIL verdi. Mevcut fixed kupon sözleşmesi ayak başına£5 olduğu için £85−£10=£75 doğrudur. Devirde mevcut indirimler korunur; fiyat kodu/testleri yanlış beklentiye uydurulmadı.
+
+Negatif kontrolün inline EXIT trap'i kalıcı terminalde o komut sonunda çalışmadı; ilk tam test başlangıç koruması kaynak farkında durdu, test başlamadı. Controller açıkça korunan kopyadan geri yüklendi, trap temizlendi; sonlu bash harness sonra400 testi geçti. Başlangıç hatası PASS diye gizlenmedi.
+
+Native dialog bağlam sıfırlamaları: bekleyen doğru diyalog varsa bir kez ele alındı; yoksa işlem tekrar gönderilmedi ve kalıcı etkiler okundu. İlk ayrı£5 onayı uygulanmadı; yeni GET/audit+tam reload eski PENDING'i kesinleştirdikten sonra yeni ayrı onay yapıldı ve APPROVED audit kanıtı alındı. Sadece input seçimi/Saved eski metni başarı sayılmadı.
+
+### 6. Çözülemeyen sorunlar
+Mail outbox gerçek şema benimsemesi **OPEN/BLOCKED**: optional V2 yapısı bu TEST legacy kurulumunda yok. Bu paket şemayı kurmaz, email'i açmaz, gerçek geçmiş/teslim varmış gibi göstermez. Ayrı kontrollü geçiş tasarımı ve kapsam teyidi gerekir. Geniş/dar görsel kabul tarayıcı emülasyonu desteklenmediği için kullanıcı pencere boyutlandırmasına bağlı. Production partner yayını/migration planı, eski rezervasyon aktarımı, 34 dalın kapsamlı birleştirilmesi ve diğer SEO/otomasyon işleri bu paket kapsamında tamamlanmadı. Salt okunur geniş mimari workflow creditNotEnough ile tamamlanamadı; kapsamlı alt ajan denetimi iddia edilmedi.
+
+### 7. ChatGPT'ye yöneltilen teknik sorular
+Eksik optional outbox için, V17'yi değiştirmeden ve production'a dokunmadan, ayrı immutable migration/kontrollü TEST benimseme planı nasıl sınırlandırılmalı? GET503 yalnız unavailable korumasıdır; email enabled=false ve .invalid güvenliği korunmalıdır. Ayrıca bağımsız per-leg driver guard yerine genel booking COMPLETED kullanan mevcut muhasebe semantiği ayrı tasarım incelemesi gerektiriyor mu? Bu sorular yürütme yetkisi değildir. Ortak belge 21:24:34'te güncel okundu,299390 karakter önceki sürümle tamamen aynı,30 tarihsel CHATGPT_REVIEW mention; yeni madde yok, hiçbir madde RESOLVED yapılmadı.
+
+### 8. Sonraki geliştirme hedefi
+Son dar kod incelemesi sonrası yalnız yukarıdaki beş kod/test dosyası ve ilerleme belgesini mevcut TEST dalına normal HEAD guard/fast-forward ile commit/push; yeni SHA CI ve iki Render TEST live deploy'u doğrulamak; kendi sentetik rezervasyonunda GET503/okunabilir unavailable ekranını doğrulamak. Ardından sekiz alanlı canlı sonuç eki ve revision guard/readback ile ortak belge senkronizasyonu. Geniş/dar görsel kabul kullanıcı boyutlandırmasına bağlı; production için ayrı sahip onayı beklenir. Yeni server/branch/force push, gerçek para/mail veya yeni sürekli Manus otomasyonu yok.
