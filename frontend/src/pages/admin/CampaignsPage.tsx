@@ -1,3 +1,5 @@
+import { londonInput, londonInstant } from '../../features/booking/londonTime'
+import { PartnerCampaigns } from './PartnerCampaigns'
 import { useEffect, useState } from 'react'
 import { listPartners, listOffers, saveOffer } from '../../features/booking/partnerAdminApi'
 import type { Partner, PricingOffer, OfferChange } from '../../features/booking/partnerAdminApi'
@@ -7,17 +9,6 @@ import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 
 const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [] }
-const londonFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-function londonInput(iso: string) {
- const parts = Object.fromEntries(londonFormatter.formatToParts(new Date(iso)).map(p => [p.type,p.value]))
- return parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute
-}
-function londonInstant(value: string) {
- const utc = Date.parse(value+':00Z')
- const matches = [utc, utc-3600000].filter(t => londonInput(new Date(t).toISOString())===value)
- if(matches.length!==1) throw new Error('Choose an unambiguous UK time outside the clock-change hour.')
- return new Date(matches[0]).toISOString()
-}
 const field = 'w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal'
 export function CampaignsPage() {
  const [offers,setOffers] = useState<PricingOffer[]>([])
@@ -36,11 +27,12 @@ export function CampaignsPage() {
  const destinations=[...new Set(prices.map(p=>p.destination))].sort()
  return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
  <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p><h1 className="font-title-lg text-title-lg text-on-surface">Campaigns &amp; Coupons</h1></div>
+ <PartnerCampaigns />
  <form onSubmit={submit} className="glass-card space-y-4 rounded-xl p-4 sm:p-6"><h2 className="font-bold">{id===undefined?'Create offer':'Edit offer'}</h2>
  <p className="text-sm text-on-surface-variant">Campaign dates use UK time (GMT/BST). The end time is exclusive.</p><fieldset disabled={processing||loading} className="grid gap-4 sm:grid-cols-2">
  <label>Name<input className={field} required maxLength={255} value={draft.name} onChange={e=>patch({name:e.target.value})}/></label>
- <label>Partner<select className={field} disabled={id!==undefined} value={draft.partnerId??''} onChange={e=>patch(e.target.value?{partnerId:Number(e.target.value),code:'',commissionType:'PERCENTAGE',commissionValue:5}:{partnerId:null,code:null,commissionType:null,commissionValue:null})}><option value="">General campaign</option>{partners.filter(p=>!p.archived||p.id===draft.partnerId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
- {draft.partnerId!==null&&<><label>Coupon code<input className={field} required pattern="[A-Z0-9_-]+" maxLength={64} value={draft.code??''} onChange={e=>patch({code:e.target.value.toUpperCase()})}/></label><label>Commission type<select className={field} value={draft.commissionType??'PERCENTAGE'} onChange={e=>patch({commissionType:e.target.value as 'PERCENTAGE'|'FIXED'})}><option value="PERCENTAGE">Percent</option><option value="FIXED">GBP</option></select></label><label>Commission value<input className={field} type="number" min="0" step="0.01" required value={draft.commissionValue??0} onChange={e=>patch({commissionValue:Number(e.target.value)})}/></label></>}
+ <label>Partner<select className={field} disabled={id!==undefined} value={draft.partnerId??''} onChange={e=>patch(e.target.value?{partnerId:Number(e.target.value),code:'',commissionType:'FIXED',commissionValue:0}:{partnerId:null,code:null,commissionType:null,commissionValue:null})}><option value="">General campaign</option>{partners.filter(p=>!p.archived||p.id===draft.partnerId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+ {draft.partnerId!==null&&<><label>Coupon code<input className={field} required pattern="[A-Z0-9_-]+" maxLength={64} value={draft.code??''} onChange={e=>patch({code:e.target.value.toUpperCase()})}/></label><p className="text-sm">Reservation commission: £1.50 up to £70, otherwise £2. Historical terms remain unchanged.</p></>}
  <label>Discount type<select className={field} value={draft.discountType} onChange={e=>patch({discountType:e.target.value as 'PERCENTAGE'|'FIXED'})}><option value="PERCENTAGE">Percent</option><option value="FIXED">GBP</option></select></label>
  <label>Discount value<input className={field} type="number" min="0.01" step="0.01" required value={draft.discountValue} onChange={e=>patch({discountValue:Number(e.target.value)})}/></label>
  <label>Date basis<select className={field} value={draft.dateBasis} onChange={e=>patch({dateBasis:e.target.value as 'BOOKING'|'TRAVEL'})}><option value="BOOKING">Booking date</option><option value="TRAVEL">Travel date</option></select></label>

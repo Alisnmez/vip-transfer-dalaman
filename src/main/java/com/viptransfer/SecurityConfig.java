@@ -55,6 +55,11 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/admin/partners", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partners/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/partners/*/archive", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/bookings/*", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/payments", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/reports", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/campaigns", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/applications/*", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/pricing-offers", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/pricing-offers/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/session/logout", "POST").matches(request);
@@ -68,11 +73,15 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/bookings/public-lookup", "POST"),
                                 new AntPathRequestMatcher("/bookings/management-requests", "POST"),
                                 new AntPathRequestMatcher("/reviews", "POST"),
+                                new AntPathRequestMatcher("/partner-applications", "POST"),
                                 explicitAdminRequest))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository()))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/partner-applications").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/partner-campaigns").permitAll()
+                        .requestMatchers("/admin/partner-program/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/route-prices").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/route-prices").hasRole("ADMIN")
                         .requestMatchers("/route-prices/**").denyAll()
@@ -116,6 +125,9 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/admin/partner-program/**", config);
+        source.registerCorsConfiguration("/partner-applications", config);
+        source.registerCorsConfiguration("/partner-campaigns", config);
         source.registerCorsConfiguration("/admin/partners", config);
         source.registerCorsConfiguration("/admin/partners/**", config);
         source.registerCorsConfiguration("/admin/pricing-offers", config);

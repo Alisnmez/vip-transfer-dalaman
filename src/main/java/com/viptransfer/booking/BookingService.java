@@ -30,6 +30,8 @@ public class BookingService {
     private final TransactionTemplate transactionTemplate;
     @org.springframework.beans.factory.annotation.Autowired
     private com.viptransfer.pricing.OfferQuoteService offerQuotes;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.viptransfer.partner.PartnerProgramService partnerProgram;
 
     public BookingService(BookingRepository bookingRepository, TransferPricingService transferPricingService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
@@ -163,7 +165,7 @@ public class BookingService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "Fare has changed. Please confirm a new quote.");
             }
             booking.setPrice(quote.total());
-            if (quote.offerId() != null) booking.snapshotOffer(quote.original(), quote.discount(), quote.offerId(), quote.partnerId(), quote.commissionPerLeg());
+            if (quote.offerId() != null) booking.snapshotOffer(quote.original(), quote.discount(), quote.offerId(), quote.partnerId(), null);
         }
 
         for (int attempt = 0; attempt < 30; attempt++) {
@@ -175,6 +177,7 @@ public class BookingService {
         }
         if (booking.getReference() == null) throw new IllegalStateException("Could not allocate a unique booking reference.");
         Booking saved = bookingRepository.saveAndFlush(booking);
+        if (partnerProgram != null) partnerProgram.register(saved);
         bookingEmails.queue(saved, "CONFIRMED");
         return saved;
     }
@@ -301,7 +304,7 @@ public class BookingService {
 
     @Transactional
     public Booking updateBooking(Long id, BookingRequestDto dto) {
-        Booking existingBooking = bookingRepository.findById(id)
+        Booking existingBooking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BookingNotFoundException(id));
 
         boolean fareChanged = !Objects.equals(existingBooking.getPickUpLocation(), dto.getPickUpLocation())
@@ -402,6 +405,7 @@ public class BookingService {
         }
         booking.setStatus(status);
         Booking saved = bookingRepository.save(booking);
+        if (partnerProgram != null) partnerProgram.statusChanged(saved);
         // Creation already queues confirmation. Status retries/reopening and separate driver
         // assignment must not send another confirmation; notify only for completion/cancellation.
         if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {

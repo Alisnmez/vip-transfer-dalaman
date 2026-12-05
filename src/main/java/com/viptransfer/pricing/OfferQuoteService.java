@@ -87,10 +87,7 @@ public class OfferQuoteService {
         if (total.compareTo(original) >= 0) return null;
         BigDecimal commission = null;
         if (offer.partnerId != null) {
-            BigDecimal legFare = total.divide(multiplier);
-            commission = (offer.commissionType == DiscountCalculator.Type.PERCENTAGE
-                ? legFare.multiply(offer.commissionValue).movePointLeft(2)
-                : offer.commissionValue).setScale(2, java.math.RoundingMode.HALF_UP);
+            commission = com.viptransfer.partner.PartnerProgramService.commission(total);
         }
         return new Quote(original, original.subtract(total), total, offer.id, offer.partnerId, commission);
     }

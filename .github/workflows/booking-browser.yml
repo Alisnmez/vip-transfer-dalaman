@@ -7,12 +7,12 @@ on:
       - feature/seo-phase2-20261202
     paths:
       - 'frontend/**'
-      - 'backend/**'
+      - 'src/**'
       - '.github/workflows/booking-browser.yml'
   pull_request:
     paths:
       - 'frontend/**'
-      - 'backend/**'
+      - 'src/**'
       - '.github/workflows/booking-browser.yml'
   workflow_dispatch:
 
@@ -57,7 +57,7 @@ jobs:
       - name: Run browser smoke
         env:
           PLAYWRIGHT_CHANNEL: chrome
-        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs --reporter=line
+        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs e2e/partner-program.spec.mjs --reporter=line
       - name: Verify deployed staging endpoints
         if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
         run: |
