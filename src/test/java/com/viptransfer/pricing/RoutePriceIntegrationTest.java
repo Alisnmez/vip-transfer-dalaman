@@ -30,6 +30,10 @@ class RoutePriceIntegrationTest {
     @Autowired TransferPricingService pricing;
     @Autowired RoutePriceRepository repository;
 
+    private RoutePrice currentPrice() {
+        return repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", "Marmaris(Any Hotel)", "vip-minivan").orElseThrow();
+    }
+
     private String edit(Object oneWay, Object roundTrip, long version) throws Exception {
         return mapper.writeValueAsString(Map.of("destination", "Marmaris(Any Hotel)", "vehicleId", "vip-minivan",
             "oneWay", oneWay, "roundTrip", roundTrip, "version", version));
@@ -37,37 +41,39 @@ class RoutePriceIntegrationTest {
 
     @Test void publicCatalogueIsAvailableButAnonymousWritesAreBlocked() throws Exception {
         mvc.perform(get("/route-prices")).andExpect(status().isOk()).andExpect(jsonPath("$[0].oneWay").isNumber());
-        mvc.perform(put("/route-prices").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, -1)))
+        mvc.perform(put("/route-prices").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version)))
             .andExpect(status().isUnauthorized());
-        assertEquals(0, repository.count());
+        assertEquals(531, repository.count());
     }
 
     @Test void persistsPriceAndRejectsStaleVersionWithoutOverwriting() throws Exception {
+        long version = currentPrice().version;
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit("60.25", "120.50", -1)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(0));
+            .contentType(MediaType.APPLICATION_JSON).content(edit("60.25", "120.50", currentPrice().version)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(version + 1));
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit(1, 2, -1))).andExpect(status().isConflict());
+            .contentType(MediaType.APPLICATION_JSON).content(edit(1, 2, version))).andExpect(status().isConflict());
         assertEquals(0, new BigDecimal("60.25").compareTo(pricing.calculatePrice("Dalaman Airport", "Marmaris(Any Hotel)", "vip-minivan", "one-way", 2)));
     }
 
     @Test void rejectsInvalidMoneyUnknownRoutesAndMissingVersion() throws Exception {
         for (String payload : new String[] {edit(0, 120, -1), edit(-10, 120, -1), edit("12.345", 120, -1),
-            edit("1000000000", 120, -1), edit(60, 120, -1).replace("Marmaris(Any Hotel)", "Unknown place"),
+            edit("1000000000", 120, -1), edit(60, 120, currentPrice().version).replace("Marmaris(Any Hotel)", "Unknown place"),
             "{\"destination\":\"Marmaris(Any Hotel)\",\"vehicleId\":\"vip-minivan\",\"oneWay\":60,\"roundTrip\":120}"}) {
             mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
                 .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
         }
-        assertEquals(0, repository.count());
+        assertEquals(531, repository.count());
     }
 
     @Test void updatesExistingOverrideWithVersionCheck() throws Exception {
+        long version = currentPrice().version;
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, -1))).andExpect(status().isOk());
+            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version))).andExpect(status().isOk());
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit(65, 130, 0)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
-        assertEquals(1, repository.count());
+            .contentType(MediaType.APPLICATION_JSON).content(edit(65, 130, version + 1)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(version + 2));
+        assertEquals(531, repository.count());
         assertEquals(0, new BigDecimal("130").compareTo(pricing.calculatePrice("Marmaris(Any Hotel)", "Dalaman Airport", "vip-minivan", "round-trip", 2)));
     }
 
@@ -75,10 +81,14 @@ class RoutePriceIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void concurrentAdminsCannotSilentlyOverwriteTheSameVersion() throws Exception {
         ExecutorService workers = Executors.newFixedThreadPool(2);
+        RoutePrice original = currentPrice();
+        BigDecimal originalPrice = original.price;
+        BigDecimal originalRoundTrip = original.roundTripPrice;
         try {
             mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-                .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, -1))).andExpect(status().isOk());
-            String first = edit(65, 130, 0), second = edit(70, 140, 0);
+                .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version))).andExpect(status().isOk());
+            long version = currentPrice().version;
+            String first = edit(65, 130, version), second = edit(70, 140, version);
             CountDownLatch start = new CountDownLatch(1);
             Callable<Integer> one = () -> { start.await(); return mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword")).contentType(MediaType.APPLICATION_JSON).content(first)).andReturn().getResponse().getStatus(); };
             Callable<Integer> two = () -> { start.await(); return mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword")).contentType(MediaType.APPLICATION_JSON).content(second)).andReturn().getResponse().getStatus(); };
@@ -88,7 +98,10 @@ class RoutePriceIntegrationTest {
         } finally {
             workers.shutdownNow();
             workers.awaitTermination(5, TimeUnit.SECONDS);
-            repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", "Marmaris(Any Hotel)", "vip-minivan").ifPresent(repository::delete);
+            RoutePrice updated = currentPrice();
+            updated.price = originalPrice;
+            updated.roundTripPrice = originalRoundTrip;
+            repository.saveAndFlush(updated);
         }
     }
 
@@ -98,10 +111,10 @@ class RoutePriceIntegrationTest {
             "transferDateTime", LocalDateTime.now().plusDays(4).withNano(0).toString(),
             "phoneNumber", "+905551234567", "email", "price-test@example.invalid", "vehicleId", "vip-minivan", "tripType", "one-way"));
         String before = mvc.perform(post("/bookings").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(42.5)).andReturn().getResponse().getContentAsString();
+            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(44.5)).andReturn().getResponse().getContentAsString();
         long originalId = mapper.readTree(before).get("id").asLong();
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
-            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, -1))).andExpect(status().isOk());
+            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version))).andExpect(status().isOk());
         mvc.perform(post("/bookings").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(60));
         request.put("pickUpLocation", "Marmaris(Any Hotel)"); request.put("dropOffLocation", "Dalaman Airport");
@@ -111,6 +124,6 @@ class RoutePriceIntegrationTest {
         mvc.perform(post("/bookings").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
             .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(120));
         mvc.perform(get("/bookings/" + originalId).with(httpBasic("testadmin", "testpassword")))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(42.5));
+            .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(44.5));
     }
 }
