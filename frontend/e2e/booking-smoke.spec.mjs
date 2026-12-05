@@ -283,7 +283,7 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await page.goto('http://127.0.0.1:4173/routes')
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Marmaris(Any Hotel)')
-  await expect(page.getByText('£60.25', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
 })
 
 test('admin stale price edit shows a useful conflict and reloads current prices', async ({ page }) => {
@@ -512,9 +512,9 @@ test('expanded resorts show all vehicle fares and return prices before booking',
   await expect(page.getByLabel('Vehicle', { exact: true }).locator('option')).toHaveText([...fleetNames])
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Alanya')
-  await expect(page.getByText('£263.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £263.00', { exact: true })).toBeVisible()
   await page.getByLabel('Journey type', { exact: true }).selectOption('round-trip')
-  await expect(page.getByText('£526.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £526.00', { exact: true })).toBeVisible()
   await page.goto('http://127.0.0.1:4173/booking')
   const destination = page.getByRole('combobox', { name: 'Destination', exact: true })
   await expect(destination.locator('optgroup option')).toHaveCount(59)
@@ -538,7 +538,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   for (const [name, amount] of marmarisFares) {
     await vehicleCard(name).click()
     await expect(vehicleCard(name)).toHaveAttribute('aria-pressed', 'true')
-    await expect(vehicleCard(name).getByText(amount, { exact: true })).toBeVisible()
+    await expect(vehicleCard(name).getByText('Current price: ' + amount, { exact: true })).toBeVisible()
   }
   await vehicleCard('VIP Maybach').click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Increase Passengers', exact: true }).click()
@@ -547,7 +547,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   await expect(page.getByRole('button', { name: 'Increase Luggages', exact: true })).toBeDisabled()
   await vehicleCard('Standard Sprinter 1–9').click()
   await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
-  await expect(vehicleCard('Standard Sprinter 1–9').getByText('£140.00', { exact: true })).toBeVisible()
+  await expect(vehicleCard('Standard Sprinter 1–9').getByText('Current price: £140.00', { exact: true })).toBeVisible()
 })
 
 
