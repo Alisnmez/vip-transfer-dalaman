@@ -41,6 +41,7 @@ test('production sitemap includes public routes and excludes private booking/adm
   assert.match(sitemap, /<loc>https:\/\/example.com\/guides\/dalyan-kaunos-iztuzu<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/faq<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/reviews<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/example.com\/partners<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/de\/routes\/marmaris<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/example.com\/ru\/routes\/gocek<\/loc>/)
   for (const path of ['/booking', '/booking-policy']) assert.ok(sitemap.includes('https://example.com' + path + '</loc>'))

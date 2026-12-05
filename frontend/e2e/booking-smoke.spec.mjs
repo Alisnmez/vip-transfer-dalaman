@@ -6,6 +6,14 @@ const marmarisFares = [["Standard Vito","£42.50"],["VIP Vito","£52.00"],["VIP 
 const fleetNames = marmarisFares.map(([name]) => name)
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = catalogue.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
   await page.route('**/route-prices', route => route.request().method() === 'GET' && !route.request().isNavigationRequest()
     ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogue) })
     : route.continue())

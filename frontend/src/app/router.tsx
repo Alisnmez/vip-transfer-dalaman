@@ -21,6 +21,10 @@ const BookingManagementRequestsPage = lazy(() => import('../pages/admin/BookingM
 const RoutePricePage = lazy(() => import('../pages/admin/RoutePricePage').then((module) => ({ default: module.RoutePricePage })))
 // eslint-disable-next-line react-refresh/only-export-components
 const DashboardPage = lazy(() => import('../pages/admin/DashboardPage').then((module) => ({ default: module.DashboardPage })))
+// eslint-disable-next-line react-refresh/only-export-components
+const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((module) => ({ default: module.PartnersPage })))
+// eslint-disable-next-line react-refresh/only-export-components
+const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
@@ -65,6 +69,7 @@ export const router = createBrowserRouter([
       ...translatedRoutes,
       { path: 'vehicles', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).VehiclesPage }) },
       { path: 'services', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ServicesPage }) },
+      { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
       { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
       { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
       { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },
@@ -86,6 +91,8 @@ export const router = createBrowserRouter([
       { path: 'management-requests', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingManagementRequestsPage /></Suspense> },
       { path: 'bookings/:bookingId', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingDetailPage /></Suspense> },
       { path: 'fleet-management', element: <Navigate to="/admin/bookings" replace /> },
+      { path: 'partners', element: <Suspense fallback={<div role="status">Loading...</div>}><PartnersPage /></Suspense> },
+      { path: 'campaigns', element: <Suspense fallback={<div role="status">Loading...</div>}><CampaignsPage /></Suspense> },
       { path: 'route-prices', element: <Suspense fallback={<div role="status">Loading...</div>}><RoutePricePage /></Suspense> },
       { path: 'dispatch-hub', element: <Navigate to="/admin/bookings" replace /> },
       { path: 'analytics', element: <Navigate to="/admin/bookings" replace /> },

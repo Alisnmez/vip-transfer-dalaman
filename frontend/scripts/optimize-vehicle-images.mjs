@@ -16,7 +16,12 @@ const originals = fleetCatalogue.flatMap(vehicle => [
   [vehicle.exteriorPhoto.split('/').pop(), vehicle.exteriorWidth],
   [vehicle.interiorPhoto.split('/').pop(), vehicle.interiorWidth],
 ])
-if (files.length !== 14 || originals.some(([file]) => !files.includes(file))) {
+// These pre-existing photos remain available to historical references, but are not active fleet entries.
+const retainedLegacy = new Set(['sprinter-exterior.webp', 'ultra-vip-vito-exterior.webp'])
+const catalogueFiles = new Set(originals.map(([file]) => file))
+if (originals.length !== 14 || catalogueFiles.size !== 14
+  || originals.some(([file]) => !files.includes(file))
+  || files.some(file => !catalogueFiles.has(file) && !retainedLegacy.has(file))) {
   throw new Error('Fleet image inventory does not match original photos')
 }
 for (const [file, originalWidth] of originals) {

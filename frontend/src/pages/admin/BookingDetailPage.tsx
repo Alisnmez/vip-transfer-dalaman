@@ -8,7 +8,7 @@ import { ProcessingButton } from '../../components/ProcessingButton'
 import { getBooking, getBookingEmailStatuses, updateBooking, updateBookingStatus } from '../../features/booking/api'
 import type { BookingEmailStatus } from '../../features/booking/api'
 import { adminBookingStatusLabel, bookingStatus, formatBookingReceivedAt, formatTransferDateTime } from '../../features/booking/formatters'
-import { bookingErrorMessage } from '../../features/booking/api/errors'
+import { bookingEmailHistoryErrorMessage, bookingErrorMessage } from '../../features/booking/api/errors'
 import type { Booking, BookingRequest } from '../../features/booking/types'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -55,7 +55,7 @@ export function BookingDetailPage() {
     if (!Number.isSafeInteger(id) || id < 1) return
     setEmailLoading(true); setEmailError('')
     try { setEmailStatuses(await getBookingEmailStatuses(id)) }
-    catch (error) { setEmailError(error instanceof Error ? error.message : 'Could not load email history.') }
+    catch (error) { setEmailError(bookingEmailHistoryErrorMessage(error)) }
     finally { setEmailLoading(false) }
   }
 
