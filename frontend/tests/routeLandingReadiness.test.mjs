@@ -7,11 +7,16 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
+import { formatCurrency } from '../src/features/booking/formatters.ts'
 
 const source = readFileSync(new URL('../src/pages/public/RouteDetailPage.tsx', import.meta.url), 'utf8')
 const require = createRequire(import.meta.url)
 const compiled = ts.transpileModule(source, {
   fileName: 'RouteDetailPage.tsx',
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
+}).outputText
+const priceCompiled = ts.transpileModule(readFileSync(new URL('../src/components/PriceDisplay.tsx', import.meta.url), 'utf8'), {
+  fileName: 'PriceDisplay.tsx',
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
 }).outputText
 const routes = {
@@ -43,10 +48,11 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
         assert.equal(enabled, slug in routes, 'Live fares must be enabled for every supported route')
         return {
           loading, error,
-          findPrice: priceLookup ?? ((destination, vehicleId, tripType) => {
-            const row = transferPrices.find(price => price.destination === destination && price.vehicleId === vehicleId)
-            return row ? row[tripType === 'round-trip' ? 'roundTrip' : 'oneWay'] : null
-          }),
+          findPriceDisplay: (destination, vehicleId, tripType) => {
+            const amount = priceLookup ? priceLookup(destination, vehicleId, tripType)
+              : transferPrices.find(price => price.destination === destination && price.vehicleId === vehicleId)?.[tripType === 'round-trip' ? 'roundTrip' : 'oneWay']
+            return amount == null ? null : { amount }
+          },
         }
       },
     },
@@ -68,6 +74,13 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
     },
   }
+  const priceModule = { exports: {} }
+  new Function('require', 'module', 'exports', priceCompiled)(name => {
+    if (name === '../features/booking/formatters') return { formatCurrency }
+    if (name === '../shared/localization/language') return mockedImports['../../shared/localization/language']
+    return require(name)
+  }, priceModule, priceModule.exports)
+  mockedImports['../../components/PriceDisplay'] = priceModule.exports
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
     name => Object.hasOwn(mockedImports, name) ? mockedImports[name] : require(name), module, module.exports,
@@ -137,7 +150,9 @@ test('starting fare comes from exact route numeric live prices, not another Feth
     },
   })
   assert.ok(lookups.every(destination => destination === routes.fethiye))
-  assert.match(hero, /From £63\.75 per vehicle · One way/)
+  assert.match(hero, />From<\/span>/)
+  assert.ok(hero.includes(currency(63.75, 'en', 'GBP')))
+  assert.match(hero, /per vehicle · One way/)
   assert.deepEqual(conversionInputs, [63.75])
   assert.doesNotMatch(hero, /Calis|Çalış|£42\.50/)
   assert.match(source, /import \{ convertGbpToEur \} from '\.\.\/\.\.\/features\/booking\/paymentTerms'/)
