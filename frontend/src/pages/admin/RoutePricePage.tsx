@@ -149,7 +149,7 @@ export function RoutePricePage() {
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
+        <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
         {loading && <p role="status">Loading current prices...</p>}
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
@@ -158,13 +158,13 @@ export function RoutePricePage() {
           <h2 className="font-bold">Adjust all normal tariffs</h2>
           <p className="text-sm">Enter a positive percentage to increase prices or a negative percentage to decrease them. All routes and vehicles are affected, regardless of filters. Prices round up to £0.50.</p>
           <label>Percentage change (%)<input type="number" step="0.01" min="-99.99" max="1000" value={percentage} disabled={processing || !!editing} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block rounded-lg border p-3" /></label>
-          <button type="button" disabled={processing || loading || !!editing || !Number(percentage) || Number(percentage) <= -100 || Number(percentage) > 1000} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !Number(percentage) || Number(percentage) <= -100 || Number(percentage) > 1000} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
           {bulkPreview && <div className="space-y-3">
             <p>{bulkPreview.changes.length} tariffs will be processed. Existing bookings remain unchanged.</p>
             <div className="max-h-64 overflow-auto"><table className="w-full text-sm"><thead><tr><th>Destination</th><th>Vehicle</th><th>Current</th><th>New</th></tr></thead><tbody>
               {bulkPreview.changes.map(item => <tr key={item.destination + ':' + item.vehicleId}><td>{item.destination}</td><td>{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td><td>{formatPrice(item.before)}</td><td>{formatPrice(item.after)}</td></tr>)}
             </tbody></table></div>
-            <button type="button" disabled={processing || loading} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm all tariff changes</button>
+            <button type="button" disabled={processing || loading || !!error} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm all tariff changes</button>
             <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel</button>
           </div>}
         </div>
