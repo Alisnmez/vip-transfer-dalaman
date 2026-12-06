@@ -84,6 +84,11 @@ class RoutePriceIntegrationTest {
     }
 
     @Test void activeCampaignRecalculatesAfterBulkTariffIncrease() throws Exception {
+        for (PricingOffer existing : offers.findByPartnerIdIsNullAndActiveTrue()) {
+            existing.active = false;
+            offers.save(existing);
+        }
+        offers.flush();
         PricingOffer campaign = new PricingOffer();
         campaign.name = "Bulk tariff campaign test";
         campaign.active = true;
