@@ -19,7 +19,7 @@ public class PublicBookingLookupRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !"POST".equals(request.getMethod()) || !"/bookings/public-lookup".equals(request.getServletPath());
+        return !"POST".equals(request.getMethod()) || !java.util.Set.of("/bookings/public-lookup", "/partner-applications").contains(request.getServletPath());
     }
 
     @Override
@@ -27,7 +27,7 @@ public class PublicBookingLookupRateLimitFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         long now = System.currentTimeMillis();
         // Use servlet remote address, never untrusted X-Forwarded-For header.
-        String ip = request.getRemoteAddr();
+        String ip = request.getServletPath() + ":" + request.getRemoteAddr();
         Window window = attempts.compute(ip, (key, old) -> {
             if (old == null || now - old.start() >= WINDOW_MS) return new Window(now, new AtomicInteger(1));
             old.count().incrementAndGet();
@@ -37,7 +37,7 @@ public class PublicBookingLookupRateLimitFilter extends OncePerRequestFilter {
             response.setStatus(429);
             response.setHeader("Retry-After", "60");
             response.setContentType("application/json");
-            response.getWriter().write("{\"message\":\"Too many booking lookups. Please try again shortly.\"}");
+            response.getWriter().write("{\"message\":\"Too many requests. Please try again shortly.\"}");
             return;
         }
         if (attempts.size() > 10_000) {

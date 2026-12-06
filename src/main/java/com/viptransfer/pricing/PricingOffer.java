@@ -22,6 +22,14 @@ public class PricingOffer {
  public Long usageLimit;
  public long usedCount;
  @Version public Long version;
+ public boolean priceIncludesDiscount;
+ public boolean bannerEnabled;
+ @Column(nullable=false,length=16) public String bannerTemplate="MINIMAL";
+ @Column(length=7) public String bannerBackground;
+ @Column(length=7) public String bannerTextColor;
+ @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+ @Column(nullable=false,columnDefinition="jsonb") public java.util.Map<String,String> bannerMessage=new java.util.HashMap<>();
+ public int bannerSpeed=24;
  @ElementCollection @CollectionTable(name="pricing_offer_destinations",joinColumns=@JoinColumn(name="offer_id"))
  @Column(name="destination") public Set<String> destinations=new HashSet<>();
  @ElementCollection @CollectionTable(name="pricing_offer_vehicles",joinColumns=@JoinColumn(name="offer_id"))

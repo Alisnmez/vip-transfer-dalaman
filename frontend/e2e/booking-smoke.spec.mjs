@@ -2,10 +2,19 @@ import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
 const catalogue = JSON.parse(readFileSync(new URL('../../src/main/resources/transfer-prices.json', import.meta.url), 'utf8')).map(item => ({ ...item, version: -1 }))
-const marmarisFares = [["Standard Vito","£42.50"],["VIP Vito","£52.00"],["VIP Maybach","£61.50"],["Standard Sprinter 1–9","£66.50"],["Standard Sprinter 1–15","£78.50"],["VIP Sprinter 1–9","£78.50"],["VIP Sprinter 1–15","£95.00"]]
+const marmarisFares = [["Standard Vito","£44.50"],["VIP Vito","£54.50"],["VIP Maybach","£64.50"],["Standard Sprinter 1–9","£70.00"],["Standard Sprinter 1–15","£82.50"],["VIP Sprinter 1–9","£82.50"],["VIP Sprinter 1–15","£100.00"]]
 const fleetNames = marmarisFares.map(([name]) => name)
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = catalogue.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
   await page.route('**/route-prices', route => route.request().method() === 'GET' && !route.request().isNavigationRequest()
     ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogue) })
     : route.continue())
@@ -50,6 +59,14 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
     rating: 5, comment: 'A punctual and comfortable transfer.', createdAt: '2026-11-18T09:00:00Z', status: 'PENDING' }))
   const requests = []
   const prices = catalogue.map(item => ({ ...item }))
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = prices.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
   await page.route('**/*', async route => {
     const req = route.request()
     const url = new URL(req.url())
@@ -266,7 +283,7 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await page.goto('http://127.0.0.1:4173/routes')
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Marmaris(Any Hotel)')
-  await expect(page.getByText('£60.25', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
 })
 
 test('admin stale price edit shows a useful conflict and reloads current prices', async ({ page }) => {
@@ -495,9 +512,9 @@ test('expanded resorts show all vehicle fares and return prices before booking',
   await expect(page.getByLabel('Vehicle', { exact: true }).locator('option')).toHaveText([...fleetNames])
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Alanya')
-  await expect(page.getByText('£250.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £263.00', { exact: true })).toBeVisible()
   await page.getByLabel('Journey type', { exact: true }).selectOption('round-trip')
-  await expect(page.getByText('£500.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £526.00', { exact: true })).toBeVisible()
   await page.goto('http://127.0.0.1:4173/booking')
   const destination = page.getByRole('combobox', { name: 'Destination', exact: true })
   await expect(destination.locator('optgroup option')).toHaveCount(59)
@@ -521,7 +538,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   for (const [name, amount] of marmarisFares) {
     await vehicleCard(name).click()
     await expect(vehicleCard(name)).toHaveAttribute('aria-pressed', 'true')
-    await expect(vehicleCard(name).getByText(amount, { exact: true })).toBeVisible()
+    await expect(vehicleCard(name).getByText('Current price: ' + amount, { exact: true })).toBeVisible()
   }
   await vehicleCard('VIP Maybach').click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Increase Passengers', exact: true }).click()
@@ -530,7 +547,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   await expect(page.getByRole('button', { name: 'Increase Luggages', exact: true })).toBeDisabled()
   await vehicleCard('Standard Sprinter 1–9').click()
   await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
-  await expect(vehicleCard('Standard Sprinter 1–9').getByText('£133.00', { exact: true })).toBeVisible()
+  await expect(vehicleCard('Standard Sprinter 1–9').getByText('Current price: £140.00', { exact: true })).toBeVisible()
 })
 
 
@@ -722,7 +739,7 @@ for (const language of ['en', 'de', 'ru']) {
       expect(rows.length).toBeGreaterThan(0)
       const fare = Math.min(...rows.map(row => row.oneWay))
       await expect(card).toHaveCount(1)
-      await expect(card).toContainText(new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(fare))
+      await expect(card).toContainText(new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language], { style: 'currency', currency: 'GBP' }).format(fare))
       await expect(card).toContainText(minutes + (language === 'ru' ? ' мин' : ' min'))
       await expect(card.getByRole('link')).toHaveAttribute('href', (language === 'en' ? '' : '/' + language) + '/routes/' + slug)
     }

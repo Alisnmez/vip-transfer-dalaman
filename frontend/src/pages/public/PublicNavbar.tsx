@@ -27,7 +27,7 @@ function PublicNavbarContent() {
   const exploreRef = useRef<HTMLDivElement>(null)
   const mainItems = publicNavItems.filter(item => ['/', '/routes', '/vehicles'].includes(item.to))
   const manageItem = publicNavItems.find(item => item.to === '/booking/lookup')
-  const exploreItems = publicNavItems.filter(item => ['/services', '/guides', '/faq', '/reviews', '/contact'].includes(item.to))
+  const exploreItems = publicNavItems.filter(item => ['/services', '/guides', '/faq', '/reviews', '/contact', '/partners'].includes(item.to))
 
   useEffect(() => {
     if (!exploreOpen) return

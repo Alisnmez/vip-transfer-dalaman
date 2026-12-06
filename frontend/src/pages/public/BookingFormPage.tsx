@@ -13,6 +13,8 @@ import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import type { TransferPriceDisplay } from '../../features/booking/useTransferPrices'
+import { PriceDisplay } from '../../components/PriceDisplay'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 import { destinationGroups } from '../../features/booking/destinationGroups'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
@@ -65,7 +67,7 @@ function readTransferDraft(): TransferDraft {
 
 export function BookingFormPage() {
   const t = useBookingCopy()
-  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
+  const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
   const [searchParams] = useSearchParams()
   const [draft] = useState(readTransferDraft)
@@ -103,7 +105,7 @@ export function BookingFormPage() {
   const availableVehicles = bookingVehicles.filter((vehicle) => !routeDestination || findTransferPrice(routeDestination, vehicle.id, tripType) !== null)
   const effectiveVehicleId = availableVehicles.some((vehicle) => vehicle.id === selectedVehicleId) ? selectedVehicleId : availableVehicles[0]?.id ?? selectedVehicleId
   const price = findTransferPrice(routeDestination, effectiveVehicleId, tripType)
-  const priceLabel = price === null ? t("Price on request") : `£${price.toFixed(2)}`
+  const priceDisplay = findPriceDisplay(routeDestination, effectiveVehicleId, tripType)
   const selectedVehicle = bookingVehicles.find((vehicle) => vehicle.id === effectiveVehicleId) ?? bookingVehicles[0]
   const maxAllowedPassengers = selectedVehicle.maxPassengers
   const maxAllowedLuggage = selectedVehicle.maxLuggage
@@ -307,6 +309,7 @@ export function BookingFormPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-grid">
                   {availableVehicles.map((vehicle) => {
                     const isSelected = effectiveVehicleId === vehicle.id
+                    const vehiclePrice = findPriceDisplay(routeDestination, vehicle.id, tripType)
 
                     return (
                       <button
@@ -329,7 +332,7 @@ export function BookingFormPage() {
                         </p>
                         <div className="flex justify-between items-center">
                           <span className="font-title-md text-title-md text-admin-primary">
-                            {findTransferPrice(routeDestination, vehicle.id, tripType) === null ? t("Select destination") : `£${findTransferPrice(routeDestination, vehicle.id, tripType)?.toFixed(2)}`}
+                            {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
                           </span>
                           <span
                             className={`material-symbols-outlined text-secondary ${
@@ -398,7 +401,7 @@ export function BookingFormPage() {
             dropOffLocation={dropOffLocation}
             pickUpDate={pickUpDate}
             pickUpTime={pickUpTime}
-            priceLabel={priceLabel}
+            priceDisplay={priceDisplay}
             priceGbp={price}
             tripType={tripType}
           />
@@ -563,7 +566,7 @@ function BookingSummary({
   dropOffLocation,
   pickUpDate,
   pickUpTime,
-  priceLabel,
+  priceDisplay,
   priceGbp,
   tripType,
 }: {
@@ -574,7 +577,7 @@ function BookingSummary({
   dropOffLocation: string
   pickUpDate: string
   pickUpTime: string
-  priceLabel: string
+  priceDisplay: TransferPriceDisplay | null
   priceGbp: number | null
   tripType: 'one-way' | 'round-trip'
 }) {
@@ -633,7 +636,7 @@ function BookingSummary({
                 {t("Subtotal")}
               </span>
               <span className="font-label-sm text-label-sm text-admin-primary">
-                {priceLabel}
+                {priceGbp === null ? t("Price on request") : <PriceDisplay amount={priceGbp} compact />}
               </span>
             </div>
 
@@ -643,7 +646,7 @@ function BookingSummary({
                   {t("Estimated Total")}
                 </span>
                 <div className="font-title-lg text-title-lg text-admin-primary">
-                  {priceLabel}
+                  {priceDisplay ? <PriceDisplay {...priceDisplay} /> : t("Price on request")}
                 </div>
               </div>
               <div className="text-[10px] text-slate-600 text-right">

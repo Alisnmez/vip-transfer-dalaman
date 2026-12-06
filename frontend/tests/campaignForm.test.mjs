@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { campaignDates, campaignOverlap, matchesCampaignSearch, offerValueError, toggleCampaignSelection } from '../src/pages/admin/campaignForm.ts'
+
+const period = { id: 7, name: 'Summer season', active: true, starts_at: '2027-06-01T09:00:00Z', ends_at: '2027-07-01T09:00:00Z' }
+
+test('UK dates use GMT/BST and permit optional open-ended discount dates', () => {
+  assert.deepEqual(campaignDates('', ''), { startsAt: null, endsAt: null, error: null })
+  assert.equal(campaignDates('2027-01-15T10:00', '').startsAt, '2027-01-15T10:00:00.000Z')
+  assert.equal(campaignDates('', '2027-06-15T10:00').endsAt, '2027-06-15T09:00:00.000Z')
+  assert.equal(campaignDates('2027-06-01T10:00', '2027-07-01T10:00', true).error, null)
+})
+
+test('required booking dates, invalid dates and reversed/equal dates give friendly errors', () => {
+  assert.match(campaignDates('', '', true).error, /both/)
+  assert.match(campaignDates('2027-06-01T10:00', '', true).error, /both/)
+  for (const value of ['2027-02-30T10:00', 'not-a-date', '2027-03-28T01:30', '2027-10-31T01:30']) {
+    assert.match(campaignDates(value, '').error, /valid UK dates/)
+  }
+  for (const end of ['2027-06-01T10:00', '2027-05-31T10:00']) {
+    assert.match(campaignDates('2027-06-01T10:00', end).error, /later/)
+  }
+})
+
+test('unchanged edits preserve full saved instants, including a short valid period', () => {
+  const original = { startsAt: '2027-06-01T09:00:10Z', endsAt: '2027-06-01T09:00:20Z' }
+  assert.deepEqual(campaignDates('2027-06-01T10:00', '2027-06-01T10:00', true, original), { ...original, error: null })
+  const changed = campaignDates('2027-06-01T10:00', '2027-06-01T11:00', true, original)
+  assert.equal(changed.startsAt, original.startsAt)
+  assert.equal(changed.endsAt, '2027-06-01T10:00:00.000Z')
+  assert.equal(campaignDates('', '', false, original).startsAt, null)
+})
+
+test('exclusive ends allow adjacent booking periods, but active overlaps identify the conflict', () => {
+  assert.equal(campaignOverlap('2027-07-01T09:00:00Z', '2027-08-01T09:00:00Z', true, [period]), null)
+  assert.equal(campaignOverlap('2027-05-01T09:00:00Z', period.starts_at, true, [period]), null)
+  for (const [start, end] of [
+    ['2027-06-10T09:00:00Z', '2027-06-20T09:00:00Z'],
+    ['2027-05-01T09:00:00Z', '2027-08-01T09:00:00Z'],
+    [period.starts_at, period.ends_at],
+  ]) assert.match(campaignOverlap(start, end, true, [period]), /Summer season/)
+})
+
+test('overlap checks ignore the edited row and inactive drafts/periods', () => {
+  assert.equal(campaignOverlap(period.starts_at, period.ends_at, true, [period], period.id), null)
+  assert.equal(campaignOverlap(period.starts_at, period.ends_at, false, [period]), null)
+  assert.equal(campaignOverlap(period.starts_at, period.ends_at, true, [{ ...period, active: false }]), null)
+  assert.equal(campaignOverlap(null, null, true, [period]), null)
+})
+
+test('discount and usage errors match existing bounds without confusing GBP with percentages', () => {
+  assert.equal(offerValueError('PERCENTAGE', 99.99, null), null)
+  assert.match(offerValueError('PERCENTAGE', 100, null), /less than 100/)
+  assert.equal(offerValueError('FIXED', 150, 4, 4), null)
+  for (const value of [0, -1, NaN, Infinity, 100000000]) assert.ok(offerValueError('FIXED', value, null))
+  for (const limit of [0, -1, 1.5, NaN]) assert.match(offerValueError('FIXED', 5, limit), /whole-number/)
+  assert.match(offerValueError('FIXED', 5, 3, 4), /4 uses already recorded/)
+})
+
+test('checkbox selection preserves other selections and empty means unrestricted', () => {
+  const selected = ['marmaris', 'retired-route']
+  assert.deepEqual(toggleCampaignSelection(selected, 'fethiye'), ['marmaris', 'retired-route', 'fethiye'])
+  assert.deepEqual(toggleCampaignSelection(selected, 'marmaris'), ['retired-route'])
+  assert.deepEqual(selected, ['marmaris', 'retired-route'])
+  assert.deepEqual(toggleCampaignSelection(['vip-vito'], 'vip-vito'), [])
+})
+
+test('route and vehicle search is case-insensitive and ignores surrounding query spaces', () => {
+  assert.equal(matchesCampaignSearch('Dalaman Airport → Marmaris', '  MARMARIS '), true)
+  assert.equal(matchesCampaignSearch('VIP Mercedes Vito', 'mercedes'), true)
+  assert.equal(matchesCampaignSearch('VIP Mercedes Vito', ''), true)
+  assert.equal(matchesCampaignSearch('VIP Mercedes Vito', 'sprinter'), false)
+})
+
+// Compile the existing TSX component in memory; no files or dependencies are generated.
+import { readFile } from 'node:fs/promises'
+import ts from 'typescript'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { londonCampaignEndDate } from '../src/features/booking/londonTime.ts'
+const bannerSource = await readFile(new URL('../src/components/CampaignBanner.tsx', import.meta.url), 'utf8')
+async function loadBanner(harness = false) {
+  let source = bannerSource
+    .replace("import { request } from '../features/booking/api'", harness ? 'const request = globalThis.__campaignHarness.request' : 'const request = async () => []')
+    .replace("import { campaignPricingChangeEvent } from '../features/booking/useTransferPrices'", "const campaignPricingChangeEvent = 'dw:campaign-pricing-change'")
+    .replace("from '../features/booking/londonTime'", `from '${new URL('../src/features/booking/londonTime.ts', import.meta.url).href}'`)
+    .replace("from '../features/booking/formatters'", `from '${new URL('../src/features/booking/formatters.ts', import.meta.url).href}'`)
+    .replace("from '../shared/localization/language'", `from '${new URL('../src/shared/localization/language.ts', import.meta.url).href}'`)
+    .replaceAll('import.meta.env.VITE_API_BASE_URL', "''")
+  if (harness) source = source
+    .replace("import { useEffect, useState } from 'react'", 'const { useEffect, useState } = globalThis.__campaignHarness')
+    .replace(/import \{ parseLanguage, useLanguage \} from '[^']+'/,
+      "const parseLanguage = value => value === 'de' || value === 'ru' ? value : 'en'; const useLanguage = () => ({ language: 'en' })")
+  const result = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 } })
+  const js = result.outputText.replaceAll('"react/jsx-runtime"', JSON.stringify(import.meta.resolve('react/jsx-runtime'))).replaceAll("from 'react'", `from '${import.meta.resolve('react')}'`)
+  return import(`data:text/javascript;base64,${Buffer.from(js).toString('base64')}`)
+}
+const banner = await loadBanner()
+const december = { id: 42, name: 'December offer', type: 'PERCENTAGE', value: 5, restricted: false, bannerEnabled: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z', priceIncludesDiscount: true }
+
+test('banner default is MINIMAL and invalid legacy colours/speeds safely fall back', () => {
+  assert.deepEqual(banner.bannerAppearance({}), { template: 'MINIMAL', background: '#F5F7F8', text: '#19343B', speed: 24 })
+  assert.equal(banner.bannerTemplate('toString'), 'MINIMAL')
+  for (const template of ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN']) assert.equal(banner.bannerAppearance({ bannerTemplate: template }).template, template)
+  assert.equal(banner.validBannerColor('#Aa00fF'), true)
+  for (const color of ['#fff', 'red', 'url(evil)', '#12345678', null]) assert.equal(banner.validBannerColor(color), false)
+  for (const speed of [7, 121, 24.5, NaN]) assert.equal(banner.bannerAppearance({ bannerSpeed: speed }).speed, 24)
+  assert.deepEqual(banner.bannerAppearance({ bannerTemplate: 'LUXURY', bannerBackground: '#123456', bannerTextColor: '#ABCDEF', bannerSpeed: 120 }), { template: 'LUXURY', background: '#123456', text: '#ABCDEF', speed: 120 })
+})
+test('banner opt-in, active booking dates and exclusive end filter old or stale campaigns', () => {
+  const start = Date.parse(december.startsAt), end = Date.parse(december.endsAt)
+  assert.equal(banner.campaignBannerActive(december, start - 1), false)
+  assert.equal(banner.campaignBannerActive(december, start), true)
+  assert.equal(banner.campaignBannerActive(december, end - 1), true)
+  assert.equal(banner.campaignBannerActive(december, end), false)
+  for (const change of [{ bannerEnabled: undefined }, { bannerEnabled: false }, { active: false }, { dateBasis: 'TRAVEL' }, { startsAt: 'invalid' }, { endsAt: 'invalid' }]) assert.equal(banner.campaignBannerActive({ ...december, ...change }, start), false)
+  assert.equal(banner.campaignBannerActive({ ...december, startsAt: null, endsAt: null }, start), true)
+})
+test('campaign end-date is the last included UK day in all languages, including BST', () => {
+  assert.equal(londonCampaignEndDate(december.endsAt, 'en'), '31 December 2026')
+  assert.match(londonCampaignEndDate(december.endsAt, 'de'), /31\. Dezember 2026/)
+  assert.match(londonCampaignEndDate(december.endsAt, 'ru'), /31 декабря 2026/)
+  assert.equal(londonCampaignEndDate('2027-07-01T23:00:00Z'), '1 July 2027')
+  assert.equal(londonCampaignEndDate('2027-07-01T22:59:59Z'), '1 July 2027')
+  assert.equal(londonCampaignEndDate('invalid'), '')
+  assert.equal(londonCampaignEndDate(null), '')
+})
+test('localized default messages include saving/name/end but never promise a second included discount', () => {
+  for (const [language, included] of [['en', /already included/], ['de', /bereits.*enthalten/], ['ru', /уже включена/]]) {
+    const message = banner.campaignBannerMessage(december, language)
+    assert.match(message, /December offer/)
+    assert.match(message, /5%/)
+    assert.match(message, included)
+    assert.match(message, /2026/)
+    assert.doesNotMatch(message, /2027/)
+  }
+  assert.match(banner.campaignBannerMessage({ ...december, priceIncludesDiscount: false, restricted: true }, 'en'), /tariff discount on selected transfers/)
+  for (const [language, explanation] of [['en', /rounded up in £0\.50 increments; actual saving/], ['de', /Schritten.*aufgerundet.*tatsächliche Ersparnis/], ['ru', /округляется вверх с шагом.*фактическая экономия/]]) {
+    assert.match(banner.campaignBannerMessage({ ...december, priceIncludesDiscount: false }, language), explanation)
+  }
+  assert.match(banner.campaignBannerMessage({ ...december, type: 'FIXED', value: 5.5 }, 'en'), /£5\.50/)
+  assert.doesNotMatch(banner.campaignBannerMessage({ ...december, endsAt: null }, 'en'), /Book by/)
+})
+test('all three custom messages use safe single-pass placeholders and blank text falls back', () => {
+  const custom = { ...december, name: '{discount}<b>December</b>', bannerMessage: { en: '{name}: {discount} / {endDate} / {unknown}', de: 'DE {discount}', ru: 'RU {discount}' } }
+  assert.equal(banner.campaignBannerMessage(custom, 'en'), '{discount}<b>December</b>: 5% / 31 December 2026 / {unknown} · Final GBP fare rounded up in £0.50 increments; actual saving shown with price')
+  assert.ok(banner.campaignBannerMessage(custom, 'de').startsWith('DE 5% · GBP-Endpreis'))
+  assert.ok(banner.campaignBannerMessage(custom, 'ru').startsWith('RU 5% · Итоговая цена'))
+  assert.match(banner.campaignBannerMessage({ ...december, bannerMessage: { en: '  ' } }, 'en'), /already included/)
+})
+test('shared preview renderer escapes HTML and has repeated left-to-right tracks with a single accessible message', () => {
+  const message = '<img src=x onerror=alert(1)>'
+  for (const template of ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN']) {
+    const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: message }, bannerSpeed: 40 }, language: 'en' }))
+    assert.match(html, new RegExp(`dw-campaign--${template}`))
+    assert.match(html, /--banner-speed:40s/)
+    assert.doesNotMatch(html, /<img/)
+    assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 2)
+    assert.equal((html.match(/class="dw-campaign-item"/g) || []).length, 6)
+    assert.equal((html.match(/class="dw-campaign-sr"/g) || []).length, 1)
+    assert.match(html, /dw-campaign-viewport" aria-hidden="true"/)
+    assert.match(html, /aria-label="Pause offer animation" aria-pressed="false"/)
+    assert.match(html, /from \{ transform: translateX\(-50%\); \} to \{ transform: translateX\(0\); \}/)
+    assert.match(html, /prefers-reduced-motion:reduce/)
+    assert.match(html, /:focus-within/)
+    assert.match(html, /animation-play-state:paused/)
+  }
+  assert.doesNotMatch(bannerSource, /partner-campaigns/)
+})
+
+test('public banner refresh ignores late responses, expires on its timer and cleans up on unmount', async t => {
+  let clock = Date.parse('2026-12-31T23:59:55Z')
+  t.mock.method(Date, 'now', () => clock)
+  const previousWindow = globalThis.window, previousDocument = globalThis.document
+  const slots = [], pending = [], requests = [], timers = new Map(), listeners = new Map()
+  const priceEvents = []
+  let cursor = 0, timerId = 0
+  const harness = {
+    useState(initial) { const i = cursor++; slots[i] ??= { value: typeof initial === 'function' ? initial() : initial }; return [slots[i].value, next => { slots[i].value = typeof next === 'function' ? next(slots[i].value) : next }] },
+    useEffect(setup, deps) { const i = cursor++, old = slots[i]; if (!old || deps.some((value, n) => !Object.is(value, old.deps[n]))) { pending.push(() => { old?.cleanup?.(); slots[i] = { deps, cleanup: setup() } }) } },
+    request(url, options) { return new Promise((resolve, reject) => requests.push({ url, options, resolve, reject })) },
+  }
+  globalThis.__campaignHarness = harness
+  globalThis.window = {
+    setInterval(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay, interval: true }); return id },
+    clearInterval(id) { timers.delete(id) },
+    setTimeout(fn, delay) { const id = ++timerId; timers.set(id, { fn, delay, interval: false }); return id },
+    clearTimeout(id) { timers.delete(id) },
+    dispatchEvent(event) { priceEvents.push(event.type); return true },
+  }
+  globalThis.document = { visibilityState: 'visible', addEventListener(name, fn) { listeners.set(name, fn) }, removeEventListener(name) { listeners.delete(name) } }
+  try {
+    const component = await loadBanner(true)
+    const render = () => { cursor = 0; const result = component.CampaignBanner(); while (pending.length) pending.shift()(); return result }
+    const tick = async () => { await Promise.resolve(); await Promise.resolve() }
+    assert.equal(render(), null)
+    assert.equal(requests[0].url, '/campaigns')
+    assert.equal(requests[0].options.cache, 'no-store')
+    requests[0].resolve([december]); await tick()
+    assert.ok(render())
+    const expiry = [...timers.values()].find(timer => !timer.interval)
+    assert.equal(expiry.delay, 5000)
+    const refresh = [...timers.values()].find(timer => timer.interval).fn
+    refresh(); refresh()
+    requests[2].resolve([{ ...december, bannerEnabled: false }]); await tick()
+    assert.equal(render(), null)
+    requests[1].resolve([december]); await tick()
+    assert.equal(render(), null, 'older response cannot resurrect a disabled banner')
+    refresh(); requests[3].resolve([december]); await tick(); assert.ok(render())
+    clock = Date.parse(december.endsAt)
+    ;[...timers.values()].find(timer => !timer.interval).fn()
+    assert.equal(render(), null, 'exclusive expiry removes the banner without awaiting refresh')
+    assert.equal([...timers.values()].filter(timer => !timer.interval).length, 0)
+    assert.ok(priceEvents.length >= 3 && priceEvents.every(name => name === 'dw:campaign-pricing-change'))
+    refresh(); requests[4].resolve([december]); await tick(); assert.equal(render(), null, 'stale expired server data stays hidden')
+    refresh()
+    for (const slot of slots) slot?.cleanup?.()
+    assert.equal(timers.size, 0)
+    assert.equal(listeners.size, 0)
+    const eventsBeforeUnmountResponse = priceEvents.length
+    requests[5].resolve([december]); await tick()
+    assert.equal(render(), null)
+    assert.equal(priceEvents.length, eventsBeforeUnmountResponse)
+  } finally {
+    globalThis.window = previousWindow; globalThis.document = previousDocument
+    delete globalThis.__campaignHarness
+  }
+})

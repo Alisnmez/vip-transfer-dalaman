@@ -1,55 +1,183 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
+import { londonInput } from '../../features/booking/londonTime'
+import { PartnerCampaigns } from './PartnerCampaigns'
 import { listPartners, listOffers, saveOffer } from '../../features/booking/partnerAdminApi'
 import type { Partner, PricingOffer, OfferChange } from '../../features/booking/partnerAdminApi'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
+import { campaignDates, matchesCampaignSearch, offerValueError, toggleCampaignSelection } from './campaignForm'
+import { CampaignBannerView, bannerAppearance, bannerPalettes, campaignBannerMessage, validBannerColor } from '../../components/CampaignBanner'
+import type { BannerCampaign } from '../../components/CampaignBanner'
+import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
+import { languages } from '../../shared/localization/language'
+import type { Language } from '../../shared/localization/language'
 
-const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [] }
-const londonFormatter = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-function londonInput(iso: string) {
- const parts = Object.fromEntries(londonFormatter.formatToParts(new Date(iso)).map(p => [p.type,p.value]))
- return parts.year+'-'+parts.month+'-'+parts.day+'T'+parts.hour+':'+parts.minute
+const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [], bannerEnabled: false, bannerTemplate: 'MINIMAL', bannerBackground: null, bannerTextColor: null, bannerMessage: {}, bannerSpeed: 24, priceIncludesDiscount: false }
+const field = 'mt-1 w-full rounded-lg border border-outline-variant bg-white px-3 py-2 text-base font-normal focus:border-secondary focus:ring-secondary'
+const secondaryButton = 'rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-admin-primary disabled:opacity-50'
+
+type Choice = { value: string; label: string }
+function SearchableChoices({ label, searchLabel, options, selected, onChange }: {
+  label: string; searchLabel: string; options: Choice[]; selected: string[]; onChange: (values: string[]) => void
+}) {
+  const [query, setQuery] = useState('')
+  const hintId = useId()
+  const visible = options.filter(option => matchesCampaignSearch(option.label, query))
+  return <fieldset className="min-w-0 rounded-lg border border-outline-variant p-3">
+    <legend className="px-1 text-sm font-semibold text-admin-primary">{label}</legend>
+    <p id={hintId} className="text-xs text-on-surface-variant">{selected.length ? `${selected.length} selected — only these are eligible.` : 'All are eligible. Select items only to restrict this offer.'}</p>
+    <label className="mt-2 block text-sm">{searchLabel}<input type="search" className={field} placeholder={searchLabel} value={query} onChange={event => setQuery(event.target.value)} /></label>
+    <div className="mt-2 max-h-40 space-y-1 overflow-y-auto" aria-describedby={hintId}>
+      {visible.map(option => <label key={option.value} className="flex cursor-pointer items-center gap-2 rounded px-1 py-2 text-sm hover:bg-slate-50">
+        <input type="checkbox" className="rounded border-outline-variant text-secondary focus:ring-secondary" checked={selected.includes(option.value)} onChange={() => onChange(toggleCampaignSelection(selected, option.value))} />{option.label}
+      </label>)}
+      {!visible.length && <p className="py-2 text-sm text-on-surface-variant">{options.length ? 'No matches. Try another search.' : 'No options available yet. All remain eligible.'}</p>}
+    </div>
+    <button type="button" disabled={!selected.length} onClick={() => onChange([])} className="mt-2 text-sm font-medium text-secondary underline disabled:opacity-50">Clear selection (use all)</button>
+  </fieldset>
 }
-function londonInstant(value: string) {
- const utc = Date.parse(value+':00Z')
- const matches = [utc, utc-3600000].filter(t => londonInput(new Date(t).toISOString())===value)
- if(matches.length!==1) throw new Error('Choose an unambiguous UK time outside the clock-change hour.')
- return new Date(matches[0]).toISOString()
-}
-const field = 'w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal'
+
 export function CampaignsPage() {
- const [offers,setOffers] = useState<PricingOffer[]>([])
- const [partners,setPartners] = useState<Partner[]>([])
- const [draft,setDraft] = useState<OfferChange>(empty)
- const [id,setId] = useState<number>()
- const [error,setError] = useState('')
- const [notice,setNotice] = useState('')
- const [loading,setLoading] = useState(true)
- const { prices } = useTransferPrices()
- const { processing,run } = useAsyncAction()
- useEffect(() => { let live=true; Promise.all([listOffers(),listPartners()]).then(([o,p])=>{if(live){setOffers(o);setPartners(p)}}).catch(()=>{if(live)setError('Unable to load offers.')}).finally(()=>{if(live)setLoading(false)});return ()=>{live=false} },[])
- function patch(change: Partial<OfferChange>) { setDraft(d=>({...d,...change})) }
- function reset(){setId(undefined);setDraft(empty)}
- function submit(e: React.FormEvent<HTMLFormElement>){e.preventDefault();void run(async()=>{setError('');setNotice('');try{await saveOffer(draft,id);setOffers(await listOffers());reset();setNotice('Offer saved.')}catch{setError('Unable to confirm save. Check values and refresh before retrying.')}})}
- const destinations=[...new Set(prices.map(p=>p.destination))].sort()
- return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
- <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p><h1 className="font-title-lg text-title-lg text-on-surface">Campaigns &amp; Coupons</h1></div>
- <form onSubmit={submit} className="glass-card space-y-4 rounded-xl p-4 sm:p-6"><h2 className="font-bold">{id===undefined?'Create offer':'Edit offer'}</h2>
- <p className="text-sm text-on-surface-variant">Campaign dates use UK time (GMT/BST). The end time is exclusive.</p><fieldset disabled={processing||loading} className="grid gap-4 sm:grid-cols-2">
- <label>Name<input className={field} required maxLength={255} value={draft.name} onChange={e=>patch({name:e.target.value})}/></label>
- <label>Partner<select className={field} disabled={id!==undefined} value={draft.partnerId??''} onChange={e=>patch(e.target.value?{partnerId:Number(e.target.value),code:'',commissionType:'PERCENTAGE',commissionValue:5}:{partnerId:null,code:null,commissionType:null,commissionValue:null})}><option value="">General campaign</option>{partners.filter(p=>!p.archived||p.id===draft.partnerId).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
- {draft.partnerId!==null&&<><label>Coupon code<input className={field} required pattern="[A-Z0-9_-]+" maxLength={64} value={draft.code??''} onChange={e=>patch({code:e.target.value.toUpperCase()})}/></label><label>Commission type<select className={field} value={draft.commissionType??'PERCENTAGE'} onChange={e=>patch({commissionType:e.target.value as 'PERCENTAGE'|'FIXED'})}><option value="PERCENTAGE">Percent</option><option value="FIXED">GBP</option></select></label><label>Commission value<input className={field} type="number" min="0" step="0.01" required value={draft.commissionValue??0} onChange={e=>patch({commissionValue:Number(e.target.value)})}/></label></>}
- <label>Discount type<select className={field} value={draft.discountType} onChange={e=>patch({discountType:e.target.value as 'PERCENTAGE'|'FIXED'})}><option value="PERCENTAGE">Percent</option><option value="FIXED">GBP</option></select></label>
- <label>Discount value<input className={field} type="number" min="0.01" step="0.01" required value={draft.discountValue} onChange={e=>patch({discountValue:Number(e.target.value)})}/></label>
- <label>Date basis<select className={field} value={draft.dateBasis} onChange={e=>patch({dateBasis:e.target.value as 'BOOKING'|'TRAVEL'})}><option value="BOOKING">Booking date</option><option value="TRAVEL">Travel date</option></select></label>
- {(['startsAt','endsAt'] as const).map(key=><label key={key}>{key==='startsAt'?'Starts (UK time, GMT/BST)':'Ends (UK time, GMT/BST)'}<input className={field} type="datetime-local" value={draft[key]?londonInput(draft[key]):''} onChange={e=>{try{patch({[key]:e.target.value?londonInstant(e.target.value):null});setError('')}catch{setError('Choose an unambiguous UK time outside the clock-change hour.')}}}/></label>)}
- <label>Usage limit<input className={field} type="number" min="1" step="1" value={draft.usageLimit??''} onChange={e=>patch({usageLimit:e.target.value?Number(e.target.value):null})}/></label>
- <label>Destinations (none = all)<select multiple className={field} value={draft.destinations} onChange={e=>patch({destinations:Array.from(e.target.selectedOptions,o=>o.value)})}>{destinations.map(d=><option key={d}>{d}</option>)}</select></label>
- <label>Vehicles (none = all)<select multiple className={field} value={draft.vehicles} onChange={e=>patch({vehicles:Array.from(e.target.selectedOptions,o=>o.value)})}>{bookingVehicles.map(v=><option key={v.id} value={v.id}>{v.name}</option>)}</select></label>
- <label className="flex items-center gap-2"><input type="checkbox" checked={draft.active} onChange={e=>patch({active:e.target.checked})}/>Active</label>
- </fieldset><ProcessingButton type="submit" processing={processing} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white">Save offer</ProcessingButton><button type="button" disabled={processing} onClick={reset} className="ml-3 rounded-lg border px-4 py-2">Clear</button></form>
- {loading&&<p role="status">Loading offers...</p>}{error&&<p role="alert" className="text-error">{error}</p>}{notice&&<p role="status">{notice}</p>}
- <div className="glass-card overflow-x-auto rounded-xl p-4"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-admin-primary text-white"><tr>{['Offer','Code','Discount','Status','Usage','Actions'].map(h=><th key={h} className="p-3">{h}</th>)}</tr></thead><tbody>{offers.map(o=><tr key={o.id} className="border-t border-outline-variant"><td className="p-3">{o.name}</td><td className="p-3">{o.code??'—'}</td><td className="p-3">{o.discountValue}{o.discountType==='PERCENTAGE'?'%':' GBP'}</td><td className="p-3">{o.active?'Enabled':'Disabled'}</td><td className="p-3">{o.usedCount}/{o.usageLimit??'Unlimited'}</td><td className="p-3"><button type="button" disabled={processing} className="rounded-lg border px-3 py-2" onClick={()=>{setId(o.id);setDraft(o)}}>Edit</button></td></tr>)}</tbody></table></div></section>
+  const [offers, setOffers] = useState<PricingOffer[]>([])
+  const [partners, setPartners] = useState<Partner[]>([])
+  const [draft, setDraft] = useState<OfferChange>(empty)
+  const [id, setId] = useState<number>()
+  const [start, setStart] = useState('')
+  const [end, setEnd] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [loadError, setLoadError] = useState('')
+  const [selectionKey, setSelectionKey] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const { prices } = useTransferPrices()
+  const [previewLanguage, setPreviewLanguage] = useState<Language>('en')
+  const { processing, run } = useAsyncAction()
+  useEffect(() => {
+    let live = true
+    Promise.all([listOffers(), listPartners()]).then(([o, p]) => {
+      if (live) { setOffers(o); setPartners(p) }
+    }).catch(() => { if (live) setLoadError('Unable to load offers. Refresh before creating or editing an offer.') })
+      .finally(() => { if (live) setLoading(false) })
+    return () => { live = false }
+  }, [])
+  function patch(change: Partial<OfferChange>) { setDraft(current => ({ ...current, ...change })); setError(''); setNotice('') }
+  function reset() { setId(undefined); setDraft(empty); setStart(''); setEnd(''); setError(''); setNotice(''); setSelectionKey(key => key + 1) }
+  function edit(offer: PricingOffer) {
+    setId(offer.id); setDraft(offer); setStart(offer.startsAt ? londonInput(offer.startsAt) : ''); setEnd(offer.endsAt ? londonInput(offer.endsAt) : ''); setError(''); setNotice('')
+    setSelectionKey(key => key + 1)
+    document.getElementById('offer-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    document.getElementById('offer-name')?.focus({ preventScroll: true })
+  }
+  const dates = campaignDates(start, end, false, draft)
+  const valueError = offerValueError(draft.discountType, draft.discountValue, draft.usageLimit, offers.find(offer => offer.id === id)?.usedCount)
+  const isCoupon = draft.partnerId !== null
+  const bannerError = !isCoupon && (
+    (draft.bannerBackground && !validBannerColor(draft.bannerBackground)) || (draft.bannerTextColor && !validBannerColor(draft.bannerTextColor))
+    ? 'Use a six-digit hex colour (#RRGGBB), or leave it blank for the template default.'
+    : draft.bannerSpeed !== undefined && (!Number.isInteger(draft.bannerSpeed) || draft.bannerSpeed < 8 || draft.bannerSpeed > 120)
+      ? 'Banner speed must be a whole number from 8 to 120 seconds.' : ''
+  )
+  const preview: BannerCampaign = { ...draft, id: id ?? 0, type: draft.discountType, value: draft.discountValue, restricted: !!(draft.destinations.length || draft.vehicles.length), startsAt: dates.startsAt, endsAt: dates.endsAt }
+  const appearance = bannerAppearance(draft)
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loading || loadError) return
+    const localError = dates.error || valueError || bannerError || (!draft.name.trim() ? 'Enter a name for this offer.' : '')
+    if (localError) { setError(localError); return }
+    void run(async () => {
+      setError(''); setNotice('')
+      try {
+        await saveOffer({ ...draft, startsAt: dates.startsAt, endsAt: dates.endsAt }, id)
+        setOffers(await listOffers()); reset(); setNotice('Offer saved.')
+      } catch { setError('Unable to confirm save. Check values and refresh before retrying; the offer may have changed or the coupon code may already be in use.') }
+    })
+  }
+  const destinations = [...new Set([...prices.map(price => price.destination), ...draft.destinations])].sort()
+  const vehicles = [...bookingVehicles.map(vehicle => ({ value: vehicle.id, label: vehicle.name })),
+    ...draft.vehicles.filter(value => !bookingVehicles.some(vehicle => vehicle.id === value)).map(value => ({ value, label: `${value} (existing selection)` }))]
+  const partner = partners.find(item => item.id === draft.partnerId)
+  return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
+    <div>
+      <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p>
+      <h1 className="font-title-lg text-title-lg text-on-surface">Campaigns &amp; Coupons</h1>
+      <p className="mt-2 text-sm text-on-surface-variant">Set booking-season periods first, or create a separate extra discount / partner coupon below.</p>
+    </div>
+    <PartnerCampaigns />
+    <form id="offer-editor" onSubmit={submit} className="glass-card scroll-mt-6 space-y-4 rounded-xl border-t-4 border-secondary p-4 sm:p-6">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-wider text-secondary">Extra discounts &amp; partner coupons</p>
+        <h2 className="mt-1 text-xl font-bold text-admin-primary">{id === undefined ? 'Create offer' : 'Edit offer'}</h2>
+        <p className="mt-1 text-sm text-on-surface-variant">An extra discount changes the eligible transfer price unless it is already included in the published tariff. Saved changes do not rewrite historical booking terms.</p>
+      </div>
+      <fieldset disabled={processing || loading || !!loadError} className="min-w-0 space-y-4 disabled:opacity-60">
+        <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2">
+          <legend className="mb-2 text-sm font-bold text-admin-primary">1. Offer details</legend>
+          <label className="text-sm font-medium"><span>Name</span><input id="offer-name" className={field} required maxLength={255} placeholder="e.g. Summer transfer discount" value={draft.name} onChange={event => patch({ name: event.target.value })} /></label>
+          <div><label className="text-sm font-medium"><span>Partner</span><select className={field} disabled={id !== undefined} value={draft.partnerId ?? ''} onChange={event => patch(event.target.value ? { partnerId: Number(event.target.value), code: '', commissionType: 'FIXED', commissionValue: 0, bannerEnabled: false, priceIncludesDiscount: false } : { partnerId: null, code: null, commissionType: null, commissionValue: null })}>
+            <option value="">General campaign</option>{partners.filter(item => !item.archived || item.id === draft.partnerId).map(item => <option key={item.id} value={item.id}>{item.name}{!item.active || item.archived ? ' (inactive)' : ''}</option>)}
+          </select></label><p className="mt-1 text-xs text-on-surface-variant">{id !== undefined ? 'The partner cannot be changed after creation.' : 'Choose a partner for a coupon; leave General campaign for a public discount.'}</p></div>
+          {isCoupon && <>
+            <div><label className="text-sm font-medium"><span>Coupon code</span><input className={field} required pattern="[A-Z0-9_-]+" maxLength={64} placeholder="e.g. VILLA10" value={draft.code ?? ''} onChange={event => patch({ code: event.target.value.toUpperCase() })} /></label><p className="mt-1 text-xs text-on-surface-variant">Letters, numbers, hyphens and underscores only. Guests enter this at checkout.</p></div>
+            <p className="self-center rounded-lg bg-slate-50 p-3 text-sm">Reservation commission: <strong>£1.50 up to and including £70; £2 above £70.</strong> Historical terms remain unchanged.</p>
+          </>}
+          <label className="text-sm font-medium"><span>Discount type</span><select className={field} value={draft.discountType} onChange={event => patch({ discountType: event.target.value as 'PERCENTAGE' | 'FIXED' })}><option value="PERCENTAGE">Percent (%)</option><option value="FIXED">Fixed amount (GBP)</option></select></label>
+          <div><label className="text-sm font-medium"><span>Discount value</span><input className={field} type="number" min="0.01" max={draft.discountType === 'PERCENTAGE' ? '99.99' : undefined} step="0.01" required placeholder={draft.discountType === 'PERCENTAGE' ? 'e.g. 10' : 'e.g. 5.00'} value={draft.discountValue} aria-invalid={!!valueError} aria-describedby={valueError ? 'offer-value-error' : 'offer-discount-help'} onChange={event => patch({ discountValue: Number(event.target.value) })} /></label>
+            <p id="offer-discount-help" className="mt-1 text-xs text-on-surface-variant">{draft.discountType === 'PERCENTAGE' ? 'Percentage off each eligible transfer; must be below 100%.' : 'GBP off each eligible transfer, not once per reservation.'}</p>
+          </div>
+          {!isCoupon && <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2"><label className="flex items-start gap-2 text-sm font-semibold text-admin-primary"><input type="checkbox" className="mt-1 rounded border-outline-variant text-secondary focus:ring-secondary" checked={draft.priceIncludesDiscount ?? false} aria-describedby="offer-included-help" onChange={event => patch({ priceIncludesDiscount: event.target.checked })} />Discount already included in published tariff</label><p id="offer-included-help" className="mt-1 text-xs text-on-surface-variant">Enable only when the displayed tariff already includes this saving. The campaign will not apply an extra discount at checkout. Editing a name or banner does not change this setting.</p></div>}
+        </fieldset>
+        <fieldset className="grid min-w-0 gap-3 border-t border-outline-variant pt-4 sm:grid-cols-2">
+          <legend className="pr-2 text-sm font-bold text-admin-primary">2. Eligibility &amp; timing</legend>
+          <div><label className="text-sm font-medium"><span>Date basis</span><select className={field} value={draft.dateBasis} onChange={event => patch({ dateBasis: event.target.value as 'BOOKING' | 'TRAVEL' })}><option value="BOOKING">Booking date</option><option value="TRAVEL">Travel date</option></select></label><p className="mt-1 text-xs text-on-surface-variant">{draft.dateBasis === 'BOOKING' ? 'Checks when the reservation is made, not the pickup date.' : 'Checks the scheduled transfer date, not when the reservation is made.'}</p></div>
+          <div><label className="text-sm font-medium"><span>Usage limit</span><input className={field} type="number" min="1" step="1" placeholder="Unlimited" value={draft.usageLimit ?? ''} onChange={event => patch({ usageLimit: event.target.value ? Number(event.target.value) : null })} /></label><p className="mt-1 text-xs text-on-surface-variant">Optional. Leave blank for unlimited use.</p></div>
+          <label className="text-sm font-medium"><span>Starts (UK time, GMT/BST)</span><input className={field} type="datetime-local" value={start} aria-describedby="offer-time-help offer-date-error" aria-invalid={!!dates.error} onChange={event => { setStart(event.target.value); setError(''); setNotice('') }} /></label>
+          <label className="text-sm font-medium"><span>Ends (UK time, GMT/BST)</span><input className={field} type="datetime-local" value={end} aria-describedby="offer-time-help offer-date-error" aria-invalid={!!dates.error} onChange={event => { setEnd(event.target.value); setError(''); setNotice('') }} /></label>
+          <p id="offer-time-help" className="text-xs text-on-surface-variant sm:col-span-2">UK time (GMT/BST). Start is included; end is exclusive. To include the whole last day, end at 00:00 the following day. Blank dates mean no start/end restriction.</p>
+          <p id="offer-date-error" role={dates.error ? 'alert' : undefined} className="text-sm text-error sm:col-span-2">{dates.error}</p>
+          <SearchableChoices key={`destinations-${selectionKey}`} label="Destinations (none = all)" searchLabel="Search destinations" options={destinations.map(value => ({ value, label: value }))} selected={draft.destinations} onChange={values => patch({ destinations: values })} />
+          <SearchableChoices key={`vehicles-${selectionKey}`} label="Vehicles (none = all)" searchLabel="Search vehicles" options={vehicles} selected={draft.vehicles} onChange={values => patch({ vehicles: values })} />
+        </fieldset>
+        {!isCoupon && <fieldset className="min-w-0 space-y-4 border-t border-outline-variant pt-4">
+          <legend className="pr-2 text-sm font-bold text-admin-primary">3. Public campaign banner</legend>
+          <div className="rounded-lg bg-slate-50 p-3"><label className="flex items-center gap-2 text-sm font-semibold text-admin-primary"><input type="checkbox" role="switch" className="rounded border-outline-variant text-secondary focus:ring-secondary" checked={draft.bannerEnabled ?? false} onChange={event => patch({ bannerEnabled: event.target.checked })} />Show campaign banner</label><p className="mt-1 text-xs text-on-surface-variant">Only active general campaigns using booking dates appear publicly during their start/end window. A travel-date campaign never appears in the public banner.</p></div>
+          {draft.bannerEnabled && draft.dateBasis === 'TRAVEL' && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This banner is configured but hidden publicly because the campaign uses travel dates. Choose Booking date to make it eligible.</p>}
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium">Template<select className={field} value={appearance.template} onChange={event => patch({ bannerTemplate: event.target.value as BannerTemplate })}>{(Object.keys(bannerPalettes) as BannerTemplate[]).map(template => <option key={template} value={template}>{bannerPalettes[template].label}</option>)}</select></label>
+            <div><label className="text-sm font-medium">Scroll cycle (seconds)<input className={field} type="number" min="8" max="120" step="1" value={draft.bannerSpeed === undefined ? 24 : Number.isFinite(draft.bannerSpeed) ? draft.bannerSpeed : ''} aria-describedby="offer-speed-help" onChange={event => patch({ bannerSpeed: event.target.value === '' ? NaN : Number(event.target.value) })} /></label><p id="offer-speed-help" className="mt-1 text-xs text-on-surface-variant">8–120 seconds. Higher values move more slowly. Guests can pause; reduced-motion preferences are respected.</p></div>
+            <div><label className="text-sm font-medium">Background colour override<input className={field} placeholder={bannerPalettes[appearance.template].background} pattern="#[0-9a-fA-F]{6}" maxLength={7} value={draft.bannerBackground ?? ''} onChange={event => patch({ bannerBackground: event.target.value || null })} /></label><div className="mt-2 flex items-center gap-2"><input aria-label="Pick banner background colour" type="color" className="h-8 w-10 cursor-pointer rounded border border-outline-variant" value={appearance.background} onChange={event => patch({ bannerBackground: event.target.value })} /><button type="button" className="text-xs text-secondary underline" onClick={() => patch({ bannerBackground: null })}>Use template background</button></div></div>
+            <div><label className="text-sm font-medium">Text colour override<input className={field} placeholder={bannerPalettes[appearance.template].text} pattern="#[0-9a-fA-F]{6}" maxLength={7} value={draft.bannerTextColor ?? ''} onChange={event => patch({ bannerTextColor: event.target.value || null })} /></label><div className="mt-2 flex items-center gap-2"><input aria-label="Pick banner text colour" type="color" className="h-8 w-10 cursor-pointer rounded border border-outline-variant" value={appearance.text} onChange={event => patch({ bannerTextColor: event.target.value })} /><button type="button" className="text-xs text-secondary underline" onClick={() => patch({ bannerTextColor: null })}>Use template text colour</button></div></div>
+          </div>
+          <p id="offer-banner-message-help" className="text-xs text-on-surface-variant">Optional plain-text messages for all three languages. Leave blank for the localized default. Safe placeholders: {'{name}'}, {'{discount}'}, {'{endDate}'} (last included UK day). HTML is displayed as text. Check readability after changing colours.</p>
+          <div className="grid min-w-0 gap-3 lg:grid-cols-3">{(Object.keys(languages) as Language[]).map(messageLanguage => <label key={messageLanguage} className="min-w-0 text-sm font-medium">{languages[messageLanguage]} message<textarea className={`${field} min-h-24 resize-y`} lang={messageLanguage} rows={3} aria-describedby="offer-banner-message-help" placeholder={campaignBannerMessage({ ...preview, bannerMessage: {} }, messageLanguage)} value={draft.bannerMessage?.[messageLanguage] ?? ''} onChange={event => patch({ bannerMessage: { ...draft.bannerMessage, [messageLanguage]: event.target.value } })} /></label>)}</div>
+          {bannerError && <p role="alert" className="text-sm text-error">{bannerError}</p>}
+          <div className="min-w-0 rounded-xl border border-outline-variant p-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as Language)}>{(Object.keys(languages) as Language[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
+            <CampaignBannerView campaign={preview} language={previewLanguage} />
+            <p className="mt-2 text-xs text-on-surface-variant">Preview remains visible while editing, even when the offer is inactive, banner is off, or dates are outside the current window. Save to publish eligible settings.</p>
+          </div>
+        </fieldset>}
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-admin-primary"><input type="checkbox" role="switch" className="rounded border-outline-variant text-secondary focus:ring-secondary" checked={draft.active} onChange={event => patch({ active: event.target.checked })} />Active</label>
+          <span className="text-xs text-on-surface-variant">{draft.active ? 'Enabled when the dates and other eligibility rules match.' : 'Saved as inactive; guests cannot use it yet.'}</span>
+        </div>
+      </fieldset>
+      {valueError && <p id="offer-value-error" role="alert" className="text-sm text-error">{valueError}</p>}
+      <aside aria-label="Current offer draft" className="rounded-lg border border-secondary/20 bg-secondary/5 p-3 text-sm">
+        <h3 className="font-semibold text-admin-primary">Current draft</h3>
+        <p className="mt-1 break-words">{draft.name || 'Unnamed offer'} · {isCoupon ? `${partner?.name || 'Partner'} coupon ${draft.code || '(add code)'}` : 'General discount'} · {draft.discountType === 'PERCENTAGE' ? `${draft.discountValue}%` : `£${draft.discountValue} per transfer`}{draft.priceIncludesDiscount ? ' (already included in tariff; no extra discount)' : ''} · {draft.active ? 'Active' : 'Inactive'}</p>
+        <p className="mt-1 text-xs text-on-surface-variant">{draft.dateBasis === 'BOOKING' ? 'Booking dates' : 'Travel dates'}: {start.replace('T', ' ') || 'No start restriction'} → {end.replace('T', ' ') || 'No end restriction'} (UK; end excluded). {draft.destinations.length ? `${draft.destinations.length} destinations` : 'All destinations'} · {draft.vehicles.length ? `${draft.vehicles.length} vehicles` : 'All vehicles'} · {draft.usageLimit === null ? 'Unlimited use' : `Limit: ${draft.usageLimit}`}</p>
+      </aside>
+      {loadError && <p role="alert" className="text-sm text-error">{loadError}</p>}
+      {error && <p role="alert" className="text-sm text-error">{error}</p>}{notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
+      <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" disabled={loading || !!loadError} processing={processing} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">Save offer</ProcessingButton><button type="button" disabled={processing} onClick={reset} className={secondaryButton}>Clear</button></div>
+    </form>
+    {loading && <p role="status">Loading offers...</p>}
+    <div className="glass-card overflow-x-auto rounded-xl p-4">
+      <h2 className="mb-3 font-bold text-admin-primary">Saved discounts &amp; coupons</h2>
+      {!loading && !offers.length && <p className="mb-3 text-sm text-on-surface-variant">No extra discounts or coupons yet. Create an offer above when you need one.</p>}
+      <table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-admin-primary text-white"><tr>{['Offer', 'Code', 'Discount', 'Status', 'Usage', 'Actions'].map(heading => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr></thead><tbody>{offers.map(offer => <tr key={offer.id} className="border-t border-outline-variant"><td className="p-3">{offer.name}{offer.partnerId === null && offer.bannerEnabled && <span className="mt-1 block text-xs text-on-surface-variant">Banner · {offer.bannerTemplate ?? 'MINIMAL'}</span>}</td><td className="p-3">{offer.code ?? '—'}</td><td className="p-3">{offer.discountValue}{offer.discountType === 'PERCENTAGE' ? '%' : ' GBP / transfer'}{offer.priceIncludesDiscount && <span className="mt-1 block text-xs text-on-surface-variant">Already included; no extra discount</span>}</td><td className="p-3">{offer.active ? 'Enabled' : 'Disabled'}</td><td className="p-3">{offer.usedCount}/{offer.usageLimit ?? 'Unlimited'}</td><td className="p-3"><button type="button" disabled={processing} className={secondaryButton} onClick={() => edit(offer)}>Edit</button></td></tr>)}</tbody></table>
+    </div>
+  </section>
 }

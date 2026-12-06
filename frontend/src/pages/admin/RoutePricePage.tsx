@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useTransferPrices, updateTransferPrice } from '../../features/booking/useTransferPrices'
-import type { TransferPrice } from '../../features/booking/useTransferPrices'
+import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices } from '../../features/booking/useTransferPrices'
+import type { TransferPrice, BulkPricePreview } from '../../features/booking/useTransferPrices'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { BookingApiError } from '../../features/booking/api/errors'
+import { formatCurrency as formatPrice } from '../../features/booking/formatters'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 
@@ -10,21 +11,19 @@ const vehicleNames = new Map<string, string>(bookingVehicles.map((vehicle) => [v
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replaceAll('ı', 'i')
 const pageSize = 25
 
-function formatPrice(value: number) {
-  return new Intl.NumberFormat('en-GB', {
-    style: 'currency',
-    currency: 'GBP',
-    minimumFractionDigits: 2,
-  }).format(value)
-}
-
 export function RoutePricePage() {
-  const { prices, loading, error, refresh, replacePrice } = useTransferPrices()
+  const { prices: publishedPrices, loading, error, refresh, replacePrice } = useTransferPrices()
+  // The public final fare can be discounted; admin edits only the authoritative base tariff.
+  const prices = useMemo(() => publishedPrices.map(item => ({
+    ...item, oneWay: item.tariffOneWay ?? item.oneWay, roundTrip: item.tariffRoundTrip ?? item.roundTrip,
+  })), [publishedPrices])
   const { processing, run } = useAsyncAction()
   const [editing, setEditing] = useState<TransferPrice | null>(null)
   const [oneWay, setOneWay] = useState('')
   // The return fare is derived from one way, never independently editable.
   const roundTrip = /^\d{1,9}(\.\d{1,2})?$/.test(oneWay) ? (Number(oneWay) * 2).toFixed(2) : ''
+  const [percentage, setPercentage] = useState('')
+  const [bulkPreview, setBulkPreview] = useState<BulkPricePreview | null>(null)
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
   const [page, setPage] = useState(0)
@@ -47,8 +46,30 @@ export function RoutePricePage() {
   const totalPages = Math.ceil(filteredPrices.length / pageSize)
   const visiblePrices = filteredPrices.slice(page * pageSize, (page + 1) * pageSize)
 
+  function previewBulk() {
+    setBulkPreview(null); setSaveError(''); setNotice('')
+    void run(async () => {
+      try { setBulkPreview(await previewBulkPrices(Number(percentage))) }
+      catch { setSaveError('Unable to preview tariff changes.') }
+    })
+  }
+
+  function applyBulk() {
+    if (!bulkPreview) return
+    const revision = bulkPreview.revision
+    setBulkPreview(null); setSaveError('')
+    void run(async () => {
+      try {
+        const result = await applyBulkPrices(Number(percentage), revision)
+        setNotice(`Updated ${result.changes.length} normal tariffs.`)
+        setPercentage('')
+      } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.') }
+      finally { refresh() }
+    })
+  }
+
   function editPrice(item: TransferPrice) {
-    setEditing(item); setOneWay(item.oneWay.toFixed(2)); setSaveError(''); setNotice('')
+    setBulkPreview(null); setEditing(item); setOneWay(item.oneWay.toFixed(2)); setSaveError(''); setNotice('')
   }
 
   function savePrice(event: React.FormEvent<HTMLFormElement>) {
@@ -77,7 +98,7 @@ export function RoutePricePage() {
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p>
           <h1 className="font-title-lg text-title-lg text-on-surface">Route Prices</h1>
           <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
-            Review published transfer prices from Dalaman Airport to each destination. The same prices apply in the opposite direction.
+            Edit current normal transfer tariffs, not historical selling prices. Campaign and coupon discounts are applied separately; the same tariffs apply in the opposite direction.
           </p>
         </div>
         <span className="rounded-full border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">
@@ -128,18 +149,32 @@ export function RoutePricePage() {
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
+        <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
         {loading && <p role="status">Loading current prices...</p>}
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
         {notice && <p role="status" className="text-green-800">{notice}</p>}
+        <div className="space-y-4 rounded-lg border p-4">
+          <h2 className="font-bold">Adjust all normal tariffs</h2>
+          <p className="text-sm">Enter a positive percentage to increase prices or a negative percentage to decrease them. All routes and vehicles are affected, regardless of filters. Prices round up to £0.50.</p>
+          <label>Percentage change (%)<input type="number" step="0.01" min="-99.99" max="1000" value={percentage} disabled={processing || !!editing} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block rounded-lg border p-3" /></label>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !Number(percentage) || Number(percentage) <= -100 || Number(percentage) > 1000} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          {bulkPreview && <div className="space-y-3">
+            <p>{bulkPreview.changes.length} tariffs will be processed. Existing bookings remain unchanged.</p>
+            <div className="max-h-64 overflow-auto"><table className="w-full text-sm"><thead><tr><th>Destination</th><th>Vehicle</th><th>Current</th><th>New</th></tr></thead><tbody>
+              {bulkPreview.changes.map(item => <tr key={item.destination + ':' + item.vehicleId}><td>{item.destination}</td><td>{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td><td>{formatPrice(item.before)}</td><td>{formatPrice(item.after)}</td></tr>)}
+            </tbody></table></div>
+            <button type="button" disabled={processing || loading || !!error} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm all tariff changes</button>
+            <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel</button>
+          </div>}
+        </div>
         {editing && <form onSubmit={savePrice} aria-label="Edit route prices" className="space-y-4 rounded-lg border p-4">
           <h2 className="font-bold">Edit {editing.destination} · {vehicleNames.get(editing.vehicleId)}</h2>
           <div className="flex flex-wrap gap-4">
             <label>One-way price (GBP)<input autoFocus required type="number" min="0.01" max="999999999.99" step="0.01" value={oneWay} disabled={processing} onChange={event => setOneWay(event.target.value)} className="block rounded-lg border p-3" /></label>
             <label>Round-trip price (GBP)<input required type="number" min="0.02" max="1999999999.98" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
           </div>
-          <p className="text-sm">Round trip is always twice the one-way GBP price. Changes apply to new bookings in both directions. Existing booking fares stay unchanged.</p>
+          <p className="text-sm">The base round-trip tariff is always twice the one-way GBP tariff. Additional discounts and final rounding are applied by the server. Existing booking fares stay unchanged.</p>
           <button type="submit" disabled={processing || loading} className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{processing ? 'Saving...' : 'Save prices'}</button>
           <button type="button" disabled={processing} onClick={() => setEditing(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel editing</button>
         </form>}

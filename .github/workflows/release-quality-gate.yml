@@ -1,6 +1,14 @@
 name: Comprehensive release quality gate
 
 on:
+  push:
+    branches:
+      - feature/seo-phase2-20261202
+    paths:
+      - 'src/**'
+      - 'frontend/**'
+      - 'pom.xml'
+      - '.github/workflows/release-quality-gate.yml'
   pull_request:
     paths:
       - 'src/**'

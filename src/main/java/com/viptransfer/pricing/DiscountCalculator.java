@@ -5,38 +5,39 @@ import java.util.Objects;
 
 public final class DiscountCalculator {
     private DiscountCalculator() {}
-
     public enum Type { PERCENTAGE, FIXED }
-
     public record Discount(Type type, BigDecimal value) {
         public Discount {
-            Objects.requireNonNull(type);
-            Objects.requireNonNull(value);
-            if (value.signum() < 0 || (type == Type.PERCENTAGE && value.compareTo(BigDecimal.valueOf(100)) > 0)) {
+            Objects.requireNonNull(type); Objects.requireNonNull(value);
+            if (value.signum() < 0 || (type == Type.PERCENTAGE && value.compareTo(BigDecimal.valueOf(100)) > 0))
                 throw new IllegalArgumentException("Invalid discount value.");
-            }
         }
     }
-
     public record Quote(BigDecimal original, BigDecimal discount, BigDecimal total) {}
 
-    /** Calculates one leg. Fixed discounts are per leg; competing offers must be resolved upstream. */
     public static Quote calculate(BigDecimal base, Discount offer) {
-        Objects.requireNonNull(base);
-        if (base.signum() < 0 || base.stripTrailingZeros().scale() > 2) {
+        return calculate(base, offer, null, BigDecimal.ONE);
+    }
+
+    /** Existing calculator extended: fixed discounts remain per transfer; round the final reservation once. */
+    public static Quote calculate(BigDecimal base, Discount campaign, Discount coupon, BigDecimal legs) {
+        Objects.requireNonNull(base); Objects.requireNonNull(legs);
+        if (base.signum() < 0 || base.stripTrailingZeros().scale() > 2
+                || !(legs.compareTo(BigDecimal.ONE) == 0 || legs.compareTo(BigDecimal.valueOf(2)) == 0))
             throw new IllegalArgumentException("Invalid base fare.");
+        BigDecimal remaining = base;
+        boolean discounted = false;
+        for (Discount offer : new Discount[]{campaign, coupon}) {
+            if (offer == null || offer.value().signum() == 0) continue;
+            BigDecimal reduction = switch (offer.type()) {
+                case PERCENTAGE -> remaining.multiply(offer.value()).movePointLeft(2);
+                case FIXED -> offer.value();
+            };
+            if (reduction.compareTo(remaining) >= 0) throw new IllegalArgumentException("Discount must leave a positive fare.");
+            remaining = remaining.subtract(reduction); discounted = true;
         }
-        if (offer == null || offer.value().signum() == 0) {
-            return new Quote(base, BigDecimal.ZERO, base);
-        }
-        BigDecimal reduction = switch (offer.type()) {
-            case PERCENTAGE -> base.multiply(offer.value()).movePointLeft(2);
-            case FIXED -> offer.value();
-        };
-        if (reduction.compareTo(base) >= 0) {
-            throw new IllegalArgumentException("Discount must leave a positive fare.");
-        }
-        BigDecimal total = DiscountPriceRounding.roundUp(base.subtract(reduction)).min(base);
-        return new Quote(base, base.subtract(total), total);
+        BigDecimal original = base.multiply(legs);
+        BigDecimal total = discounted ? DiscountPriceRounding.roundUp(remaining.multiply(legs)).min(original) : original;
+        return new Quote(original, original.subtract(total), total);
     }
 }
