@@ -45,6 +45,10 @@ class RoutePriceIntegrationTest {
         mvc.perform(put("/route-prices").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version)))
             .andExpect(status().isUnauthorized());
         assertEquals(531, repository.count());
+        var rows = repository.findByOrigin("Dalaman Airport");
+        assertEquals(531, rows.size());
+        assertEquals(59, rows.stream().map(row -> row.destination).distinct().count());
+        assertTrue(rows.stream().allMatch(row -> row.price.signum() > 0 && "GBP".equals(row.currency) && row.roundTripPrice.compareTo(row.price.multiply(BigDecimal.valueOf(2))) == 0));
     }
 
     @Test void bulkPreviewAndApplyUseNormalTariffsAndRejectReplay() throws Exception {
@@ -108,6 +112,12 @@ class RoutePriceIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isOk());
         mvc.perform(get(quote).param("pickup", "Dalaman Airport").param("destination", "Marmaris(Any Hotel)").param("vehicle", "vip-minivan").param("trip", "one-way").param("passengers", "2")).andExpect(status().isOk())
             .andExpect(jsonPath("$.original").value(47.5)).andExpect(jsonPath("$.total").value(45.5));
+        campaign.endsAt = java.time.Instant.now().minusSeconds(1);
+        offers.saveAndFlush(campaign);
+        mvc.perform(get("/campaigns")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get(quote).param("pickup", "Dalaman Airport").param("destination", "Marmaris(Any Hotel)").param("vehicle", "vip-minivan").param("trip", "one-way").param("passengers", "2")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(47.5));
+        campaign.endsAt = java.time.Instant.now().plusSeconds(3600);
         campaign.active = false;
         offers.saveAndFlush(campaign);
         mvc.perform(get(quote).param("pickup", "Dalaman Airport").param("destination", "Marmaris(Any Hotel)").param("vehicle", "vip-minivan").param("trip", "one-way").param("passengers", "2")).andExpect(status().isOk())
