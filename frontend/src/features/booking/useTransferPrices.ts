@@ -22,6 +22,14 @@ export function updateTransferPrice(price: TransferPrice) {
   return request<TransferPrice>(url, { method: 'PUT', body: JSON.stringify(price) }, true)
 }
 
+export type BulkPricePreview = { revision: string; changes: { destination: string; vehicleId: string; before: number; after: number }[] }
+export function previewBulkPrices(percentage: number) {
+  return request<BulkPricePreview>(url + '/bulk/preview', { method: 'POST', body: JSON.stringify({ percentage }) }, true)
+}
+export function applyBulkPrices(percentage: number, revision: string) {
+  return request<BulkPricePreview>(url + '/bulk', { method: 'PUT', body: JSON.stringify({ percentage, revision }) }, true)
+}
+
 /** Fetch once per page visit or explicit refresh; searches stay entirely local. */
 export function useTransferPrices(enabled = true) {
   const [prices, setPrices] = useState<TransferPrice[]>([])
