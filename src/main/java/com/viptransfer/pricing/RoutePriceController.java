@@ -75,6 +75,56 @@ public class RoutePriceController {
         return new TransferPricingService.PublishedPrice(row.destination, row.vehicleType, row.price, TransferPricingService.roundTripPrice(row.price), row.version);
     }
 
+
+    public record BulkRequest(@NotNull @DecimalMin(value="-100", inclusive=false)
+        @DecimalMax("1000") @Digits(integer=4, fraction=2) BigDecimal percentage, String revision) {}
+    public record BulkChange(String destination, String vehicleId, BigDecimal before, BigDecimal after) {}
+    public record BulkPreview(String revision, List<BulkChange> changes) {}
+
+    private List<RoutePrice> bulkRows() {
+        return repository.findByOrigin("Dalaman Airport").stream()
+            .sorted(java.util.Comparator.comparing(row -> row.id)).toList();
+    }
+
+    private BulkPreview preview(List<RoutePrice> rows, BigDecimal percentage) {
+        if (percentage.signum() == 0 || rows.isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a non-zero percentage and ensure tariffs exist.");
+        BigDecimal multiplier = BigDecimal.ONE.add(percentage.movePointLeft(2));
+        var changes = rows.stream().map(row -> {
+            BigDecimal after = DiscountPriceRounding.roundUp(row.price.multiply(multiplier));
+            if (after.signum() <= 0 || after.compareTo(new BigDecimal("999999999.99")) > 0)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resulting tariff is outside the valid range.");
+            return new BulkChange(row.destination, row.vehicleType, row.price, after);
+        }).toList();
+        String snapshot = percentage.stripTrailingZeros().toPlainString() + ":" + rows.stream()
+            .map(row -> row.id + ":" + row.version + ":" + row.price.toPlainString())
+            .collect(java.util.stream.Collectors.joining(";"));
+        String revision = java.util.UUID.nameUUIDFromBytes(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        return new BulkPreview(revision, changes);
+    }
+
+    @PostMapping("/bulk/preview")
+    @Transactional(readOnly=true)
+    public BulkPreview previewBulk(@Valid @RequestBody BulkRequest request) {
+        return preview(bulkRows(), request.percentage());
+    }
+
+    @PutMapping("/bulk")
+    @Transactional
+    public BulkPreview applyBulk(@Valid @RequestBody BulkRequest request) {
+        var rows = bulkRows();
+        var result = preview(rows, request.percentage());
+        if (!result.revision().equals(request.revision()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tariffs changed. Preview again.");
+        for (int i = 0; i < rows.size(); i++) {
+            var row = rows.get(i);
+            row.price = result.changes().get(i).after();
+            row.roundTripPrice = TransferPricingService.roundTripPrice(row.price);
+        }
+        repository.saveAllAndFlush(rows);
+        return result;
+    }
+
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> concurrentEdit() { return Map.of("message", "Price changed. Refresh before editing again."); }
