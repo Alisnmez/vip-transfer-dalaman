@@ -96,12 +96,17 @@ public class RoutePriceController {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resulting tariff is outside the valid range.");
             return new BulkChange(row.destination, row.vehicleType, row.price, after);
         }).toList();
+        if (changes.stream().noneMatch(change -> change.before().compareTo(change.after()) != 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Percentage does not change any tariff after rounding.");
         String snapshot = percentage.stripTrailingZeros().toPlainString() + ":" + rows.stream()
             .map(row -> row.id + ":" + row.version + ":" + row.price.toPlainString())
             .collect(java.util.stream.Collectors.joining(";"));
         String revision = java.util.UUID.nameUUIDFromBytes(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         return new BulkPreview(revision, changes);
     }
+
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     @PostMapping("/bulk/preview")
     @Transactional(readOnly=true)
@@ -113,6 +118,7 @@ public class RoutePriceController {
     @Transactional
     public BulkPreview applyBulk(@Valid @RequestBody BulkRequest request) {
         var rows = bulkRows();
+        for (var row : rows) entityManager.refresh(row, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         var result = preview(rows, request.percentage());
         if (!result.revision().equals(request.revision()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tariffs changed. Preview again.");
