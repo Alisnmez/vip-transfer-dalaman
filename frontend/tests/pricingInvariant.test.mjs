@@ -211,7 +211,7 @@ test('price lookup preserves server final numeric fares and optional per-journey
     return element.props?.['aria-label'] === 'Edit Dalyan VIP minivan' ? element : editButton(element.props?.children)
   }
   editButton(admin).props.onClick()
-  assert.equal(writes[1], '50.00')
+  assert.equal(writes[2], '50.00')
   const previousWindow = globalThis.window
   globalThis.window = new EventTarget()
   const effects = [], updates = [], states = [rows, 0, 0, '']
