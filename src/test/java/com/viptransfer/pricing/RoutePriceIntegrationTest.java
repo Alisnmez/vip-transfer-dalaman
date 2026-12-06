@@ -46,6 +46,25 @@ class RoutePriceIntegrationTest {
         assertEquals(531, repository.count());
     }
 
+    @Test void bulkPreviewAndApplyUseNormalTariffsAndRejectReplay() throws Exception {
+        String payload = "{\"percentage\":6}";
+        mvc.perform(post("/route-prices/bulk/preview").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(put("/route-prices/bulk").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isUnauthorized());
+        String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.changes.length()").value(531)).andReturn().getResponse().getContentAsString();
+        assertEquals(0, new BigDecimal("44.50").compareTo(currentPrice().price));
+        String apply = mapper.writeValueAsString(Map.of("percentage", 6, "revision", mapper.readTree(preview).get("revision").asText()));
+        mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isOk());
+        assertEquals(0, new BigDecimal("47.50").compareTo(currentPrice().price));
+        assertEquals(0, new BigDecimal("95.00").compareTo(currentPrice().roundTripPrice));
+        mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
+    }
+
     @Test void persistsPriceAndRejectsStaleVersionWithoutOverwriting() throws Exception {
         long version = currentPrice().version;
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
