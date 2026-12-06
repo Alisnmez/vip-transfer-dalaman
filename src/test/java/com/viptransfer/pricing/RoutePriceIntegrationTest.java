@@ -29,6 +29,7 @@ class RoutePriceIntegrationTest {
     @Autowired ObjectMapper mapper;
     @Autowired TransferPricingService pricing;
     @Autowired RoutePriceRepository repository;
+    @Autowired PricingOfferRepository offers;
 
     private RoutePrice currentPrice() {
         return repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", "Marmaris(Any Hotel)", "vip-minivan").orElseThrow();
@@ -80,6 +81,32 @@ class RoutePriceIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
         assertEquals(0, new BigDecimal("60").compareTo(currentPrice().price));
         assertEquals(0, original.compareTo(repository.findById(other.id).orElseThrow().price));
+    }
+
+    @Test void activeCampaignRecalculatesAfterBulkTariffIncrease() throws Exception {
+        PricingOffer campaign = new PricingOffer();
+        campaign.name = "Bulk tariff campaign test";
+        campaign.active = true;
+        campaign.startsAt = java.time.Instant.now().minusSeconds(60);
+        campaign.endsAt = java.time.Instant.now().plusSeconds(3600);
+        campaign.discountType = DiscountCalculator.Type.PERCENTAGE;
+        campaign.discountValue = new BigDecimal("5");
+        offers.saveAndFlush(campaign);
+        String quote = "/campaigns/quote?pickup=Dalaman%20Airport&destination=Marmaris(Any%20Hotel)&vehicle=vip-minivan&trip=one-way";
+        mvc.perform(get(java.net.URI.create(quote))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.original").value(44.5)).andExpect(jsonPath("$.total").value(42.5));
+        String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content("{\"percentage\":6}")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String apply = mapper.writeValueAsString(Map.of("percentage", 6, "revision", mapper.readTree(preview).get("revision").asText()));
+        mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isOk());
+        mvc.perform(get(java.net.URI.create(quote))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.original").value(47.5)).andExpect(jsonPath("$.total").value(45.5));
+        campaign.active = false;
+        offers.saveAndFlush(campaign);
+        mvc.perform(get(java.net.URI.create(quote))).andExpect(status().isOk())
+            .andExpect(jsonPath("$.total").value(47.5));
     }
 
     @Test void persistsPriceAndRejectsStaleVersionWithoutOverwriting() throws Exception {
