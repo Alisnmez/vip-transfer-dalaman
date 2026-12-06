@@ -65,6 +65,23 @@ class RoutePriceIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
     }
 
+    @Test void bulkPreviewRejectsInterveningManualEditWithoutChangingOtherTariffs() throws Exception {
+        String payload = "{\"percentage\":-10}";
+        String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        RoutePrice other = repository.findByOrigin("Dalaman Airport").stream()
+            .filter(row -> !row.id.equals(currentPrice().id)).findFirst().orElseThrow();
+        BigDecimal original = other.price;
+        mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version))).andExpect(status().isOk());
+        String apply = mapper.writeValueAsString(Map.of("percentage", -10, "revision", mapper.readTree(preview).get("revision").asText()));
+        mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
+        assertEquals(0, new BigDecimal("60").compareTo(currentPrice().price));
+        assertEquals(0, original.compareTo(repository.findById(other.id).orElseThrow().price));
+    }
+
     @Test void persistsPriceAndRejectsStaleVersionWithoutOverwriting() throws Exception {
         long version = currentPrice().version;
         mvc.perform(put("/route-prices").with(csrf()).with(httpBasic("testadmin", "testpassword"))
