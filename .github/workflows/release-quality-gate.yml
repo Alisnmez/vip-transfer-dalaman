@@ -151,7 +151,7 @@ jobs:
           echo "Verified archive retains all 35 original branch heads; no branch moved or deleted."
 
   git-branch-cleanup:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/seo-phase2-20261202' && contains(github.event.head_commit.message, '[dw-cleanup-verified-two]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/seo-phase2-20261202' && contains(github.event.head_commit.message, '[dw-cleanup-docs-three-20261207]')
     permissions:
       contents: write
       pull-requests: read
@@ -161,38 +161,80 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Remove two demonstrably superseded branches with archive and ref guards
+      - name: Remove exactly three owner-approved archived documentation branches
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = '1a955349438efaab9bf7981c572303e1a10e0871'
+          test "$(git rev-parse HEAD^)" = 'f9fb3d1374964d15c77f83a5cdc3beb677219fe5'
           test "$(git ls-remote --refs origin refs/tags/archive/dw-branches-20261207 | cut -f1)" = 'b64ab792d70b2fffaceb64ae986e76ed7919501c'
           git fetch origin refs/tags/archive/dw-branches-20261207:refs/tags/archive/dw-branches-20261207
           git show refs/tags/archive/dw-branches-20261207:BRANCH_ARCHIVE.tsv > "$RUNNER_TEMP/branch-archive.tsv"
-          bulk='fix/bulk-pricing-test-20261207'
-          favicon='fix/search-favicon-png-96'
-          bulk_sha='596ed89668f322e83c03f701377a18feb07ca1a9'
-          favicon_sha='e26bed99230b41f2a4946f28d071c1d949ab8c83'
-          for item in "$bulk:$bulk_sha" "$favicon:$favicon_sha"; do
-            name="${item%%:*}"; sha="${item#*:}"
-            grep -Fx "$(printf '%s\trefs/heads/%s' "$sha" "$name")" "$RUNNER_TEMP/branch-archive.tsv"
-            git merge-base --is-ancestor "$sha" refs/tags/archive/dw-branches-20261207
-            test "$(git ls-remote --heads origin "refs/heads/$name" | cut -f1)" = "$sha"
-            test "$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq ".[] | select(.head.ref == \"$name\" or .base.ref == \"$name\") | .number")" = ''
-          done
-          git merge-base --is-ancestor "$bulk_sha" HEAD
-          test -z "$(git cherry HEAD "$favicon_sha" | grep '^+' || true)"
-          grep -F 'sizes="192x192"' frontend/index.html
-          test "$(git ls-remote --heads origin | wc -l)" -eq 35
+          cat > "$RUNNER_TEMP/approved.tsv" <<'DW_APPROVED'
+          2444ba0b6218215d9c8a3cf73f52749d0b030a87	refs/heads/docs/seo-technical-baseline-20261126
+          c1e448d25bb3a1d80b97b5d44ad1ea073d2027d2	refs/heads/docs/project-documentation-hub-20261121
+          5e7b3ba2bb9dabfd8cc76d2584b4d434ca5acfba	refs/heads/docs/branch-inventory-20261119
+          DW_APPROVED
+          cat > "$RUNNER_TEMP/preflight.tsv" <<'DW_PREFLIGHT'
+          1b88fc192d043ae5331cc16d67dd453303ec40b0	refs/heads/chore/vehicle-alt-and-route-prices-20261123
+          c3064846e374ad44b8201f74b2234846cf0f7387	refs/heads/codex/form-validation-review-presentation
+          2456599399ac94eda6a26e28da1d6262ebbd03ff	refs/heads/codex/input-review-current-20261120
+          961d9a1e1a6e57076aae1f1dfdadb4709fb00e21	refs/heads/codex/review-db-transfer-20261120
+          e4427b80e60287212ab9b4674ea14cf7770bb82f	refs/heads/codex/staging-pr62-candidate-20261121
+          b5eac43223b372d52942a25fcf0c3193548c729a	refs/heads/codex/staging-pr62-candidate-2d08eea
+          7db32c5dc7ae77862c38850fe6967d07e9c83cfc	refs/heads/codex/vehicle-amenities-test-20261121
+          69c1c81317a0c2c94fbc80160d625cf6454d78c9	refs/heads/diagnostics/production-readonly-capacity-20261118
+          5e7b3ba2bb9dabfd8cc76d2584b4d434ca5acfba	refs/heads/docs/branch-inventory-20261119
+          c1e448d25bb3a1d80b97b5d44ad1ea073d2027d2	refs/heads/docs/project-documentation-hub-20261121
+          cf336a45166ae10f0f79e8c124c64df451f10055	refs/heads/docs/seo-plan-2026-11-24
+          2444ba0b6218215d9c8a3cf73f52749d0b030a87	refs/heads/docs/seo-technical-baseline-20261126
+          9598590d455c6813dfa6f8387029e66026161fe6	refs/heads/docs/uk-competitor-deep-research-20261120
+          2d08eea338c3c2c15e3d3dc7da2c97afd4599475	refs/heads/feature/admin-session-refresh-20261121
+          f2ceaa3b7624e089a50df47af10df7aa284c7de0	refs/heads/feature/booking-integration
+          c2ebf043f8f7304384d2f87669b9a4eba46b0955	refs/heads/feature/fleet-pricing-overhaul
+          8da370e1f1b386accd0cecbb9d8c0c65aa37809a	refs/heads/feature/partner-campaign-pricing
+          CURRENT_TEST_SHA	refs/heads/feature/seo-phase2-20261202
+          d49020ed64b736307ec8319133d0c9b9e01bfab3	refs/heads/feature/whatsapp-business-integration
+          4c435ab46f0be73bfbe362ef2a58857825969cb6	refs/heads/fix/admin-safari-mutations-20261121
+          a0fadbfb73bf5073588186a3b5dc38b044e2a75c	refs/heads/fix/admin-session-ui-photo-credit-20261121
+          713b68dd2bad092c9ed70ca3f3f2ae1e88f21266	refs/heads/fix/booking-session-privacy-20261119
+          cafcca41f3bcd03029076e9697512da5e4233178	refs/heads/fix/google-search-favicon
+          80ffff54c2583369e38598eb1c6bd60a522955ef	refs/heads/fix/seo-asset-integrity
+          4521c1bf45389aeb2bbd3a30145d64b61dac2139	refs/heads/integration/seo-partner-staging
+          7cfec8738e3c9fb211212cb48d350a35dcd4131d	refs/heads/main
+          8c1323a05ecc2663ed94399ee4b638d033169565	refs/heads/perf/email-dispatch-20261118
+          eacbac79a8a987ce029cf8feab7a9c4f50058763	refs/heads/refactor/shared-booking-storage
+          d01662ac59ba9feb9503142f5ffe987b1c8601d8	refs/heads/test/admin-menu-verification-20261118
+          154646f18cd7e71e1257273ddf2ec4934167652f	refs/heads/test/airport-waiting-browser
+          3762a56dfa8b0c078cbc0414b081c540fdc9542c	refs/heads/test/automated-build-20261115
+          62c9a176e7da0cbf5f56d6a4cd4bee2a23a258f6	refs/heads/test/isolated-booking-capacity-20261118
+          3caf77ab253d162956d195a27556755a2c6a30e4	refs/heads/test/production-capacity-20261118
+          DW_PREFLIGHT
+          sed "s/^CURRENT_TEST_SHA/$GITHUB_SHA/" "$RUNNER_TEMP/preflight.tsv" | LC_ALL=C sort > "$RUNNER_TEMP/expected-before"
           git ls-remote --heads --refs origin | LC_ALL=C sort > "$RUNNER_TEMP/before"
-          git push --atomic --force-with-lease="refs/heads/$bulk:$bulk_sha" --force-with-lease="refs/heads/$favicon:$favicon_sha" origin ":refs/heads/$bulk" ":refs/heads/$favicon"
+          diff -u "$RUNNER_TEMP/expected-before" "$RUNNER_TEMP/before"
+          test "$(wc -l < "$RUNNER_TEMP/before")" -eq 33
+          test "$(wc -l < "$RUNNER_TEMP/approved.tsv")" -eq 3
+          leases=()
+          deletes=()
+          while IFS=$'\t' read -r sha ref; do
+            name="${ref#refs/heads/}"
+            grep -Fx "$(printf '%s\t%s' "$sha" "$ref")" "$RUNNER_TEMP/branch-archive.tsv"
+            git merge-base --is-ancestor "$sha" refs/tags/archive/dw-branches-20261207
+            test "$(git ls-remote --heads --refs origin "$ref" | cut -f1)" = "$sha"
+            test -z "$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq ".[] | select(.head.ref == \"$name\" or .base.ref == \"$name\") | .number")"
+            leases+=("--force-with-lease=$ref:$sha")
+            deletes+=(":$ref")
+          done < "$RUNNER_TEMP/approved.tsv"
+          test "${#deletes[@]}" -eq 3
+          git push --atomic "${leases[@]}" origin "${deletes[@]}"
           git ls-remote --heads --refs origin | LC_ALL=C sort > "$RUNNER_TEMP/after"
-          awk -v a="refs/heads/$bulk" -v b="refs/heads/$favicon" '$2 != a && $2 != b' "$RUNNER_TEMP/before" > "$RUNNER_TEMP/expected"
-          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/after"
-          test "$(wc -l < "$RUNNER_TEMP/after")" -eq 33
-          echo 'Verified cleanup: only two superseded branches removed; remaining 33 refs unchanged.'
+          grep -Fvx -f "$RUNNER_TEMP/approved.tsv" "$RUNNER_TEMP/before" > "$RUNNER_TEMP/expected-after"
+          diff -u "$RUNNER_TEMP/expected-after" "$RUNNER_TEMP/after"
+          test "$(wc -l < "$RUNNER_TEMP/after")" -eq 30
+          test "$(git ls-remote --refs origin refs/tags/archive/dw-branches-20261207 | cut -f1)" = 'b64ab792d70b2fffaceb64ae986e76ed7919501c'
+          echo 'Verified cleanup: only the three approved archived documentation branches removed; remaining 30 refs unchanged.'
 
   repository-hygiene:
     runs-on: ubuntu-latest
