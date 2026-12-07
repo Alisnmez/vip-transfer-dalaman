@@ -70,6 +70,40 @@ class RoutePriceIntegrationTest {
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
     }
 
+    @Test void scopedFixedAdjustmentIncludesPublishedFallbackAndKeepsOtherTariffs() throws Exception {
+        RoutePrice original = currentPrice();
+        String destination = original.destination, vehicle = original.vehicleType;
+        // Only the isolated transactional test database is modified; the JSON catalogue remains authoritative.
+        repository.delete(original);
+        repository.flush();
+        assertEquals(0, new BigDecimal("44.50").compareTo(pricing.calculatePrice("Dalaman Airport", destination, vehicle, "one-way", 2)));
+        RoutePrice unrelated = repository.findByOrigin("Dalaman Airport").stream().findFirst().orElseThrow();
+        BigDecimal unaffected = unrelated.price;
+        var request = new HashMap<String, Object>(Map.of("fixedAmount", -5,
+            "destinations", java.util.List.of(destination), "vehicleIds", java.util.List.of(vehicle)));
+        String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.changes.length()").value(1))
+            .andExpect(jsonPath("$.changes[0].before").value(44.5))
+            .andExpect(jsonPath("$.changes[0].after").value(39.5))
+            .andExpect(jsonPath("$.changes[0].afterRoundTrip").value(79)).andReturn().getResponse().getContentAsString();
+        assertTrue(repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", destination, vehicle).isEmpty());
+        request.put("revision", mapper.readTree(preview).get("revision").asText());
+        mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+            .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request))).andExpect(status().isOk());
+        assertEquals(0, new BigDecimal("39.50").compareTo(currentPrice().price));
+        assertEquals(0, unaffected.compareTo(repository.findById(unrelated.id).orElseThrow().price));
+        assertEquals(531, repository.count());
+    }
+
+    @Test void bulkRejectsInvalidFixedAmountAndScope() throws Exception {
+        for (String payload : new String[] {"{\\\"fixedAmount\\\":-999999999}", "{\\\"fixedAmount\\\":5,\\\"percentage\\\":5}",
+            "{\\\"fixedAmount\\\":5,\\\"vehicleIds\\\":[\\\"unknown\\\"]}"}) {
+            mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+        }
+    }
+
     @Test void bulkPreviewRejectsInterveningManualEditWithoutChangingOtherTariffs() throws Exception {
         String payload = "{\"percentage\":-10}";
         String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))

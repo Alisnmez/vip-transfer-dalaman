@@ -22,12 +22,19 @@ export function updateTransferPrice(price: TransferPrice) {
   return request<TransferPrice>(url, { method: 'PUT', body: JSON.stringify(price) }, true)
 }
 
-export type BulkPricePreview = { revision: string; changes: { destination: string; vehicleId: string; before: number; after: number }[] }
-export function previewBulkPrices(percentage: number) {
-  return request<BulkPricePreview>(url + '/bulk/preview', { method: 'POST', body: JSON.stringify({ percentage }) }, true)
+export type BulkAdjustment = { percentage?: number; fixedAmount?: number; destinations?: string[]; vehicleIds?: string[] }
+export type BulkPricePreview = { revision: string; changes: {
+  destination: string; vehicleId: string; before: number; after: number;
+  beforeRoundTrip: number; afterRoundTrip: number; beforeSaleOneWay: number; afterSaleOneWay: number;
+  beforeSaleRoundTrip: number; afterSaleRoundTrip: number;
+}[] }
+export function previewBulkPrices(adjustment: BulkAdjustment | number) {
+  const payload = typeof adjustment === 'number' ? { percentage: adjustment } : adjustment
+  return request<BulkPricePreview>(url + '/bulk/preview', { method: 'POST', body: JSON.stringify(payload) }, true)
 }
-export function applyBulkPrices(percentage: number, revision: string) {
-  return request<BulkPricePreview>(url + '/bulk', { method: 'PUT', body: JSON.stringify({ percentage, revision }) }, true)
+export function applyBulkPrices(adjustment: BulkAdjustment | number, revision: string) {
+  const payload = typeof adjustment === 'number' ? { percentage: adjustment } : adjustment
+  return request<BulkPricePreview>(url + '/bulk', { method: 'PUT', body: JSON.stringify({ ...payload, revision }) }, true)
 }
 
 /** Fetch once per page visit or explicit refresh; searches stay entirely local. */

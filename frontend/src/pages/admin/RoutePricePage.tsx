@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices } from '../../features/booking/useTransferPrices'
-import type { TransferPrice, BulkPricePreview } from '../../features/booking/useTransferPrices'
+import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices, campaignPricingChangeEvent } from '../../features/booking/useTransferPrices'
+import type { TransferPrice, BulkPricePreview, BulkAdjustment } from '../../features/booking/useTransferPrices'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { BookingApiError } from '../../features/booking/api/errors'
 import { formatCurrency as formatPrice } from '../../features/booking/formatters'
@@ -12,7 +12,7 @@ const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacriti
 const pageSize = 25
 
 export function RoutePricePage() {
-  const { prices: publishedPrices, loading, error, refresh, replacePrice } = useTransferPrices()
+  const { prices: publishedPrices, loading, error, refresh } = useTransferPrices()
   // The public final fare can be discounted; admin edits only the authoritative base tariff.
   const prices = useMemo(() => publishedPrices.map(item => ({
     ...item, oneWay: item.tariffOneWay ?? item.oneWay, roundTrip: item.tariffRoundTrip ?? item.roundTrip,
@@ -24,8 +24,21 @@ export function RoutePricePage() {
   const roundTrip = /^\d{1,9}(\.\d{1,2})?$/.test(oneWay) ? (Number(oneWay) * 2).toFixed(2) : ''
   const [percentage, setPercentage] = useState('')
   const [direction, setDirection] = useState<'increase' | 'decrease'>('increase')
-  const signedPercentage = Number(percentage) * (direction === 'increase' ? 1 : -1)
-  const validPercentage = /^\d{1,4}(\.\d{1,2})?$/.test(percentage) && Number(percentage) > 0 && signedPercentage > -100 && signedPercentage <= 1000
+  const [method, setMethod] = useState<'percentage' | 'fixedAmount'>('percentage')
+  const [scope, setScope] = useState<'all' | 'destinations' | 'vehicles' | 'combinations'>('all')
+  const [bulkDestinations, setBulkDestinations] = useState<string[]>([])
+  const [bulkVehicles, setBulkVehicles] = useState<string[]>([])
+  const [bulkOpen, setBulkOpen] = useState(false)
+  const signedAmount = Number(percentage) * (direction === 'increase' ? 1 : -1)
+  const validAmount = /^\d{1,9}(\.\d{1,2})?$/.test(percentage) && Number(percentage) > 0 &&
+    (method === 'fixedAmount' || (signedAmount > -100 && signedAmount <= 1000))
+  const validScope = (scope === 'all' || scope === 'vehicles' || bulkDestinations.length > 0) &&
+    (scope === 'all' || scope === 'destinations' || bulkVehicles.length > 0)
+  const adjustment: BulkAdjustment = {
+    [method]: signedAmount,
+    destinations: scope === 'destinations' || scope === 'combinations' ? bulkDestinations : [],
+    vehicleIds: scope === 'vehicles' || scope === 'combinations' ? bulkVehicles : [],
+  }
   const [bulkPreview, setBulkPreview] = useState<BulkPricePreview | null>(null)
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -52,7 +65,7 @@ export function RoutePricePage() {
   function previewBulk() {
     setBulkPreview(null); setSaveError(''); setNotice('')
     void run(async () => {
-      try { setBulkPreview(await previewBulkPrices(signedPercentage)) }
+      try { setBulkPreview(await previewBulkPrices(adjustment)) }
       catch { setSaveError('Unable to preview tariff changes.') }
     })
   }
@@ -63,9 +76,10 @@ export function RoutePricePage() {
     setBulkPreview(null); setSaveError('')
     void run(async () => {
       try {
-        const result = await applyBulkPrices(signedPercentage, revision)
+        const result = await applyBulkPrices(adjustment, revision)
         setNotice(`Updated ${result.changes.length} normal tariffs.`)
         setPercentage('')
+        window.dispatchEvent(new Event(campaignPricingChangeEvent))
       } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.') }
       finally { refresh() }
     })
@@ -85,7 +99,7 @@ export function RoutePricePage() {
       setSaveError('')
       try {
         const updated = await updateTransferPrice({ ...editing, oneWay: Number(oneWay), roundTrip: Number(roundTrip) })
-        replacePrice(updated); setEditing(null); setNotice(`Prices saved for ${updated.destination} · ${vehicleNames.get(updated.vehicleId)}. New bookings use the updated prices.`)
+        window.dispatchEvent(new Event(campaignPricingChangeEvent)); setEditing(null); setNotice(`Prices saved for ${updated.destination} · ${vehicleNames.get(updated.vehicleId)}. New bookings use the updated prices.`)
       } catch (error) {
         if (error instanceof BookingApiError && error.status === 409) {
           setEditing(null); refresh(); setSaveError('This price was changed by another admin. The list is being refreshed; reopen the row before editing again.')
@@ -157,21 +171,30 @@ export function RoutePricePage() {
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
         {notice && <p role="status" className="text-green-800">{notice}</p>}
-        <div className="space-y-4 rounded-lg border p-4">
-          <h2 className="font-bold">Adjust all normal tariffs</h2>
-          <p className="text-sm">Choose an increase or decrease. This operation affects all routes and vehicles, regardless of table filters. Active campaigns remain in effect. Prices round up to £0.50.</p>
+        <button type="button" aria-expanded={bulkOpen} aria-controls="bulk-adjustment" disabled={processing || !!editing} onClick={() => { setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
+        {bulkOpen && <div id="bulk-adjustment" className="space-y-4 rounded-lg border p-4">
+          <h2 className="font-bold">Adjust normal tariffs</h2>
+          <p className="text-sm">Choose a direction, method and scope. Active campaigns remain in effect. Prices round up to £0.50.</p>
           <div className="flex flex-wrap gap-3" role="group" aria-label="Adjustment direction">{(['increase', 'decrease'] as const).map(value => <button key={value} type="button" aria-pressed={direction === value} disabled={processing || !!editing} onClick={() => { setDirection(value); setBulkPreview(null) }} className={`rounded-lg border px-4 py-2 capitalize ${direction === value ? 'bg-admin-primary text-white' : 'bg-white'}`}>{value}</button>)}</div>
-          <label>Percentage change (%)<input type="number" step="0.01" min="0.01" max={direction === 'increase' ? 1000 : 99.99} value={percentage} disabled={processing || !!editing} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block rounded-lg border p-3" /></label>
-          <button type="button" disabled={processing || loading || !!error || !!editing || !validPercentage} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          <fieldset disabled={processing || !!editing} className="grid gap-3 sm:grid-cols-2">
+            <label>Adjustment method<select value={method} onChange={event => { setMethod(event.target.value as typeof method); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="percentage">Percentage (%)</option><option value="fixedAmount">Fixed amount (£)</option></select></label>
+            <label>{method === 'percentage' ? 'Percentage change (%)' : 'Amount (£)'}<input type="number" step="0.01" min="0.01" max={method === 'fixedAmount' ? 999999999.99 : direction === 'increase' ? 1000 : 99.99} value={percentage} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block w-full rounded-lg border p-3" /></label>
+            <label className="sm:col-span-2">Adjustment scope<select value={scope} onChange={event => { setScope(event.target.value as typeof scope); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="all">All prices</option><option value="destinations">Selected destinations</option><option value="vehicles">Selected vehicle types</option><option value="combinations">Selected destination and vehicle combinations</option></select></label>
+            {(scope === 'destinations' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Destinations</legend><div className="max-h-44 overflow-y-auto">{destinations.map(value => <label key={value} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkDestinations.includes(value)} onChange={() => { setBulkDestinations(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value]); setBulkPreview(null) }} />{value}</label>)}</div></fieldset>}
+            {(scope === 'vehicles' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Vehicle types</legend><div className="max-h-44 overflow-y-auto">{bookingVehicles.map(value => <label key={value.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkVehicles.includes(value.id)} onChange={() => { setBulkVehicles(current => current.includes(value.id) ? current.filter(item => item !== value.id) : [...current, value.id]); setBulkPreview(null) }} />{value.name}</label>)}</div></fieldset>}
+          </fieldset>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !validAmount || !validScope} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
           {bulkPreview && <div className="space-y-3">
-            <p>{bulkPreview.changes.length} tariffs will be processed. Existing bookings remain unchanged.</p>
-            <div className="max-h-64 overflow-auto"><table className="w-full text-sm"><thead><tr><th>Destination</th><th>Vehicle</th><th>Current</th><th>New</th></tr></thead><tbody>
-              {bulkPreview.changes.map(item => <tr key={item.destination + ':' + item.vehicleId}><td>{item.destination}</td><td>{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td><td>{formatPrice(item.before)}</td><td>{formatPrice(item.after)}</td></tr>)}
-            </tbody></table></div>
-            <button type="button" disabled={processing || loading || !!error} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm all tariff changes</button>
+            <p>{bulkPreview.changes.length} tariffs will change. Existing bookings remain unchanged.</p>
+            <div className="max-h-80 overflow-y-auto space-y-3">{bulkPreview.changes.map(item => <article key={item.destination + ':' + item.vehicleId} className="rounded-lg border p-3 text-sm">
+              <h3 className="font-semibold">{item.destination} · {vehicleNames.get(item.vehicleId) ?? item.vehicleId}</h3>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2"><p>One-way normal: {formatPrice(item.before)} → {formatPrice(item.after)}</p><p>One-way sale: {formatPrice(item.beforeSaleOneWay)} → {formatPrice(item.afterSaleOneWay)}</p><p>Round-trip normal: {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p><p>Round-trip sale: {formatPrice(item.beforeSaleRoundTrip)} → {formatPrice(item.afterSaleRoundTrip)}</p></div>
+              <p className="mt-1 font-medium">One-way difference: {item.after >= item.before ? '+' : '−'}{formatPrice(Math.abs(item.after - item.before))}</p>
+            </article>)}</div>
+            <button type="button" disabled={processing || loading || !!error} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Changes</button>
             <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel</button>
           </div>}
-        </div>
+        </div>}
         {editing && <form onSubmit={savePrice} aria-label="Edit route prices" className="space-y-4 rounded-lg border p-4">
           <h2 className="font-bold">Edit {editing.destination} · {vehicleNames.get(editing.vehicleId)}</h2>
           <div className="flex flex-wrap gap-4">

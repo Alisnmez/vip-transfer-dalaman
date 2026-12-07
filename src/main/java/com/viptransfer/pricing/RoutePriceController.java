@@ -12,6 +12,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.time.Instant;
 
 @RestController
 @RequestMapping("/route-prices")
@@ -76,33 +80,72 @@ public class RoutePriceController {
     }
 
 
-    public record BulkRequest(@NotNull @DecimalMin(value="-100", inclusive=false)
-        @DecimalMax("1000") @Digits(integer=4, fraction=2) BigDecimal percentage, String revision) {}
-    public record BulkChange(String destination, String vehicleId, BigDecimal before, BigDecimal after) {}
+    public record BulkRequest(@DecimalMin(value="-100", inclusive=false)
+        @DecimalMax("1000") @Digits(integer=4, fraction=2) BigDecimal percentage,
+        @Digits(integer=9, fraction=2) BigDecimal fixedAmount,
+        @Size(max=531) Set<@NotBlank String> destinations,
+        @Size(max=531) Set<@NotBlank String> vehicleIds, String revision) {}
+
+    public record BulkChange(String destination, String vehicleId, BigDecimal before, BigDecimal after,
+        BigDecimal beforeRoundTrip, BigDecimal afterRoundTrip, BigDecimal beforeSaleOneWay,
+        BigDecimal afterSaleOneWay, BigDecimal beforeSaleRoundTrip, BigDecimal afterSaleRoundTrip) {}
     public record BulkPreview(String revision, List<BulkChange> changes) {}
+    private record TariffKey(String destination, String vehicleId) {}
 
     private List<RoutePrice> bulkRows() {
         return repository.findByOrigin("Dalaman Airport").stream()
             .sorted(java.util.Comparator.comparing(row -> row.id)).toList();
     }
 
-    private BulkPreview preview(List<RoutePrice> rows, BigDecimal percentage) {
-        if (percentage.signum() == 0 || rows.isEmpty())
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter a non-zero percentage and ensure tariffs exist.");
-        BigDecimal multiplier = BigDecimal.ONE.add(percentage.movePointLeft(2));
-        var changes = rows.stream().map(row -> {
-            BigDecimal after = DiscountPriceRounding.roundUp(row.price.multiply(multiplier));
-            if (after.signum() <= 0 || after.compareTo(new BigDecimal("999999999.99")) > 0)
+    private boolean inScope(BulkRequest request, String destination, String vehicleId) {
+        return (request.destinations() == null || request.destinations().isEmpty() || request.destinations().contains(destination))
+            && (request.vehicleIds() == null || request.vehicleIds().isEmpty() || request.vehicleIds().contains(vehicleId));
+    }
+
+    private BulkPreview preview(List<RoutePrice> rows, BulkRequest request) {
+        BigDecimal percentage = request.percentage(), fixed = request.fixedAmount();
+        if ((percentage == null) == (fixed == null) || (percentage != null ? percentage : fixed).signum() == 0)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter exactly one non-zero adjustment.");
+        var catalogue = pricing.publishedPrices(rows);
+        var knownDestinations = catalogue.stream().map(TransferPricingService.PublishedPrice::destination).collect(Collectors.toSet());
+        var knownVehicles = catalogue.stream().map(TransferPricingService.PublishedPrice::vehicleId).collect(Collectors.toSet());
+        if ((request.destinations() != null && !knownDestinations.containsAll(request.destinations()))
+                || (request.vehicleIds() != null && !knownVehicles.containsAll(request.vehicleIds())))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown destination or vehicle in adjustment scope.");
+        var selected = catalogue.stream().filter(row -> inScope(request, row.destination(), row.vehicleId())).toList();
+        if (selected.isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No published tariffs match the adjustment scope.");
+
+        var campaigns = offers == null ? List.<PricingOffer>of() : offers.findByPartnerIdIsNullAndActiveTrue();
+        Instant now = Instant.now();
+        var changes = selected.stream().map(row -> {
+            BigDecimal raw = percentage == null ? row.oneWay().add(fixed)
+                : row.oneWay().multiply(BigDecimal.ONE.add(percentage.movePointLeft(2)));
+            if (raw.signum() <= 0)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resulting tariff must be positive.");
+            BigDecimal after = DiscountPriceRounding.roundUp(raw);
+            if (after.compareTo(new BigDecimal("999999999.99")) > 0)
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Resulting tariff is outside the valid range.");
-            return new BulkChange(row.destination, row.vehicleType, row.price, after);
-        }).toList();
-        if (changes.stream().noneMatch(change -> change.before().compareTo(change.after()) != 0))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Percentage does not change any tariff after rounding.");
-        String snapshot = percentage.stripTrailingZeros().toPlainString() + ":" + rows.stream()
-            .map(row -> row.id + ":" + row.version + ":" + row.price.toPlainString())
-            .collect(java.util.stream.Collectors.joining(";"));
+            BigDecimal afterRoundTrip = TransferPricingService.roundTripPrice(after);
+            var proposed = new TransferPricingService.PublishedPrice(row.destination(), row.vehicleId(), after, afterRoundTrip, row.version());
+            return new BulkChange(row.destination(), row.vehicleId(), row.oneWay(), after, row.roundTrip(), afterRoundTrip,
+                sale(row, "one-way", now, campaigns), sale(proposed, "one-way", now, campaigns),
+                sale(row, "round-trip", now, campaigns), sale(proposed, "round-trip", now, campaigns));
+        }).filter(change -> change.before().compareTo(change.after()) != 0).toList();
+        if (changes.isEmpty())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Adjustment does not change any tariff after rounding.");
+
+        // Bind confirmation to the exact selected catalogue, method, amount and displayed campaign prices.
+        String snapshot = (percentage == null ? "fixed:" + fixed.stripTrailingZeros().toPlainString()
+            : "percentage:" + percentage.stripTrailingZeros().toPlainString())
+            + ":" + selected + ":" + changes;
         String revision = java.util.UUID.nameUUIDFromBytes(snapshot.getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
         return new BulkPreview(revision, changes);
+    }
+
+    private BigDecimal sale(TransferPricingService.PublishedPrice row, String trip, Instant now, List<PricingOffer> campaigns) {
+        if (quotes == null) return "round-trip".equals(trip) ? row.roundTrip() : row.oneWay();
+        return quotes.quote(row, trip, now, campaigns).total();
     }
 
     @jakarta.persistence.PersistenceContext
@@ -111,23 +154,34 @@ public class RoutePriceController {
     @PostMapping("/bulk/preview")
     @Transactional(readOnly=true)
     public BulkPreview previewBulk(@Valid @RequestBody BulkRequest request) {
-        return preview(bulkRows(), request.percentage());
+        return preview(bulkRows(), request);
     }
 
     @PutMapping("/bulk")
     @Transactional
     public BulkPreview applyBulk(@Valid @RequestBody BulkRequest request) {
         var rows = bulkRows();
-        for (var row : rows) entityManager.refresh(row, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        var result = preview(rows, request.percentage());
-        if (!result.revision().equals(request.revision()))
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tariffs changed. Preview again.");
-        for (int i = 0; i < rows.size(); i++) {
-            var row = rows.get(i);
-            row.price = result.changes().get(i).after();
-            row.roundTripPrice = TransferPricingService.roundTripPrice(row.price);
+        for (var row : rows) {
+            if (inScope(request, row.destination, row.vehicleType))
+                entityManager.refresh(row, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         }
-        repository.saveAllAndFlush(rows);
+        var result = preview(rows, request);
+        if (!result.revision().equals(request.revision()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Tariffs or campaign prices changed. Preview again.");
+        var existing = rows.stream().collect(Collectors.toMap(row -> new TariffKey(row.destination, row.vehicleType), Function.identity()));
+        var updates = result.changes().stream().map(change -> {
+            // A published JSON fallback is a real customer tariff too. Persist an override when missing.
+            // Concurrent creation of the same override is rejected by the existing unique constraint.
+            RoutePrice row = existing.get(new TariffKey(change.destination(), change.vehicleId()));
+            if (row == null) row = new RoutePrice();
+            row.destination = change.destination();
+            row.vehicleType = change.vehicleId();
+            row.currency = "GBP";
+            row.price = change.after();
+            row.roundTripPrice = change.afterRoundTrip();
+            return row;
+        }).toList();
+        repository.saveAllAndFlush(updates);
         return result;
     }
 
