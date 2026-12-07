@@ -81,11 +81,13 @@ export function BookingConfirmationPage() {
   const [couponDraft, setCouponDraft] = useState(coupon)
   const [quote, setQuote] = useState<FareQuote | null>(null)
   const [baseQuote, setBaseQuote] = useState<FareQuote | null>(null)
-  const [quoteError, setQuoteError] = useState('')
-  const [quoteLoading, setQuoteLoading] = useState(true)
+  const missingQuoteDetails = !transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime
+  const [quoteError, setQuoteError] = useState(missingQuoteDetails ? 'Required booking information is missing. Please return to the previous steps.' : '')
+  const [quoteLoading, setQuoteLoading] = useState(!missingQuoteDetails)
   const [revision, setRevision] = useState(0)
   const couponPending = couponDraft !== coupon
   function refreshQuote(nextCoupon = coupon) {
+    if (missingQuoteDetails) return
     setCoupon(nextCoupon)
     setQuote(null)
     setQuoteError('')
@@ -95,11 +97,7 @@ export function BookingConfirmationPage() {
   }
   useEffect(() => {
     if (receipt) return
-    if (!transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime) {
-      setQuoteLoading(false)
-      setQuoteError('Required booking information is missing. Please return to the previous steps.')
-      return
-    }
+    if (!transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime) return
     let live = true
     const params = new URLSearchParams({ pickup: transfer.pickUpLocation, destination: transfer.dropOffLocation, vehicle: transfer.vehicleId, trip: transfer.tripType, passengers: String(transfer.passengerCount), travelAt: transfer.pickUpDate + 'T' + transfer.pickUpTime + ':00' })
     const fetchQuote = async (code: string) => {
@@ -131,11 +129,11 @@ export function BookingConfirmationPage() {
     return () => { live = false }
   }, [transfer, coupon, revision, receipt])
   useEffect(() => {
-    if (receipt || submissionUncertain || processing) return
+    if (receipt || submissionUncertain || processing || missingQuoteDetails) return
     const refresh = () => { setQuote(null); setBaseQuote(null); setQuoteError(''); setQuoteLoading(true); setDetailsAccepted(false); setRevision(value => value + 1) }
     window.addEventListener(campaignPricingChangeEvent, refresh)
     return () => window.removeEventListener(campaignPricingChangeEvent, refresh)
-  }, [receipt, submissionUncertain, processing])
+  }, [receipt, submissionUncertain, processing, missingQuoteDetails])
   const finalPrice = quote?.total ?? null
   const shownQuote = quote ?? baseQuote
   const couponSaving = quote && baseQuote && coupon ? Math.max(0, Math.round((baseQuote.total - quote.total) * 100) / 100) : 0
