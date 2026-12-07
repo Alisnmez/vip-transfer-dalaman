@@ -140,7 +140,7 @@ class PartnerProgramIntegrationTest {
  @Test void publicQuoteAcceptsBrowserIsoDateAndUnderscoreCouponWithoutConsumingUsage() throws Exception {
   for(var existing:offers.findByPartnerIdIsNullAndActiveTrue()){existing.active=false;offers.saveAndFlush(existing);}
   var campaign=new com.viptransfer.pricing.PricingOffer();campaign.name="QA browser campaign";campaign.active=true;campaign.discountType=com.viptransfer.pricing.DiscountCalculator.Type.PERCENTAGE;campaign.discountValue=money("5");offers.saveAndFlush(campaign);
-  long p=partner();var offer=new com.viptransfer.pricing.PricingOffer();offer.name="QA browser coupon";offer.code="DW_QA_"+p;offer.partnerId=p;offer.active=true;offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offers.saveAndFlush(offer);
+  long p=partner();var offer=new com.viptransfer.pricing.PricingOffer();offer.name="QA browser coupon";offer.code="DW_QA_"+p;offer.partnerId=p;offer.active=true;offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offer.commissionType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.commissionValue=money("9");offers.saveAndFlush(offer);
   long uses=offer.usedCount;
   var request=get("/campaigns/quote").param("pickup","Dalaman Airport").param("destination","Marmaris(Any Hotel)").param("vehicle","vip-minivan").param("trip","one-way").param("passengers","2").param("travelAt","2035-12-07T17:13:00");
   mvc.perform(request.param("coupon","")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(42.5));
