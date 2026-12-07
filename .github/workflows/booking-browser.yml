@@ -65,6 +65,12 @@ jobs:
           curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 10 --max-time 45 https://vip-transfer-dalaman-api-test.onrender.com/route-prices -o /tmp/staging-prices.json
           node -e 'const p=JSON.parse(require("fs").readFileSync("/tmp/staging-prices.json","utf8")); if(!Array.isArray(p)||!p.length) process.exit(1); console.log("Staging price rows:",p.length)'
           grep -q 'id="root"' /tmp/staging-routes.html
+      - name: Verify real staging browser prices and capture screenshots
+        if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
+        env:
+          PLAYWRIGHT_CHANNEL: chrome
+          DW_REAL_STAGING: '1'
+        run: npx playwright test e2e/staging-price-readonly.spec.mjs --reporter=line --workers=1
       - name: Audit production sitemap HTTP links
         if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
         run: |
