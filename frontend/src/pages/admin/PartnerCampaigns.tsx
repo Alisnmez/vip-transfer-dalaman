@@ -23,12 +23,14 @@ export function PartnerCampaigns() {
   const [notice, setNotice] = useState('')
   const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const [showDateErrors, setShowDateErrors] = useState(false)
   const { processing: busy, run } = useAsyncAction()
   useEffect(() => {
     let live = true
     Promise.all([request<Campaign[]>(programUrl + '/campaigns', {}, true), request<Application[]>(programUrl + '/applications', {}, true)]).then(([campaigns, pending]) => {
-      if (live) { setRows(campaigns); setApplications(pending) }
+      if (live) { setRows(campaigns); setApplications(pending); setCheckedAt(Date.now()) }
     }).catch(() => { if (live) setLoadError('Unable to load program campaigns. Refresh before creating or editing a period.') })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
@@ -37,9 +39,29 @@ export function PartnerCampaigns() {
     setEditing(null); setName(''); setStart(''); setEnd(''); setActive(true); setError(''); setNotice(''); setShowDateErrors(false)
   }
   function edit(campaign: Campaign) {
+    setEditorOpen(true)
     setEditing(campaign); setName(campaign.name); setStart(londonInput(campaign.starts_at)); setEnd(londonInput(campaign.ends_at)); setActive(campaign.active); setError(''); setNotice(''); setShowDateErrors(false)
-    document.getElementById('period-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    document.getElementById('period-name')?.focus({ preventScroll: true })
+    requestAnimationFrame(() => { document.getElementById('period-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('period-name')?.focus({ preventScroll: true }) })
+  }
+  function duplicate(campaign: Campaign) {
+    reset(); setName(campaign.name.slice(0, 248) + ' (copy)'); setStart(londonInput(campaign.starts_at)); setEnd(londonInput(campaign.ends_at)); setActive(false); setEditorOpen(true)
+  }
+  function togglePeriod(campaign: Campaign) {
+    void run(async () => {
+      setError(''); setNotice('')
+      const conflict = campaignOverlap(campaign.starts_at, campaign.ends_at, !campaign.active, rows, campaign.id)
+      if (conflict) { setError(conflict); return }
+      try {
+        await request(programUrl + '/campaigns', { method: 'POST', body: JSON.stringify({ id: campaign.id, name: campaign.name, startsAt: campaign.starts_at, endsAt: campaign.ends_at, active: !campaign.active, revision: campaign.revision }) }, true)
+        setRows(await request<Campaign[]>(programUrl + '/campaigns', {}, true)); setCheckedAt(Date.now()); setNotice('Booking period status saved.')
+      } catch { setError('Unable to confirm booking period status. Refresh before retrying.') }
+    })
+  }
+  function periodStatus(campaign: Campaign) {
+    if (!campaign.active) return 'Inactive'
+    if (Date.parse(campaign.ends_at) <= checkedAt) return 'Expired'
+    if (Date.parse(campaign.starts_at) > checkedAt) return 'Scheduled'
+    return 'Active'
   }
   const dates = campaignDates(start, end, true, editing ? { startsAt: editing.starts_at, endsAt: editing.ends_at } : undefined)
   const dateError = dates.error || campaignOverlap(dates.startsAt, dates.endsAt, active, rows, editing?.id)
@@ -54,7 +76,7 @@ export function PartnerCampaigns() {
       try {
         await request(programUrl + '/campaigns', { method: 'POST', body: JSON.stringify({ id: editing?.id, name, startsAt: dates.startsAt, endsAt: dates.endsAt, active, revision: editing?.revision }) }, true)
         setRows(await request<Campaign[]>(programUrl + '/campaigns', {}, true))
-        reset(); setNotice('Booking campaign period saved.')
+        reset(); setEditorOpen(false); setCheckedAt(Date.now()); setNotice('Booking campaign period saved.')
       } catch { setError('Unable to confirm save. Refresh before retrying to check for overlapping periods or changes made by another administrator.') }
     })
   }
@@ -72,9 +94,22 @@ export function PartnerCampaigns() {
     <div>
       <p className="text-xs font-bold uppercase tracking-wider text-secondary">Booking seasons · no extra discount</p>
       <h2 className="mt-1 text-xl font-bold text-admin-primary">Booking campaign periods &amp; seasonal bonuses</h2>
-      <p className="mt-2 text-sm text-on-surface-variant">Mark when reservations belong to a campaign / bonus season. These periods use the prices already displayed on the site — <strong className="text-admin-primary">they do not apply a second discount.</strong> Configure extra discounts or partner coupons separately below.</p>
+      <p className="mt-2 text-sm text-on-surface-variant">Mark when reservations belong to a campaign / bonus season. These periods use the prices already displayed on the site — <strong className="text-admin-primary">they do not apply a second discount.</strong> Configure extra discounts or partner coupons separately above.</p>
     </div>
-    <form id="period-editor" onSubmit={save} className="scroll-mt-6 space-y-3">
+    <button type="button" disabled={busy || loading || !!loadError || editorOpen} onClick={() => { reset(); setActive(false); setEditorOpen(true) }} className={secondaryButton}>+ Create booking period</button>
+    {!editorOpen && loadError && <p role="alert" className="text-error">{loadError}</p>}
+    {!editorOpen && error && <p role="alert" className="text-error">{error}</p>}
+    {!editorOpen && notice && <p role="status" className="text-secondary">{notice}</p>}
+    {loading && <p role="status" className="text-sm">Loading booking periods...</p>}
+    <div className="border-t border-outline-variant pt-4">
+      <h3 className="mb-3 text-sm font-bold text-admin-primary">Saved booking periods</h3>
+      {!loading && !rows.length && <p className="text-sm text-on-surface-variant">No booking periods yet. Create one when needed.</p>}
+      <ul className="space-y-2">{rows.map(campaign => <li key={campaign.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
+        <div className="min-w-0"><p className="break-words text-sm font-semibold text-admin-primary">{campaign.name} · {periodStatus(campaign)}</p><p className="mt-1 text-xs text-on-surface-variant">{londonInput(campaign.starts_at).replace('T', ' ')} → {londonInput(campaign.ends_at).replace('T', ' ')} (UK; end excluded)</p></div>
+        <div className="flex flex-wrap items-center gap-2"><button type="button" role="switch" aria-label={`Enable ${campaign.name}`} aria-checked={campaign.active} disabled={busy || loading || !!loadError || editorOpen} onClick={() => togglePeriod(campaign)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 ${campaign.active ? 'bg-green-700' : 'bg-slate-400'}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${campaign.active ? 'translate-x-5' : ''}`} /></button><button type="button" disabled={busy || editorOpen} onClick={() => edit(campaign)} className={secondaryButton}>Edit period</button><button type="button" disabled={busy || editorOpen} onClick={() => duplicate(campaign)} className={secondaryButton}>Duplicate</button></div>
+      </li>)}</ul>
+    </div>
+    {editorOpen && <form id="period-editor" onSubmit={save} className="scroll-mt-6 space-y-3">
       <h3 className="text-sm font-bold text-admin-primary">{editing ? `Edit booking period: ${editing.name}` : 'Create a booking period'}</h3>
       <fieldset disabled={busy || loading || !!loadError} className="grid min-w-0 gap-3 disabled:opacity-60 sm:grid-cols-2">
         <div className="sm:col-span-2"><label className="text-sm font-medium"><span>Campaign name</span><input id="period-name" className={field} required maxLength={255} placeholder="e.g. Summer booking season 2027" value={name} onChange={event => { setName(event.target.value); setError(''); setNotice('') }} /></label><p className="mt-1 text-xs text-on-surface-variant">A short, recognisable internal name for this reservation season.</p></div>
@@ -94,17 +129,8 @@ export function PartnerCampaigns() {
       </aside>
       {loadError && <p role="alert" className="text-sm text-error">{loadError}</p>}
       {error && <p role="alert" className="text-sm text-error">{error}</p>}{notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
-      <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" processing={busy} disabled={loading || !!loadError} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{editing ? 'Save campaign period' : 'Create campaign period'}</ProcessingButton><button type="button" disabled={busy} onClick={reset} className={secondaryButton}>Clear</button></div>
-    </form>
-    {loading && <p role="status" className="text-sm">Loading booking periods...</p>}
-    <div className="border-t border-outline-variant pt-4">
-      <h3 className="mb-3 text-sm font-bold text-admin-primary">Saved booking periods</h3>
-      {!loading && !rows.length && <p className="text-sm text-on-surface-variant">No booking periods yet. Add a season above when needed.</p>}
-      <ul className="space-y-2">{rows.map(campaign => <li key={campaign.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
-        <div className="min-w-0"><p className="break-words text-sm font-semibold text-admin-primary">{campaign.name} · {campaign.active ? 'Active' : 'Inactive'}</p><p className="mt-1 text-xs text-on-surface-variant">{londonInput(campaign.starts_at).replace('T', ' ')} → {londonInput(campaign.ends_at).replace('T', ' ')} (UK; end excluded)</p></div>
-        <button type="button" disabled={busy} onClick={() => edit(campaign)} className={secondaryButton}>Edit period</button>
-      </li>)}</ul>
-    </div>
+      <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" processing={busy} disabled={loading || !!loadError} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{editing ? 'Save campaign period' : 'Create campaign period'}</ProcessingButton><button type="button" disabled={busy} onClick={() => { reset(); setEditorOpen(false) }} className={secondaryButton}>Cancel</button></div>
+    </form>}
     <div className="border-t border-outline-variant pt-4">
       <h3 className="mb-3 font-bold text-admin-primary">Partner applications</h3>
       {!loading && !applications.length && <p className="text-sm text-on-surface-variant">No applications yet.</p>}
