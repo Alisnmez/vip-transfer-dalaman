@@ -193,8 +193,9 @@ test('price lookup preserves server final numeric fares and optional per-journey
     assert.equal(unavailable.findPriceDisplay('Dalyan', 'vip-minivan', 'one-way'), null)
   }
   const writes = []
+  let hookIndex = 0
   const { RoutePricePage } = loadPriceModule('../src/pages/admin/RoutePricePage.tsx', {
-    react: { useMemo: fn => fn(), useState: value => [value, next => writes.push(next)], useEffect: () => {} },
+    react: { useMemo: fn => fn(), useState: value => { const slot = hookIndex++; return [typeof value === 'function' ? value() : value, next => writes.push({ slot, next })] }, useEffect: () => {} },
     '../../features/booking/partnerAdminApi': { listOffers: () => Promise.resolve([]) },
     '../../features/booking/useTransferPrices': { useTransferPrices: () => ({ ...current, loading: false, refresh: () => {}, replacePrice: () => {} }) },
     '../../hooks/useAsyncAction': { useAsyncAction: () => ({ processing: false }) },
@@ -216,7 +217,13 @@ test('price lookup preserves server final numeric fares and optional per-journey
     return element.props?.['aria-label'] === 'Edit Dalyan VIP minivan' ? element : editButton(element.props?.children)
   }
   editButton(admin).props.onClick()
-  assert.equal(writes[2], '50.00')
+  // Identify the price editor's consecutive state writes (editing row, then normal fare),
+  // not their absolute positions among unrelated panel reset writes.
+  const editWrite = writes.find(entry => entry.next?.destination === 'Dalyan' && entry.next?.vehicleId === 'vip-minivan')
+  assert.ok(editWrite, 'Edit selects the requested normal tariff row')
+  assert.equal(editWrite.next.oneWay, 50)
+  assert.equal(writes.find(entry => entry.slot === editWrite.slot + 1)?.next, '50.00')
+  assert.ok(!writes.some(entry => entry.next === '47.50'), 'Discounted fare must never populate the normal tariff editor')
   const previousWindow = globalThis.window
   globalThis.window = new EventTarget()
   const effects = [], updates = [], states = [rows, 0, 0, '']
