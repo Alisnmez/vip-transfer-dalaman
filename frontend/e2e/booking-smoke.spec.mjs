@@ -297,6 +297,65 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
 })
 
+test('campaign management starts with saved cards, preserves failed switches and duplicates inactive', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  const initial = { id: 17, name: 'December test', active: true, startsAt: null, endsAt: null,
+    partnerId: null, code: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 5,
+    commissionType: null, commissionValue: null, usageLimit: 10, usedCount: 2, destinations: [], vehicles: [],
+    version: 3, bannerEnabled: false, bannerTemplate: 'MINIMAL', bannerSpeed: 24, bannerMessage: {}, priceIncludesDiscount: false }
+  const rows = [initial]
+  const writes = []
+  let reject = true
+  await page.route('**/admin/partners', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/partner-program/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/partner-program/applications', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/pricing-offers**', async route => {
+    if (route.request().isNavigationRequest()) return route.continue()
+    const method = route.request().method()
+    if (method === 'GET') return route.fulfill({ json: rows })
+    const body = route.request().postDataJSON()
+    writes.push({ method, body })
+    if (method === 'PUT') {
+      expect(body.version).toBe(rows[0].version)
+      expect(body.discountValue).toBe(5)
+      if (reject) return route.fulfill({ status: 409, json: { message: 'Conflict' } })
+      rows[0] = { ...rows[0], ...body, version: rows[0].version + 1 }
+      return route.fulfill({ json: rows[0] })
+    }
+    expect(method).toBe('POST')
+    expect(body.active).toBe(false)
+    expect(body).not.toHaveProperty('id')
+    expect(body).not.toHaveProperty('usedCount')
+    expect(body).not.toHaveProperty('version')
+    const created = { ...body, id: 18, version: 0, usedCount: 0 }
+    rows.push(created)
+    return route.fulfill({ json: created })
+  })
+  await page.goto('http://127.0.0.1:4173/admin/campaigns')
+  await expect(page.getByRole('heading', { name: 'Campaign Management' })).toBeVisible()
+  await expect(page.locator('#offer-editor')).toHaveCount(0)
+  await expect(page.locator('#period-editor')).toHaveCount(0)
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'December test', exact: true }) })
+  const toggle = card.getByRole('switch')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await toggle.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to confirm campaign status' })).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  reject = false
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(card).toContainText('Inactive')
+  await card.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  const editor = page.locator('#offer-editor')
+  await expect(editor.getByLabel('Name', { exact: true })).toHaveValue('December test (copy)')
+  await expect(editor.getByLabel('Discount value', { exact: true })).toHaveValue('5')
+  await expect(editor.getByRole('switch', { name: 'Active', exact: true })).not.toBeChecked()
+  await editor.getByRole('button', { name: 'Save offer', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'December test (copy)', exact: true })).toBeVisible()
+  expect(writes.map(item => item.method)).toEqual(['PUT', 'PUT', 'POST'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
 test('admin scoped fixed adjustment previews on mobile and requires explicit confirmation', async ({ page }) => {
   const { prices } = await adminFixture(page, { width: 390 })
   const row = prices.find(item => item.destination === 'Marmaris(Any Hotel)' && item.vehicleId === 'vip-minivan')
