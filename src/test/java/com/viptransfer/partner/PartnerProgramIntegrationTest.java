@@ -137,6 +137,19 @@ class PartnerProgramIntegrationTest {
   long id=json.readTree(result).get("id").asLong();assertNotNull(repo.account(id));amount("37.50",(BigDecimal)repo.account(id).get("fare"));amount("1.50",(BigDecimal)repo.account(id).get("commission"));
   offer.active=false;offer.discountValue=money("10");offers.saveAndFlush(offer);amount("37.50",bookings.findById(id).orElseThrow().getPrice());amount("7",(BigDecimal)repo.account(id).get("discount"));
  }
+ @Test void publicQuoteAcceptsBrowserIsoDateAndUnderscoreCouponWithoutConsumingUsage() throws Exception {
+  for(var existing:offers.findByPartnerIdIsNullAndActiveTrue()){existing.active=false;offers.saveAndFlush(existing);}
+  var campaign=new com.viptransfer.pricing.PricingOffer();campaign.name="QA browser campaign";campaign.active=true;campaign.discountType=com.viptransfer.pricing.DiscountCalculator.Type.PERCENTAGE;campaign.discountValue=money("5");offers.saveAndFlush(campaign);
+  long p=partner();var offer=new com.viptransfer.pricing.PricingOffer();offer.name="QA browser coupon";offer.code="DW_QA_"+p;offer.partnerId=p;offer.active=true;offer.discountType=com.viptransfer.pricing.DiscountCalculator.Type.FIXED;offer.discountValue=money("5");offers.saveAndFlush(offer);
+  long uses=offer.usedCount;
+  var request=get("/campaigns/quote").param("pickup","Dalaman Airport").param("destination","Marmaris(Any Hotel)").param("vehicle","vip-minivan").param("trip","one-way").param("passengers","2").param("travelAt","2035-12-07T17:13:00");
+  mvc.perform(request.param("coupon","")).andExpect(status().isOk()).andExpect(jsonPath("$.total").value(42.5));
+  mvc.perform(get("/campaigns/quote").param("pickup","Dalaman Airport").param("destination","Marmaris(Any Hotel)").param("vehicle","vip-minivan").param("trip","one-way").param("passengers","2").param("travelAt","2035-12-07T17:13:00").param("coupon",offer.code))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.original").value(44.5)).andExpect(jsonPath("$.discount").value(7)).andExpect(jsonPath("$.total").value(37.5));
+  mvc.perform(get("/campaigns/quote").param("pickup","Dalaman Airport").param("destination","Marmaris(Any Hotel)").param("vehicle","vip-minivan").param("trip","one-way").param("passengers","2").param("travelAt","2035-12-07T17:13:00").param("coupon","DW_UNKNOWN_CODE"))
+    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Invalid coupon code."));
+  assertEquals(uses,offers.findById(offer.id).orElseThrow().usedCount);
+ }
  @Test void paymentHistoryCannotBeDeleted(){long p=partner();Booking b=booking(p,"70","COMPLETED");evidence(p,b,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1"),"2026-12",UUID.randomUUID().toString(),"QA immutable"));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("DELETE FROM partner_monthly_payments WHERE partner_id=?",p));}
  @Test void globalDebtsAndCreditsAreReportedSeparately(){long p=partner(),q=partner();Booking b=booking(p,"70","COMPLETED"),c=booking(q,"70","COMPLETED");evidence(p,b,"70","0","NONE");evidence(q,c,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1.5"),"2026-12",UUID.randomUUID().toString(),"QA credit"));evidence(p,b,"70","70","NONE");assertTrue(((BigDecimal)repo.totals(null).get("outstanding")).compareTo(money("1.5"))>=0);assertTrue(((BigDecimal)repo.totals(null).get("credit")).compareTo(money("1.5"))>=0);}
 

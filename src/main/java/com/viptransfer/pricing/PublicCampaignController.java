@@ -13,7 +13,7 @@ public class PublicCampaignController {
  @GetMapping("/campaigns/quote")
  public PublicQuote quote(@RequestParam String pickup, @RequestParam String destination,
   @RequestParam String vehicle, @RequestParam String trip, @RequestParam int passengers,
-  @RequestParam(required=false) java.time.LocalDateTime travelAt,
+  @RequestParam(required=false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.LocalDateTime travelAt,
   @RequestParam(required=false) String coupon){
   if(coupon!=null && !coupon.matches("[A-Za-z0-9_-]{0,64}")) throw new IllegalArgumentException("Invalid coupon code.");
   var result=quotes.quote(pickup,destination,vehicle,trip,passengers,Instant.now(),

@@ -909,3 +909,42 @@ for (const language of ['en', 'de', 'ru']) {
     }
   })
 }
+
+test('confirmation keeps campaign fare on rejected coupon and submits only the applied final price', async ({ page }) => {
+  await savedDraftFixture(page)
+  let submitted
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    expect(params.get('travelAt')).toMatch(/^\d{4}-\d{2}-\d{2}T15:30:00$/)
+    expect(params.get('destination')).toBe('Marmaris(Any Hotel)')
+    const code = params.get('coupon')
+    if (code === 'BAD_CODE') return route.fulfill({ status: 400, json: { message: 'Invalid coupon code.' } })
+    if (code === 'QA_VALID') return route.fulfill({ json: { original: 44.5, discount: 7, total: 37.5 } })
+    return route.fulfill({ json: { original: 44.5, discount: 2, total: 42.5 } })
+  })
+  await page.route('**/bookings', route => { submitted = route.request().postDataJSON(); return route.fulfill({ json: { id: 901, reference: 'QA12345', status: 'CONFIRMED' } }) })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  const price = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'Price Details' }) })
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await page.getByLabel('Coupon code').fill('BAD_CODE')
+  await page.getByRole('button', { name: 'Apply coupon' }).click()
+  await expect(price.getByRole('alert')).toHaveText('Invalid coupon code.')
+  await expect(price).toContainText('£42.50')
+  await page.getByRole('checkbox').check()
+  await expect(page.getByRole('button', { name: 'CONFIRM BOOKING' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Remove coupon' }).click()
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await page.getByLabel('Coupon code').fill('qa_valid')
+  await page.getByRole('button', { name: 'Apply coupon' }).click()
+  await expect(price).toContainText('Coupon applied')
+  await expect(price).toContainText('Coupon discount')
+  await expect(price).toContainText('£37.50')
+  await expect(page.getByText("EUR cash alternative:", { exact: false })).toBeVisible()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  expect(submitted.expectedPrice).toBe(37.5)
+  expect(submitted.couponCode).toBe('QA_VALID')
+})
