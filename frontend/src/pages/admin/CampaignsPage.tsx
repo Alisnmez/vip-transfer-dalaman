@@ -3,7 +3,7 @@ import { londonInput } from '../../features/booking/londonTime'
 import { PartnerCampaigns } from './PartnerCampaigns'
 import { listPartners, listOffers, saveOffer } from '../../features/booking/partnerAdminApi'
 import type { Partner, PricingOffer, OfferChange } from '../../features/booking/partnerAdminApi'
-import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
@@ -51,24 +51,50 @@ export function CampaignsPage() {
   const [loadError, setLoadError] = useState('')
   const [selectionKey, setSelectionKey] = useState(0)
   const [loading, setLoading] = useState(true)
+  const [editorOpen, setEditorOpen] = useState(false)
+  const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const { prices } = useTransferPrices()
   const [previewLanguage, setPreviewLanguage] = useState<Language>('en')
   const { processing, run } = useAsyncAction()
   useEffect(() => {
     let live = true
     Promise.all([listOffers(), listPartners()]).then(([o, p]) => {
-      if (live) { setOffers(o); setPartners(p) }
+      if (live) { setOffers(o); setPartners(p); setCheckedAt(Date.now()) }
     }).catch(() => { if (live) setLoadError('Unable to load offers. Refresh before creating or editing an offer.') })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [])
   function patch(change: Partial<OfferChange>) { setDraft(current => ({ ...current, ...change })); setError(''); setNotice('') }
   function reset() { setId(undefined); setDraft(empty); setStart(''); setEnd(''); setError(''); setNotice(''); setSelectionKey(key => key + 1) }
+  function create() { reset(); setEditorOpen(true) }
   function edit(offer: PricingOffer) {
+    setEditorOpen(true)
     setId(offer.id); setDraft(offer); setStart(offer.startsAt ? londonInput(offer.startsAt) : ''); setEnd(offer.endsAt ? londonInput(offer.endsAt) : ''); setError(''); setNotice('')
     setSelectionKey(key => key + 1)
-    document.getElementById('offer-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    document.getElementById('offer-name')?.focus({ preventScroll: true })
+    requestAnimationFrame(() => { document.getElementById('offer-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('offer-name')?.focus({ preventScroll: true }) })
+  }
+  function duplicate(offer: PricingOffer) {
+    reset()
+    const copy: OfferChange = { ...offer, name: (offer.name.slice(0, 248) + ' (copy)'), active: false, version: undefined, code: offer.partnerId === null ? null : '', destinations: [...offer.destinations], vehicles: [...offer.vehicles], bannerMessage: { ...offer.bannerMessage } }
+    const { id: _id, usedCount: _usedCount, version: _version, ...settings } = { ...offer, ...copy }
+    void _id; void _usedCount; void _version
+    setDraft(settings); setStart(offer.startsAt ? londonInput(offer.startsAt) : ''); setEnd(offer.endsAt ? londonInput(offer.endsAt) : ''); setEditorOpen(true)
+  }
+  function toggle(offer: PricingOffer) {
+    void run(async () => {
+      setError(''); setNotice('')
+      try {
+        const updated = await saveOffer({ ...offer, active: !offer.active }, offer.id)
+        setOffers(current => current.map(row => row.id === updated.id ? updated : row)); setCheckedAt(Date.now())
+        window.dispatchEvent(new Event(campaignPricingChangeEvent)); setNotice('Campaign status saved.')
+      } catch { setError('Unable to confirm campaign status. Refresh before retrying; the current settings have been kept on screen.') }
+    })
+  }
+  function status(offer: PricingOffer) {
+    if (!offer.active) return 'Inactive'
+    if (offer.endsAt && Date.parse(offer.endsAt) <= checkedAt) return 'Expired'
+    if (offer.startsAt && Date.parse(offer.startsAt) > checkedAt) return 'Scheduled'
+    return 'Active'
   }
   const dates = campaignDates(start, end, false, draft)
   const valueError = offerValueError(draft.discountType, draft.discountValue, draft.usageLimit, offers.find(offer => offer.id === id)?.usedCount)
@@ -90,7 +116,7 @@ export function CampaignsPage() {
       setError(''); setNotice('')
       try {
         await saveOffer({ ...draft, startsAt: dates.startsAt, endsAt: dates.endsAt }, id)
-        setOffers(await listOffers()); reset(); setNotice('Offer saved.')
+        setOffers(await listOffers()); setCheckedAt(Date.now()); reset(); setEditorOpen(false); window.dispatchEvent(new Event(campaignPricingChangeEvent)); setNotice('Offer saved.')
       } catch { setError('Unable to confirm save. Check values and refresh before retrying; the offer may have changed or the coupon code may already be in use.') }
     })
   }
@@ -99,13 +125,29 @@ export function CampaignsPage() {
     ...draft.vehicles.filter(value => !bookingVehicles.some(vehicle => vehicle.id === value)).map(value => ({ value, label: `${value} (existing selection)` }))]
   const partner = partners.find(item => item.id === draft.partnerId)
   return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
-    <div>
-      <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p>
-      <h1 className="font-title-lg text-title-lg text-on-surface">Campaigns &amp; Coupons</h1>
-      <p className="mt-2 text-sm text-on-surface-variant">Set booking-season periods first, or create a separate extra discount / partner coupon below.</p>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><h1 className="font-title-lg text-title-lg text-on-surface">Campaign Management</h1>
+      <p className="mt-2 text-sm text-on-surface-variant">Manage discounts, affiliate coupons and separate booking bonus periods.</p></div>
+      <button type="button" disabled={processing || loading || !!loadError} onClick={create} className="rounded-lg bg-admin-primary px-4 py-2 text-white">+ Create Campaign</button>
     </div>
-    <PartnerCampaigns />
-    <form id="offer-editor" onSubmit={submit} className="glass-card scroll-mt-6 space-y-4 rounded-xl border-t-4 border-secondary p-4 sm:p-6">
+    {loading && <p role="status">Loading offers...</p>}
+    {loadError && <p role="alert" className="text-error">{loadError}</p>}
+    {!editorOpen && error && <p role="alert" className="text-error">{error}</p>}
+    {!editorOpen && notice && <p role="status" className="text-secondary">{notice}</p>}
+    {[{ title: 'General Offers', affiliate: false }, { title: 'Affiliate Offers', affiliate: true }].map(group => <section key={group.title} className="glass-card space-y-3 rounded-xl p-4 sm:p-6">
+      <h2 className="text-lg font-bold text-admin-primary">{group.title}</h2>
+      {!loading && !offers.some(offer => (offer.partnerId !== null) === group.affiliate) && <p className="text-sm text-on-surface-variant">No offers in this group.</p>}
+      <div className="grid gap-3 lg:grid-cols-2">{offers.filter(offer => (offer.partnerId !== null) === group.affiliate).map(offer => <article key={offer.id} className="min-w-0 space-y-3 rounded-xl border border-outline-variant p-4">
+        <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold text-admin-primary">{offer.name}</h3><p className="text-sm">{offer.discountValue}{offer.discountType === 'PERCENTAGE' ? '%' : ' GBP / transfer'} · {status(offer)}</p></div>
+          <button type="button" role="switch" aria-label={`Enable ${offer.name}`} aria-checked={offer.active} disabled={processing || loading || !!loadError || editorOpen} onClick={() => toggle(offer)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 ${offer.active ? 'bg-green-700' : 'bg-slate-400'}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${offer.active ? 'translate-x-5' : ''}`} /></button>
+        </div>
+        {offer.code && <p className="break-words text-sm">Coupon: {offer.code}</p>}
+        <p className="text-sm">Starts: {offer.startsAt ? londonInput(offer.startsAt).replace('T', ' ') : 'No restriction'}<br/>Ends: {offer.endsAt ? londonInput(offer.endsAt).replace('T', ' ') : 'No restriction'} (UK)</p>
+        <p className="text-xs text-on-surface-variant">Usage: {offer.usedCount}/{offer.usageLimit ?? 'Unlimited'} · {offer.dateBasis === 'BOOKING' ? 'Booking dates' : 'Travel dates'}{offer.bannerEnabled ? ' · Banner enabled' : ''}{offer.priceIncludesDiscount ? ' · Already included in tariff' : ''}</p>
+        <div className="flex flex-wrap gap-2"><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => edit(offer)}>Edit</button><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => duplicate(offer)}>Duplicate</button></div>
+      </article>)}</div>
+    </section>)}
+    {editorOpen && <form id="offer-editor" onSubmit={submit} className="glass-card scroll-mt-6 space-y-4 rounded-xl border-t-4 border-secondary p-4 sm:p-6">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-secondary">Extra discounts &amp; partner coupons</p>
         <h2 className="mt-1 text-xl font-bold text-admin-primary">{id === undefined ? 'Create offer' : 'Edit offer'}</h2>
@@ -171,13 +213,9 @@ export function CampaignsPage() {
       </aside>
       {loadError && <p role="alert" className="text-sm text-error">{loadError}</p>}
       {error && <p role="alert" className="text-sm text-error">{error}</p>}{notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
-      <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" disabled={loading || !!loadError} processing={processing} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">Save offer</ProcessingButton><button type="button" disabled={processing} onClick={reset} className={secondaryButton}>Clear</button></div>
-    </form>
-    {loading && <p role="status">Loading offers...</p>}
-    <div className="glass-card overflow-x-auto rounded-xl p-4">
-      <h2 className="mb-3 font-bold text-admin-primary">Saved discounts &amp; coupons</h2>
-      {!loading && !offers.length && <p className="mb-3 text-sm text-on-surface-variant">No extra discounts or coupons yet. Create an offer above when you need one.</p>}
-      <table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-admin-primary text-white"><tr>{['Offer', 'Code', 'Discount', 'Status', 'Usage', 'Actions'].map(heading => <th key={heading} scope="col" className="p-3">{heading}</th>)}</tr></thead><tbody>{offers.map(offer => <tr key={offer.id} className="border-t border-outline-variant"><td className="p-3">{offer.name}{offer.partnerId === null && offer.bannerEnabled && <span className="mt-1 block text-xs text-on-surface-variant">Banner · {offer.bannerTemplate ?? 'MINIMAL'}</span>}</td><td className="p-3">{offer.code ?? '—'}</td><td className="p-3">{offer.discountValue}{offer.discountType === 'PERCENTAGE' ? '%' : ' GBP / transfer'}{offer.priceIncludesDiscount && <span className="mt-1 block text-xs text-on-surface-variant">Already included; no extra discount</span>}</td><td className="p-3">{offer.active ? 'Enabled' : 'Disabled'}</td><td className="p-3">{offer.usedCount}/{offer.usageLimit ?? 'Unlimited'}</td><td className="p-3"><button type="button" disabled={processing} className={secondaryButton} onClick={() => edit(offer)}>Edit</button></td></tr>)}</tbody></table>
-    </div>
+      <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" disabled={loading || !!loadError} processing={processing} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">Save offer</ProcessingButton><button type="button" disabled={processing} onClick={() => { reset(); setEditorOpen(false) }} className={secondaryButton}>Cancel</button></div>
+    </form>}
+    <PartnerCampaigns />
+
   </section>
 }
