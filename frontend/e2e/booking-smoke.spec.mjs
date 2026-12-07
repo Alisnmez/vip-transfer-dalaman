@@ -59,6 +59,8 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
     rating: 5, comment: 'A punctual and comfortable transfer.', createdAt: '2026-11-18T09:00:00Z', status: 'PENDING' }))
   const requests = []
   const prices = catalogue.map(item => ({ ...item }))
+  const offers = [{ id: 17, name: 'Fixture general offer', active: true, startsAt: null, endsAt: null, partnerId: null }, { id: 18, name: 'Disabled fixture offer', active: false, startsAt: null, endsAt: null, partnerId: null }]
+  await page.route('**/admin/pricing-offers', route => route.fulfill({ json: offers }))
   await page.route('**/campaigns/quote?*', route => {
     const params = new URL(route.request().url()).searchParams
     const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
@@ -257,6 +259,7 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   const { requests } = await adminFixture(page)
   await page.getByRole('link', { name: 'Route Prices', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Pricing Management', exact: true })).toBeVisible()
+  await expect(page.getByText('Active Campaigns', { exact: true }).locator('..')).toContainText('1')
   await expect(page.getByRole('button', { name: /Marmaris\(Any Hotel\) — \d+ prices/ })).toBeVisible()
   await expect(page.getByRole('table').locator('tbody td').filter({ hasText: /^Edit$/ })).toHaveCount(25)
   await expect(page.getByLabel('Vehicle', { exact: true }).locator('option')).toHaveText(['All vehicles', ...fleetNames])
