@@ -60,7 +60,6 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
   const requests = []
   const prices = catalogue.map(item => ({ ...item }))
   const offers = [{ id: 17, name: 'Fixture general offer', active: true, startsAt: null, endsAt: null, partnerId: null }, { id: 18, name: 'Disabled fixture offer', active: false, startsAt: null, endsAt: null, partnerId: null }]
-  await page.route('**/admin/pricing-offers', route => route.fulfill({ json: offers }))
   await page.route('**/campaigns/quote?*', route => {
     const params = new URL(route.request().url()).searchParams
     const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
@@ -77,6 +76,7 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
       const payload = path.endsWith('/counts') ? {} : (path === '/bookings/dispatch' ? {rows:[],total:0} : [])
       return route.fulfill({json:payload})
     }
+    if (path === '/admin/pricing-offers' && req.method() === 'GET' && !req.isNavigationRequest()) return route.fulfill({ json: offers })
     if (!['/route-prices', '/admin/auth-check', '/admin/session/login', '/admin/session/csrf', '/admin/session/logout', '/bookings/dashboard', '/bookings/page', '/bookings/calendar', '/bookings/901', '/bookings/901/status', '/bookings/901/email-status', '/reviews/moderation'].includes(path) && !/^\/reviews\/\d+\/moderation$/.test(path)) return route.continue()
     if (req.isNavigationRequest()) return route.continue()
     requests.push({ path, search: url.search, method: req.method(), body: req.postData() })
@@ -331,7 +331,8 @@ test('campaign management starts with saved cards, preserves failed switches and
     rows.push(created)
     return route.fulfill({ json: created })
   })
-  await page.goto('http://127.0.0.1:4173/admin/campaigns')
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Campaigns & Coupons', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Campaign Management' })).toBeVisible()
   await expect(page.locator('#offer-editor')).toHaveCount(0)
   await expect(page.locator('#period-editor')).toHaveCount(0)
