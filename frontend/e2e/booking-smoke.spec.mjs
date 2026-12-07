@@ -297,6 +297,55 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
 })
 
+test('price history requires explicit restore confirmation and keeps stale restores blocked', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  const original = { id: 17, createdAt: '2026-12-07T09:00:00Z', actor: 'fixture-admin', changeType: 'BULK_FIXED', amount: 5, restoredFrom: null, rowCount: 1 }
+  const change = { destination: 'Marmaris(Any Hotel)', vehicleId: 'vip-minivan', rowId: 8, version: 3, before: 44.5, after: 49.5, beforeRoundTrip: 89, afterRoundTrip: 99 }
+  const reversed = { ...change, before: change.after, after: change.before, beforeRoundTrip: change.afterRoundTrip, afterRoundTrip: change.beforeRoundTrip }
+  const entries = [original]
+  let reject = true
+  let restoreCalls = 0
+  await page.route('**/route-prices/history**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/route-prices/history') return route.fulfill({ json: { entries, page: 0, totalEntries: entries.length } })
+    if (path === '/route-prices/history/17') return route.fulfill({ json: { event: original, changes: [change] } })
+    if (path === '/route-prices/history/17/restore-preview') return route.fulfill({ json: { eventId: 17, revision: 'fixture-exact-revision', changes: [reversed] } })
+    if (path === '/route-prices/history/17/restore') {
+      expect(req.method()).toBe('PUT')
+      expect(req.postDataJSON()).toEqual({ revision: 'fixture-exact-revision' })
+      expect(req.headers()['x-admin-request']).toBe('1')
+      restoreCalls++
+      if (reject) return route.fulfill({ status: 409, json: { message: 'Stale revision' } })
+      const event = { ...original, id: 18, changeType: 'RESTORE', amount: null, restoredFrom: 17 }
+      entries.unshift(event)
+      return route.fulfill({ json: { event, changes: [{ ...reversed, version: 4 }] } })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Route Prices', exact: true }).click()
+  await page.getByRole('button', { name: 'Price History', exact: true }).click()
+  await page.getByRole('button', { name: 'View price change 17' }).click()
+  await expect(page.getByText('One-way normal: £44.50 → £49.50', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await expect(page.getByRole('heading', { name: 'Confirm restore of 1 tariffs' })).toBeVisible()
+  expect(restoreCalls).toBe(0)
+  await page.getByRole('button', { name: 'Cancel restore' }).click()
+  expect(restoreCalls).toBe(0)
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await page.getByRole('button', { name: 'Confirm Restore' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Restore was rejected' })).toBeVisible()
+  expect(restoreCalls).toBe(1)
+  reject = false
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await page.getByRole('button', { name: 'Confirm Restore' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Restored 1 normal tariffs' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View price change 18' })).toBeVisible()
+  expect(restoreCalls).toBe(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
 test('campaign management starts with saved cards, preserves failed switches and duplicates inactive', async ({ page }) => {
   await adminFixture(page, { width: 390 })
   const initial = { id: 17, name: 'December test', active: true, startsAt: null, endsAt: null,
