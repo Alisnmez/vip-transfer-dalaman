@@ -27,14 +27,14 @@ export function RoutePricePage() {
   const [percentage, setPercentage] = useState('')
   const [direction, setDirection] = useState<'increase' | 'decrease'>('increase')
   const [method, setMethod] = useState<'percentage' | 'fixedAmount'>('percentage')
-  const [scope, setScope] = useState<'all' | 'destinations' | 'vehicles' | 'combinations'>('all')
+  const [scope, setScope] = useState<'' | 'all' | 'destinations' | 'vehicles' | 'combinations'>('')
   const [bulkDestinations, setBulkDestinations] = useState<string[]>([])
   const [bulkVehicles, setBulkVehicles] = useState<string[]>([])
   const [bulkOpen, setBulkOpen] = useState(false)
   const signedAmount = Number(percentage) * (direction === 'increase' ? 1 : -1)
   const validAmount = /^\d{1,9}(\.\d{1,2})?$/.test(percentage) && Number(percentage) > 0 &&
     (method === 'fixedAmount' || (signedAmount > -100 && signedAmount <= 1000))
-  const validScope = (scope === 'all' || scope === 'vehicles' || bulkDestinations.length > 0) &&
+  const validScope = scope !== '' && (scope === 'all' || scope === 'vehicles' || bulkDestinations.length > 0) &&
     (scope === 'all' || scope === 'destinations' || bulkVehicles.length > 0)
   const adjustment: BulkAdjustment = {
     [method]: signedAmount,
@@ -75,6 +75,22 @@ export function RoutePricePage() {
       )
     }).map(({ item }) => item)
   }, [search, vehicleId, destination, indexedPrices])
+  const listFiltered = !!(search.trim() || destination || vehicleId)
+  const canUseListFilters = !search.trim() && !!(destination || vehicleId) && filteredPrices.length > 0
+  const scopeCount = validScope ? prices.filter(item =>
+    (!adjustment.destinations?.length || adjustment.destinations.includes(item.destination)) &&
+    (!adjustment.vehicleIds?.length || adjustment.vehicleIds.includes(item.vehicleId)),
+  ).length : 0
+  function resetBulkScope() {
+    setScope(''); setBulkDestinations([]); setBulkVehicles([]); setBulkPreview(null)
+  }
+  function useListFilters() {
+    if (!canUseListFilters) return
+    setScope(destination && vehicleId ? 'combinations' : destination ? 'destinations' : 'vehicles')
+    setBulkDestinations(destination ? [destination] : [])
+    setBulkVehicles(vehicleId ? [vehicleId] : [])
+    setBulkPreview(null)
+  }
   const totalPages = Math.ceil(filteredPrices.length / pageSize)
   const visiblePrices = filteredPrices.slice(page * pageSize, (page + 1) * pageSize)
   const visibleGroups = [...new Set(visiblePrices.map(item => item.destination))].map(name => ({ name, rows: visiblePrices.filter(item => item.destination === name), count: filteredPrices.filter(item => item.destination === name).length }))
@@ -136,6 +152,7 @@ export function RoutePricePage() {
   }
 
   function previewBulk() {
+    if (!validScope || !validAmount || !scopeCount || processing || loading || error || editing) return
     setBulkPreview(null); setSaveError(''); setNotice('')
     void run(async () => {
       try { setBulkPreview(await previewBulkPrices(adjustment)) }
@@ -144,7 +161,7 @@ export function RoutePricePage() {
   }
 
   function applyBulk() {
-    if (!bulkPreview) return
+    if (!bulkPreview || !validScope || !validAmount || !scopeCount || processing || loading || error || editing) return
     const revision = bulkPreview.revision
     setBulkPreview(null); setSaveError('')
     void run(async () => {
@@ -192,7 +209,7 @@ export function RoutePricePage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={processing || loading} onClick={refreshPage} className="rounded-lg border px-4 py-2">Refresh prices</button>
-          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setHistoryOpen(false); setRestorePreview(null); setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
+          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setHistoryOpen(false); setRestorePreview(null); setBulkOpen(value => !value); resetBulkScope() }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
           <button type="button" disabled={processing || !!editing} aria-expanded={historyOpen} aria-controls={historyOpen ? 'price-history' : undefined} onClick={() => { if (historyOpen) { setHistoryOpen(false); setRestorePreview(null) } else loadHistory() }} className="rounded-lg border px-4 py-2">Price History</button>
         </div>
       </div>
@@ -251,7 +268,8 @@ export function RoutePricePage() {
             Search route or vehicle
             <input
               className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal text-on-surface"
-              onChange={(event) => { setSearch(event.target.value); setPage(0) }}
+              disabled={processing}
+              onChange={(event) => { setSearch(event.target.value); setPage(0); resetBulkScope() }}
               placeholder="Search destinations..."
               type="search"
               value={search}
@@ -259,45 +277,52 @@ export function RoutePricePage() {
           </label>
           <label className="block space-y-2 text-sm font-semibold text-on-surface">
             Destination
-            <select aria-label="Destination" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" onChange={(event) => { setDestination(event.target.value); setPage(0) }} value={destination}>
+            <select aria-label="Destination" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setDestination(event.target.value); setPage(0); resetBulkScope() }} value={destination}>
               <option value="">All destinations</option>
               {destinations.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
           <label className="block space-y-2 text-sm font-semibold text-on-surface">
             Vehicle
-            <select aria-label="Vehicle" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" onChange={(event) => { setVehicleId(event.target.value); setPage(0) }} value={vehicleId}>
+            <select aria-label="Vehicle" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setVehicleId(event.target.value); setPage(0); resetBulkScope() }} value={vehicleId}>
               <option value="">All vehicles</option>
               {bookingVehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0); setCollapsed(new Set()) }} className="rounded-lg border px-4 py-2">Clear filters</button><p className="text-sm text-on-surface-variant">Matching prices: <strong>{filteredPrices.length}</strong> · GBP per vehicle</p></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0); setCollapsed(new Set()); resetBulkScope() }} className="rounded-lg border px-4 py-2">Clear filters</button><p className="text-sm text-on-surface-variant">Matching prices: <strong>{filteredPrices.length}</strong> · GBP per vehicle</p></div>
         {loading && !notice && <p role="status">Loading current prices...</p>}
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
         {notice && <p role="status" className="text-green-800">{notice}</p>}
         {bulkOpen && <div id="bulk-adjustment" className="space-y-4 rounded-lg border p-4">
           <h2 className="font-bold">Adjust normal tariffs</h2>
-          <p className="text-sm">Choose a direction, method and scope. Active campaigns remain in effect. Prices round up to £0.50.</p>
+          <p className="text-sm">Choose a direction, method and explicit scope. Active campaigns remain in effect. Prices round up to £0.50.</p>
           <div className="flex flex-wrap gap-3" role="group" aria-label="Adjustment direction">{(['increase', 'decrease'] as const).map(value => <button key={value} type="button" aria-pressed={direction === value} disabled={processing || !!editing} onClick={() => { setDirection(value); setBulkPreview(null) }} className={`rounded-lg border px-4 py-2 capitalize ${direction === value ? 'bg-admin-primary text-white' : 'bg-white'}`}>{value}</button>)}</div>
           <fieldset disabled={processing || !!editing} className="grid gap-3 sm:grid-cols-2">
             <label>Adjustment method<select value={method} onChange={event => { setMethod(event.target.value as typeof method); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="percentage">Percentage (%)</option><option value="fixedAmount">Fixed amount (£)</option></select></label>
             <label>{method === 'percentage' ? 'Percentage change (%)' : 'Amount (£)'}<input type="number" step="0.01" min="0.01" max={method === 'fixedAmount' ? 999999999.99 : direction === 'increase' ? 1000 : 99.99} value={percentage} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block w-full rounded-lg border p-3" /></label>
-            <label className="sm:col-span-2">Adjustment scope<select value={scope} onChange={event => { setScope(event.target.value as typeof scope); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="all">All prices</option><option value="destinations">Selected destinations</option><option value="vehicles">Selected vehicle types</option><option value="combinations">Selected destination and vehicle combinations</option></select></label>
+            <div className="sm:col-span-2 space-y-2 rounded-lg border border-outline-variant p-3">
+              <label className="block font-semibold">Adjustment scope<select value={scope} onChange={event => { setScope(event.target.value as typeof scope); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="" disabled>Choose scope…</option><option value="all">All prices</option><option value="destinations">Selected destinations</option><option value="vehicles">Selected vehicle types</option><option value="combinations">Selected destination and vehicle combinations</option></select></label>
+              {listFiltered && <p className="text-sm text-on-surface-variant">The list shows {filteredPrices.length} matching tariffs. The adjustment scope is separate; selecting All prices affects every tariff, not just this list.</p>}
+              {canUseListFilters && <button type="button" onClick={useListFilters} className="rounded-lg border px-3 py-2 text-sm font-semibold">Use list filters</button>}
+              {!!search.trim() && <p className="text-sm text-on-surface-variant">Clear the text search and use destination or vehicle filters to copy the list scope.</p>}
+              {scope === 'all' && <p className="rounded-lg border border-amber-500 bg-amber-50 p-2 text-sm font-semibold text-amber-900">All {prices.length} tariffs are in scope, including those outside the list filters.</p>}
+            </div>
             {(scope === 'destinations' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Destinations</legend><div className="max-h-44 overflow-y-auto">{destinations.map(value => <label key={value} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkDestinations.includes(value)} onChange={() => { setBulkDestinations(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value]); setBulkPreview(null) }} />{value}</label>)}</div></fieldset>}
             {(scope === 'vehicles' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Vehicle types</legend><div className="max-h-44 overflow-y-auto">{bookingVehicles.map(value => <label key={value.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkVehicles.includes(value.id)} onChange={() => { setBulkVehicles(current => current.includes(value.id) ? current.filter(item => item !== value.id) : [...current, value.id]); setBulkPreview(null) }} />{value.name}</label>)}</div></fieldset>}
           </fieldset>
-          <button type="button" disabled={processing || loading || !!error || !!editing || !validAmount || !validScope} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          <p className="text-sm font-medium">{validScope ? `${scopeCount} tariffs in scope (before preview).` : 'Select a scope to continue.'}</p>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !validAmount || !validScope || !scopeCount} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
           {bulkPreview && <div className="space-y-3">
-            <p>{bulkPreview.changes.length} tariffs will change. Existing bookings remain unchanged.</p>
+            <p className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-semibold">{bulkPreview.changes.length} tariffs will change. Existing bookings remain unchanged.</p>
             <div className="max-h-80 overflow-y-auto space-y-3">{bulkPreview.changes.map(item => <article key={item.destination + ':' + item.vehicleId} className="rounded-lg border p-3 text-sm">
               <h3 className="font-semibold">{item.destination} · {vehicleNames.get(item.vehicleId) ?? item.vehicleId}</h3>
               <div className="mt-2 grid gap-2 sm:grid-cols-2"><p>One-way normal: {formatPrice(item.before)} → {formatPrice(item.after)}</p><p>One-way sale: {formatPrice(item.beforeSaleOneWay)} → {formatPrice(item.afterSaleOneWay)}</p><p>Round-trip normal: {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p><p>Round-trip sale: {formatPrice(item.beforeSaleRoundTrip)} → {formatPrice(item.afterSaleRoundTrip)}</p></div>
               <p className="mt-1 font-medium">One-way difference: {item.after >= item.before ? '+' : '−'}{formatPrice(Math.abs(item.after - item.before))}</p>
             </article>)}</div>
-            <button type="button" disabled={processing || loading || !!error} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Changes</button>
+            <button type="button" disabled={processing || loading || !!error || !validScope || !validAmount || !scopeCount || !bulkPreview.changes.length} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Changes</button>
             <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel</button>
           </div>}
         </div>}
@@ -318,8 +343,8 @@ export function RoutePricePage() {
               <tr>
                 <th className="px-4 py-4 font-semibold" scope="col">Destination</th>
                 <th className="px-4 py-4 font-semibold" scope="col">Vehicle</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">One way</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Round trip</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">Normal (one way)</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">Normal (round trip)</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (one way)</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (round trip)</th>
                 <th className="px-4 py-4 font-semibold" scope="col">Actions</th>
