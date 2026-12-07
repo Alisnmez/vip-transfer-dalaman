@@ -150,6 +150,50 @@ jobs:
           echo "Archive commit: $archive"
           echo "Verified archive retains all 35 original branch heads; no branch moved or deleted."
 
+  git-branch-cleanup:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/seo-phase2-20261202' && contains(github.event.head_commit.message, '[dw-cleanup-verified-two]')
+    permissions:
+      contents: write
+      pull-requests: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Remove two demonstrably superseded branches with archive and ref guards
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = '1a955349438efaab9bf7981c572303e1a10e0871'
+          test "$(git ls-remote --refs origin refs/tags/archive/dw-branches-20261207 | cut -f1)" = 'b64ab792d70b2fffaceb64ae986e76ed7919501c'
+          git fetch origin refs/tags/archive/dw-branches-20261207:refs/tags/archive/dw-branches-20261207
+          git show refs/tags/archive/dw-branches-20261207:BRANCH_ARCHIVE.tsv > "$RUNNER_TEMP/branch-archive.tsv"
+          bulk='fix/bulk-pricing-test-20261207'
+          favicon='fix/search-favicon-png-96'
+          bulk_sha='596ed89668f322e83c03f701377a18feb07ca1a9'
+          favicon_sha='e26bed99230b41f2a4946f28d071c1d949ab8c83'
+          for item in "$bulk:$bulk_sha" "$favicon:$favicon_sha"; do
+            name="${item%%:*}"; sha="${item#*:}"
+            grep -Fx "$(printf '%s\trefs/heads/%s' "$sha" "$name")" "$RUNNER_TEMP/branch-archive.tsv"
+            git merge-base --is-ancestor "$sha" refs/tags/archive/dw-branches-20261207
+            test "$(git ls-remote --heads origin "refs/heads/$name" | cut -f1)" = "$sha"
+            test "$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq ".[] | select(.head.ref == \"$name\" or .base.ref == \"$name\") | .number")" = ''
+          done
+          git merge-base --is-ancestor "$bulk_sha" HEAD
+          test -z "$(git cherry HEAD "$favicon_sha" | grep '^+' || true)"
+          grep -F 'sizes="192x192"' frontend/index.html
+          test "$(git ls-remote --heads origin | wc -l)" -eq 35
+          git ls-remote --heads --refs origin | LC_ALL=C sort > "$RUNNER_TEMP/before"
+          git push --atomic --force-with-lease="refs/heads/$bulk:$bulk_sha" --force-with-lease="refs/heads/$favicon:$favicon_sha" origin ":refs/heads/$bulk" ":refs/heads/$favicon"
+          git ls-remote --heads --refs origin | LC_ALL=C sort > "$RUNNER_TEMP/after"
+          awk -v a="refs/heads/$bulk" -v b="refs/heads/$favicon" '$2 != a && $2 != b' "$RUNNER_TEMP/before" > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/after"
+          test "$(wc -l < "$RUNNER_TEMP/after")" -eq 33
+          echo 'Verified cleanup: only two superseded branches removed; remaining 33 refs unchanged.'
+
   repository-hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 10
