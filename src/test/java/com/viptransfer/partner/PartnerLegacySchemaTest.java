@@ -62,7 +62,10 @@ class PartnerLegacySchemaTest {
             assertNull(jdbc.queryForObject("SELECT to_regclass('public.partner_booking_accounts')", String.class));
             migration.adopt(TEST_SERVICE);
             migration.adopt(TEST_SERVICE);
-            assertEquals(4, jdbc.queryForObject("SELECT count(*) FROM partner_test_schema_journal", Integer.class));
+            assertEquals(5, jdbc.queryForObject("SELECT count(*) FROM partner_test_schema_journal", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM partner_test_schema_journal WHERE version=21", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_price_history", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgrelid='route_price_history'::regclass AND tgname='immutable_route_price_history'", Integer.class));
             assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
             assertEquals(0,new java.math.BigDecimal("44.50").compareTo(jdbc.queryForObject("SELECT price FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='taxi'",java.math.BigDecimal.class)));
             assertEquals(2,jdbc.queryForObject("SELECT version FROM route_prices WHERE destination='Fethiye City Center(Any Hotel)' AND vehicle_type='vip-minivan'",Integer.class));
