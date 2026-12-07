@@ -25,6 +25,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  git-branch-backup:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/seo-phase2-20261202' && contains(github.event.head_commit.message, '[dw-branch-backup]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Backup all branch and tag objects and verify an independent restore
+        shell: bash
+        run: |
+          set -euo pipefail
+          remote="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+          root="$RUNNER_TEMP/dw-git-backup"
+          mkdir -p "$root"
+          git ls-remote --heads --tags --refs "$remote" | LC_ALL=C sort > "$root/refs-before.tsv"
+          git init --bare "$RUNNER_TEMP/dw-mirror.git"
+          git -C "$RUNNER_TEMP/dw-mirror.git" fetch --no-tags "$remote" '+refs/heads/*:refs/heads/*' '+refs/tags/*:refs/tags/*'
+          git -C "$RUNNER_TEMP/dw-mirror.git" symbolic-ref HEAD refs/heads/main
+          git -C "$RUNNER_TEMP/dw-mirror.git" for-each-ref --format='%(objectname)%09%(refname)' refs/heads refs/tags | LC_ALL=C sort > "$root/refs-fetched.tsv"
+          diff -u "$root/refs-before.tsv" "$root/refs-fetched.tsv"
+          git -C "$RUNNER_TEMP/dw-mirror.git" fsck --full --no-reflogs
+          git -C "$RUNNER_TEMP/dw-mirror.git" bundle create "$root/dalamanway-all-branches.bundle" --branches --tags
+          git -C "$RUNNER_TEMP/dw-mirror.git" bundle verify "$root/dalamanway-all-branches.bundle"
+          git clone --mirror "$root/dalamanway-all-branches.bundle" "$RUNNER_TEMP/dw-restored.git"
+          git -C "$RUNNER_TEMP/dw-restored.git" fsck --full --no-reflogs
+          git -C "$RUNNER_TEMP/dw-restored.git" for-each-ref --format='%(objectname)%09%(refname)' refs/heads refs/tags | LC_ALL=C sort > "$root/refs-restored.tsv"
+          diff -u "$root/refs-before.tsv" "$root/refs-restored.tsv"
+          git ls-remote --heads --tags --refs "$remote" | LC_ALL=C sort > "$root/refs-after.tsv"
+          diff -u "$root/refs-before.tsv" "$root/refs-after.tsv"
+          cd "$root"
+          sha256sum dalamanway-all-branches.bundle > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          echo "Verified branches: $(grep -c 'refs/heads/' refs-restored.tsv)"
+          echo "Verified tags: $(grep -c 'refs/tags/' refs-restored.tsv || true)"
+          echo "Complete branch/tag object backup and independent restoration passed."
+      - name: Upload verified Git backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: dalamanway-verified-git-branch-backup
+          path: ${{ runner.temp }}/dw-git-backup/
+          if-no-files-found: error
+          retention-days: 14
+
   repository-hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 10
