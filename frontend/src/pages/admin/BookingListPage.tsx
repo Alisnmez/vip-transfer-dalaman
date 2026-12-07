@@ -1,4 +1,5 @@
 import { DispatchQueue } from './DispatchPanel'
+import { isOperationsView, updateRecordFilter } from '../../features/booking/adminBookingView'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
@@ -12,7 +13,7 @@ import { useBookingPage } from '../../features/booking/useBookingPage'
 
 export function BookingListPage() {
   const [params] = useSearchParams()
-  const operations = params.has('view') || params.size === 0
+  const operations = isOperationsView(params)
   const tabClass = 'inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-admin-primary'
   return (
     <div className="flex min-w-0 flex-1 flex-col bg-surface">
@@ -40,11 +41,7 @@ function BookingRecords() {
   const dateFrom = params.get('from') || ''
   const dateTo = params.get('to') || ''
   function updateFilter(key: string, value: string) {
-    const next = new URLSearchParams(params)
-    if (value && value !== 'all') next.set(key, value)
-    else next.delete(key)
-    // Keep the records view even when its last filter is cleared.
-    if (!next.has('sort')) next.set('sort', 'newest')
+    const next = updateRecordFilter(params, key, value)
     setParams(next, { replace: true })
     resetPage()
   }
