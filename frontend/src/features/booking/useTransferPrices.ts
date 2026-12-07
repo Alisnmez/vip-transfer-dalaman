@@ -37,6 +37,22 @@ export function applyBulkPrices(adjustment: BulkAdjustment | number, revision: s
   return request<BulkPricePreview>(url + '/bulk', { method: 'PUT', body: JSON.stringify({ ...payload, revision }) }, true)
 }
 
+export type PriceHistoryEntry = {
+  id: number; createdAt: string; actor: string; changeType: 'SINGLE' | 'BULK_FIXED' | 'BULK_PERCENT' | 'RESTORE';
+  amount: number | null; restoredFrom: number | null; rowCount: number;
+}
+export type PriceHistoryChange = {
+  destination: string; vehicleId: string; rowId: number; version: number;
+  before: number; after: number; beforeRoundTrip: number; afterRoundTrip: number;
+}
+export type PriceHistoryPage = { entries: PriceHistoryEntry[]; page: number; totalEntries: number }
+export type PriceHistoryDetail = { event: PriceHistoryEntry; changes: PriceHistoryChange[] }
+export type PriceRestorePreview = { eventId: number; revision: string; changes: PriceHistoryChange[] }
+export const listPriceHistory = (page = 0) => request<PriceHistoryPage>(url + '/history?page=' + page, undefined, true)
+export const getPriceHistory = (id: number) => request<PriceHistoryDetail>(url + '/history/' + id, undefined, true)
+export const previewPriceRestore = (id: number) => request<PriceRestorePreview>(url + '/history/' + id + '/restore-preview', undefined, true)
+export const restorePriceHistory = (id: number, revision: string) => request<PriceHistoryDetail>(url + '/history/' + id + '/restore', { method: 'PUT', body: JSON.stringify({ revision }) }, true)
+
 /** Fetch once per page visit or explicit refresh; searches stay entirely local. */
 export function useTransferPrices(enabled = true) {
   const [prices, setPrices] = useState<TransferPrice[]>([])

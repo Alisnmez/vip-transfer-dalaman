@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { listOffers } from '../../features/booking/partnerAdminApi'
 import type { PricingOffer } from '../../features/booking/partnerAdminApi'
-import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices, campaignPricingChangeEvent } from '../../features/booking/useTransferPrices'
-import type { TransferPrice, BulkPricePreview, BulkAdjustment } from '../../features/booking/useTransferPrices'
+import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices, campaignPricingChangeEvent, listPriceHistory, getPriceHistory, previewPriceRestore, restorePriceHistory } from '../../features/booking/useTransferPrices'
+import type { TransferPrice, BulkPricePreview, BulkAdjustment, PriceHistoryPage, PriceHistoryDetail, PriceRestorePreview, PriceHistoryChange } from '../../features/booking/useTransferPrices'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { BookingApiError } from '../../features/booking/api/errors'
 import { formatCurrency as formatPrice } from '../../features/booking/formatters'
@@ -79,8 +79,60 @@ export function RoutePricePage() {
   const visiblePrices = filteredPrices.slice(page * pageSize, (page + 1) * pageSize)
   const visibleGroups = [...new Set(visiblePrices.map(item => item.destination))].map(name => ({ name, rows: visiblePrices.filter(item => item.destination === name), count: filteredPrices.filter(item => item.destination === name).length }))
   const saleByRoute = useMemo(() => new Map(publishedPrices.map(item => [JSON.stringify([item.destination, item.vehicleId]), item])), [publishedPrices])
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyPage, setHistoryPage] = useState<PriceHistoryPage | null>(null)
+  const [historyDetail, setHistoryDetail] = useState<PriceHistoryDetail | null>(null)
+  const [restorePreview, setRestorePreview] = useState<PriceRestorePreview | null>(null)
+  const [historyError, setHistoryError] = useState('')
+  const [historyNotice, setHistoryNotice] = useState('')
+  function loadHistory(page = 0) {
+    setHistoryOpen(true); setBulkOpen(false); setBulkPreview(null); setHistoryError(''); setHistoryNotice(''); setHistoryDetail(null); setRestorePreview(null)
+    void run(async () => {
+      try { setHistoryPage(await listPriceHistory(page)) }
+      catch { setHistoryPage(null); setHistoryError('Unable to load price history. Refresh history to retry.') }
+    })
+  }
+  function openHistoryEntry(id: number) {
+    setHistoryError(''); setHistoryNotice(''); setHistoryDetail(null); setRestorePreview(null)
+    void run(async () => {
+      try { setHistoryDetail(await getPriceHistory(id)) }
+      catch { setHistoryError('Unable to load this history entry.') }
+    })
+  }
+  function requestRestore(id: number) {
+    setHistoryError(''); setHistoryNotice(''); setRestorePreview(null)
+    void run(async () => {
+      try { setRestorePreview(await previewPriceRestore(id)) }
+      catch (error) { setHistoryError(error instanceof BookingApiError && error.status === 409 ? 'A tariff has changed since this operation. Restore is no longer safe.' : 'Unable to preview the restore. No tariffs have been changed.') }
+    })
+  }
+  function confirmRestore() {
+    if (!restorePreview) return
+    const { eventId, revision } = restorePreview
+    setRestorePreview(null); setHistoryError(''); setHistoryNotice('')
+    void run(async () => {
+      try {
+        const result = await restorePriceHistory(eventId, revision)
+        setHistoryNotice(`Restored ${result.event.rowCount} normal tariffs. Historical bookings are unchanged.`)
+        setHistoryDetail(result)
+        window.dispatchEvent(new Event(campaignPricingChangeEvent))
+        try { setHistoryPage(await listPriceHistory(0)) }
+        catch { setHistoryPage(null); setHistoryError('Restore succeeded, but history could not be refreshed.') }
+      } catch (error) {
+        setHistoryError(error instanceof BookingApiError && error.status === 409 ? 'A tariff changed. Restore was rejected; no tariffs were restored.' : 'Unable to confirm restore. Refresh history and prices before retrying.')
+        refresh()
+      }
+    })
+  }
+  function historyChanges(changes: PriceHistoryChange[]) {
+    return <div className="max-h-80 space-y-2 overflow-y-auto">{changes.map(item => <article key={item.rowId} className="min-w-0 rounded-lg border p-3 text-sm">
+      <h4 className="break-words font-semibold">{item.destination} · {vehicleNames.get(item.vehicleId) ?? item.vehicleId}</h4>
+      <p className="mt-1 break-words">One-way normal: {formatPrice(item.before)} → {formatPrice(item.after)}</p>
+      <p className="break-words">Round-trip normal: {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p>
+    </article>)}</div>
+  }
   function refreshPage() {
-    setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); setOffers(null); setOffersFailed(false); setOfferRevision(value => value + 1); refresh()
+    setRestorePreview(null); setHistoryOpen(false); setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); setOffers(null); setOffersFailed(false); setOfferRevision(value => value + 1); refresh()
   }
 
   function previewBulk() {
@@ -106,7 +158,7 @@ export function RoutePricePage() {
   }
 
   function editPrice(item: TransferPrice) {
-    setBulkPreview(null); setEditing(item); setOneWay(item.oneWay.toFixed(2)); setSaveError(''); setNotice('')
+    setRestorePreview(null); setHistoryOpen(false); setBulkPreview(null); setEditing(item); setOneWay(item.oneWay.toFixed(2)); setSaveError(''); setNotice('')
   }
 
   function savePrice(event: React.FormEvent<HTMLFormElement>) {
@@ -140,7 +192,8 @@ export function RoutePricePage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={processing || loading} onClick={refreshPage} className="rounded-lg border px-4 py-2">Refresh prices</button>
-          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
+          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setHistoryOpen(false); setRestorePreview(null); setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
+          <button type="button" disabled={processing || !!editing} aria-expanded={historyOpen} aria-controls={historyOpen ? 'price-history' : undefined} onClick={() => { if (historyOpen) { setHistoryOpen(false); setRestorePreview(null) } else loadHistory() }} className="rounded-lg border px-4 py-2">Price History</button>
         </div>
       </div>
 
@@ -164,6 +217,34 @@ export function RoutePricePage() {
         </div>
       </div>
 
+      {historyOpen && <section id="price-history" aria-label="Price history" className="glass-card min-w-0 space-y-4 rounded-xl p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Price History</h2><button type="button" disabled={processing} onClick={() => loadHistory(historyPage?.page ?? 0)} className="rounded-lg border px-4 py-2">Refresh history</button></div>
+        <p className="text-sm">Only successfully saved normal tariff changes appear here. Restore uses the exact saved tariffs and is rejected if any affected row has changed.</p>
+        {historyError && <p role="alert" className="text-error">{historyError}</p>}{historyNotice && <p role="status" className="text-green-800">{historyNotice}</p>}
+        {processing && <p role="status">Processing history…</p>}
+        {historyPage && !historyPage.entries.length && <p>No price changes recorded yet.</p>}
+        <div className="grid min-w-0 gap-3 lg:grid-cols-2">{historyPage?.entries.map(entry => <article key={entry.id} className="min-w-0 rounded-lg border p-3 text-sm">
+          <h3 className="font-semibold">#{entry.id} · {{ SINGLE: 'Single edit', BULK_FIXED: 'Bulk fixed adjustment', BULK_PERCENT: 'Bulk percentage adjustment', RESTORE: 'Restore' }[entry.changeType]}</h3>
+          <p className="break-words">{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'Europe/London' })} UK · {entry.actor}</p>
+          <p>{entry.rowCount} tariff{entry.rowCount === 1 ? '' : 's'}{entry.amount === null ? '' : entry.changeType === 'BULK_PERCENT' ? ` · ${entry.amount}%` : ` · ${formatPrice(entry.amount)}`}{entry.restoredFrom === null ? '' : ` · restored from #${entry.restoredFrom}`}</p>
+          <button type="button" disabled={processing} onClick={() => openHistoryEntry(entry.id)} className="mt-2 rounded-lg border px-3 py-2" aria-label={`View price change ${entry.id}`}>View changes</button>
+        </article>)}</div>
+        {historyPage && historyPage.totalEntries > 20 && <nav aria-label="History pages" className="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" disabled={processing || historyPage.page === 0} onClick={() => loadHistory(historyPage.page - 1)} className="rounded-lg border px-3 py-2">Previous</button>
+          <span>Page {historyPage.page + 1} of {Math.ceil(historyPage.totalEntries / 20)}</span>
+          <button type="button" disabled={processing || (historyPage.page + 1) * 20 >= historyPage.totalEntries} onClick={() => loadHistory(historyPage.page + 1)} className="rounded-lg border px-3 py-2">Next</button>
+        </nav>}
+        {historyDetail && <div className="space-y-3 rounded-lg border p-3">
+          <h3 className="font-bold">Changes in #{historyDetail.event.id}</h3>{historyChanges(historyDetail.changes)}
+          <button type="button" disabled={processing} onClick={() => requestRestore(historyDetail.event.id)} className="rounded-lg border px-3 py-2">Preview Restore</button>
+        </div>}
+        {restorePreview && <div aria-label="Restore confirmation" className="space-y-3 rounded-lg border border-secondary p-3">
+          <h3 className="font-bold">Confirm restore of {restorePreview.changes.length} tariffs</h3>
+          <p className="text-sm">These are the exact normal tariffs to restore. New bookings use the restored tariffs with applicable campaign rules; previous reservations, commissions and payments are unchanged.</p>
+          {historyChanges(restorePreview.changes)}
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={processing} onClick={confirmRestore} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Restore</button><button type="button" disabled={processing} onClick={() => setRestorePreview(null)} className="rounded-lg border px-4 py-2">Cancel restore</button></div>
+        </div>}
+      </section>}
       <div className="glass-card space-y-5 rounded-xl p-4 sm:p-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <label className="block space-y-2 text-sm font-semibold text-on-surface">
