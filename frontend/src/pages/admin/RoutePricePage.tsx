@@ -46,17 +46,16 @@ export function RoutePricePage() {
   const [saveError, setSaveError] = useState('')
   const [page, setPage] = useState(0)
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
-  const [offers, setOffers] = useState<PricingOffer[] | null>(null)
+  const [offers, setOffers] = useState<{ rows: PricingOffer[]; checkedAt: number } | null>(null)
   const [offersFailed, setOffersFailed] = useState(false)
   const [offerRevision, setOfferRevision] = useState(0)
   useEffect(() => {
     let live = true
-    listOffers().then(rows => { if (live) { setOffers(rows); setOffersFailed(false) } })
+    listOffers().then(rows => { if (live) { setOffers({ rows, checkedAt: Date.now() }); setOffersFailed(false) } })
       .catch(() => { if (live) { setOffers(null); setOffersFailed(true) } })
     return () => { live = false }
   }, [offerRevision])
-  const now = Date.now()
-  const activeOffers = offers?.filter(offer => offer.active && (!offer.startsAt || Date.parse(offer.startsAt) <= now) && (!offer.endsAt || Date.parse(offer.endsAt) > now)).length
+  const activeOffers = offers?.rows.filter(offer => offer.active && (!offer.startsAt || Date.parse(offer.startsAt) <= offers.checkedAt) && (!offer.endsAt || Date.parse(offer.endsAt) > offers.checkedAt)).length
   function toggleDestination(name: string) {
     setCollapsed(current => { const next = new Set(current); if (next.has(name)) next.delete(name); else next.add(name); return next })
   }
