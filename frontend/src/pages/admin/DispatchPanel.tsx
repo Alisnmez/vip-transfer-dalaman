@@ -164,8 +164,11 @@ export function DashboardWork() {
           .filter((row) => view === 'today' || row.priority <= 3)
           .slice(0, 8)
         return (
-          <section key={view} className="rounded-xl border bg-white p-4">
-            <h2 className="text-xl font-bold">{title}</h2>
+          <section key={view} className="min-w-0 rounded-xl border border-outline-variant bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-xl font-bold text-admin-primary">{title}</h2>
+              {result.data && <span className="text-xs font-medium text-on-surface-variant">{rows.length} shown</span>}
+            </div>
             {result.error && <p role="alert">{result.error}</p>}
             {result.data && !rows.length && <p>No transfers in this list.</p>}
             {rows.map((row) => (
@@ -200,11 +203,14 @@ export function DispatchCards() {
         .map(([key, label]) => (
           <Link
             key={key}
-            className={'rounded-xl border p-4 font-semibold transition-shadow hover:shadow-md ' + tones[key]}
+            className="group flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-outline-variant bg-white p-4 text-admin-primary transition-shadow hover:shadow-sm focus-visible:outline focus-visible:outline-admin-primary"
             to={`/admin/bookings?view=${key}`}
           >
-            {label}
-            <strong className="block text-2xl">{data?.[key] ?? '…'}</strong>
+            <span className="text-sm font-medium leading-snug">{label}</span>
+            <span className="flex items-center justify-between gap-2">
+              <strong className="text-2xl tabular-nums">{data?.[key] ?? '…'}</strong>
+              <span aria-hidden="true" className={'h-2.5 w-2.5 shrink-0 rounded-full border ' + tones[key]} />
+            </span>
           </Link>
         ))}
     </section>
@@ -230,6 +236,13 @@ function QueueResults({
   const { data, error } = useDispatchData(loader)
   const params = new URLSearchParams(query)
   const page = Number(params.get('page') || 0)
+  const filterLabels: Record<string, string> = {
+    status: 'Status', assignment: 'Assignment', reviewed: 'Review', direction: 'Direction',
+    trip: 'Journey', vehicle: 'Vehicle', need: 'Special needs', requestType: 'Customer request',
+    horizon: 'Pickup window', received: 'Received', driver: 'Driver', route: 'Route',
+    from: 'From', to: 'To',
+  }
+  const activeFilters = [...params.entries()].filter(([key, value]) => key in filterLabels && value)
   function paginate(page: number) {
     params.set('page', String(page))
     apply(params)
@@ -298,6 +311,16 @@ function QueueResults({
           </button>
         )})}</div></div>)}
       </nav>
+      {activeFilters.length > 0 && (
+        <div aria-label="Active transfer filters" className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-white p-3 text-sm">
+          <span className="font-semibold text-admin-primary">Active filters:</span>
+          {activeFilters.map(([key, value]) => (
+            <span key={key} className="break-all rounded-md bg-surface-container-low px-2 py-1">
+              {filterLabels[key]}: {key === 'status' ? adminBookingStatusLabel(value) : key === 'vehicle' ? bookingVehicles.find(vehicle => vehicle.id === value)?.name || value : value}
+            </span>
+          ))}
+        </div>
+      )}
       {open && (
         <form
           className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-3"
@@ -410,7 +433,8 @@ function QueueResults({
       {data ? (
         <>
           <p className="text-sm text-slate-600">{data.total} transfer legs · Operational priority order, not booking arrival order.</p>
-          <ul className="space-y-2">
+          {data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">No transfers match these filters. Try clearing filters or choosing another view.</p>}
+          <ul className="grid gap-3 xl:grid-cols-2">
             {data.rows.map((row) => (
               <li key={row.id + row.leg}>
                 <Link
