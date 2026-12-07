@@ -24,6 +24,8 @@ public class RoutePriceController {
     private final RoutePriceRepository repository;
     private final OfferQuoteService quotes;
     private final PricingOfferRepository offers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private RoutePriceHistoryService history;
 
     public RoutePriceController(TransferPricingService pricing, RoutePriceRepository repository) {
         this(pricing, repository, null, null);
@@ -69,6 +71,8 @@ public class RoutePriceController {
         RoutePrice row = repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", edit.destination(), edit.vehicleId()).orElse(null);
         long currentVersion = row == null ? -1 : row.version;
         if (currentVersion != edit.version()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Price changed. Refresh before editing again.");
+        BigDecimal previous = history == null ? null : pricing.publishedPrices(row == null ? List.of() : List.of(row)).stream()
+            .filter(p -> p.destination().equals(edit.destination()) && p.vehicleId().equals(edit.vehicleId())).findFirst().orElseThrow().oneWay();
         if (row == null) row = new RoutePrice();
         row.destination = edit.destination();
         row.vehicleType = edit.vehicleId();
@@ -76,6 +80,8 @@ public class RoutePriceController {
         row.roundTripPrice = roundTrip;
         row.currency = "GBP";
         row = repository.saveAndFlush(row);
+        if (history != null && previous.compareTo(row.price) != 0)
+            history.record("SINGLE", null, null, List.of(RoutePriceHistoryService.change(row, previous)));
         return new TransferPricingService.PublishedPrice(row.destination, row.vehicleType, row.price, TransferPricingService.roundTripPrice(row.price), row.version);
     }
 
@@ -181,9 +187,24 @@ public class RoutePriceController {
             row.roundTripPrice = change.afterRoundTrip();
             return row;
         }).toList();
-        repository.saveAllAndFlush(updates);
+        var saved = repository.saveAllAndFlush(updates);
+        if (history != null) {
+            var before = result.changes().stream().collect(Collectors.toMap(c -> new TariffKey(c.destination(), c.vehicleId()), BulkChange::before));
+            history.record(request.percentage() == null ? "BULK_FIXED" : "BULK_PERCENT", request.percentage() == null ? request.fixedAmount() : request.percentage(), null,
+                saved.stream().map(row -> RoutePriceHistoryService.change(row, before.get(new TariffKey(row.destination, row.vehicleType)))).toList());
+        }
         return result;
     }
+
+    @GetMapping("/history")
+    public RoutePriceHistoryService.HistoryPage history(@RequestParam(defaultValue = "0") int page) { return history.list(page); }
+    @GetMapping("/history/{id}")
+    public RoutePriceHistoryService.Detail historyDetail(@PathVariable long id) { return history.detail(id); }
+    @GetMapping("/history/{id}/restore-preview")
+    public RoutePriceHistoryService.RestorePreview restorePreview(@PathVariable long id) { return history.preview(id); }
+    public record RestoreRequest(@NotBlank String revision) {}
+    @PutMapping("/history/{id}/restore")
+    public RoutePriceHistoryService.Detail restore(@PathVariable long id, @Valid @RequestBody RestoreRequest request) { return history.restore(id, request.revision()); }
 
     @ExceptionHandler({ObjectOptimisticLockingFailureException.class, DataIntegrityViolationException.class})
     @ResponseStatus(HttpStatus.CONFLICT)

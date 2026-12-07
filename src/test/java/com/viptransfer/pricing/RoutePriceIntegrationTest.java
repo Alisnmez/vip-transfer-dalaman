@@ -40,6 +40,30 @@ class RoutePriceIntegrationTest {
             "oneWay", oneWay, "roundTrip", roundTrip, "version", version));
     }
 
+    @Test void historyAndExactRestoreAreAdminOnlyAndRejectReplay() throws Exception {
+        var auth = httpBasic("testadmin", "testpassword");
+        mvc.perform(get("/route-prices/history")).andExpect(status().isUnauthorized());
+        BigDecimal previous = currentPrice().price;
+        mvc.perform(put("/route-prices").with(csrf()).with(auth).contentType(MediaType.APPLICATION_JSON)
+            .content(edit("60.25", "120.50", currentPrice().version))).andExpect(status().isOk());
+        var listing = mapper.readTree(mvc.perform(get("/route-prices/history").with(auth)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.entries[0].actor").value("testadmin"))
+            .andExpect(jsonPath("$.entries[0].changeType").value("SINGLE"))
+            .andReturn().getResponse().getContentAsString());
+        long id = listing.path("entries").get(0).path("id").asLong();
+        var preview = mapper.readTree(mvc.perform(get("/route-prices/history/{id}/restore-preview", id).with(auth))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.changes[0].after").value(previous.doubleValue()))
+            .andReturn().getResponse().getContentAsString());
+        String restore = mapper.writeValueAsString(Map.of("revision", preview.path("revision").asText()));
+        mvc.perform(put("/route-prices/history/{id}/restore", id).with(csrf()).with(auth)
+            .contentType(MediaType.APPLICATION_JSON).content(restore)).andExpect(status().isOk())
+            .andExpect(jsonPath("$.event.changeType").value("RESTORE"))
+            .andExpect(jsonPath("$.event.restoredFrom").value(id));
+        assertEquals(0, previous.compareTo(currentPrice().price));
+        mvc.perform(put("/route-prices/history/{id}/restore", id).with(csrf()).with(auth)
+            .contentType(MediaType.APPLICATION_JSON).content(restore)).andExpect(status().isConflict());
+    }
+
     @Test void publicCatalogueIsAvailableButAnonymousWritesAreBlocked() throws Exception {
         mvc.perform(get("/route-prices")).andExpect(status().isOk()).andExpect(jsonPath("$[0].oneWay").isNumber());
         mvc.perform(put("/route-prices").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(edit(60, 120, currentPrice().version)))

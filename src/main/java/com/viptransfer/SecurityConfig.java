@@ -52,6 +52,7 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/route-prices", "PUT").matches(request)
                     || new AntPathRequestMatcher("/route-prices/bulk/preview", "POST").matches(request)
                     || new AntPathRequestMatcher("/route-prices/bulk", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/route-prices/history/*/restore", "PUT").matches(request)
                     || new AntPathRequestMatcher("/reviews/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/reviews/*/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/admin/partners", "POST").matches(request)
@@ -88,6 +89,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/route-prices").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/route-prices/bulk/preview").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/route-prices/bulk").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/route-prices/history", "/route-prices/history/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/route-prices/history/*/restore").hasRole("ADMIN")
                         .requestMatchers("/route-prices/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/bookings").permitAll()
                         .requestMatchers(HttpMethod.POST, "/bookings/public-lookup").permitAll()
@@ -131,6 +134,8 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/route-prices", config);
         source.registerCorsConfiguration("/route-prices/bulk/preview", config);
         source.registerCorsConfiguration("/route-prices/bulk", config);
+        source.registerCorsConfiguration("/route-prices/history", config);
+        source.registerCorsConfiguration("/route-prices/history/**", config);
         source.registerCorsConfiguration("/admin/partner-program/**", config);
         source.registerCorsConfiguration("/partner-applications", config);
         source.registerCorsConfiguration("/partner-campaigns", config);
