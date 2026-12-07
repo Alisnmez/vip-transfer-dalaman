@@ -85,6 +85,68 @@ class PartnerLegacySchemaTest {
     }
 
     @Test
+    void productionStyleFlywayUpgradeFromV17PreservesFinancialRowsAndRefusesStaleTariffs() throws Exception {
+        String url;
+        String user;
+        try (var connection = source.getConnection()) {
+            url = connection.getMetaData().getURL();
+            user = connection.getMetaData().getUserName();
+        }
+        URI target = URI.create(url.substring("jdbc:".length()));
+        assertTrue(Set.of("localhost", "127.0.0.1", "[::1]", "::1").contains(target.getHost()));
+        assertTrue(Set.of("/vip_transfer_dalaman", "/vip_integration_test", "/vip_flyway_test").contains(target.getPath()));
+        String database = "vip_v17_upgrade_" + java.util.UUID.randomUUID().toString().replace("-", "");
+        JdbcTemplate original = new JdbcTemplate(source);
+        original.execute("CREATE DATABASE " + database);
+        try {
+            String fixtureUrl = url.substring(0, url.lastIndexOf('/') + 1) + database;
+            var fixture = new DriverManagerDataSource(fixtureUrl, user, System.getenv("SPRING_DATASOURCE_PASSWORD"));
+            var jdbc = new JdbcTemplate(fixture);
+            var initial = org.flywaydb.core.Flyway.configure().dataSource(fixture)
+                .target("17").load();
+            initial.migrate();
+            assertEquals("17", initial.info().current().getVersion().getVersion());
+            long partner = jdbc.queryForObject("INSERT INTO partners(name) VALUES('Synthetic upgrade partner') RETURNING id", Long.class);
+            long offer = jdbc.queryForObject("INSERT INTO pricing_offers(partner_id,code,name,active,discount_type,discount_value,commission_type,commission_value,used_count) VALUES(?,'QA_V17','Synthetic coupon',true,'FIXED',5,'FIXED',2,3) RETURNING id", Long.class, partner);
+            long booking = jdbc.queryForObject("INSERT INTO booking(price,original_price,discount_amount,pricing_offer_id,pricing_partner_id,commission_per_leg,status,trip_type) VALUES(80,85,5,?,?,2,'COMPLETED','round-trip') RETURNING id", Long.class, offer, partner);
+            jdbc.update("INSERT INTO partner_booking_accounts(booking_id,partner_id,booked_at,fare,discount,commission,received,earned_at) VALUES(?,?,now(),80,5,2,80,now())", booking, partner);
+            jdbc.update("INSERT INTO partner_monthly_payments(partner_id,amount,payment_month,request_key,note,recorded_by) VALUES(?,2,'2026-12-01','QA_V17_PAYMENT','Synthetic payment','QA')", partner);
+            jdbc.update("INSERT INTO partner_commission_legs(booking_id,leg,amount) VALUES(?,'outbound',2)", booking);
+            jdbc.update("INSERT INTO partner_commission_payments(booking_id,leg,amount,request_key) VALUES(?,'outbound',2,'QA_LEG_PAYMENT')", booking);
+            var financialTables = java.util.List.of("booking", "partner_booking_accounts", "partner_monthly_payments", "partner_commission_legs", "partner_commission_payments", "partner_account_events", "partner_bonus_awards");
+            var before = new java.util.LinkedHashMap<String, String>();
+            for (String table : financialTables) before.put(table, jdbc.queryForObject(
+                "SELECT md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) FROM " + table + " t", String.class));
+
+            // A saved tariff edit is not silently overwritten. This is a disposable fixture only.
+            jdbc.update("INSERT INTO route_prices(origin,destination,vehicle_type,price,round_trip_price,currency,version) VALUES('Dalaman Airport','Marmaris(Any Hotel)','vip-minivan',42.50,85,'GBP',0)");
+            var latest = org.flywaydb.core.Flyway.configure().dataSource(fixture).load();
+            assertThrows(org.flywaydb.core.api.FlywayException.class, latest::migrate);
+            assertEquals("18", latest.info().current().getVersion().getVersion());
+            assertEquals(0, new java.math.BigDecimal("42.50").compareTo(jdbc.queryForObject(
+                "SELECT price FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'", java.math.BigDecimal.class)));
+            for (String table : financialTables) assertEquals(before.get(table), jdbc.queryForObject(
+                "SELECT md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) FROM " + table + " t", String.class), table);
+
+            // Remove only the synthetic conflicting override; retry the verified migration.
+            jdbc.update("DELETE FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'");
+            latest.migrate();
+            latest.validate();
+            assertEquals("21", latest.info().current().getVersion().getVersion());
+            assertEquals(0, latest.migrate().migrationsExecuted);
+            assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE round_trip_price IS DISTINCT FROM price*2", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_price_history", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgrelid='route_price_history'::regclass AND tgname='immutable_route_price_history'", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pricing_offers WHERE code='QA_V17' AND used_count=3 AND commission_value=2", Integer.class));
+            for (String table : financialTables) assertEquals(before.get(table), jdbc.queryForObject(
+                "SELECT md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) FROM " + table + " t", String.class), table);
+        } finally {
+            original.execute("DROP DATABASE " + database);
+        }
+    }
+
+    @Test
     void wrongDatabaseIsRejectedBeforeMutation() {
         var migration = new PartnerProgramSchema(new JdbcTemplate(source),
             new DataSourceTransactionManager(source));
