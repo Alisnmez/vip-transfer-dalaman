@@ -12,8 +12,18 @@ import { useBookingPage } from '../../features/booking/useBookingPage'
 
 export function BookingListPage() {
   const [params] = useSearchParams()
-  if (params.has("view") || params.size === 0) return <DispatchQueue />
-  return <BookingRecords />
+  const operations = params.has('view') || params.size === 0
+  const tabClass = 'inline-flex min-h-11 items-center rounded-lg px-4 py-2 text-sm font-semibold focus-visible:outline focus-visible:outline-admin-primary'
+  return (
+    <div className="flex min-w-0 flex-1 flex-col bg-surface">
+      <nav aria-label="Booking views" className="flex flex-wrap gap-2 border-b border-outline-variant bg-white px-4 py-3 sm:px-6">
+        <Link to="/admin/bookings?view=all" aria-current={operations ? 'page' : undefined} className={tabClass + (operations ? ' bg-admin-primary text-white' : ' border border-outline-variant text-admin-primary')}>Transfer operations</Link>
+        <Link to="/admin/bookings?sort=newest" aria-current={!operations ? 'page' : undefined} className={tabClass + (!operations ? ' bg-admin-primary text-white' : ' border border-outline-variant text-admin-primary')}>Booking records</Link>
+      </nav>
+      <p className="px-4 pt-3 text-sm text-on-surface-variant sm:px-6">{operations ? 'Manage individual outbound and return transfers, sorted by operational priority.' : 'Find and review whole reservations, including completed and cancelled bookings.'}</p>
+      {operations ? <DispatchQueue /> : <BookingRecords />}
+    </div>
+  )
 }
 
 function BookingRecords() {
@@ -33,6 +43,8 @@ function BookingRecords() {
     const next = new URLSearchParams(params)
     if (value && value !== 'all') next.set(key, value)
     else next.delete(key)
+    // Keep the records view even when its last filter is cleared.
+    if (!next.has('sort')) next.set('sort', 'newest')
     setParams(next, { replace: true })
     resetPage()
   }
@@ -55,7 +67,7 @@ function BookingRecords() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold text-admin-primary">Booking management</h1>
-            <p className="text-on-surface-variant">{visibleBookings.length} shown · {totalElements} total bookings</p>
+            <p className="text-on-surface-variant">{loading ? "Loading matching bookings…" : error ? "Results unavailable" : `${visibleBookings.length} shown · ${totalElements} matching bookings`}</p>
           </div>
           {lastUpdatedAt !== null && <span className="text-xs text-on-surface-variant">Last updated: {new Date(lastUpdatedAt).toLocaleTimeString()}</span>}
           <Link to="/admin/calendar" className="rounded-lg bg-admin-primary px-4 py-2 font-semibold text-white">Calendar</Link>
@@ -66,7 +78,7 @@ function BookingRecords() {
         </div>
       </header>
 
-      <section className="border-b border-outline-variant bg-white p-6">
+      <section className="border-b border-outline-variant bg-white p-4 sm:p-6">
         <label className="block max-w-lg text-sm font-semibold">
           Search all bookings
           <input type="search" value={search} onChange={event => { setSearch(event.target.value); resetPage() }}
@@ -93,6 +105,14 @@ function BookingRecords() {
             <input type="date" value={dateTo} min={dateFrom || undefined} onChange={event => { updateFilter('to', event.target.value) }} className="mt-2 block min-h-11 w-full min-w-0 rounded-lg border border-outline-variant px-3 py-3" />
           </label>
           <button type="button" onClick={() => { setSearch(""); setParams({sort: "newest"}, { replace: true }); resetPage() }} className="rounded-lg border border-outline-variant px-4 py-3 text-sm font-semibold">Clear filters</button>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-on-surface-variant" aria-label="Active booking filters">
+          <span className="font-semibold">Active filters:</span>
+          {search.trim() && <span className="break-all rounded-md bg-surface-container-low px-2 py-1">Search: {search.trim()}</span>}
+          {statusFilter !== 'all' && <span className="rounded-md bg-surface-container-low px-2 py-1">{adminBookingStatusLabel(statusFilter)}</span>}
+          {dateFrom && <span className="rounded-md bg-surface-container-low px-2 py-1">From: {dateFrom}</span>}
+          {dateTo && <span className="rounded-md bg-surface-container-low px-2 py-1">To: {dateTo}</span>}
+          {!search.trim() && statusFilter === 'all' && !dateFrom && !dateTo && <span>None</span>}
         </div>
         <p className="mt-2 text-xs text-on-surface-variant">Search, status and transfer date filters apply across all bookings.</p>
       </section>
