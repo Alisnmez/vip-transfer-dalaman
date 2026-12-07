@@ -23,6 +23,9 @@ export function RoutePricePage() {
   // The return fare is derived from one way, never independently editable.
   const roundTrip = /^\d{1,9}(\.\d{1,2})?$/.test(oneWay) ? (Number(oneWay) * 2).toFixed(2) : ''
   const [percentage, setPercentage] = useState('')
+  const [direction, setDirection] = useState<'increase' | 'decrease'>('increase')
+  const signedPercentage = Number(percentage) * (direction === 'increase' ? 1 : -1)
+  const validPercentage = /^\d{1,4}(\.\d{1,2})?$/.test(percentage) && Number(percentage) > 0 && signedPercentage > -100 && signedPercentage <= 1000
   const [bulkPreview, setBulkPreview] = useState<BulkPricePreview | null>(null)
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
@@ -49,7 +52,7 @@ export function RoutePricePage() {
   function previewBulk() {
     setBulkPreview(null); setSaveError(''); setNotice('')
     void run(async () => {
-      try { setBulkPreview(await previewBulkPrices(Number(percentage))) }
+      try { setBulkPreview(await previewBulkPrices(signedPercentage)) }
       catch { setSaveError('Unable to preview tariff changes.') }
     })
   }
@@ -60,7 +63,7 @@ export function RoutePricePage() {
     setBulkPreview(null); setSaveError('')
     void run(async () => {
       try {
-        const result = await applyBulkPrices(Number(percentage), revision)
+        const result = await applyBulkPrices(signedPercentage, revision)
         setNotice(`Updated ${result.changes.length} normal tariffs.`)
         setPercentage('')
       } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.') }
@@ -156,9 +159,10 @@ export function RoutePricePage() {
         {notice && <p role="status" className="text-green-800">{notice}</p>}
         <div className="space-y-4 rounded-lg border p-4">
           <h2 className="font-bold">Adjust all normal tariffs</h2>
-          <p className="text-sm">Enter a positive percentage to increase prices or a negative percentage to decrease them. All routes and vehicles are affected, regardless of filters. Prices round up to £0.50.</p>
-          <label>Percentage change (%)<input type="number" step="0.01" min="-99.99" max="1000" value={percentage} disabled={processing || !!editing} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block rounded-lg border p-3" /></label>
-          <button type="button" disabled={processing || loading || !!error || !!editing || !Number(percentage) || Number(percentage) <= -100 || Number(percentage) > 1000} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          <p className="text-sm">Choose an increase or decrease. This operation affects all routes and vehicles, regardless of table filters. Active campaigns remain in effect. Prices round up to £0.50.</p>
+          <div className="flex flex-wrap gap-3" role="group" aria-label="Adjustment direction">{(['increase', 'decrease'] as const).map(value => <button key={value} type="button" aria-pressed={direction === value} disabled={processing || !!editing} onClick={() => { setDirection(value); setBulkPreview(null) }} className={`rounded-lg border px-4 py-2 capitalize ${direction === value ? 'bg-admin-primary text-white' : 'bg-white'}`}>{value}</button>)}</div>
+          <label>Percentage change (%)<input type="number" step="0.01" min="0.01" max={direction === 'increase' ? 1000 : 99.99} value={percentage} disabled={processing || !!editing} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block rounded-lg border p-3" /></label>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !validPercentage} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
           {bulkPreview && <div className="space-y-3">
             <p>{bulkPreview.changes.length} tariffs will be processed. Existing bookings remain unchanged.</p>
             <div className="max-h-64 overflow-auto"><table className="w-full text-sm"><thead><tr><th>Destination</th><th>Vehicle</th><th>Current</th><th>New</th></tr></thead><tbody>
@@ -187,6 +191,7 @@ export function RoutePricePage() {
                 <th className="px-4 py-4 font-semibold" scope="col">Vehicle</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">One way</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">Round trip</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">Current sale price (one way)</th>
                 <th className="px-4 py-4 font-semibold" scope="col">Actions</th>
               </tr>
             </thead>
@@ -197,11 +202,12 @@ export function RoutePricePage() {
                   <td className="px-4 py-4 text-on-surface-variant">{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.oneWay)}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.roundTrip)}</td>
+                  <td className="px-4 py-4 text-right tabular-nums">{formatPrice(publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.oneWay ?? item.oneWay)}</td>
                   <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={`Edit ${item.destination} ${vehicleNames.get(item.vehicleId)}`} className="rounded-lg border px-4 py-2">Edit</button></td>
                 </tr>
               ))}
               {filteredPrices.length === 0 && (
-                <tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={5}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr>
+                <tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={6}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr>
               )}
             </tbody>
           </table>
