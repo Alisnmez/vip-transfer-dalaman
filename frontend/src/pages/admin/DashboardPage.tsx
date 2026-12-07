@@ -78,7 +78,7 @@ export function DashboardPage() {
     const pickup = bookingPickupMs(booking.transferDateTime)
     return Number.isFinite(pickup) && pickup > nowMs
   }), nowMs)
-  const started = [...(summary?.started ?? []), ...(summary?.upcoming ?? [])]
+  const started = [...new Map([...(summary?.upcoming ?? []), ...(summary?.started ?? [])].map(booking => [booking.id, booking])).values()]
     .filter(booking => isBookingLive(booking.status, booking.transferDateTime, nowMs))
     .sort((a, b) => bookingPickupMs(b.transferDateTime) - bookingPickupMs(a.transferDateTime) || a.id - b.id)
 
@@ -86,37 +86,27 @@ export function DashboardPage() {
     <div className="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-8">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-admin-primary sm:text-3xl">Booking overview</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-admin-primary sm:text-3xl">Booking overview</h1>
           <p className="mt-1 text-sm text-on-surface-variant">Pickup and return times are shown in Turkey time.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/admin/bookings?status=PENDING" className="rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-white">Legacy pending{summary && ` (${summary.pending})`}</Link>
-          <Link to="/admin/bookings?sort=upcoming" className="rounded-lg border border-outline-variant bg-white px-4 py-3 text-sm font-semibold text-admin-primary">Upcoming transfers</Link>
+          <Link to="/admin/bookings?status=PENDING" className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">Legacy pending{summary && ` (${summary.pending})`}</Link>
+          <Link to="/admin/bookings?sort=upcoming" className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">Upcoming transfers</Link>
           <Link to="/admin/calendar" className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">Open calendar</Link>
           <Link to="/admin/bookings?sort=newest" className="rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white">All bookings</Link>
           <ProcessingButton type="button" onClick={() => { void refresh(true); recent.refresh() }} processing={loading || refreshing} processingLabel="Refreshing..." className="rounded-lg border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary disabled:opacity-50">Refresh</ProcessingButton>
         </div>
       </header>
-      <section aria-labelledby="latest-bookings" className="rounded-xl border border-outline-variant bg-white p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 id="latest-bookings" className="text-xl font-bold text-admin-primary">Latest bookings</h2><p className="text-sm text-on-surface-variant">Newest received first · Turkey time</p></div>
-          <Link className="font-semibold text-admin-primary underline" to="/admin/bookings?sort=newest">View all bookings</Link>
+      <section aria-labelledby="operations-heading" className="space-y-3">
+        <div>
+          <h2 id="operations-heading" className="text-xl font-bold text-admin-primary">Transfer operations</h2>
+          <p className="text-sm text-on-surface-variant">Select a card to open the matching transfer list.</p>
         </div>
-        {recent.loading && <p role="status">Loading latest bookings…</p>}
-        {recent.error && <p role="alert">{recent.error}</p>}
-        {!recent.loading && !recent.error && recent.bookings.length === 0 && <p>No bookings yet.</p>}
-        {!recent.loading && !recent.error && <ul className="mt-3 divide-y divide-outline-variant">
-          {recent.bookings.slice(0, 8).map(booking => <li key={booking.id}>
-            <Link to={`/admin/bookings/${booking.id}`} className="block rounded-lg px-2 py-3 hover:bg-surface-container-low">
-              <div className="flex flex-wrap justify-between gap-2"><strong>#{booking.id} · {booking.customerName}</strong><BookingStatusIndicators status={booking.status} transferDateTime={undefined} nowMs={nowMs} /></div>
-              <p className="text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-              <p className="text-sm text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)} · Pickup: {formatTransferDateTime(booking.transferDateTime)}</p>
-            </Link>
-          </li>)}
-        </ul>}
+        <DispatchCards />
       </section>
-      <DispatchCards />
-      <DashboardWork />
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <DashboardWork />
+      </div>
       {error && <p role="alert" className="rounded-lg border border-error p-4 text-error">Could not load booking data: {error}</p>}
       {loading && <p role="status" className="text-on-surface-variant">Loading bookings…</p>}
       {summary && (
@@ -153,6 +143,24 @@ export function DashboardPage() {
           )}
         </>
       )}
+      <section aria-labelledby="latest-bookings" className="rounded-xl border border-outline-variant bg-white p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 id="latest-bookings" className="text-xl font-bold text-admin-primary">Latest bookings</h2><p className="text-sm text-on-surface-variant">Newest received first · Turkey time</p></div>
+          <Link className="font-semibold text-admin-primary underline" to="/admin/bookings?sort=newest">View all bookings</Link>
+        </div>
+        {recent.loading && <p role="status">Loading latest bookings…</p>}
+        {recent.error && <p role="alert">{recent.error}</p>}
+        {!recent.loading && !recent.error && recent.bookings.length === 0 && <p>No bookings yet.</p>}
+        {!recent.loading && !recent.error && <ul className="mt-3 divide-y divide-outline-variant">
+          {recent.bookings.slice(0, 8).map(booking => <li key={booking.id}>
+            <Link to={`/admin/bookings/${booking.id}`} className="block rounded-lg px-2 py-3 hover:bg-surface-container-low">
+              <div className="flex flex-wrap justify-between gap-2"><strong>#{booking.id} · {booking.customerName}</strong><BookingStatusIndicators status={booking.status} transferDateTime={undefined} nowMs={nowMs} /></div>
+              <p className="text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
+              <p className="text-sm text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)} · Pickup: {formatTransferDateTime(booking.transferDateTime)}</p>
+            </Link>
+          </li>)}
+        </ul>}
+      </section>
     </div>
   )
 }
