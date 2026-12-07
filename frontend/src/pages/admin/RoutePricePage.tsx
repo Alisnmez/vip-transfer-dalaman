@@ -213,7 +213,8 @@ export function RoutePricePage() {
                 <th className="px-4 py-4 font-semibold" scope="col">Vehicle</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">One way</th>
                 <th className="px-4 py-4 text-right font-semibold" scope="col">Round trip</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Current sale price (one way)</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (one way)</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (round trip)</th>
                 <th className="px-4 py-4 font-semibold" scope="col">Actions</th>
               </tr>
             </thead>
@@ -225,11 +226,12 @@ export function RoutePricePage() {
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.oneWay)}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.roundTrip)}</td>
                   <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.oneWay; return sale !== undefined && sale < item.oneWay ? formatPrice(sale) : '—' })()}</td>
+                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.roundTrip; return sale !== undefined && sale < item.roundTrip ? formatPrice(sale) : '—' })()}</td>
                   <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={`Edit ${item.destination} ${vehicleNames.get(item.vehicleId)}`} className="rounded-lg border px-4 py-2">Edit</button></td>
                 </tr>
               ))}
               {filteredPrices.length === 0 && (
-                <tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={6}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr>
+                <tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={7}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr>
               )}
             </tbody>
           </table>

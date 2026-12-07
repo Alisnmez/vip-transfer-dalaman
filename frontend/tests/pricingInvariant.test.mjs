@@ -203,8 +203,12 @@ test('price lookup preserves server final numeric fares and optional per-journey
   })
   const admin = RoutePricePage()
   const html = renderToStaticMarkup(admin)
-  assert.ok(html.includes('£50.00') && html.includes('£100.00'))
-  assert.ok(!html.includes('£47.50') && !html.includes('£91.25'))
+  // Admin now displays sale prices separately, never using them as editable normal tariffs.
+  assert.ok(html.includes('Sale price (one way)') && html.includes('Sale price (round trip)'))
+  const dalyan = html.match(/<tr[^>]*>\s*<td[^>]*>Dalyan<\/td>[\s\S]*?<\/tr>/)?.[0]
+  assert.ok(dalyan, 'Dalyan tariff row is rendered')
+  const cells = [...dalyan.matchAll(/<td[^>]*>([^<]*)<\/td>/g)].map(match => match[1])
+  assert.deepEqual(cells.slice(2, 6), ['£50.00', '£100.00', '£47.50', '£91.25'])
   function editButton(element) {
     if (Array.isArray(element)) return element.map(editButton).find(Boolean)
     if (!element || typeof element !== 'object') return null
