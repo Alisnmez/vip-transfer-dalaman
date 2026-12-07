@@ -286,6 +286,50 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
 })
 
+test('admin scoped fixed adjustment previews on mobile and requires explicit confirmation', async ({ page }) => {
+  const { prices } = await adminFixture(page, { width: 390 })
+  const row = prices.find(item => item.destination === 'Marmaris(Any Hotel)' && item.vehicleId === 'vip-minivan')
+  const original = row.oneWay
+  const calls = []
+  const preview = { revision: 'fixture-preview', changes: [{ destination: row.destination, vehicleId: row.vehicleId,
+    before: original, after: original + 5, beforeRoundTrip: original * 2, afterRoundTrip: (original + 5) * 2,
+    beforeSaleOneWay: 42.5, afterSaleOneWay: 47.5, beforeSaleRoundTrip: 85, afterSaleRoundTrip: 94.5 }] }
+  await page.route('**/route-prices/bulk**', async route => {
+    const req = route.request()
+    const body = req.postDataJSON()
+    calls.push({ method: req.method(), body })
+    expect(body.fixedAmount).toBe(5)
+    expect(body.destinations).toEqual([row.destination])
+    expect(body.vehicleIds).toEqual([row.vehicleId])
+    if (req.method() === 'PUT') {
+      expect(body.revision).toBe(preview.revision)
+      Object.assign(row, { oneWay: original + 5, roundTrip: (original + 5) * 2, version: 1 })
+    }
+    await route.fulfill({ json: preview })
+  })
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Route Prices', exact: true }).click()
+  await page.getByRole('button', { name: 'Bulk Adjustment', exact: true }).click()
+  await page.getByLabel('Adjustment method').selectOption('fixedAmount')
+  await page.getByLabel('Adjustment scope').selectOption('combinations')
+  await page.getByRole('checkbox', { name: row.destination, exact: true }).check()
+  await page.getByRole('checkbox', { name: 'Standard Vito', exact: true }).check()
+  await page.getByLabel('Amount (£)', { exact: true }).fill('5')
+  await page.getByRole('button', { name: 'Preview changes', exact: true }).click()
+  await expect(page.getByText('1 tariffs will change.', { exact: false })).toBeVisible()
+  expect(row.oneWay).toBe(original)
+  expect(calls.map(call => call.method)).toEqual(['POST'])
+  await page.getByLabel('Amount (£)', { exact: true }).fill('6')
+  await expect(page.getByRole('button', { name: 'Confirm Changes', exact: true })).toHaveCount(0)
+  await page.getByLabel('Amount (£)', { exact: true }).fill('5')
+  await page.getByRole('button', { name: 'Preview changes', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm Changes', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Updated 1 normal tariffs.')
+  expect(row.oneWay).toBe(original + 5)
+  expect(calls.map(call => call.method)).toEqual(['POST', 'POST', 'PUT'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
 test('admin stale price edit shows a useful conflict and reloads current prices', async ({ page }) => {
   const { prices } = await adminFixture(page)
   await page.getByRole('link', { name: 'Route Prices', exact: true }).click()

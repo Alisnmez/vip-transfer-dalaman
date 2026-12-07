@@ -80,8 +80,7 @@ export function RoutePricePage() {
         setNotice(`Updated ${result.changes.length} normal tariffs.`)
         setPercentage('')
         window.dispatchEvent(new Event(campaignPricingChangeEvent))
-      } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.') }
-      finally { refresh() }
+      } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.'); refresh() }
     })
   }
 
@@ -167,7 +166,7 @@ export function RoutePricePage() {
         </div>
 
         <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
-        {loading && <p role="status">Loading current prices...</p>}
+        {loading && !notice && <p role="status">Loading current prices...</p>}
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
         {notice && <p role="status" className="text-green-800">{notice}</p>}
@@ -225,7 +224,7 @@ export function RoutePricePage() {
                   <td className="px-4 py-4 text-on-surface-variant">{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.oneWay)}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.roundTrip)}</td>
-                  <td className="px-4 py-4 text-right tabular-nums">{formatPrice(publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.oneWay ?? item.oneWay)}</td>
+                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.oneWay; return sale !== undefined && sale < item.oneWay ? formatPrice(sale) : '—' })()}</td>
                   <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={`Edit ${item.destination} ${vehicleNames.get(item.vehicleId)}`} className="rounded-lg border px-4 py-2">Edit</button></td>
                 </tr>
               ))}

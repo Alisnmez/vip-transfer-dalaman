@@ -97,8 +97,8 @@ class RoutePriceIntegrationTest {
     }
 
     @Test void bulkRejectsInvalidFixedAmountAndScope() throws Exception {
-        for (String payload : new String[] {"{\\\"fixedAmount\\\":-999999999}", "{\\\"fixedAmount\\\":5,\\\"percentage\\\":5}",
-            "{\\\"fixedAmount\\\":5,\\\"vehicleIds\\\":[\\\"unknown\\\"]}"}) {
+        for (String payload : new String[] {"{\"fixedAmount\":-999999999}", "{\"fixedAmount\":5,\"percentage\":5}",
+            "{\"fixedAmount\":5,\"vehicleIds\":[\"unknown\"]}"}) {
             mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
                 .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
         }
@@ -141,6 +141,12 @@ class RoutePriceIntegrationTest {
         String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content("{\"percentage\":6}")).andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
+        var marmaris = java.util.stream.StreamSupport.stream(mapper.readTree(preview).get("changes").spliterator(), false)
+            .filter(row -> row.get("destination").asText().equals("Marmaris(Any Hotel)") && row.get("vehicleId").asText().equals("vip-minivan"))
+            .findFirst().orElseThrow();
+        assertEquals(42.5, marmaris.get("beforeSaleOneWay").asDouble());
+        assertEquals(45.5, marmaris.get("afterSaleOneWay").asDouble());
+        assertEquals(90.5, marmaris.get("afterSaleRoundTrip").asDouble());
         String apply = mapper.writeValueAsString(Map.of("percentage", 6, "revision", mapper.readTree(preview).get("revision").asText()));
         mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isOk());
