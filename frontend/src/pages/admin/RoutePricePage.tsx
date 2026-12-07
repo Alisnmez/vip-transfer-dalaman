@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { listOffers } from '../../features/booking/partnerAdminApi'
+import type { PricingOffer } from '../../features/booking/partnerAdminApi'
 import { useTransferPrices, updateTransferPrice, previewBulkPrices, applyBulkPrices, campaignPricingChangeEvent } from '../../features/booking/useTransferPrices'
 import type { TransferPrice, BulkPricePreview, BulkAdjustment } from '../../features/booking/useTransferPrices'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -43,6 +45,21 @@ export function RoutePricePage() {
   const [notice, setNotice] = useState('')
   const [saveError, setSaveError] = useState('')
   const [page, setPage] = useState(0)
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set())
+  const [offers, setOffers] = useState<PricingOffer[] | null>(null)
+  const [offersFailed, setOffersFailed] = useState(false)
+  const [offerRevision, setOfferRevision] = useState(0)
+  useEffect(() => {
+    let live = true
+    listOffers().then(rows => { if (live) { setOffers(rows); setOffersFailed(false) } })
+      .catch(() => { if (live) { setOffers(null); setOffersFailed(true) } })
+    return () => { live = false }
+  }, [offerRevision])
+  const now = Date.now()
+  const activeOffers = offers?.filter(offer => offer.active && (!offer.startsAt || Date.parse(offer.startsAt) <= now) && (!offer.endsAt || Date.parse(offer.endsAt) > now)).length
+  function toggleDestination(name: string) {
+    setCollapsed(current => { const next = new Set(current); if (next.has(name)) next.delete(name); else next.add(name); return next })
+  }
   const [search, setSearch] = useState('')
   const [vehicleId, setVehicleId] = useState('')
   const [destination, setDestination] = useState('')
@@ -61,6 +78,11 @@ export function RoutePricePage() {
   }, [search, vehicleId, destination, indexedPrices])
   const totalPages = Math.ceil(filteredPrices.length / pageSize)
   const visiblePrices = filteredPrices.slice(page * pageSize, (page + 1) * pageSize)
+  const visibleGroups = [...new Set(visiblePrices.map(item => item.destination))].map(name => ({ name, rows: visiblePrices.filter(item => item.destination === name), count: filteredPrices.filter(item => item.destination === name).length }))
+  const saleByRoute = useMemo(() => new Map(publishedPrices.map(item => [JSON.stringify([item.destination, item.vehicleId]), item])), [publishedPrices])
+  function refreshPage() {
+    setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); setOffers(null); setOffersFailed(false); setOfferRevision(value => value + 1); refresh()
+  }
 
   function previewBulk() {
     setBulkPreview(null); setSaveError(''); setNotice('')
@@ -111,29 +133,35 @@ export function RoutePricePage() {
     <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Pricing management</p>
-          <h1 className="font-title-lg text-title-lg text-on-surface">Route Prices</h1>
+          <h1 className="font-title-lg text-title-lg text-on-surface">Pricing Management</h1>
+          <p className="mt-1 text-sm font-medium text-on-surface-variant">Manage transfer rates and promotional pricing.</p>
           <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
             Edit current normal transfer tariffs, not historical selling prices. Campaign and coupon discounts are applied separately; the same tariffs apply in the opposite direction.
           </p>
         </div>
-        <span className="rounded-full border border-outline-variant bg-white px-4 py-2 text-sm font-semibold text-admin-primary">
-          GBP · Per vehicle
-        </span>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={processing || loading} onClick={refreshPage} className="rounded-lg border px-4 py-2">Refresh prices</button>
+          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="glass-card rounded-xl p-5">
           <p className="text-sm text-on-surface-variant">Destinations</p>
           <p className="mt-2 text-3xl font-bold text-admin-primary">{destinations.length}</p>
         </div>
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Vehicle types</p>
-          <p className="mt-2 text-3xl font-bold text-admin-primary">{bookingVehicles.length}</p>
+          <p className="text-sm text-on-surface-variant">Vehicle Types</p>
+          <p className="mt-2 text-3xl font-bold text-admin-primary">{new Set(prices.map(item => item.vehicleId)).size}</p>
         </div>
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Matching prices</p>
-          <p className="mt-2 text-3xl font-bold text-admin-primary">{filteredPrices.length}</p>
+          <p className="text-sm text-on-surface-variant">Price Records</p>
+          <p className="mt-2 text-3xl font-bold text-admin-primary">{prices.length}</p>
+        </div>
+        <div className="glass-card rounded-xl p-5">
+          <p className="text-sm text-on-surface-variant">Active Campaigns</p>
+          <p className="mt-2 text-3xl font-bold text-admin-primary">{activeOffers ?? '—'}</p>
+          <p className="mt-1 text-xs text-on-surface-variant">{offersFailed ? 'Unavailable; refresh to retry' : offers === null ? 'Loading…' : 'Enabled offers in their date window'}</p>
         </div>
       </div>
 
@@ -165,12 +193,11 @@ export function RoutePricePage() {
           </label>
         </div>
 
-        <div className="flex flex-wrap gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0) }} className="rounded-lg border px-4 py-2">Clear filters</button><button type="button" disabled={processing || loading} onClick={() => { setEditing(null); setBulkPreview(null); setNotice(''); setSaveError(''); setPage(0); refresh() }} className="rounded-lg border px-4 py-2">Refresh prices</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0); setCollapsed(new Set()) }} className="rounded-lg border px-4 py-2">Clear filters</button><p className="text-sm text-on-surface-variant">Matching prices: <strong>{filteredPrices.length}</strong> · GBP per vehicle</p></div>
         {loading && !notice && <p role="status">Loading current prices...</p>}
         {error && <p role="alert">{error}</p>}
         {saveError && <p role="alert">{saveError}</p>}
         {notice && <p role="status" className="text-green-800">{notice}</p>}
-        <button type="button" aria-expanded={bulkOpen} aria-controls="bulk-adjustment" disabled={processing || !!editing} onClick={() => { setBulkOpen(value => !value); setBulkPreview(null) }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
         {bulkOpen && <div id="bulk-adjustment" className="space-y-4 rounded-lg border p-4">
           <h2 className="font-bold">Adjust normal tariffs</h2>
           <p className="text-sm">Choose a direction, method and scope. Active campaigns remain in effect. Prices round up to £0.50.</p>
@@ -218,22 +245,21 @@ export function RoutePricePage() {
                 <th className="px-4 py-4 font-semibold" scope="col">Actions</th>
               </tr>
             </thead>
-            <tbody>
-              {visiblePrices.map((item) => (
+            {visibleGroups.map(group => <tbody key={group.name}>
+              <tr className="border-t border-outline-variant bg-surface-container-low"><th colSpan={7} scope="rowgroup" className="p-3 text-left"><button type="button" aria-expanded={!collapsed.has(group.name)} onClick={() => toggleDestination(group.name)} className="flex w-full items-center justify-between gap-3 rounded p-1 text-left font-semibold text-admin-primary"><span>{group.name} — {group.count} prices</span><span aria-hidden="true">{collapsed.has(group.name) ? '+' : '−'}</span></button></th></tr>
+              {!collapsed.has(group.name) && group.rows.map((item) => (
                 <tr className="border-t border-outline-variant hover:bg-surface-container-low" key={`${item.destination}-${item.vehicleId}`}>
                   <td className="px-4 py-4 font-medium text-on-surface">{item.destination}</td>
                   <td className="px-4 py-4 text-on-surface-variant">{vehicleNames.get(item.vehicleId) ?? item.vehicleId}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.oneWay)}</td>
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.roundTrip)}</td>
-                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.oneWay; return sale !== undefined && sale < item.oneWay ? formatPrice(sale) : '—' })()}</td>
-                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = publishedPrices.find(row => row.destination === item.destination && row.vehicleId === item.vehicleId)?.roundTrip; return sale !== undefined && sale < item.roundTrip ? formatPrice(sale) : '—' })()}</td>
+                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = saleByRoute.get(JSON.stringify([item.destination, item.vehicleId]))?.oneWay; return sale !== undefined && sale < item.oneWay ? formatPrice(sale) : '—' })()}</td>
+                  <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = saleByRoute.get(JSON.stringify([item.destination, item.vehicleId]))?.roundTrip; return sale !== undefined && sale < item.roundTrip ? formatPrice(sale) : '—' })()}</td>
                   <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={`Edit ${item.destination} ${vehicleNames.get(item.vehicleId)}`} className="rounded-lg border px-4 py-2">Edit</button></td>
                 </tr>
               ))}
-              {filteredPrices.length === 0 && (
-                <tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={7}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr>
-              )}
-            </tbody>
+            </tbody>)}
+            {filteredPrices.length === 0 && <tbody><tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={7}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr></tbody>}
           </table>
         </div>
         {totalPages > 1 && <nav aria-label="Price pages" className="flex items-center justify-center gap-4"><button type="button" disabled={page === 0 || processing} onClick={() => setPage(value => value - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">Previous</button><span>Page {page + 1} of {totalPages}</span><button type="button" disabled={page + 1 >= totalPages || processing} onClick={() => setPage(value => value + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">Next</button></nav>}
