@@ -194,7 +194,8 @@ test('price lookup preserves server final numeric fares and optional per-journey
   }
   const writes = []
   const { RoutePricePage } = loadPriceModule('../src/pages/admin/RoutePricePage.tsx', {
-    react: { useMemo: fn => fn(), useState: value => [value, next => writes.push(next)] },
+    react: { useMemo: fn => fn(), useState: value => [value, next => writes.push(next)], useEffect: () => {} },
+    '../../features/booking/partnerAdminApi': { listOffers: () => Promise.resolve([]) },
     '../../features/booking/useTransferPrices': { useTransferPrices: () => ({ ...current, loading: false, refresh: () => {}, replacePrice: () => {} }) },
     '../../hooks/useAsyncAction': { useAsyncAction: () => ({ processing: false }) },
     '../../features/booking/api/errors': { BookingApiError: class extends Error {} },
