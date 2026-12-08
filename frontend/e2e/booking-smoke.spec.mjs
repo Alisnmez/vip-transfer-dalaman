@@ -418,7 +418,7 @@ test('campaign management starts with saved cards, preserves failed switches and
   await expect(editor.getByRole('switch', { name: 'Active', exact: true })).not.toBeChecked()
   await editor.getByText('Seasonal', { exact: true }).click()
   await editor.getByRole('radio', { name: 'Christmas Classic', exact: true }).check()
-  await editor.getByLabel('Animate background pattern').uncheck()
+  await editor.getByLabel('Animate banner messages and background').uncheck()
   await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveAttribute('data-static', 'true')
   await editor.getByRole('button', { name: 'Save offer', exact: true }).click()
   expect(writes.at(-1).body).toMatchObject({ bannerTemplate: 'XMAS_CLASSIC', bannerSpeed: 0 })
@@ -1049,8 +1049,30 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     const start = await sample()
     await expect.poll(async () => (await sample()).artX).not.toBe(start.artX)
     expect((await sample()).textX).toBe(start.textX)
+    const expected = {
+      en: ['Your own private transfer', 'Pay your driver on the day'],
+      de: ['Ihr privater Transfer', 'Am Fahrtag beim Fahrer zahlen'],
+      ru: ['Ваш индивидуальный трансфер', 'Оплата водителю в день поездки'],
+    }[language]
+    const slides = strip.locator('.dw-campaign-slide:not([data-copy])')
+    await expect(slides).toHaveCount(3)
+    await expect(slides.nth(1)).toHaveText(expected[0])
+    await expect(slides.nth(2)).toHaveText(expected[1])
+    const track = strip.locator('.dw-campaign-track')
+    await expect(track).toHaveCSS('animation-name', 'dw-message-slide')
+    const visibleSlot = (at) => track.evaluate((el, time) => {
+      const animation = el.getAnimations()[0]
+      animation.currentTime = time
+      const viewport = el.parentElement.getBoundingClientRect()
+      return Array.from(el.children).findIndex(child =>
+        Math.abs(child.getBoundingClientRect().left - viewport.left) < 1)
+    }, at)
+    for (const [at, slot] of [[1000, 0], [7000, 1], [13000, 2]]) {
+      await expect.poll(() => visibleSlot(at)).toBe(slot)
+    }
     await strip.getByRole('button').click()
     await expect(strip.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    await expect(track).toHaveCSS('animation-play-state', 'paused')
     const link = strip.getByRole('link', { name: new RegExp(cta) })
     await expect(link).toHaveAttribute('href', '/booking')
     await link.locator('.dw-campaign-cta').click()

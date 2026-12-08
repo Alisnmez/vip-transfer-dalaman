@@ -90,7 +90,7 @@ async function loadBanner(harness = false) {
   source = source.replace("from 'react-router-dom'", `from '${import.meta.resolve('react-router-dom')}'`)
   if (harness) source = source
     .replace(/import \{ Link, useLocation \} from '[^']+'/, "const Link = 'a'; const useLocation = () => ({ pathname: '/' })")
-    .replace("import { useEffect, useState } from 'react'", 'const { useEffect, useState } = globalThis.__campaignHarness')
+    .replace("import { useEffect, useId, useState } from 'react'", 'const { useEffect, useState } = globalThis.__campaignHarness; const useId = () => "offer-test-description"')
     .replace(/import \{ parseLanguage, useLanguage \} from '[^']+'/,
       "const parseLanguage = value => value === 'de' || value === 'ru' ? value : 'en'; const useLanguage = () => ({ language: 'en' })")
   const result = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 } })
@@ -170,15 +170,19 @@ test('custom headings preserve single-pass placeholders and the real booking dea
   assert.match(banner.campaignBannerMessage(custom, 'ru', decemberNow), /Предложение.*31 декабря/)
 })
 
-test('shared renderer keeps copy still, escapes markup and honours reduced motion', () => {
+test('shared renderer slides three messages, escapes markup and honours reduced motion', () => {
   for (const template of Object.keys(banner.bannerPalettes)) {
     const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en', now: decemberNow }))
     assert.doesNotMatch(html, /<img/)
-    assert.equal((html.match(/class="dw-campaign-headline"/g) || []).length, 1)
+    assert.equal((html.match(/class="dw-campaign-headline dw-campaign-slide-text"/g) || []).length, 1)
     assert.match(html, /Book by 31 December/)
     assert.match(html, /--banner-speed:40s/)
     assert.match(html, /prefers-reduced-motion:reduce/)
-    assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up|dw-offer-scroll/)
+    assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up/)
+    assert.match(html, /dw-message-slide/)
+    assert.equal((html.match(/class="dw-campaign-slide"/g) || []).length, 4)
+    assert.match(html, /Your own private transfer/)
+    assert.match(html, /Pay your driver on the day/)
     assert.match(html, /aria-label="Pause offer animation"/)
   }
 })
