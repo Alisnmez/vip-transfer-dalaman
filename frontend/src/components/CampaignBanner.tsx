@@ -107,9 +107,9 @@ const monthlyTitles: Record<Language, readonly string[]> = {
   ru: ['Новогодние скидки на трансферы', 'Февральские скидки на трансферы', 'Весенние скидки на трансферы', 'Апрельские скидки на трансферы', 'Майские скидки на трансферы', 'Скидки на трансферы к началу лета', 'Летние скидки на трансферы', 'Августовские скидки на трансферы', 'Сентябрьские скидки на трансферы', 'Осенние скидки на трансферы', 'Ноябрьские скидки на трансферы', 'Декабрьские скидки на трансферы'],
 }
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'Your own private transfer', payment: 'Pay your driver on the day', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Book by ', dateTail: ' to save' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Ihr privater Transfer', payment: 'Am Fahrtag beim Fahrer zahlen', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Bis ', dateTail: ' buchen und sparen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Ваш индивидуальный трансфер', payment: 'Оплата водителю в день поездки', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'From arrivals to your door', payment: 'No deposit. Pay your driver.', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Seasonal savings · Book by ', dateTail: '' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Vom Flughafen direkt ans Ziel', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Saisonrabatt · Bis ', dateTail: ' buchen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Из аэропорта прямо по адресу', payment: 'Без предоплаты. Оплата водителю.', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Сезонная скидка · Бронируйте по ', dateTail: '' },
 }
 const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
@@ -138,35 +138,38 @@ function bannerContent(campaign: BannerCampaign, language: Language, now: number
     ru: `Скидка ${discount} на ${campaign.restricted ? 'некоторые трансферы' : 'трансферы'}`,
   }[language]
   const dateLead = small && month === 12 && !!date && !custom
+  const compactDate = dateLead && ukYear.format(expiry - 1) === ukYear.format(current)
+    ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/London', day: 'numeric', month: 'short' }).format(expiry - 1)
+    : date
   const headline = small ? custom || monthlyTitles[language][month - 1] : exact
   const scope = campaign.restricted ? labels.restricted : labels.scope
   const time = fullDate ? ukTime.format(expiry) : ''
   const timeLabel = time && time !== '00:00' ? `${time} ${labels.ukTime}` : ''
   const included = campaign.priceIncludesDiscount ? labels.included : ''
   const actualDeadline = fullDate ? [`${labels.bookBy} ${fullDate}`, timeLabel].filter(Boolean).join(' · ') : ''
-  return { title: custom || theme, custom, headline, dateLead, date, timeLabel, included, actualDeadline, small, scope }
+  return { title: custom || theme, custom, headline, dateLead, date, compactDate, timeLabel, included, actualDeadline, small, scope }
 }
 
 export function campaignBannerMessage(campaign: BannerCampaign, language: Language, now = Date.now()) {
-  const { title, headline, dateLead, date, included, actualDeadline, scope } = bannerContent(campaign, language, now)
+  const { title, headline, dateLead, compactDate, included, actualDeadline, scope } = bannerContent(campaign, language, now)
   const labels = copy[language]
-  const main = dateLead ? labels.dateLead + date + labels.dateTail : headline
+  const main = dateLead ? labels.dateLead + compactDate + labels.dateTail : headline
   return [...new Set([title, main, scope, included, actualDeadline].filter(Boolean))].join(' · ')
 }
 
 const bannerCss = `
 @keyframes dw-offer-ticker { to { transform:translateX(-10%); } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:70px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:44px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .dw-campaign-main { display:grid; min-width:0; align-items:stretch; overflow:hidden; color:inherit; }
 a.dw-campaign-main,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
 a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:4px; }
 .dw-campaign-track { display:flex; width:max-content; }
-.dw-campaign-group { position:relative; isolation:isolate; display:flex; flex:none; align-items:center; gap:clamp(18px,2.3vw,34px); padding-inline:18px; white-space:nowrap; }
-.dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.24; }
-.dw-campaign-item { display:inline-flex; align-items:baseline; gap:clamp(18px,2.3vw,34px); }
-.dw-campaign-item::after { content:'✧'; opacity:.65; font-size:14px; }
-.dw-campaign-slide-text { font-size:21px; font-weight:700; line-height:1.16; }
-.dw-campaign-secondary { font-size:14px; line-height:1.22; font-weight:550; }
+.dw-campaign-group { position:relative; isolation:isolate; display:flex; flex:none; align-items:center; gap:clamp(12px,1.35vw,22px); padding-inline:14px; white-space:nowrap; }
+.dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.15; }
+.dw-campaign-item { display:inline-flex; align-items:baseline; gap:clamp(12px,1.35vw,22px); }
+.dw-campaign-item::after { content:'✧'; opacity:.60; font-size:10px; }
+.dw-campaign-slide-text { font-size:15px; font-weight:650; line-height:1.16; }
+.dw-campaign-secondary { font-size:13px; line-height:1.22; font-weight:550; }
 .dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; font-weight:700; }
 a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
 .dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-ticker var(--banner-speed) linear infinite; }
@@ -176,11 +179,12 @@ a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:pause
 .dw-campaign[data-static=true] .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
 .dw-campaign[data-static=true] .dw-campaign-item { display:inline; }
 .dw-campaign[data-static=true] .dw-campaign-item::after { content:none; }
-.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:44px; background:transparent; color:inherit; }
+.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:42px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
- .dw-campaign { min-height:56px; }
- .dw-campaign-slide-text { font-size:16px; }
- .dw-campaign-secondary { font-size:13px; }
+ .dw-campaign-toggle { width:40px; height:38px; }
+ .dw-campaign { min-height:40px; }
+ .dw-campaign-slide-text { font-size:13.5px; }
+ .dw-campaign-secondary { font-size:12px; }
 }
 @media(prefers-reduced-motion:reduce) {
  .dw-campaign[data-moving=true] .dw-campaign-track { animation:none; width:100%; min-width:0; transform:none; }
@@ -198,7 +202,7 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const descriptionId = useId()
   const [previewNow] = useState(Date.now)
   const labels = copy[language]
-  const { custom, headline, dateLead, date, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
+  const { custom, headline, dateLead, date, compactDate, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
   const chosen = bannerAppearance(campaign)
   // Older MINIMAL records with no deliberate override use the approved default offer palette.
   const appearance = small && chosen.template === 'MINIMAL' && !validBannerColor(campaign.bannerBackground) && !validBannerColor(campaign.bannerTextColor)
@@ -207,8 +211,8 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
   const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
-  const firstText = dateLead ? labels.dateLead + date + labels.dateTail : headline
-  const lead = dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{date}</span>{labels.dateTail}</> : headline
+  const firstText = dateLead ? labels.dateLead + compactDate + labels.dateTail : headline
+  const lead = dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{compactDate}</span>{labels.dateTail}</> : headline
   const messages = [lead, labels.scope, labels.payment]
   const detail = [
     custom && !small ? custom : '',

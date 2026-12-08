@@ -132,7 +132,7 @@ const decemberNow = Date.parse('2026-12-08T12:00:00Z')
 test('all 22 illustrated designs keep their identities and the 5% offer focuses on the real deadline', () => {
   const designs = Object.keys(banner.bannerPalettes).filter(template => banner.bannerPattern(template))
   assert.equal(designs.length, 22)
-  const expected = { en: 'Book by 31 December to save', de: 'Bis 31. Dezember buchen und sparen', ru: 'Скидка на бронирования по 31 декабря' }
+  const expected = { en: 'Seasonal savings · Book by 31 Dec', de: 'Saisonrabatt · Bis 31. Dez. buchen', ru: 'Сезонная скидка · Бронируйте по 31 дек.' }
   for (const language of ['en', 'de', 'ru']) {
     const titles = new Set()
     for (const template of designs) {
@@ -181,8 +181,8 @@ test('shared renderer continuously scrolls the three messages and honours reduce
     assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up/)
     assert.match(html, /dw-offer-ticker .*linear infinite/)
     assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 10)
-    assert.match(html, /Your own private transfer/)
-    assert.match(html, /Pay your driver on the day/)
+    assert.match(html, /From arrivals to your door/)
+    assert.match(html, /No deposit\. Pay your driver\./)
     assert.match(html, /aria-label="Pause offer animation"/)
   }
 })

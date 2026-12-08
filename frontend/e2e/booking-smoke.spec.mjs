@@ -991,7 +991,7 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
-const stripHeadlines = /Book by 31 December to save|Bis 31\. Dezember buchen und sparen|Скидка на бронирования по 31 декабря/
+const stripHeadlines = /Seasonal savings · Book by 31 Dec|Saisonrabatt · Bis 31\. Dez\. buchen|Сезонная скидка · Бронируйте по 31 дек\./
 for (const width of [390, 1440]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
@@ -1012,10 +1012,7 @@ for (const width of [390, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      if (width <= 640) {
-        expect(box.height, route).toBeGreaterThanOrEqual(56)
-        expect(box.height, route).toBeLessThanOrEqual(70)
-      } else expect(box.height, route).toBe(70)
+      expect(box.height, route).toBe(width <= 640 ? 40 : 44)
       await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
       await expect(strip.locator('.dw-campaign-headline')).toHaveText(stripHeadlines)
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
@@ -1045,9 +1042,9 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(group.locator('.dw-campaign-secondary').first()).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
     expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
     const expected = {
-      en: ['Your own private transfer', 'Pay your driver on the day'],
-      de: ['Ihr privater Transfer', 'Am Fahrtag beim Fahrer zahlen'],
-      ru: ['Ваш индивидуальный трансфер', 'Оплата водителю в день поездки'],
+      en: ['From arrivals to your door', 'No deposit. Pay your driver.'],
+      de: ['Vom Flughafen direkt ans Ziel', 'Keine Anzahlung. Beim Fahrer zahlen.'],
+      ru: ['Из аэропорта прямо по адресу', 'Без предоплаты. Оплата водителю.'],
     }[language]
     await expect(group.locator('[data-message]')).toHaveCount(3)
     await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
