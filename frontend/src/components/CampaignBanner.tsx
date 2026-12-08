@@ -145,10 +145,8 @@ const bannerCss = `
 .dw-campaign--SEASONAL .dw-campaign-art::before { background:radial-gradient(ellipse at 0% 100%,currentColor,transparent 48%); }
 .dw-campaign--MODERN .dw-campaign-art::before { background:repeating-linear-gradient(120deg,transparent 0 65px,currentColor 65px 90px); }
 .dw-campaign-main { min-width:0; overflow-wrap:anywhere; }
-.dw-campaign-title { margin:0 0 3px; font-size:14px; font-weight:600; line-height:1.3; }
-.dw-campaign-facts { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 14px; }
+.dw-campaign-title { margin:3px 0 0; font-size:14px; font-weight:600; line-height:1.35; }
 .dw-campaign-headline { font-size:clamp(19px,2vw,24px); font-weight:750; line-height:1.18; }
-.dw-campaign-date,.dw-campaign-included { font-size:15px; font-weight:600; line-height:1.35; }
 .dw-campaign-controls { display:flex; align-items:center; gap:12px; }
 .dw-campaign-controls button { color:inherit; background:transparent; min-height:32px; }
 .dw-campaign-details { text-decoration:underline; text-underline-offset:3px; font-size:13px; }
@@ -156,7 +154,6 @@ const bannerCss = `
 .dw-campaign-terms { grid-column:1/-1; margin:0; font-size:14px; }
 @container campaign-strip (max-width:640px) {
   .dw-campaign { min-height:88px; padding:10px 14px; gap:6px; align-items:start; }
-  .dw-campaign-facts { display:grid; gap:3px; }
   .dw-campaign-controls { flex-direction:column-reverse; gap:1px; align-items:end; }
   .dw-campaign-title { font-size:13px; }
 }
@@ -176,12 +173,10 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
     <style>{bannerCss}</style>
     <span aria-hidden="true" className="dw-campaign-art" />
     <div className="dw-campaign-main">
-      <p className="dw-campaign-title">{title}</p>
-      <div className="dw-campaign-facts">
-        <strong className="dw-campaign-headline">{headline}</strong>
-        {included && <span className="dw-campaign-included">{included}</span>}
-        {deadline && <span className="dw-campaign-date">{deadline}</span>}
-      </div>
+      <strong className="dw-campaign-headline">{headline}</strong>
+      <p className="dw-campaign-title">
+        {title}{deadline && <> · <span className="dw-campaign-date">{deadline}</span></>}
+      </p>
     </div>
     <div className="dw-campaign-controls">
       <button type="button" className="dw-campaign-details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{labels.details}</button>
@@ -189,7 +184,7 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
       </button>}
     </div>
-    {expanded && <p className="dw-campaign-terms">{labels.terms}</p>}
+    {expanded && <p className="dw-campaign-terms">{included && <span className="dw-campaign-included">{included}. </span>}{labels.terms}</p>}
   </section>
 }
 
