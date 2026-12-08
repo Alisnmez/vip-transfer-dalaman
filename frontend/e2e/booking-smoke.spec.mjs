@@ -405,7 +405,7 @@ test('campaign management starts with saved cards, preserves failed switches and
   await expect(editor.getByRole('switch', { name: 'Active', exact: true })).not.toBeChecked()
   await editor.getByText('Seasonal', { exact: true }).click()
   await editor.getByRole('radio', { name: 'Christmas Classic', exact: true }).check()
-  await editor.getByLabel('Animate banner text').uncheck()
+  await editor.getByLabel('Animate background pattern').uncheck()
   await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveAttribute('data-static', 'true')
   await editor.getByRole('button', { name: 'Save offer', exact: true }).click()
   expect(writes.at(-1).body).toMatchObject({ bannerTemplate: 'XMAS_CLASSIC', bannerSpeed: 0 })
@@ -978,7 +978,7 @@ for (const width of [375, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.route('**/campaigns', route => route.fulfill({ json: [{
       id: 1, name: 'Seasonal transfer offer', type: 'PERCENTAGE', value: 5, restricted: false,
-      active: true, endsAt: null, bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
+      active: true, endsAt: '2099-01-01T00:00:00Z', bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
     }] }))
     test.setTimeout(90000)
     const routes = ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
@@ -995,7 +995,11 @@ for (const width of [375, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      expect(box.height, route).toBe(40)
+      expect(box.height, route).toBeGreaterThanOrEqual(width <= 640 ? 88 : 76)
+      expect(box.height, route).toBeLessThan(160)
+      await expect(strip.locator('.dw-campaign-headline')).toContainText('5%')
+      await expect(strip.locator('.dw-campaign-date')).toContainText('2098')
+      expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
       expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)
       if (route.startsWith('/booking')) {
         const first = page.locator('main :is(h1,button,input,select)').first()

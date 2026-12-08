@@ -125,47 +125,41 @@ test('campaign end-date is the last included UK day in all languages, including 
   assert.equal(londonCampaignEndDate('invalid'), '')
   assert.equal(londonCampaignEndDate(null), '')
 })
-test('localized default messages include saving/name/end but never promise a second included discount', () => {
-  for (const [language, included] of [['en', /already included/], ['de', /bereits.*enthalten/], ['ru', /уже включена/]]) {
-    const message = banner.campaignBannerMessage(december, language)
-    assert.match(message, /December offer/)
-    assert.match(message, /5%/)
-    assert.match(message, included)
-    assert.match(message, /2026/)
-    assert.doesNotMatch(message, /2027/)
+test('all 22 illustrated designs have distinct headings in each language and always show offer facts', () => {
+  const designs = Object.keys(banner.bannerPalettes).filter(template => banner.bannerPattern(template))
+  assert.equal(designs.length, 22)
+  for (const language of ['en', 'de', 'ru']) {
+    const titles = new Set()
+    for (const template of designs) {
+      const message = banner.campaignBannerMessage({ ...december, bannerTemplate: template }, language)
+      titles.add(message.split(' · ')[0])
+      assert.match(message, /5%/)
+      assert.match(message, /31.*2026/)
+      assert.match(message, /already included|bereits.*enthalten|уже включена/i)
+    }
+    assert.equal(titles.size, 22)
   }
-  assert.match(banner.campaignBannerMessage({ ...december, priceIncludesDiscount: false, restricted: true }, 'en'), /tariff discount on selected transfers/)
-  for (const [language, explanation] of [['en', /rounded up in £0\.50 increments; actual saving/], ['de', /Schritten.*aufgerundet.*tatsächliche Ersparnis/], ['ru', /округляется вверх с шагом.*фактическая экономия/]]) {
-    assert.match(banner.campaignBannerMessage({ ...december, priceIncludesDiscount: false }, language), explanation)
-  }
-  assert.match(banner.campaignBannerMessage({ ...december, type: 'FIXED', value: 5.5 }, 'en'), /£5\.50/)
+  assert.match(banner.campaignBannerMessage({ ...december, type: 'FIXED', value: 5.5, restricted: true }, 'en'), /£5\.50 off selected transfers/)
   assert.doesNotMatch(banner.campaignBannerMessage({ ...december, endsAt: null }, 'en'), /Book by/)
+  assert.match(banner.campaignBannerMessage({ ...december, endsAt: '2027-07-01T15:30:00Z' }, 'en'), /1 July 2027 · 16:30 UK time/)
 })
-test('all three custom messages use safe single-pass placeholders and blank text falls back', () => {
-  const custom = { ...december, name: '{discount}<b>December</b>', bannerMessage: { en: '{name}: {discount} / {endDate} / {unknown}', de: 'DE {discount}', ru: 'RU {discount}' } }
-  assert.equal(banner.campaignBannerMessage(custom, 'en'), '{discount}<b>December</b>: 5% / 31 December 2026 / {unknown} · Final GBP fare rounded up in £0.50 increments; actual saving shown with price')
-  assert.ok(banner.campaignBannerMessage(custom, 'de').startsWith('DE 5% · GBP-Endpreis'))
-  assert.ok(banner.campaignBannerMessage(custom, 'ru').startsWith('RU 5% · Итоговая цена'))
-  assert.match(banner.campaignBannerMessage({ ...december, bannerMessage: { en: '  ' } }, 'en'), /already included/)
+test('custom headings preserve single-pass placeholders and cannot hide amount, inclusion or deadline', () => {
+  const custom = { ...december, name: '{discount}<b>December</b>', bannerMessage: { en: '{name}: {discount} / {endDate} / {unknown}', de: 'Sonderaktion', ru: 'Предложение' } }
+  assert.match(banner.campaignBannerMessage(custom, 'en'), /^\{discount\}<b>December<\/b>: 5% \/ 31 December 2026 \/ \{unknown\}/)
+  assert.match(banner.campaignBannerMessage(custom, 'de'), /Sonderaktion.*5%.*31\. Dezember/)
+  assert.match(banner.campaignBannerMessage(custom, 'ru'), /Предложение.*5%.*31 декабря/)
 })
-test('shared preview renderer escapes HTML and has repeated left-to-right tracks with a single accessible message', () => {
-  const message = '<img src=x onerror=alert(1)>'
-  for (const template of ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN']) {
-    const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: message }, bannerSpeed: 40 }, language: 'en' }))
-    assert.match(html, new RegExp(`dw-campaign--${template}`))
-    assert.match(html, /--banner-speed:40s/)
+test('shared renderer keeps facts stationary, escapes markup and honours reduced motion', () => {
+  for (const template of Object.keys(banner.bannerPalettes)) {
+    const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en' }))
     assert.doesNotMatch(html, /<img/)
-    assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 2)
-    assert.equal((html.match(/class="dw-campaign-item"/g) || []).length, 2)
-    assert.equal((html.match(/class="dw-campaign-sr"/g) || []).length, 1)
-    assert.match(html, /dw-campaign-viewport" aria-hidden="true"/)
-    assert.match(html, /aria-label="Pause offer animation" aria-pressed="false"/)
-    assert.match(html, /from \{ transform: translateX\(-50%\); \} to \{ transform: translateX\(0\); \}/)
+    assert.equal((html.match(/class="dw-campaign-headline"/g) || []).length, 1)
+    assert.match(html, /Book by 31 December 2026/)
+    assert.match(html, /--banner-speed:40s/)
     assert.match(html, /prefers-reduced-motion:reduce/)
-    assert.match(html, /:focus-within/)
-    assert.match(html, /animation-play-state:paused/)
+    assert.match(html, /aria-expanded="false">Fare details/)
+    if (banner.bannerPattern(template)) assert.match(html, /aria-label="Pause offer animation"/)
   }
-  assert.doesNotMatch(bannerSource, /partner-campaigns/)
 })
 
 test('public banner refresh ignores late responses, expires on its timer and cleans up on unmount', async t => {
