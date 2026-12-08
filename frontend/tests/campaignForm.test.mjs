@@ -87,7 +87,9 @@ async function loadBanner(harness = false) {
     .replace("from '../features/booking/formatters'", `from '${new URL('../src/features/booking/formatters.ts', import.meta.url).href}'`)
     .replace("from '../shared/localization/language'", `from '${new URL('../src/shared/localization/language.ts', import.meta.url).href}'`)
     .replaceAll('import.meta.env.VITE_API_BASE_URL', "''")
+  source = source.replace("from 'react-router-dom'", `from '${import.meta.resolve('react-router-dom')}'`)
   if (harness) source = source
+    .replace(/import \{ Link, useLocation \} from '[^']+'/, "const Link = 'a'; const useLocation = () => ({ pathname: '/' })")
     .replace("import { useEffect, useState } from 'react'", 'const { useEffect, useState } = globalThis.__campaignHarness')
     .replace(/import \{ parseLanguage, useLanguage \} from '[^']+'/,
       "const parseLanguage = value => value === 'de' || value === 'ru' ? value : 'en'; const useLanguage = () => ({ language: 'en' })")
@@ -113,7 +115,7 @@ test('banner opt-in, active booking dates and exclusive end filter old or stale 
   assert.equal(banner.campaignBannerActive(december, start), true)
   assert.equal(banner.campaignBannerActive(december, end - 1), true)
   assert.equal(banner.campaignBannerActive(december, end), false)
-  for (const change of [{ bannerEnabled: undefined }, { bannerEnabled: false }, { active: false }, { dateBasis: 'TRAVEL' }, { startsAt: 'invalid' }, { endsAt: 'invalid' }]) assert.equal(banner.campaignBannerActive({ ...december, ...change }, start), false)
+  for (const change of [{ bannerEnabled: undefined }, { bannerEnabled: false }, { value: 0 }, { active: false }, { dateBasis: 'TRAVEL' }, { startsAt: 'invalid' }, { endsAt: 'invalid' }]) assert.equal(banner.campaignBannerActive({ ...december, ...change }, start), false)
   assert.equal(banner.campaignBannerActive({ ...december, startsAt: null, endsAt: null }, start), true)
 })
 test('campaign end-date is the last included UK day in all languages, including BST', () => {
@@ -125,41 +127,59 @@ test('campaign end-date is the last included UK day in all languages, including 
   assert.equal(londonCampaignEndDate('invalid'), '')
   assert.equal(londonCampaignEndDate(null), '')
 })
-test('all 22 illustrated designs have distinct headings in each language and always show offer facts', () => {
+const decemberNow = Date.parse('2026-12-08T12:00:00Z')
+
+test('all 22 illustrated designs keep their identities and the 5% offer focuses on the real deadline', () => {
   const designs = Object.keys(banner.bannerPalettes).filter(template => banner.bannerPattern(template))
   assert.equal(designs.length, 22)
+  const expected = { en: 'Book by 31 December to save', de: 'Bis 31. Dezember buchen und sparen', ru: 'Скидка на бронирования по 31 декабря' }
   for (const language of ['en', 'de', 'ru']) {
     const titles = new Set()
     for (const template of designs) {
-      const message = banner.campaignBannerMessage({ ...december, bannerTemplate: template }, language)
+      const message = banner.campaignBannerMessage({ ...december, bannerTemplate: template }, language, decemberNow)
       titles.add(message.split(' · ')[0])
       assert.doesNotMatch(message, /5\s*%/)
-      assert.match(message, /pay your driver|beim Fahrer bezahlen|платите водителю/i)
+      assert.ok(message.includes(expected[language]))
       assert.match(message, /31.*2026/)
       assert.match(message, /already included|bereits.*enthalten|уже включена/i)
     }
     assert.equal(titles.size, 22)
   }
-  assert.match(banner.campaignBannerMessage({ ...december, type: 'FIXED', value: 5.5, restricted: true }, 'en'), /£5\.50 off selected transfers/)
-  assert.doesNotMatch(banner.campaignBannerMessage({ ...december, endsAt: null }, 'en'), /Book by/)
-  assert.match(banner.campaignBannerMessage({ ...december, endsAt: '2027-07-01T15:30:00Z' }, 'en'), /1 July 2027 · 16:30 UK time/)
+  assert.match(banner.campaignBannerMessage({ ...december, type: 'FIXED', value: 5.5, restricted: true }, 'en', decemberNow), /£5\.50 off selected transfers/)
+  assert.doesNotMatch(banner.campaignBannerMessage({ ...december, endsAt: null }, 'en', decemberNow), /Book by/)
+  assert.match(banner.campaignBannerMessage({ ...december, endsAt: '2027-07-01T15:30:00Z' }, 'en', decemberNow), /1 July 2027 · 16:30 UK time/)
 })
-test('custom headings preserve single-pass placeholders and support explicit amounts and preserve the deadline', () => {
+
+test('monthly defaults follow the UK month and actual end date, not the last day of the month', () => {
+  const offer = { ...december, startsAt: null, endsAt: '2027-11-24T17:00:00Z', restricted: true }
+  for (const language of ['en', 'de', 'ru']) {
+    const headings = new Set()
+    for (let month = 0; month < 12; month += 1) {
+      const message = banner.campaignBannerMessage({ ...offer, endsAt: null }, language, Date.UTC(2027, month, 5, 12))
+      headings.add(message.split(' · ')[1])
+    }
+    assert.equal(headings.size, 12)
+  }
+  assert.match(banner.campaignBannerMessage(offer, 'en', Date.UTC(2027, 10, 4)), /November savings.*Selected transfers.*Book by 24 November 2027 · 17:00 UK time/)
+})
+
+test('custom headings preserve single-pass placeholders and the real booking deadline', () => {
   const custom = { ...december, name: '{discount}<b>December</b>', bannerMessage: { en: '{name}: {discount} / {endDate} / {unknown}', de: 'Sonderaktion', ru: 'Предложение' } }
-  assert.match(banner.campaignBannerMessage(custom, 'en'), /^\{discount\}<b>December<\/b>: 5% \/ 31 December 2026 \/ \{unknown\}/)
-  assert.match(banner.campaignBannerMessage(custom, 'de'), /Sonderaktion.*Fahrer.*31\. Dezember/)
-  assert.match(banner.campaignBannerMessage(custom, 'ru'), /Предложение.*водителю.*31 декабря/)
+  assert.match(banner.campaignBannerMessage(custom, 'en', decemberNow), /^\{discount\}<b>December<\/b>: 5% \/ 31 December 2026 \/ \{unknown\}/)
+  assert.match(banner.campaignBannerMessage(custom, 'de', decemberNow), /Sonderaktion.*31\. Dezember/)
+  assert.match(banner.campaignBannerMessage(custom, 'ru', decemberNow), /Предложение.*31 декабря/)
 })
-test('shared renderer shows the scrolling offer without fare details, escapes markup and honours reduced motion', () => {
+
+test('shared renderer keeps copy still, escapes markup and honours reduced motion', () => {
   for (const template of Object.keys(banner.bannerPalettes)) {
-    const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en' }))
+    const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en', now: decemberNow }))
     assert.doesNotMatch(html, /<img/)
     assert.equal((html.match(/class="dw-campaign-headline"/g) || []).length, 1)
-    assert.match(html, /Book by 31 December 2026/)
+    assert.match(html, /Book by 31 December/)
     assert.match(html, /--banner-speed:40s/)
     assert.match(html, /prefers-reduced-motion:reduce/)
-    assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up/)
-    if (banner.bannerPattern(template)) assert.match(html, /aria-label="Pause offer animation"/)
+    assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up|dw-offer-scroll/)
+    assert.match(html, /aria-label="Pause offer animation"/)
   }
 })
 
