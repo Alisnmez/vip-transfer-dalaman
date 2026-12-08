@@ -129,9 +129,9 @@ export function campaignBannerMessage(campaign: BannerCampaign, language: Langua
 }
 
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', details: 'Fare details', terms: 'Final GBP fares are rounded up to the next £0.50. Your fare shows the actual saving.', pause: 'Pause offer animation', resume: 'Resume offer animation' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', details: 'Preisdetails', terms: 'Endpreise in GBP werden auf die nächsten 0,50 £ aufgerundet. Die tatsächliche Ersparnis steht beim Fahrpreis.', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте до', ukTime: 'по времени Великобритании', details: 'Подробнее о цене', terms: 'Итоговая цена округляется вверх с шагом 0,50 £. Фактическая экономия указана рядом с ценой.', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', pause: 'Pause offer animation', resume: 'Resume offer animation' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте до', ukTime: 'по времени Великобритании', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
 }
 
 const bannerCss = `
@@ -141,20 +141,19 @@ const bannerCss = `
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.30; }
 .dw-campaign-main { overflow:hidden; min-width:0; }
 .dw-campaign-track { display:flex; width:max-content; }
-.dw-campaign-copy { display:inline-flex; align-items:center; gap:.55em; padding-inline:8px; min-height:38px; white-space:nowrap; font-size:14px; font-weight:550; }
+.dw-campaign-copy { display:inline-flex; align-items:center; gap:.55em; padding-inline:8px; min-height:var(--strip-content-height,74px); white-space:nowrap; font-size:14px; font-weight:550; }
 .dw-campaign-copy::after { content:'✦'; padding-inline:4px; opacity:.65; }
-.dw-campaign-copy strong { font-size:16px; font-weight:750; }
+.dw-campaign-copy strong { font-size:clamp(18px,2vw,24px); font-weight:750; }
 .dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-scroll var(--banner-speed) linear infinite; }
 .dw-campaign[data-moving=true] .dw-campaign-art { animation:dw-pattern-drift calc(var(--banner-speed) / 3) linear infinite; }
 .dw-campaign[data-paused=true] :is(.dw-campaign-track,.dw-campaign-art) { animation-play-state:paused; }
 .dw-campaign-controls { display:flex; align-items:center; gap:4px; padding-inline:6px; background:var(--banner-bg); }
 .dw-campaign-controls button { background:transparent; color:inherit; min-height:36px; }
-.dw-campaign-details { text-decoration:underline; font-size:12px; }
 .dw-campaign-toggle { display:grid; place-items:center; width:30px; }
-.dw-campaign-terms { grid-column:1/-1; margin:0; padding:6px 12px; font-size:14px; background:var(--banner-bg); }
 .dw-campaign[data-static=true] .dw-campaign-track { width:auto; }
 .dw-campaign[data-static=true] .dw-campaign-copy { display:block; white-space:normal; padding-block:6px; }
 .dw-campaign[data-static=true] .dw-campaign-copy + .dw-campaign-copy { display:none; }
+@container campaign-strip (max-width:640px) { .dw-campaign { --strip-content-height:58px; } }
 @media(prefers-reduced-motion:reduce) {
  .dw-campaign[data-moving=true] :is(.dw-campaign-track,.dw-campaign-art) { animation:none; }
  .dw-campaign-track { width:auto; }
@@ -165,9 +164,8 @@ const bannerCss = `
 
 export function CampaignBannerView({ campaign, language }: { campaign: BannerCampaign; language: Language }) {
   const [paused, setPaused] = useState(false)
-  const [expanded, setExpanded] = useState(false)
   const appearance = bannerAppearance(campaign)
-  const { title, headline, included, deadline } = bannerContent(campaign, language)
+  const { title, headline, deadline } = bannerContent(campaign, language)
   const labels = copy[language]
   const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
   const moving = campaign.bannerSpeed !== 0
@@ -186,12 +184,10 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
       </div>
     </div>
     <div className="dw-campaign-controls">
-      <button type="button" className="dw-campaign-details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{labels.details}</button>
       {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
         <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
       </button>}
     </div>
-    {expanded && <p className="dw-campaign-terms">{included && <span className="dw-campaign-included">{included}. </span>}{labels.terms}</p>}
   </section>
 }
 
