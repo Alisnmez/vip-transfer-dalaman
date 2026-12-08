@@ -229,7 +229,7 @@ export function CampaignsPage() {
           <div className="min-w-0 rounded-xl border border-outline-variant p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as Language)}>{(Object.keys(languages) as Language[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
             <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={mobilePreview} onChange={event => setMobilePreview(event.target.checked)} />Mobile width (375px)</label>
-            <div style={{ maxWidth: mobilePreview ? 375 : undefined }}><CampaignBannerView campaign={preview} language={previewLanguage} /></div>
+            <div style={{ container: 'campaign-strip / inline-size', maxWidth: mobilePreview ? 375 : undefined }}><CampaignBannerView campaign={preview} language={previewLanguage} /></div>
             <p className="mt-2 text-xs text-on-surface-variant">Preview remains visible while editing, even when the offer is inactive, banner is off, or dates are outside the current window. Save to publish eligible settings.</p>
           </div>
         </fieldset>}

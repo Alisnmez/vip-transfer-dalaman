@@ -131,7 +131,7 @@ const bannerCss = `
 .dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 .dw-campaign-static { display:none; min-width:0; flex:1; margin:0; overflow-wrap:anywhere; }
 .dw-campaign-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
-@media(max-width:520px) { .dw-campaign { gap:8px; padding-inline:10px; font-size:12px; } .dw-campaign-badge-label { display:none; } .dw-campaign--MODERN .dw-campaign-badge { padding:5px; } }
+@container campaign-strip (max-width:520px) { .dw-campaign { gap:8px; padding-inline:10px; font-size:12px; } .dw-campaign-badge-label { display:none; } .dw-campaign--MODERN .dw-campaign-badge { padding:5px; } }
 .dw-campaign[data-static=true] :is(.dw-campaign-viewport,.dw-campaign-toggle) { display:none; }
 .dw-campaign[data-static=true] .dw-campaign-static { display:block; }
 @media(prefers-reduced-motion:reduce) { .dw-campaign-viewport,.dw-campaign-toggle { display:none; } .dw-campaign-track { animation:none; } .dw-campaign-static { display:block; } }
@@ -202,5 +202,5 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="relative top-20 z-10 min-w-0 max-w-full">{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} />)}</div>
+  return <div className="relative top-20 z-10 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} />)}</div>
 }
