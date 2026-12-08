@@ -1008,8 +1008,19 @@ for (const width of [375, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      expect(box.height, route).toBeGreaterThanOrEqual(width <= 640 ? 88 : 76)
-      expect(box.height, route).toBeLessThan(160)
+      expect(box.height, route).toBeGreaterThanOrEqual(38)
+      expect(box.height, route).toBeLessThanOrEqual(44)
+      if (route === '/') {
+        const sample = () => strip.evaluate(el => ({
+          textX: el.querySelector('.dw-campaign-copy').getBoundingClientRect().left,
+          artX: parseFloat(getComputedStyle(el.querySelector('.dw-campaign-art')).backgroundPositionX),
+        }))
+        const start = await sample()
+        await expect.poll(async () => {
+          const current = await sample()
+          return current.textX < start.textX && current.artX < start.artX
+        }).toBe(true)
+      }
       await expect(strip.locator('.dw-campaign-headline')).toContainText('5%')
       await expect(strip.locator('.dw-campaign-date')).toContainText('2098')
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
