@@ -108,7 +108,11 @@ function bannerContent(campaign: BannerCampaign, language: Language) {
   const custom = campaign.bannerMessage?.[language]?.trim()
   const title = custom?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
     || themeTitles[template]?.[language] || name
-  const headline = {
+  const headline = campaign.type === 'PERCENTAGE' && campaign.value === 5 ? {
+    en: campaign.restricted ? 'Selected transfers · Pay your driver on the day' : 'Book now, pay your driver on the day',
+    de: campaign.restricted ? 'Ausgewählte Transfers · Am Fahrtag beim Fahrer bezahlen' : 'Jetzt buchen, am Fahrtag beim Fahrer bezahlen',
+    ru: campaign.restricted ? 'На отдельные трансферы · Оплата водителю в день поездки' : 'Бронируйте сейчас, платите водителю в день поездки',
+  }[language] : {
     en: `${discount} off ${campaign.restricted ? 'selected transfers' : 'transfers'}`,
     de: `${discount} Rabatt auf ${campaign.restricted ? 'ausgewählte Transfers' : 'Transfers'}`,
     ru: `Скидка ${discount} на ${campaign.restricted ? 'выбранные трансферы' : 'трансферы'}`,
@@ -141,7 +145,7 @@ const bannerCss = `
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.30; }
 .dw-campaign-main { overflow:hidden; min-width:0; }
 .dw-campaign-track { display:flex; width:max-content; }
-.dw-campaign-copy { display:inline-flex; align-items:center; gap:.55em; padding-inline:8px; min-height:var(--strip-content-height,74px); white-space:nowrap; font-size:14px; font-weight:550; }
+.dw-campaign-copy { display:inline-flex; align-items:center; gap:.55em; padding-inline:8px; min-height:var(--strip-content-height,68px); white-space:nowrap; font-size:14px; font-weight:550; }
 .dw-campaign-copy::after { content:'✦'; padding-inline:4px; opacity:.65; }
 .dw-campaign-copy strong { font-size:clamp(18px,2vw,24px); font-weight:750; }
 .dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-scroll var(--banner-speed) linear infinite; }
@@ -153,7 +157,7 @@ const bannerCss = `
 .dw-campaign[data-static=true] .dw-campaign-track { width:auto; }
 .dw-campaign[data-static=true] .dw-campaign-copy { display:block; white-space:normal; padding-block:6px; }
 .dw-campaign[data-static=true] .dw-campaign-copy + .dw-campaign-copy { display:none; }
-@container campaign-strip (max-width:640px) { .dw-campaign { --strip-content-height:58px; } }
+@container campaign-strip (max-width:640px) { .dw-campaign { --strip-content-height:54px; } }
 @media(prefers-reduced-motion:reduce) {
  .dw-campaign[data-moving=true] :is(.dw-campaign-track,.dw-campaign-art) { animation:none; }
  .dw-campaign-track { width:auto; }

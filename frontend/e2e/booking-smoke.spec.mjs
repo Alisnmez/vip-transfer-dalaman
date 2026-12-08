@@ -1008,7 +1008,7 @@ for (const width of [375, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      expect(box.height, route).toBe(width <= 640 ? 60 : 76)
+      expect(box.height, route).toBe(width <= 640 ? 56 : 70)
       await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
       if (route === '/') {
         const sample = () => strip.evaluate(el => ({
@@ -1021,7 +1021,7 @@ for (const width of [375, 1440]) {
           return current.textX < start.textX && current.artX < start.artX
         }).toBe(true)
       }
-      await expect(strip.locator('.dw-campaign-headline')).toContainText('5%')
+      await expect(strip.locator('.dw-campaign-headline')).toContainText('pay your driver')
       await expect(strip.locator('.dw-campaign-date')).toContainText('2098')
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
       expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)

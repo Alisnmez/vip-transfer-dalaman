@@ -133,7 +133,8 @@ test('all 22 illustrated designs have distinct headings in each language and alw
     for (const template of designs) {
       const message = banner.campaignBannerMessage({ ...december, bannerTemplate: template }, language)
       titles.add(message.split(' · ')[0])
-      assert.match(message, /5%/)
+      assert.doesNotMatch(message, /5\s*%/)
+      assert.match(message, /pay your driver|beim Fahrer bezahlen|платите водителю/i)
       assert.match(message, /31.*2026/)
       assert.match(message, /already included|bereits.*enthalten|уже включена/i)
     }
@@ -143,11 +144,11 @@ test('all 22 illustrated designs have distinct headings in each language and alw
   assert.doesNotMatch(banner.campaignBannerMessage({ ...december, endsAt: null }, 'en'), /Book by/)
   assert.match(banner.campaignBannerMessage({ ...december, endsAt: '2027-07-01T15:30:00Z' }, 'en'), /1 July 2027 · 16:30 UK time/)
 })
-test('custom headings preserve single-pass placeholders and cannot hide amount, inclusion or deadline', () => {
+test('custom headings preserve single-pass placeholders and support explicit amounts and preserve the deadline', () => {
   const custom = { ...december, name: '{discount}<b>December</b>', bannerMessage: { en: '{name}: {discount} / {endDate} / {unknown}', de: 'Sonderaktion', ru: 'Предложение' } }
   assert.match(banner.campaignBannerMessage(custom, 'en'), /^\{discount\}<b>December<\/b>: 5% \/ 31 December 2026 \/ \{unknown\}/)
-  assert.match(banner.campaignBannerMessage(custom, 'de'), /Sonderaktion.*5%.*31\. Dezember/)
-  assert.match(banner.campaignBannerMessage(custom, 'ru'), /Предложение.*5%.*31 декабря/)
+  assert.match(banner.campaignBannerMessage(custom, 'de'), /Sonderaktion.*Fahrer.*31\. Dezember/)
+  assert.match(banner.campaignBannerMessage(custom, 'ru'), /Предложение.*водителю.*31 декабря/)
 })
 test('shared renderer shows the scrolling offer without fare details, escapes markup and honours reduced motion', () => {
   for (const template of Object.keys(banner.bannerPalettes)) {
