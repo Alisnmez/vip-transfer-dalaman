@@ -87,7 +87,9 @@ async function loadBanner(harness = false) {
     .replace("from '../features/booking/formatters'", `from '${new URL('../src/features/booking/formatters.ts', import.meta.url).href}'`)
     .replace("from '../shared/localization/language'", `from '${new URL('../src/shared/localization/language.ts', import.meta.url).href}'`)
     .replaceAll('import.meta.env.VITE_API_BASE_URL', "''")
-  source = source.replace("from 'react-router-dom'", `from '${import.meta.resolve('react-router-dom')}'`)
+  source = source
+    .replace("from 'react-router-dom'", `from '${import.meta.resolve('react-router-dom')}'`)
+    .replace("from 'react-dom'", `from '${import.meta.resolve('react-dom')}'`)
   if (harness) source = source
     .replace(/import \{ Link, useLocation \} from '[^']+'/, "const Link = 'a'; const useLocation = () => ({ pathname: '/' })")
     .replace("import { useEffect, useId, useState } from 'react'", 'const { useEffect, useState } = globalThis.__campaignHarness; const useId = () => "offer-test-description"')
@@ -192,7 +194,7 @@ test('shared renderer continuously scrolls the three messages and honours reduce
     assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 10)
     assert.match(html, /From arrivals to your door/)
     assert.match(html, /No deposit\. Pay your driver\./)
-    assert.match(html, /aria-label="Pause offer animation"/)
+    assert.doesNotMatch(html, /<button\b/)
   }
 })
 

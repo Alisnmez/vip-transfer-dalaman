@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- Admin preview and scoped tests share the banner's pure helpers. */
 import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { request } from '../features/booking/api'
@@ -171,10 +172,10 @@ export function campaignBannerMessage(campaign: BannerCampaign, language: Langua
 
 const bannerCss = `
 @keyframes dw-offer-ticker { to { transform:translateX(-10%); } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:40px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr); align-items:stretch; box-sizing:border-box; min-height:43px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .dw-campaign-main { display:grid; min-width:0; align-items:stretch; overflow:hidden; color:inherit; }
-a.dw-campaign-main,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
-a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:4px; }
+a.dw-campaign-main { scroll-margin-block-start:5rem; }
+a.dw-campaign-main:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:4px; }
 .dw-campaign-track { display:flex; width:max-content; }
 .dw-campaign-group { position:relative; isolation:isolate; display:flex; flex:none; align-items:center; gap:clamp(12px,1.35vw,22px); padding-inline:14px; white-space:nowrap; }
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.15; }
@@ -191,9 +192,7 @@ a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:pause
 .dw-campaign[data-static=true] .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
 .dw-campaign[data-static=true] .dw-campaign-item { display:inline; }
 .dw-campaign[data-static=true] .dw-campaign-item::after { content:none; }
-.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:38px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
- .dw-campaign-toggle { width:40px; height:36px; }
  .dw-campaign { min-height:38px; }
  .dw-campaign-slide-text { font-size:13.5px; }
  .dw-campaign-secondary { font-size:12px; }
@@ -207,10 +206,9 @@ a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:pause
 }
 `
 
-export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now }: {
-  campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number;
+export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now, paused = false }: {
+  campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number; paused?: boolean;
 }) {
-  const [paused, setPaused] = useState(false)
   const descriptionId = useId()
   const [previewNow] = useState(Date.now)
   const labels = copy[language]
@@ -244,19 +242,17 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
     <style>{bannerCss}</style>
     <span className="sr-only" id={descriptionId}>{[firstText, labels.scope, labels.payment, detail].filter(Boolean).join(' · ')}</span>
     {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} aria-describedby={descriptionId} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
-    {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
-      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
-    </button>}
   </section>
 }
 
-export function CampaignBanner(props: { language?: string } = {}) {
+export function CampaignBanner(props: { language?: string; motionControlHost?: HTMLElement | null } = {}) {
   const { language: globalLanguage, setLanguage } = useLanguage()
   const { pathname } = useLocation()
   const fareHref = /^\/booking(?:\/|$)/i.test(pathname) ? null : '/booking'
   const language = props.language ? parseLanguage(props.language) : globalLanguage
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
   const [now, setNow] = useState(() => Date.now())
+  const [paused, setPaused] = useState(false)
   useEffect(() => {
     let live = true
     let sequence = 0
@@ -296,5 +292,14 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div></div>
+  const labels = copy[language]
+  const canPause = active.some(campaign => campaign.bannerSpeed !== 0)
+  return <>
+    <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} paused={paused} />)}</div></div>
+    {props.motionControlHost && canPause && createPortal(
+      <button type="button" className="dw-campaign-toggle inline-flex min-h-8 items-center px-3 text-xs font-medium text-secondary underline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => setPaused(value => !value)}>
+        {paused ? labels.resume : labels.pause}
+      </button>, props.motionControlHost,
+    )}
+  </>
 }
