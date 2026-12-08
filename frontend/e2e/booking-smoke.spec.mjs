@@ -1008,8 +1008,8 @@ for (const width of [375, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      expect(box.height, route).toBeGreaterThanOrEqual(38)
-      expect(box.height, route).toBeLessThanOrEqual(44)
+      expect(box.height, route).toBe(width <= 640 ? 60 : 76)
+      await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
       if (route === '/') {
         const sample = () => strip.evaluate(el => ({
           textX: el.querySelector('.dw-campaign-copy').getBoundingClientRect().left,
