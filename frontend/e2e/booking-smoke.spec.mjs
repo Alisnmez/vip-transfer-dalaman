@@ -1023,7 +1023,7 @@ for (const width of [390, 1440, 2048]) {
       expect(box.width, route).toBe(nav.width)
       expect(box.x, route).toBe(nav.x)
       expect(box.x, route).toBe(0)
-      expect(box.height, route).toBe(width <= 640 ? 36 : 38)
+      expect(box.height, route).toBe(width <= 640 ? 38 : 40)
       const pause = await strip.locator('.dw-campaign-toggle').boundingBox()
       expect(Math.min(pause.width, pause.height), route).toBeGreaterThanOrEqual(24)
       await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
