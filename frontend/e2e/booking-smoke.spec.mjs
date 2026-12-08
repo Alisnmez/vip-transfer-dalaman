@@ -1027,47 +1027,49 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     const strip = page.locator('.dw-campaign')
     const headline = strip.locator('.dw-campaign-headline')
     await expect(headline).toHaveText(stripHeadlines)
-    await expect(strip.locator('.dw-campaign-secondary')).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
+    const track = strip.locator('.dw-campaign-track')
+    const group = track.locator('.dw-campaign-group:not([data-copy])')
+    await expect(group.locator('.dw-campaign-secondary').first()).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
     expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
-    const sample = () => strip.evaluate(el => ({
-      textX: el.querySelector('.dw-campaign-headline').getBoundingClientRect().left,
-      artX: getComputedStyle(el.querySelector('.dw-campaign-art')).backgroundPositionX,
-    }))
-    const start = await sample()
-    await expect.poll(async () => (await sample()).artX).not.toBe(start.artX)
-    expect((await sample()).textX).toBe(start.textX)
     const expected = {
       en: ['Your own private transfer', 'Pay your driver on the day'],
       de: ['Ihr privater Transfer', 'Am Fahrtag beim Fahrer zahlen'],
       ru: ['Ваш индивидуальный трансфер', 'Оплата водителю в день поездки'],
     }[language]
-    const slides = strip.locator('.dw-campaign-slide:not([data-copy])')
-    await expect(slides).toHaveCount(3)
-    await expect(slides.nth(1)).toHaveText(expected[0])
-    await expect(slides.nth(2)).toHaveText(expected[1])
-    const track = strip.locator('.dw-campaign-track')
-    await expect(track).toHaveCSS('animation-name', 'dw-message-slide')
-    const visibleSlot = (at) => track.evaluate((el, time) => {
-      const animation = el.getAnimations()[0]
-      animation.currentTime = time
-      const viewport = el.parentElement.getBoundingClientRect()
-      return Array.from(el.children).findIndex(child =>
-        Math.abs(child.getBoundingClientRect().left - viewport.left) < 1)
-    }, at)
-    for (const [at, slot] of [[1000, 0], [7000, 1], [13000, 2]]) {
-      await expect.poll(() => visibleSlot(at)).toBe(slot)
-    }
-    await strip.getByRole('button').click()
-    await expect(strip.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    await expect(group.locator('[data-message]')).toHaveCount(3)
+    await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
+    await expect(group.locator('[data-message="2"]')).toHaveText(expected[1])
+    await expect(track).toHaveCSS('animation-name', 'dw-offer-ticker')
+    await expect(track).toHaveCSS('animation-timing-function', 'linear')
+    const button = strip.getByRole('button')
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(track).toHaveCSS('animation-play-state', 'paused')
+    const positions = await track.evaluate(el => {
+      const animation = el.getAnimations()[0]
+      const firstGroup = el.firstElementChild
+      const targets = firstGroup.querySelectorAll('[data-message], .dw-campaign-art, .dw-campaign-cta')
+      return [1000, 1300, 1600].map(time => {
+        animation.currentTime = time
+        return Array.from(targets, node => node.getBoundingClientRect().left)
+      })
+    })
+    for (let i = 0; i < positions[0].length; i++) {
+      const dx1 = positions[0][i] - positions[1][i]
+      const dx2 = positions[1][i] - positions[2][i]
+      expect(dx1).toBeGreaterThan(1)
+      expect(dx2).toBeCloseTo(dx1, 0)
+      expect(dx1).toBeCloseTo(positions[0][0] - positions[1][0], 0)
+    }
     const link = strip.getByRole('link', { name: new RegExp(cta) })
     await expect(link).toHaveAttribute('href', '/booking')
-    await link.locator('.dw-campaign-cta').click()
+    await link.click()
     await expect(page).toHaveURL(/\/booking$/)
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     await expect(strip.getByRole('link')).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(strip.getByRole('button')).toHaveCount(0)
-    await expect(strip.locator('.dw-campaign-art')).toHaveCSS('animation-name', 'none')
+    await expect(button).toHaveCount(0)
+    await expect(track).toHaveCSS('animation-name', 'none')
+    await expect(track.locator('.dw-campaign-group[data-copy]').first()).toBeHidden()
   })
 }

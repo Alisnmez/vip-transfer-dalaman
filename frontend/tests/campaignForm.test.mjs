@@ -170,7 +170,7 @@ test('custom headings preserve single-pass placeholders and the real booking dea
   assert.match(banner.campaignBannerMessage(custom, 'ru', decemberNow), /Предложение.*31 декабря/)
 })
 
-test('shared renderer slides three messages, escapes markup and honours reduced motion', () => {
+test('shared renderer continuously scrolls the three messages and honours reduced motion', () => {
   for (const template of Object.keys(banner.bannerPalettes)) {
     const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en', now: decemberNow }))
     assert.doesNotMatch(html, /<img/)
@@ -179,8 +179,8 @@ test('shared renderer slides three messages, escapes markup and honours reduced 
     assert.match(html, /--banner-speed:40s/)
     assert.match(html, /prefers-reduced-motion:reduce/)
     assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up/)
-    assert.match(html, /dw-message-slide/)
-    assert.equal((html.match(/class="dw-campaign-slide"/g) || []).length, 4)
+    assert.match(html, /dw-offer-ticker .*linear infinite/)
+    assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 10)
     assert.match(html, /Your own private transfer/)
     assert.match(html, /Pay your driver on the day/)
     assert.match(html, /aria-label="Pause offer animation"/)
