@@ -149,7 +149,7 @@ test('custom headings preserve single-pass placeholders and cannot hide amount, 
   assert.match(banner.campaignBannerMessage(custom, 'de'), /Sonderaktion.*5%.*31\. Dezember/)
   assert.match(banner.campaignBannerMessage(custom, 'ru'), /Предложение.*5%.*31 декабря/)
 })
-test('shared renderer keeps facts stationary, escapes markup and honours reduced motion', () => {
+test('shared renderer shows the scrolling offer without fare details, escapes markup and honours reduced motion', () => {
   for (const template of Object.keys(banner.bannerPalettes)) {
     const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, { campaign: { ...december, bannerTemplate: template, bannerMessage: { en: '<img src=x>' }, bannerSpeed: 40 }, language: 'en' }))
     assert.doesNotMatch(html, /<img/)
@@ -157,7 +157,7 @@ test('shared renderer keeps facts stationary, escapes markup and honours reduced
     assert.match(html, /Book by 31 December 2026/)
     assert.match(html, /--banner-speed:40s/)
     assert.match(html, /prefers-reduced-motion:reduce/)
-    assert.match(html, /aria-expanded="false">Fare details/)
+    assert.doesNotMatch(html, /Fare details|Final GBP fares are rounded up/)
     if (banner.bannerPattern(template)) assert.match(html, /aria-label="Pause offer animation"/)
   }
 })
