@@ -62,6 +62,17 @@ export function bannerAppearance(settings: CampaignBannerSettings) {
     speed: Number.isInteger(settings.bannerSpeed) && settings.bannerSpeed! >= 8 && settings.bannerSpeed! <= 120 ? settings.bannerSpeed! : 24,
   }
 }
+// Share the effective display preset with both the editor and public renderer.
+export function campaignBannerAppearance(campaign: BannerCampaign) {
+  const chosen = bannerAppearance(campaign)
+  if (campaign.type === 'PERCENTAGE' && campaign.value === 5 && chosen.template === 'MINIMAL' &&
+      !validBannerColor(campaign.bannerBackground) && !validBannerColor(campaign.bannerTextColor)) {
+    return { ...chosen, ...bannerPalettes.GOLD_LINE, template: 'GOLD_LINE' as const }
+  }
+  return chosen
+}
+export const campaignStripWidthClass = 'mx-auto w-[94%] min-w-0 max-w-container-max'
+
 export function campaignBannerActive(campaign: BannerCampaign, now: number) {
   if (campaign.bannerEnabled !== true || campaign.active === false || campaign.dateBasis === 'TRAVEL' || !Number.isFinite(campaign.value) || campaign.value <= 0) return false
   const start = campaign.startsAt == null ? -Infinity : Date.parse(campaign.startsAt)
@@ -102,14 +113,14 @@ const themeTitles: Partial<Record<BannerTemplate, Record<Language, string>>> = {
 
 // Calendar month selects the low-discount wording, not the campaign's active window.
 const monthlyTitles: Record<Language, readonly string[]> = {
-  en: ['New Year savings on Dalaman transfers', 'February savings on Dalaman transfers', 'Spring savings on Dalaman transfers', 'April savings on Dalaman transfers', 'May savings on Dalaman transfers', 'Early summer transfer savings', 'Summer savings on Dalaman transfers', 'August savings on Dalaman transfers', 'September savings on Dalaman transfers', 'Autumn savings on Dalaman transfers', 'November savings on Dalaman transfers', 'December savings on Dalaman transfers'],
-  de: ['Zum Jahresstart beim Transfer sparen', 'Im Februar beim Transfer sparen', 'Frühlingsrabatt auf Transfers', 'April-Rabatt auf Transfers', 'Im Mai beim Transfer sparen', 'Zum Sommerstart beim Transfer sparen', 'Sommerrabatt auf Dalaman-Transfers', 'Im August beim Transfer sparen', 'September-Rabatt auf Transfers', 'Herbstrabatt auf Transfers', 'Im November beim Transfer sparen', 'Dezember-Rabatt auf Transfers'],
+  en: ['New Year transfer discount', 'February transfer discount', 'Spring transfer discount', 'April transfer discount', 'May transfer discount', 'Early summer transfer discount', 'Summer transfer discount', 'August transfer discount', 'September transfer discount', 'Autumn transfer discount', 'November transfer discount', 'December transfer discount'],
+  de: ['Neujahrsrabatt auf Transfers', 'Februar-Rabatt auf Transfers', 'Frühlingsrabatt auf Transfers', 'April-Rabatt auf Transfers', 'Mai-Rabatt auf Transfers', 'Transferrabatt zum Sommerstart', 'Sommerrabatt auf Dalaman-Transfers', 'August-Rabatt auf Transfers', 'September-Rabatt auf Transfers', 'Herbstrabatt auf Transfers', 'November-Rabatt auf Transfers', 'Dezember-Rabatt auf Transfers'],
   ru: ['Новогодние скидки на трансферы', 'Февральские скидки на трансферы', 'Весенние скидки на трансферы', 'Апрельские скидки на трансферы', 'Майские скидки на трансферы', 'Скидки на трансферы к началу лета', 'Летние скидки на трансферы', 'Августовские скидки на трансферы', 'Сентябрьские скидки на трансферы', 'Осенние скидки на трансферы', 'Ноябрьские скидки на трансферы', 'Декабрьские скидки на трансферы'],
 }
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'From arrivals to your door', payment: 'No deposit. Pay your driver.', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Seasonal savings · Book by ', dateTail: '' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Vom Flughafen direkt ans Ziel', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Saisonrabatt · Bis ', dateTail: ' buchen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Из аэропорта прямо по адресу', payment: 'Без предоплаты. Оплата водителю.', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Сезонная скидка · Бронируйте по ', dateTail: '' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'From arrivals to your door', payment: 'No deposit. Pay your driver.', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Discounted private transfers · Book by ', restrictedDateLead: 'Discount on selected transfers · Book by ', dateTail: '' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Vom Flughafen direkt ans Ziel', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Rabatt auf Privattransfers · Bis ', restrictedDateLead: 'Rabatt auf ausgewählte Transfers · Bis ', dateTail: ' buchen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Из аэропорта прямо по адресу', payment: 'Без предоплаты. Оплата водителю.', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на трансферы · Бронируйте по ', restrictedDateLead: 'Скидка на отдельные трансферы · Бронируйте по ', dateTail: '' },
 }
 const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
@@ -130,7 +141,7 @@ function bannerContent(campaign: BannerCampaign, language: Language, now: number
     : fullDate
   const values: Record<string, string> = { name, discount, endDate: fullDate }
   const custom = campaign.bannerMessage?.[language]?.trim()?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
-  const theme = themeTitles[bannerTemplate(campaign.bannerTemplate)]?.[language] || name
+  const theme = themeTitles[campaignBannerAppearance(campaign).template]?.[language] || name
   const small = campaign.type === 'PERCENTAGE' && campaign.value === 5
   const exact = {
     en: `${discount} off ${campaign.restricted ? 'selected transfers' : 'transfers'}`,
@@ -147,13 +158,14 @@ function bannerContent(campaign: BannerCampaign, language: Language, now: number
   const timeLabel = time && time !== '00:00' ? `${time} ${labels.ukTime}` : ''
   const included = campaign.priceIncludesDiscount ? labels.included : ''
   const actualDeadline = fullDate ? [`${labels.bookBy} ${fullDate}`, timeLabel].filter(Boolean).join(' · ') : ''
-  return { title: custom || theme, custom, headline, dateLead, date, compactDate, timeLabel, included, actualDeadline, small, scope }
+  const datePrefix = campaign.restricted ? labels.restrictedDateLead : labels.dateLead
+  return { title: custom || theme, custom, headline, dateLead, datePrefix, date, compactDate, timeLabel, included, actualDeadline, small, scope }
 }
 
 export function campaignBannerMessage(campaign: BannerCampaign, language: Language, now = Date.now()) {
-  const { title, headline, dateLead, compactDate, included, actualDeadline, scope } = bannerContent(campaign, language, now)
+  const { title, headline, dateLead, datePrefix, compactDate, included, actualDeadline, scope } = bannerContent(campaign, language, now)
   const labels = copy[language]
-  const main = dateLead ? labels.dateLead + compactDate + labels.dateTail : headline
+  const main = dateLead ? datePrefix + compactDate + labels.dateTail : headline
   return [...new Set([title, main, scope, included, actualDeadline].filter(Boolean))].join(' · ')
 }
 
@@ -202,17 +214,13 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const descriptionId = useId()
   const [previewNow] = useState(Date.now)
   const labels = copy[language]
-  const { custom, headline, dateLead, date, compactDate, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
-  const chosen = bannerAppearance(campaign)
-  // Older MINIMAL records with no deliberate override use the approved default offer palette.
-  const appearance = small && chosen.template === 'MINIMAL' && !validBannerColor(campaign.bannerBackground) && !validBannerColor(campaign.bannerTextColor)
-    ? { ...chosen, ...bannerPalettes.GOLD_LINE, template: 'GOLD_LINE' as const }
-    : chosen
+  const { custom, headline, dateLead, datePrefix, date, compactDate, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
+  const appearance = campaignBannerAppearance(campaign)
   const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
   const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
-  const firstText = dateLead ? labels.dateLead + compactDate + labels.dateTail : headline
-  const lead = dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{compactDate}</span>{labels.dateTail}</> : headline
+  const firstText = dateLead ? datePrefix + compactDate + labels.dateTail : headline
+  const lead = dateLead ? <>{datePrefix}<span className="dw-campaign-date">{compactDate}</span>{labels.dateTail}</> : headline
   const messages = [lead, labels.scope, labels.payment]
   const detail = [
     custom && !small ? custom : '',
@@ -288,5 +296,5 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="relative top-20 z-30 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div>
+  return <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div></div>
 }

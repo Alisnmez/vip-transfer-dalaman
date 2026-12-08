@@ -9,7 +9,7 @@ import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { campaignDates, matchesCampaignSearch, offerValueError, toggleCampaignSelection } from './campaignForm'
-import { CampaignBannerView, bannerAppearance, bannerPattern, bannerPalettes, campaignBannerMessage, validBannerColor } from '../../components/CampaignBanner'
+import { CampaignBannerView, bannerPattern, bannerPalettes, campaignBannerAppearance, campaignBannerMessage, campaignStripWidthClass, validBannerColor } from '../../components/CampaignBanner'
 import type { BannerCampaign } from '../../components/CampaignBanner'
 import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
 import { languages } from '../../shared/localization/language'
@@ -117,7 +117,17 @@ export function CampaignsPage() {
       ? 'Banner speed must be a whole number from 8 to 120 seconds.' : ''
   )
   const preview: BannerCampaign = { ...draft, id: id ?? 0, type: draft.discountType, value: draft.discountValue, restricted: !!(draft.destinations.length || draft.vehicles.length), startsAt: dates.startsAt, endsAt: dates.endsAt }
-  const appearance = bannerAppearance(draft)
+  const appearance = campaignBannerAppearance(preview)
+  const designGroup = (template: BannerTemplate) => {
+    if (!bannerPattern(template)) return 'Classic'
+    return ['CLEAN_TRAVEL', 'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION'].includes(template) ? 'Year-round' : 'Seasonal'
+  }
+  function selectBannerTemplate(template: BannerTemplate) {
+    const next = { ...preview, bannerTemplate: template }
+    // Explicitly choosing the classic preset should not reactivate the old automatic Gold default.
+    const explicitBackground = campaignBannerAppearance(next).template !== template ? bannerPalettes[template].background : undefined
+    patch(explicitBackground === undefined ? { bannerTemplate: template } : { bannerTemplate: template, bannerBackground: explicitBackground })
+  }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading || loadError) return
@@ -222,18 +232,14 @@ export function CampaignsPage() {
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
             <fieldset className="min-w-0 sm:col-span-2">
               <legend className="mb-2 text-sm font-semibold">Banner design</legend>
-              {['Year-round', 'Seasonal', 'Classic'].map(group => <details key={group} open={group === 'Year-round' || undefined} className="border-b border-outline-variant py-2">
+              {['Year-round', 'Seasonal', 'Classic'].map(group => <details key={group} open={group === 'Year-round' || group === designGroup(appearance.template) || undefined} className="border-b border-outline-variant py-2">
                 <summary className="cursor-pointer text-sm font-medium">{group}</summary>
                 <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {(Object.keys(bannerPalettes) as BannerTemplate[]).filter(template => {
-                    if (!bannerPattern(template)) return group === 'Classic'
-                    const evergreen = ['CLEAN_TRAVEL', 'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION'].includes(template)
-                    return group === (evergreen ? 'Year-round' : 'Seasonal')
-                  }).map(template => {
+                  {(Object.keys(bannerPalettes) as BannerTemplate[]).filter(template => designGroup(template) === group).map(template => {
                     const palette = bannerPalettes[template]
-                    return <label key={template} className="cursor-pointer rounded-lg border border-outline-variant p-2 text-xs">
+                    return <label key={template} className={`cursor-pointer rounded-lg border p-2 text-xs ${appearance.template === template ? 'border-secondary ring-1 ring-secondary' : 'border-outline-variant'}`}>
                       <span aria-hidden="true" className="mb-2 block h-10 rounded" style={{ backgroundColor: palette.background, backgroundImage: bannerPattern(template), backgroundSize: '132px auto' }} />
-                      <input type="radio" name="banner-design" checked={appearance.template === template} onChange={() => patch({ bannerTemplate: template })} /> {palette.label}
+                      <input type="radio" name="banner-design" checked={appearance.template === template} onChange={() => selectBannerTemplate(template)} /> {palette.label}
                     </label>
                   })}
                 </div>
@@ -250,7 +256,7 @@ export function CampaignsPage() {
           <div className="-mx-4 min-w-0 border-y border-outline-variant py-3 sm:mx-0">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-4"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as Language)}>{(Object.keys(languages) as Language[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
             <label className="mb-2 flex items-center gap-2 px-4 text-sm"><input type="checkbox" checked={mobilePreview} onChange={event => setMobilePreview(event.target.checked)} />Mobile width (414px)</label>
-            <div style={{ container: 'campaign-strip / inline-size', maxWidth: mobilePreview ? 414 : undefined }}><CampaignBannerView campaign={preview} language={previewLanguage} /></div>
+            <div style={{ container: 'campaign-strip / inline-size', maxWidth: mobilePreview ? 414 : undefined }}><div className={campaignStripWidthClass}><CampaignBannerView campaign={preview} language={previewLanguage} /></div></div>
             <p className="mt-2 text-xs text-on-surface-variant">Preview remains visible while editing, even when the offer is inactive, banner is off, or dates are outside the current window. Save to publish eligible settings.</p>
           </div>
         </fieldset>}

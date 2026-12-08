@@ -109,6 +109,15 @@ test('banner default is MINIMAL and invalid legacy colours/speeds safely fall ba
   for (const speed of [7, 121, 24.5, NaN]) assert.equal(banner.bannerAppearance({ bannerSpeed: speed }).speed, 24)
   assert.deepEqual(banner.bannerAppearance({ bannerTemplate: 'LUXURY', bannerBackground: '#123456', bannerTextColor: '#ABCDEF', bannerSpeed: 120 }), { template: 'LUXURY', background: '#123456', text: '#ABCDEF', speed: 120 })
 })
+test('public and admin share the effective legacy colour and preserve saved explicit choices', () => {
+  const inherited = banner.campaignBannerAppearance({ ...december, bannerTemplate: 'MINIMAL' })
+  assert.equal(inherited.template, 'GOLD_LINE')
+  assert.equal(inherited.background, banner.bannerPalettes.GOLD_LINE.background)
+  assert.equal(banner.campaignBannerAppearance({ ...december, bannerTemplate: 'XMAS_CLASSIC' }).template, 'XMAS_CLASSIC')
+  const explicit = banner.campaignBannerAppearance({ ...december, bannerTemplate: 'MINIMAL', bannerBackground: '#F5F7F8' })
+  assert.equal(explicit.template, 'MINIMAL')
+  assert.equal(explicit.background, '#F5F7F8')
+})
 test('banner opt-in, active booking dates and exclusive end filter old or stale campaigns', () => {
   const start = Date.parse(december.startsAt), end = Date.parse(december.endsAt)
   assert.equal(banner.campaignBannerActive(december, start - 1), false)
@@ -132,7 +141,7 @@ const decemberNow = Date.parse('2026-12-08T12:00:00Z')
 test('all 22 illustrated designs keep their identities and the 5% offer focuses on the real deadline', () => {
   const designs = Object.keys(banner.bannerPalettes).filter(template => banner.bannerPattern(template))
   assert.equal(designs.length, 22)
-  const expected = { en: 'Seasonal savings · Book by 31 Dec', de: 'Saisonrabatt · Bis 31. Dez. buchen', ru: 'Сезонная скидка · Бронируйте по 31 дек.' }
+  const expected = { en: 'Discounted private transfers · Book by 31 Dec', de: 'Rabatt auf Privattransfers · Bis 31. Dez. buchen', ru: 'Скидка на трансферы · Бронируйте по 31 дек.' }
   for (const language of ['en', 'de', 'ru']) {
     const titles = new Set()
     for (const template of designs) {
@@ -160,7 +169,7 @@ test('monthly defaults follow the UK month and actual end date, not the last day
     }
     assert.equal(headings.size, 12)
   }
-  assert.match(banner.campaignBannerMessage(offer, 'en', Date.UTC(2027, 10, 4)), /November savings.*Selected transfers.*Book by 24 November 2027 · 17:00 UK time/)
+  assert.match(banner.campaignBannerMessage(offer, 'en', Date.UTC(2027, 10, 4)), /November transfer discount.*Selected transfers.*Book by 24 November 2027 · 17:00 UK time/)
 })
 
 test('custom headings preserve single-pass placeholders and the real booking deadline', () => {

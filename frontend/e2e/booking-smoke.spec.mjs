@@ -416,13 +416,21 @@ test('campaign management starts with saved cards, preserves failed switches and
   await expect(editor.getByLabel('Name', { exact: true })).toHaveValue('December test (copy)')
   await expect(editor.getByLabel('Discount value', { exact: true })).toHaveValue('5')
   await expect(editor.getByRole('switch', { name: 'Active', exact: true })).not.toBeChecked()
+  await expect(editor.getByRole('radio', { name: 'Luxury Gold Line', exact: true })).toBeChecked()
+  await expect(editor.getByLabel('Pick banner background colour')).toHaveValue('#202c35')
+  await expect(editor.locator('.dw-campaign--GOLD_LINE')).toHaveCount(1)
   await editor.getByText('Seasonal', { exact: true }).click()
   await editor.getByRole('radio', { name: 'Christmas Classic', exact: true }).check()
   await editor.getByLabel('Animate banner messages and background').uncheck()
   await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveAttribute('data-static', 'true')
   await editor.getByRole('button', { name: 'Save offer', exact: true }).click()
   expect(writes.at(-1).body).toMatchObject({ bannerTemplate: 'XMAS_CLASSIC', bannerSpeed: 0 })
-  await expect(page.getByRole('heading', { name: 'December test (copy)', exact: true })).toBeVisible()
+  const savedCopy = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'December test (copy)', exact: true }) })
+  await expect(savedCopy).toBeVisible()
+  await savedCopy.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(editor.getByRole('radio', { name: 'Christmas Classic', exact: true })).toBeVisible()
+  await expect(editor.getByRole('radio', { name: 'Christmas Classic', exact: true })).toBeChecked()
+  await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveCount(1)
   expect(writes.map(item => item.method)).toEqual(['PUT', 'PUT', 'POST'])
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
@@ -991,14 +999,15 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
-const stripHeadlines = /Seasonal savings · Book by 31 Dec|Saisonrabatt · Bis 31\. Dez\. buchen|Сезонная скидка · Бронируйте по 31 дек\./
-for (const width of [390, 1440]) {
+const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
+const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
+for (const width of [390, 1440, 2048]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width, height: 900 })
     await page.route('**/campaigns', route => route.fulfill({ json: [decemberStrip] }))
     test.setTimeout(90000)
-    const routes = ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
+    const routes = width === 2048 ? ['/'] : ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
       '/booking-policy', '/booking/lookup', '/booking', '/booking/passenger', '/booking/confirmation',
       ...destinationRoutes.map(({ slug }) => '/routes/' + slug),
       ...travelGuides.map(({ path }) => path),
@@ -1011,7 +1020,8 @@ for (const width of [390, 1440]) {
       const box = await strip.boundingBox()
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
-      expect(box.width, route).toBe(width)
+      expect(Math.abs(box.width - Math.min(width * 0.94, 1440)), route).toBeLessThan(1)
+      expect(Math.abs(box.x - (width - box.width) / 2), route).toBeLessThan(1)
       expect(box.height, route).toBe(width <= 640 ? 40 : 44)
       await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
       await expect(strip.locator('.dw-campaign-headline')).toHaveText(stripHeadlines)
@@ -1036,7 +1046,7 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await page.goto('http://127.0.0.1:4173' + (language === 'en' ? '/' : `/${language}/routes/marmaris`))
     const strip = page.locator('.dw-campaign')
     const headline = strip.locator('.dw-campaign-headline')
-    await expect(headline).toHaveText(stripHeadlines)
+    await expect(headline).toHaveText(restrictedStripHeadlines)
     const track = strip.locator('.dw-campaign-track')
     const group = track.locator('.dw-campaign-group:not([data-copy])')
     await expect(group.locator('.dw-campaign-secondary').first()).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
