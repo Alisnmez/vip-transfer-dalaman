@@ -1,5 +1,6 @@
 /* eslint-disable react-refresh/only-export-components -- Admin preview and scoped tests share the banner's pure helpers. */
 import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { request } from '../features/booking/api'
 import type { BannerTemplate, CampaignBannerSettings } from '../features/booking/partnerAdminApi'
@@ -62,7 +63,7 @@ export function bannerAppearance(settings: CampaignBannerSettings) {
   }
 }
 export function campaignBannerActive(campaign: BannerCampaign, now: number) {
-  if (campaign.bannerEnabled !== true || campaign.active === false || campaign.dateBasis === 'TRAVEL') return false
+  if (campaign.bannerEnabled !== true || campaign.active === false || campaign.dateBasis === 'TRAVEL' || !Number.isFinite(campaign.value) || campaign.value <= 0) return false
   const start = campaign.startsAt == null ? -Infinity : Date.parse(campaign.startsAt)
   const end = campaign.endsAt == null ? Infinity : Date.parse(campaign.endsAt)
   return start <= now && now < end
@@ -99,97 +100,126 @@ const themeTitles: Partial<Record<BannerTemplate, Record<Language, string>>> = {
   AIRPORT_MOTION: { en: 'From runway to resort', de: 'Vom Flughafen zum Urlaubsort', ru: 'Из аэропорта на курорт' },
 }
 
-function bannerContent(campaign: BannerCampaign, language: Language) {
+// Calendar month selects the low-discount wording, not the campaign's active window.
+const monthlyTitles: Record<Language, readonly string[]> = {
+  en: ['New Year savings on Dalaman transfers', 'February savings on Dalaman transfers', 'Spring savings on Dalaman transfers', 'April savings on Dalaman transfers', 'May savings on Dalaman transfers', 'Early summer transfer savings', 'Summer savings on Dalaman transfers', 'August savings on Dalaman transfers', 'September savings on Dalaman transfers', 'Autumn savings on Dalaman transfers', 'November savings on Dalaman transfers', 'December savings on Dalaman transfers'],
+  de: ['Zum Jahresstart beim Transfer sparen', 'Im Februar beim Transfer sparen', 'Frühlingsrabatt auf Transfers', 'April-Rabatt auf Transfers', 'Im Mai beim Transfer sparen', 'Zum Sommerstart beim Transfer sparen', 'Sommerrabatt auf Dalaman-Transfers', 'Im August beim Transfer sparen', 'September-Rabatt auf Transfers', 'Herbstrabatt auf Transfers', 'Im November beim Transfer sparen', 'Dezember-Rabatt auf Transfers'],
+  ru: ['Новогодние скидки на трансферы', 'Февральские скидки на трансферы', 'Весенние скидки на трансферы', 'Апрельские скидки на трансферы', 'Майские скидки на трансферы', 'Скидки на трансферы к началу лета', 'Летние скидки на трансферы', 'Августовские скидки на трансферы', 'Сентябрьские скидки на трансферы', 'Осенние скидки на трансферы', 'Ноябрьские скидки на трансферы', 'Декабрьские скидки на трансферы'],
+}
+const copy = {
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'Private Dalaman transfers', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Book by ', dateTail: ' to save' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Private Dalaman-Transfers', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Bis ', dateTail: ' buchen und sparen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Индивидуальные трансферы в Даламане', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
+}
+const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
+const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
+const ukTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
+function bannerContent(campaign: BannerCampaign, language: Language, now: number) {
+  const labels = copy[language]
   const discount = campaignBannerDiscount(campaign, language)
-  const name = campaign.name?.trim() || copy[language].offer
-  const endDate = londonCampaignEndDate(campaign.endsAt, language)
-  const template = bannerTemplate(campaign.bannerTemplate)
-  const values: Record<string, string> = { name, discount, endDate }
-  const custom = campaign.bannerMessage?.[language]?.trim()
-  const title = custom?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
-    || themeTitles[template]?.[language] || name
-  const headline = {
+  const name = campaign.name?.trim() || labels.offer
+  const fullDate = londonCampaignEndDate(campaign.endsAt, language)
+  const expiry = campaign.endsAt ? Date.parse(campaign.endsAt) : NaN
+  const start = campaign.startsAt ? Date.parse(campaign.startsAt) : NaN
+  const current = Number.isFinite(start) && start > now ? start : now
+  const month = Number(ukMonth.format(current))
+  const locale = language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : 'en-GB'
+  const date = fullDate && ukYear.format(expiry - 1) === ukYear.format(current)
+    ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/London', day: 'numeric', month: 'long' }).format(expiry - 1)
+    : fullDate
+  const values: Record<string, string> = { name, discount, endDate: fullDate }
+  const custom = campaign.bannerMessage?.[language]?.trim()?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
+  const theme = themeTitles[bannerTemplate(campaign.bannerTemplate)]?.[language] || name
+  const small = campaign.type === 'PERCENTAGE' && campaign.value === 5
+  const exact = {
     en: `${discount} off ${campaign.restricted ? 'selected transfers' : 'transfers'}`,
     de: `${discount} Rabatt auf ${campaign.restricted ? 'ausgewählte Transfers' : 'Transfers'}`,
-    ru: `Скидка ${discount} на ${campaign.restricted ? 'выбранные трансферы' : 'трансферы'}`,
+    ru: `Скидка ${discount} на ${campaign.restricted ? 'некоторые трансферы' : 'трансферы'}`,
   }[language]
-  const included = campaign.priceIncludesDiscount ? copy[language].included : ''
-  let deadline = ''
-  if (endDate && campaign.endsAt) {
-    const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(campaign.endsAt))
-    deadline = copy[language].bookBy + ' ' + endDate
-    if (time !== '00:00') deadline += ` · ${time} ${copy[language].ukTime}`
-  }
-  return { title, headline, included, deadline }
+  const dateLead = small && month === 12 && !!date && !custom
+  const headline = small ? custom || monthlyTitles[language][month - 1] : exact
+  const scope = campaign.restricted ? labels.restricted : labels.scope
+  const time = fullDate ? ukTime.format(expiry) : ''
+  const timeLabel = time && time !== '00:00' ? `${time} ${labels.ukTime}` : ''
+  const included = campaign.priceIncludesDiscount ? labels.included : ''
+  const actualDeadline = fullDate ? [`${labels.bookBy} ${fullDate}`, timeLabel].filter(Boolean).join(' · ') : ''
+  return { title: custom || theme, custom, headline, dateLead, date, timeLabel, included, actualDeadline, small, scope }
 }
 
-export function campaignBannerMessage(campaign: BannerCampaign, language: Language) {
-  const { title, headline, included, deadline } = bannerContent(campaign, language)
-  return [title, headline, included, deadline].filter(Boolean).join(' · ')
-}
-
-const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', details: 'Fare details', terms: 'Final GBP fares are rounded up to the next £0.50. Your fare shows the actual saving.', pause: 'Pause offer animation', resume: 'Resume offer animation' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', details: 'Preisdetails', terms: 'Endpreise in GBP werden auf die nächsten 0,50 £ aufgerundet. Die tatsächliche Ersparnis steht beim Fahrpreis.', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте до', ukTime: 'по времени Великобритании', details: 'Подробнее о цене', terms: 'Итоговая цена округляется вверх с шагом 0,50 £. Фактическая экономия указана рядом с ценой.', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
+export function campaignBannerMessage(campaign: BannerCampaign, language: Language, now = Date.now()) {
+  const { title, headline, dateLead, date, included, actualDeadline, scope } = bannerContent(campaign, language, now)
+  const labels = copy[language]
+  const main = dateLead ? labels.dateLead + date + labels.dateTail : headline
+  return [...new Set([title, main, scope, included, actualDeadline].filter(Boolean))].join(' · ')
 }
 
 const bannerCss = `
-@keyframes dw-pattern-drift { to { transform:translateX(176px); } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 18px; min-height:76px; padding:10px max(24px, calc((100% - 76rem) / 2)); overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
-.dw-campaign-art { position:absolute; inset:0; overflow:clip; pointer-events:none; z-index:-1; }
-.dw-campaign-art::before { content:''; position:absolute; inset:0 0 0 -176px; pointer-events:none; background-image:var(--banner-pattern); background-size:176px 62px; opacity:.13; }
-.dw-campaign[data-moving=true] .dw-campaign-art::before { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true] .dw-campaign-art::before { animation-play-state:paused; }
-.dw-campaign--LUXURY .dw-campaign-art::before { background:linear-gradient(115deg,transparent 25%,currentColor 50%,transparent 75%); }
-.dw-campaign--SEASONAL .dw-campaign-art::before { background:radial-gradient(ellipse at 0% 100%,currentColor,transparent 48%); }
-.dw-campaign--MODERN .dw-campaign-art::before { background:repeating-linear-gradient(120deg,transparent 0 65px,currentColor 65px 90px); }
-.dw-campaign-main { min-width:0; overflow-wrap:anywhere; }
-.dw-campaign-title { margin:3px 0 0; font-size:14px; font-weight:600; line-height:1.35; }
-.dw-campaign-headline { font-size:clamp(19px,2vw,24px); font-weight:750; line-height:1.18; }
-.dw-campaign-controls { display:flex; align-items:center; gap:12px; }
-.dw-campaign-controls button { color:inherit; background:transparent; min-height:32px; }
-.dw-campaign-details { text-decoration:underline; text-underline-offset:3px; font-size:13px; }
-.dw-campaign-toggle { display:grid; place-items:center; width:32px; border:1px solid currentColor; border-radius:50%; }
-.dw-campaign-terms { grid-column:1/-1; margin:0; font-size:14px; }
+@keyframes dw-pattern-drift { to { background-position:-176px center; } }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; box-sizing:border-box; min-height:70px; padding-inline:12px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.24; }
+.dw-campaign-main { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 16px; min-width:0; min-height:44px; padding-block:5px; text-align:center; color:inherit; }
+a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:1px; border-radius:4px; }
+.dw-campaign-headline { font-size:21px; font-weight:700; line-height:1.16; overflow-wrap:anywhere; }
+.dw-campaign-secondary { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:2px 10px; font-size:14px; line-height:1.22; font-weight:550; overflow-wrap:anywhere; }
+.dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; white-space:nowrap; font-weight:700; }
+a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
+.dw-campaign[data-moving=true] .dw-campaign-art { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
+.dw-campaign[data-paused=true] .dw-campaign-art { animation-play-state:paused; }
+.dw-campaign-toggle { display:grid; place-items:center; width:44px; height:44px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
-  .dw-campaign { min-height:88px; padding:10px 14px; gap:6px; align-items:start; }
-  .dw-campaign-controls { flex-direction:column-reverse; gap:1px; align-items:end; }
-  .dw-campaign-title { font-size:13px; }
+ .dw-campaign { min-height:56px; padding-inline:4px; }
+ .dw-campaign-main { flex-direction:column; gap:3px; }
+ .dw-campaign-headline { font-size:16px; }
+ .dw-campaign-secondary { font-size:12px; column-gap:8px; }
+ .dw-campaign-cta { font-size:13px; }
 }
-@media(prefers-reduced-motion:reduce) { .dw-campaign[data-moving=true] .dw-campaign-art::before { animation:none; } .dw-campaign-toggle { display:none; } }
+@container campaign-strip (max-width:374px) { .dw-campaign { min-height:64px; } }
+@media(prefers-reduced-motion:reduce) {
+ .dw-campaign[data-moving=true] .dw-campaign-art { animation:none; }
+ .dw-campaign-toggle { display:none; }
+}
 `
 
-export function CampaignBannerView({ campaign, language }: { campaign: BannerCampaign; language: Language }) {
+export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now = Date.now() }: {
+  campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number;
+}) {
   const [paused, setPaused] = useState(false)
-  const [expanded, setExpanded] = useState(false)
-  const appearance = bannerAppearance(campaign)
-  const { title, headline, included, deadline } = bannerContent(campaign, language)
   const labels = copy[language]
-  const pattern = bannerPattern(appearance.template)
-  const moving = !!pattern && campaign.bannerSpeed !== 0
+  const { custom, headline, dateLead, date, timeLabel, included, small, scope } = bannerContent(campaign, language, now)
+  const chosen = bannerAppearance(campaign)
+  // Older MINIMAL records with no deliberate override use the approved default offer palette.
+  const appearance = small && chosen.template === 'MINIMAL' && !validBannerColor(campaign.bannerBackground) && !validBannerColor(campaign.bannerTextColor)
+    ? { ...chosen, ...bannerPalettes.GOLD_LINE, template: 'GOLD_LINE' as const }
+    : chosen
+  const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
+  const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
-  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={campaign.bannerSpeed === 0} data-moving={moving} data-paused={paused} aria-label={labels.region}>
+  const content = <>
+    <strong className="dw-campaign-headline">{dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{date}</span>{labels.dateTail}</> : headline}</strong>
+    <span className="dw-campaign-secondary">
+      {custom && !small && <span>{custom}</span>}
+      <span>{scope}</span>
+      {date && !dateLead && <span className="dw-campaign-date">{labels.bookBy} {date}</span>}
+      {timeLabel && <span>{timeLabel}</span>}
+      {included && <span>{included}</span>}
+      {fareHref !== null && <span className="dw-campaign-cta">{labels.fare} <span aria-hidden="true">→</span></span>}
+    </span>
+  </>
+  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
     <span aria-hidden="true" className="dw-campaign-art" />
-    <div className="dw-campaign-main">
-      <strong className="dw-campaign-headline">{headline}</strong>
-      <p className="dw-campaign-title">
-        {title}{deadline && <> · <span className="dw-campaign-date">{deadline}</span></>}
-      </p>
-    </div>
-    <div className="dw-campaign-controls">
-      <button type="button" className="dw-campaign-details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{labels.details}</button>
-      {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
-        <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
-      </button>}
-    </div>
-    {expanded && <p className="dw-campaign-terms">{included && <span className="dw-campaign-included">{included}. </span>}{labels.terms}</p>}
+    {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
+    {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
+      <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
+    </button>}
   </section>
 }
 
 export function CampaignBanner(props: { language?: string } = {}) {
-  const { language: globalLanguage } = useLanguage()
+  const { language: globalLanguage, setLanguage } = useLanguage()
+  const { pathname } = useLocation()
+  const fareHref = /^\/booking(?:\/|$)/i.test(pathname) ? null : '/booking'
   const language = props.language ? parseLanguage(props.language) : globalLanguage
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
   const [now, setNow] = useState(() => Date.now())
@@ -232,5 +262,5 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="relative top-20 z-10 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} />)}</div>
+  return <div className="relative top-20 z-10 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div>
 }

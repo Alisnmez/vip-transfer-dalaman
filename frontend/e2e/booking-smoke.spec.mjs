@@ -973,13 +973,17 @@ test('confirmation keeps campaign fare on rejected coupon and submits only the a
   expect(submitted.couponCode).toBe('QA_VALID')
 })
 
-for (const width of [375, 1440]) {
+const decemberStrip = {
+  id: 1, name: 'Seasonal transfer offer', type: 'PERCENTAGE', value: 5, restricted: false,
+  active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
+  bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
+}
+const stripHeadlines = /Book by 31 December to save|Bis 31\. Dezember buchen und sparen|Скидка на бронирования по 31 декабря/
+for (const width of [390, 1440]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width, height: 900 })
-    await page.route('**/campaigns', route => route.fulfill({ json: [{
-      id: 1, name: 'Seasonal transfer offer', type: 'PERCENTAGE', value: 5, restricted: false,
-      active: true, endsAt: '2099-01-01T00:00:00Z', bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
-    }] }))
+    await page.route('**/campaigns', route => route.fulfill({ json: [decemberStrip] }))
     test.setTimeout(90000)
     const routes = ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
       '/booking-policy', '/booking/lookup', '/booking', '/booking/passenger', '/booking/confirmation',
@@ -995,17 +999,50 @@ for (const width of [375, 1440]) {
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
       expect(box.width, route).toBe(width)
-      expect(box.height, route).toBeGreaterThanOrEqual(width <= 640 ? 88 : 76)
-      expect(box.height, route).toBeLessThan(160)
-      await expect(strip.locator('.dw-campaign-headline')).toContainText('5%')
-      await expect(strip.locator('.dw-campaign-date')).toContainText('2098')
+      expect(box.height, route).toBe(width <= 640 ? 56 : 70)
+      await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
+      await expect(strip.locator('.dw-campaign-headline')).toHaveText(stripHeadlines)
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
       expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)
-      if (route.startsWith('/booking')) {
+      if (/^\/booking(?:\/|$)/.test(route)) {
+        await expect(strip.getByRole('link')).toHaveCount(0)
         const first = page.locator('main :is(h1,button,input,select)').first()
         await expect(first).toBeVisible()
         expect((await first.boundingBox()).y, route).toBeGreaterThanOrEqual(box.y + box.height)
       }
     }
+  })
+}
+for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'], ['ru', 'Узнать цену']]) {
+  test(`narrow offer in ${language} remains readable, links to fares, and respects motion preferences`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.setViewportSize({ width: 320, height: 900 })
+    // Keep an English preference when arriving from another site's localised route.
+    await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+    await page.route('**/campaigns', route => route.fulfill({ json: [{ ...decemberStrip, restricted: true }] }))
+    await page.goto('http://127.0.0.1:4173' + (language === 'en' ? '/' : `/${language}/routes/marmaris`))
+    const strip = page.locator('.dw-campaign')
+    const headline = strip.locator('.dw-campaign-headline')
+    await expect(headline).toHaveText(stripHeadlines)
+    await expect(strip.locator('.dw-campaign-secondary')).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
+    expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
+    const sample = () => strip.evaluate(el => ({
+      textX: el.querySelector('.dw-campaign-headline').getBoundingClientRect().left,
+      artX: getComputedStyle(el.querySelector('.dw-campaign-art')).backgroundPositionX,
+    }))
+    const start = await sample()
+    await expect.poll(async () => (await sample()).artX).not.toBe(start.artX)
+    expect((await sample()).textX).toBe(start.textX)
+    await strip.getByRole('button').click()
+    await expect(strip.getByRole('button')).toHaveAttribute('aria-pressed', 'true')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(strip.getByRole('button')).toHaveCount(0)
+    await expect(strip.locator('.dw-campaign-art')).toHaveCSS('animation-name', 'none')
+    const link = strip.getByRole('link', { name: new RegExp(cta) })
+    await expect(link).toHaveAttribute('href', '/booking')
+    await link.click()
+    await expect(page).toHaveURL(/\/booking$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', language)
+    await expect(strip.getByRole('link')).toHaveCount(0)
   })
 }
