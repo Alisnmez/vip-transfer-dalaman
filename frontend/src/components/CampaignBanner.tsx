@@ -71,7 +71,7 @@ export function campaignBannerAppearance(campaign: BannerCampaign) {
   }
   return chosen
 }
-export const campaignStripWidthClass = 'mx-auto w-[94%] min-w-0 max-w-container-max'
+export const campaignStripWidthClass = 'mx-auto w-[90%] min-w-0 max-w-[1000px] md:w-[82%]'
 
 export function campaignBannerActive(campaign: BannerCampaign, now: number) {
   if (campaign.bannerEnabled !== true || campaign.active === false || campaign.dateBasis === 'TRAVEL' || !Number.isFinite(campaign.value) || campaign.value <= 0) return false
