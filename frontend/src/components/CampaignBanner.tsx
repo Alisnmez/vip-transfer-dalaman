@@ -137,12 +137,13 @@ const copy = {
 const bannerCss = `
 @keyframes dw-pattern-drift { to { transform:translateX(176px); } }
 .dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 18px; min-height:76px; padding:10px max(24px, calc((100% - 76rem) / 2)); overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
-.dw-campaign::before { content:''; position:absolute; inset:0 0 0 -176px; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-size:176px 62px; opacity:.13; }
-.dw-campaign[data-moving=true]::before { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true]::before { animation-play-state:paused; }
-.dw-campaign--LUXURY::before { background:linear-gradient(115deg,transparent 25%,currentColor 50%,transparent 75%); }
-.dw-campaign--SEASONAL::before { background:radial-gradient(ellipse at 0% 100%,currentColor,transparent 48%); }
-.dw-campaign--MODERN::before { background:repeating-linear-gradient(120deg,transparent 0 65px,currentColor 65px 90px); }
+.dw-campaign-art { position:absolute; inset:0; overflow:clip; pointer-events:none; z-index:-1; }
+.dw-campaign-art::before { content:''; position:absolute; inset:0 0 0 -176px; pointer-events:none; background-image:var(--banner-pattern); background-size:176px 62px; opacity:.13; }
+.dw-campaign[data-moving=true] .dw-campaign-art::before { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
+.dw-campaign[data-paused=true] .dw-campaign-art::before { animation-play-state:paused; }
+.dw-campaign--LUXURY .dw-campaign-art::before { background:linear-gradient(115deg,transparent 25%,currentColor 50%,transparent 75%); }
+.dw-campaign--SEASONAL .dw-campaign-art::before { background:radial-gradient(ellipse at 0% 100%,currentColor,transparent 48%); }
+.dw-campaign--MODERN .dw-campaign-art::before { background:repeating-linear-gradient(120deg,transparent 0 65px,currentColor 65px 90px); }
 .dw-campaign-main { min-width:0; overflow-wrap:anywhere; }
 .dw-campaign-title { margin:0 0 3px; font-size:14px; font-weight:600; line-height:1.3; }
 .dw-campaign-facts { display:flex; flex-wrap:wrap; align-items:baseline; gap:3px 14px; }
@@ -159,7 +160,7 @@ const bannerCss = `
   .dw-campaign-controls { flex-direction:column-reverse; gap:1px; align-items:end; }
   .dw-campaign-title { font-size:13px; }
 }
-@media(prefers-reduced-motion:reduce) { .dw-campaign[data-moving=true]::before { animation:none; } .dw-campaign-toggle { display:none; } }
+@media(prefers-reduced-motion:reduce) { .dw-campaign[data-moving=true] .dw-campaign-art::before { animation:none; } .dw-campaign-toggle { display:none; } }
 `
 
 export function CampaignBannerView({ campaign, language }: { campaign: BannerCampaign; language: Language }) {
@@ -173,6 +174,7 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
   return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={campaign.bannerSpeed === 0} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
+    <span aria-hidden="true" className="dw-campaign-art" />
     <div className="dw-campaign-main">
       <p className="dw-campaign-title">{title}</p>
       <div className="dw-campaign-facts">
