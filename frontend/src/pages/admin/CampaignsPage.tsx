@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { londonInput } from '../../features/booking/londonTime'
 import { PartnerCampaigns } from './PartnerCampaigns'
 import { listPartners, listOffers, saveOffer } from '../../features/booking/partnerAdminApi'
@@ -40,6 +41,7 @@ function SearchableChoices({ label, searchLabel, options, selected, onChange }: 
 }
 
 export function CampaignsPage() {
+  const [partnerFilter, setPartnerFilter] = useState('')
   const [offers, setOffers] = useState<PricingOffer[]>([])
   const [partners, setPartners] = useState<Partner[]>([])
   const [draft, setDraft] = useState<OfferChange>(empty)
@@ -143,19 +145,38 @@ export function CampaignsPage() {
     {loadError && <p role="alert" className="text-error">{loadError}</p>}
     {!editorOpen && error && <p role="alert" className="text-error">{error}</p>}
     {!editorOpen && notice && <p role="status" className="text-secondary">{notice}</p>}
-    {[{ title: 'General Offers', affiliate: false }, { title: 'Affiliate Offers', affiliate: true }].map(group => <section key={group.title} className="glass-card space-y-3 rounded-xl p-4 sm:p-6">
-      <h2 className="text-lg font-bold text-admin-primary">{group.title}</h2>
-      {!loading && !offers.some(offer => (offer.partnerId !== null) === group.affiliate) && <p className="text-sm text-on-surface-variant">No offers in this group.</p>}
-      <div className="grid gap-3 lg:grid-cols-2">{offers.filter(offer => (offer.partnerId !== null) === group.affiliate).map(offer => <article key={offer.id} className="min-w-0 space-y-3 rounded-xl border border-outline-variant p-4">
+    {[{ title: 'General Offers', affiliate: false }, { title: 'Partner coupons', affiliate: true }].map(group => {
+      const groupOffers = offers.filter(offer => (offer.partnerId !== null) === group.affiliate)
+      const visibleOffers = group.affiliate && partnerFilter
+        ? groupOffers.filter(offer => String(offer.partnerId) === partnerFilter)
+        : groupOffers
+      return <section key={group.title} aria-label={group.title} className={`space-y-4 rounded-2xl border p-4 sm:p-6 ${group.affiliate ? 'border-teal-200 bg-teal-50' : 'border-indigo-200 bg-indigo-50'}`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="text-lg font-bold text-admin-primary">{group.title}</h2>
+          <p className="mt-1 text-sm text-slate-700">{group.affiliate ? 'Codes guests enter at checkout, grouped here by referral partner.' : 'Public discounts for eligible transfers.'}</p>
+        </div>
+        {group.affiliate && <Link to="/admin/partners" className="rounded-lg border border-teal-700 bg-white px-4 py-2 text-sm font-semibold text-teal-900">Manage partners</Link>}
+      </div>
+      {group.affiliate && <label className="block max-w-sm text-sm font-semibold">Filter by partner
+        <select className={field} value={partnerFilter} onChange={event => setPartnerFilter(event.target.value)}>
+          <option value="">All partners</option>
+          {partners.map(item => <option key={item.id} value={item.id}>{item.name}{item.archived ? ' (archived)' : ''}</option>)}
+        </select>
+      </label>}
+      {!loading && !loadError && visibleOffers.length === 0 && <p className="text-sm text-on-surface-variant">{partnerFilter && group.affiliate ? 'No coupons for this partner.' : 'No offers in this group.'}</p>}
+      <div className="grid gap-3 lg:grid-cols-2">{visibleOffers.map(offer => <article key={offer.id} className="min-w-0 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold text-admin-primary">{offer.name}</h3><p className="text-sm">{offer.discountValue}{offer.discountType === 'PERCENTAGE' ? '%' : ' GBP / transfer'} · {status(offer)}</p></div>
           <button type="button" role="switch" aria-label={`Enable ${offer.name}`} aria-checked={offer.active} disabled={processing || loading || !!loadError || editorOpen} onClick={() => toggle(offer)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 ${offer.active ? 'bg-green-700' : 'bg-slate-400'}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${offer.active ? 'translate-x-5' : ''}`} /></button>
         </div>
-        {offer.code && <p className="break-words text-sm">Coupon: {offer.code}</p>}
+        {group.affiliate && <dl className="grid gap-3 rounded-lg bg-teal-50 p-3 text-sm sm:grid-cols-2">
+          <div><dt className="text-teal-800">Partner</dt><dd className="break-words font-semibold">{partners.find(item => item.id === offer.partnerId)?.name ?? `Partner #${offer.partnerId}`}</dd></div>
+          <div><dt className="text-teal-800">Coupon code</dt><dd className="break-all font-mono font-bold">{offer.code || '—'}</dd></div>
+        </dl>}
         <p className="text-sm">Starts: {offer.startsAt ? londonInput(offer.startsAt).replace('T', ' ') : 'No restriction'}<br/>Ends: {offer.endsAt ? londonInput(offer.endsAt).replace('T', ' ') : 'No restriction'} (UK)</p>
         <p className="text-xs text-on-surface-variant">Usage: {offer.usedCount}/{offer.usageLimit ?? 'Unlimited'} · {offer.dateBasis === 'BOOKING' ? 'Booking dates' : 'Travel dates'}{offer.bannerEnabled ? ' · Banner enabled' : ''}{offer.priceIncludesDiscount ? ' · Already included in tariff' : ''}</p>
         <div className="flex flex-wrap gap-2"><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => edit(offer)}>Edit</button><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => duplicate(offer)}>Duplicate</button></div>
       </article>)}</div>
-    </section>)}
+    </section>})}
     {editorOpen && <dialog ref={dialogRef} aria-labelledby="campaign-editor-title" className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-6xl overflow-y-auto bg-white p-0 text-on-surface shadow-2xl backdrop:bg-slate-950/45" onCancel={event => {
       event.preventDefault()
       if (!processing) { reset(); setEditorOpen(false) }

@@ -355,10 +355,10 @@ test('campaign management starts with saved cards, preserves failed switches and
     partnerId: null, code: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 5,
     commissionType: null, commissionValue: null, usageLimit: 10, usedCount: 2, destinations: [], vehicles: [],
     version: 3, bannerEnabled: false, bannerTemplate: 'MINIMAL', bannerSpeed: 24, bannerMessage: {}, priceIncludesDiscount: false }
-  const rows = [initial]
+  const rows = [initial, { ...initial, id: 20, partnerId: 7, name: 'Villa welcome', code: 'VILLA5' }]
   const writes = []
   let reject = true
-  await page.route('**/admin/partners', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/partners', route => route.fulfill({ json: [{ id: 7, name: 'Villa partner' }, { id: 9, name: 'Hotel partner' }] }))
   await page.route('**/admin/partner-program/campaigns', route => route.fulfill({ json: [] }))
   await page.route('**/admin/partner-program/applications', route => route.fulfill({ json: [] }))
   await page.route('**/admin/pricing-offers**', async route => {
@@ -389,6 +389,19 @@ test('campaign management starts with saved cards, preserves failed switches and
   await expect(page.locator('#offer-editor')).toHaveCount(0)
   await expect(page.locator('#period-editor')).toHaveCount(0)
   const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'December test', exact: true }) })
+  const coupons = page.getByRole('region', { name: 'Partner coupons' })
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(coupons.getByRole('link', { name: 'Manage partners' })).toHaveAttribute('href', '/admin/partners')
+    await expect(coupons.getByRole('article')).toContainText('Villa partner')
+    await expect(coupons.getByRole('article')).toContainText('VILLA5')
+    await coupons.getByLabel('Filter by partner').selectOption('9')
+    await expect(coupons.getByText('No coupons for this partner.')).toBeVisible()
+    await expect(card).toBeVisible()
+    await coupons.getByLabel('Filter by partner').selectOption('7')
+    await expect(coupons.getByRole('article')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
   const toggle = card.getByRole('switch')
   await expect(toggle).toHaveAttribute('aria-checked', 'true')
   await toggle.click()
