@@ -1042,7 +1042,10 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width: 320, height: 900 })
     // Keep an English preference when arriving from another site's localised route.
-    await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
     await page.route('**/campaigns', route => route.fulfill({ json: [{ ...decemberStrip, restricted: true }] }))
     await page.goto('http://127.0.0.1:4173' + (language === 'en' ? '/' : `/${language}/routes/marmaris`))
     const strip = page.locator('.dw-campaign')
