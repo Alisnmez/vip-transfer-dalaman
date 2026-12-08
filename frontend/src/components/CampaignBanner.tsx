@@ -109,7 +109,7 @@ const monthlyTitles: Record<Language, readonly string[]> = {
 const copy = {
   en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'Private Dalaman transfers', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Book by ', dateTail: ' to save' },
   de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Private Dalaman-Transfers', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Bis ', dateTail: ' buchen und sparen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Индивидуальные трансферы в Даламане', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Частные трансферы', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
 }
 const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
@@ -181,12 +181,13 @@ a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
 }
 `
 
-export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now = Date.now() }: {
+export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now }: {
   campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number;
 }) {
   const [paused, setPaused] = useState(false)
+  const [previewNow] = useState(Date.now)
   const labels = copy[language]
-  const { custom, headline, dateLead, date, timeLabel, included, small, scope } = bannerContent(campaign, language, now)
+  const { custom, headline, dateLead, date, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
   const chosen = bannerAppearance(campaign)
   // Older MINIMAL records with no deliberate override use the approved default offer palette.
   const appearance = small && chosen.template === 'MINIMAL' && !validBannerColor(campaign.bannerBackground) && !validBannerColor(campaign.bannerTextColor)
