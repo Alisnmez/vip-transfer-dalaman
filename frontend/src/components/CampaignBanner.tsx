@@ -19,6 +19,31 @@ export const bannerPalettes: Record<BannerTemplate, { background: string; text: 
   LUXURY: { background: '#17262D', text: '#F5DCAC', label: 'Luxury · midnight & gold' },
   SEASONAL: { background: '#174B45', text: '#FFF5DE', label: 'Seasonal · warm & botanical' },
   MODERN: { background: '#293B86', text: '#FFFFFF', label: 'Modern · bold & geometric' },
+  NEW_YEAR: { background: '#112042', text: '#F9E7BF', label: 'New Year Midnight' },
+  VALENTINE: { background: '#742D47', text: '#FFF1E8', label: 'Valentine’s Day' },
+  SPRING: { background: '#DDEEDB', text: '#204331', label: 'Spring Awakening' },
+  EASTER: { background: '#EAE1F4', text: '#453450', label: 'Easter Holiday' },
+  EARLY_SUMMER: { background: '#FFE7AD', text: '#513A22', label: 'Early Summer' },
+  MED_TRAVEL: { background: '#13657A', text: '#F6FCFB', label: 'Mediterranean Travel' },
+  PEAK_SUMMER: { background: '#F9CE77', text: '#443123', label: 'Peak Summer' },
+  LUX_HOLIDAY: { background: '#25383D', text: '#F5DEAD', label: 'Luxury Holiday' },
+  LATE_SUMMER: { background: '#F6D4BB', text: '#543628', label: 'Late Summer' },
+  AUTUMN: { background: '#743F2F', text: '#FFF2D8', label: 'Autumn Travel' },
+  HALLOWEEN: { background: '#322539', text: '#FFE2A4', label: 'Halloween' },
+  BLACK_FRIDAY: { background: '#1C1C20', text: '#F9DDA6', label: 'Black Friday' },
+  WINTER: { background: '#DCECF4', text: '#203D51', label: 'Winter Travel' },
+  XMAS_CLASSIC: { background: '#852B35', text: '#FFF0D3', label: 'Christmas Classic' },
+  XMAS_PREMIUM: { background: '#153D38', text: '#F0D8A5', label: 'Christmas Premium' },
+  EARLY_BOOKING: { background: '#EEE3C9', text: '#403F32', label: 'Early Booking' },
+  LAST_MINUTE: { background: '#253B69', text: '#EFF4FF', label: 'Last Minute' },
+  CLEAN_TRAVEL: { background: '#F2F5F4', text: '#244247', label: 'Clean Minimal Travel' },
+  GOLD_LINE: { background: '#202C35', text: '#F1D7A2', label: 'Luxury Gold Line' },
+  MED_BREEZE: { background: '#D5EEEA', text: '#164C51', label: 'Mediterranean Breeze' },
+  SOFT_NEUTRAL: { background: '#EDE8E1', text: '#463F3C', label: 'Soft Neutral Elegant' },
+  AIRPORT_MOTION: { background: '#DCE6EE', text: '#273F54', label: 'Airport Motion' },
+}
+export function bannerPattern(template: BannerTemplate) {
+  return ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN'].includes(template) ? undefined : `url("/campaign-patterns/${template.toLowerCase()}.svg")`
 }
 export function bannerTemplate(value: unknown): BannerTemplate {
   return typeof value === 'string' && Object.hasOwn(bannerPalettes, value) ? value as BannerTemplate : 'MINIMAL'
@@ -84,8 +109,8 @@ const copy = {
 }
 const bannerCss = `
 @keyframes dw-campaign-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
-.dw-campaign { position:relative; isolation:isolate; display:flex; align-items:center; gap:12px; min-width:0; max-width:100%; min-height:52px; padding:8px 16px; overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 14%,transparent); font-size:13px; }
-.dw-campaign::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; }
+.dw-campaign { position:relative; isolation:isolate; display:flex; align-items:center; gap:12px; min-width:0; max-width:100%; min-height:40px; padding:3px max(16px, calc((100% - 80rem) / 2)); overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 14%,transparent); font-size:13px; }
+.dw-campaign::before { content:''; position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-position:center; background-size:176px 62px; opacity:.19; }
 .dw-campaign--LUXURY { font-family:Georgia,serif; letter-spacing:.035em; }
 .dw-campaign--LUXURY::before { background:linear-gradient(115deg,transparent 25%,#ffffff0a 50%,transparent 75%); }
 .dw-campaign--SEASONAL::before { background:radial-gradient(ellipse at 0% 100%,#ffffff15,transparent 48%),radial-gradient(ellipse at 100% 0%,#ffffff12,transparent 48%); }
@@ -107,6 +132,8 @@ const bannerCss = `
 .dw-campaign-static { display:none; min-width:0; flex:1; margin:0; overflow-wrap:anywhere; }
 .dw-campaign-sr { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; border:0; }
 @media(max-width:520px) { .dw-campaign { gap:8px; padding-inline:10px; font-size:12px; } .dw-campaign-badge-label { display:none; } .dw-campaign--MODERN .dw-campaign-badge { padding:5px; } }
+.dw-campaign[data-static=true] :is(.dw-campaign-viewport,.dw-campaign-toggle) { display:none; }
+.dw-campaign[data-static=true] .dw-campaign-static { display:block; }
 @media(prefers-reduced-motion:reduce) { .dw-campaign-viewport,.dw-campaign-toggle { display:none; } .dw-campaign-track { animation:none; } .dw-campaign-static { display:block; } }
 `
 
@@ -116,13 +143,13 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
   const appearance = bannerAppearance(campaign)
   const message = campaignBannerMessage(campaign, language)
   const labels = copy[language]
-  const style = { '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
-  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-paused={paused} aria-label={labels.region}>
+  const style = { '--banner-pattern': bannerPattern(appearance.template), '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
+  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={campaign.bannerSpeed === 0} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
     <span className="dw-campaign-badge" aria-hidden="true"><span className="dw-campaign-mark" /><span className="dw-campaign-badge-label">{labels.offer}</span></span>
     <p className="dw-campaign-sr">{message}</p>
     <div className="dw-campaign-viewport" aria-hidden="true"><div className="dw-campaign-track">
-      {[0, 1].map(group => <div className="dw-campaign-group" key={group}>{[0, 1, 2].map(item => <span className="dw-campaign-item" key={item}>{message}</span>)}</div>)}
+      {[0, 1].map(group => <div className="dw-campaign-group" key={group}><span className="dw-campaign-item">{message}</span></div>)}
     </div></div>
     <p className="dw-campaign-static" aria-hidden="true">{message}</p>
     <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(value => !value)}>
@@ -175,5 +202,5 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="min-w-0 max-w-full">{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} />)}</div>
+  return <div className="relative top-20 z-10 min-w-0 max-w-full">{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} />)}</div>
 }

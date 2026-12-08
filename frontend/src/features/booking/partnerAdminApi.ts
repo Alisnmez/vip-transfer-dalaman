@@ -3,7 +3,13 @@ import { request } from './api'
 const base = import.meta.env.VITE_API_BASE_URL || ''
 export type Partner = { id: number; name: string; active: boolean; archived: boolean; version: number }
 export type PartnerChange = { name: string; active: boolean; version?: number }
-export type BannerTemplate = 'MINIMAL' | 'LUXURY' | 'SEASONAL' | 'MODERN'
+export type BannerTemplate =
+  | 'MINIMAL' | 'LUXURY' | 'SEASONAL' | 'MODERN' | 'NEW_YEAR'
+  | 'VALENTINE' | 'SPRING' | 'EASTER' | 'EARLY_SUMMER' | 'MED_TRAVEL'
+  | 'PEAK_SUMMER' | 'LUX_HOLIDAY' | 'LATE_SUMMER' | 'AUTUMN' | 'HALLOWEEN'
+  | 'BLACK_FRIDAY' | 'WINTER' | 'XMAS_CLASSIC' | 'XMAS_PREMIUM' | 'EARLY_BOOKING'
+  | 'LAST_MINUTE' | 'CLEAN_TRAVEL' | 'GOLD_LINE' | 'MED_BREEZE' | 'SOFT_NEUTRAL'
+  | 'AIRPORT_MOTION'
 export type CampaignBannerSettings = {
   bannerEnabled?: boolean; bannerTemplate?: BannerTemplate;
   bannerBackground?: string | null; bannerTextColor?: string | null;

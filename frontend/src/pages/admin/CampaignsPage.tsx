@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { londonInput } from '../../features/booking/londonTime'
 import { PartnerCampaigns } from './PartnerCampaigns'
 import { listPartners, listOffers, saveOffer } from '../../features/booking/partnerAdminApi'
@@ -8,13 +8,13 @@ import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { campaignDates, matchesCampaignSearch, offerValueError, toggleCampaignSelection } from './campaignForm'
-import { CampaignBannerView, bannerAppearance, bannerPalettes, campaignBannerMessage, validBannerColor } from '../../components/CampaignBanner'
+import { CampaignBannerView, bannerAppearance, bannerPattern, bannerPalettes, campaignBannerMessage, validBannerColor } from '../../components/CampaignBanner'
 import type { BannerCampaign } from '../../components/CampaignBanner'
 import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
 import { languages } from '../../shared/localization/language'
 import type { Language } from '../../shared/localization/language'
 
-const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [], bannerEnabled: false, bannerTemplate: 'MINIMAL', bannerBackground: null, bannerTextColor: null, bannerMessage: {}, bannerSpeed: 24, priceIncludesDiscount: false }
+const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [], bannerEnabled: false, bannerTemplate: 'CLEAN_TRAVEL', bannerBackground: null, bannerTextColor: null, bannerMessage: {}, bannerSpeed: 24, priceIncludesDiscount: false }
 const field = 'mt-1 w-full rounded-lg border border-outline-variant bg-white px-3 py-2 text-base font-normal focus:border-secondary focus:ring-secondary'
 const secondaryButton = 'rounded-lg border border-outline-variant px-4 py-2 text-sm font-medium text-admin-primary disabled:opacity-50'
 
@@ -52,6 +52,16 @@ export function CampaignsPage() {
   const [selectionKey, setSelectionKey] = useState(0)
   const [loading, setLoading] = useState(true)
   const [editorOpen, setEditorOpen] = useState(false)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+  const [mobilePreview, setMobilePreview] = useState(false)
+  useEffect(() => {
+    const dialog = dialogRef.current
+    if (!editorOpen || !dialog) return
+    dialog.showModal()
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => { dialog.close(); document.body.style.overflow = previousOverflow }
+  }, [editorOpen])
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const { prices } = useTransferPrices()
   const [previewLanguage, setPreviewLanguage] = useState<Language>('en')
@@ -71,7 +81,6 @@ export function CampaignsPage() {
     setEditorOpen(true)
     setId(offer.id); setDraft(offer); setStart(offer.startsAt ? londonInput(offer.startsAt) : ''); setEnd(offer.endsAt ? londonInput(offer.endsAt) : ''); setError(''); setNotice('')
     setSelectionKey(key => key + 1)
-    requestAnimationFrame(() => { document.getElementById('offer-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); document.getElementById('offer-name')?.focus({ preventScroll: true }) })
   }
   function duplicate(offer: PricingOffer) {
     reset()
@@ -102,7 +111,7 @@ export function CampaignsPage() {
   const bannerError = !isCoupon && (
     (draft.bannerBackground && !validBannerColor(draft.bannerBackground)) || (draft.bannerTextColor && !validBannerColor(draft.bannerTextColor))
     ? 'Use a six-digit hex colour (#RRGGBB), or leave it blank for the template default.'
-    : draft.bannerSpeed !== undefined && (!Number.isInteger(draft.bannerSpeed) || draft.bannerSpeed < 8 || draft.bannerSpeed > 120)
+    : draft.bannerSpeed !== undefined && draft.bannerSpeed !== 0 && (!Number.isInteger(draft.bannerSpeed) || draft.bannerSpeed < 8 || draft.bannerSpeed > 120)
       ? 'Banner speed must be a whole number from 8 to 120 seconds.' : ''
   )
   const preview: BannerCampaign = { ...draft, id: id ?? 0, type: draft.discountType, value: draft.discountValue, restricted: !!(draft.destinations.length || draft.vehicles.length), startsAt: dates.startsAt, endsAt: dates.endsAt }
@@ -147,10 +156,14 @@ export function CampaignsPage() {
         <div className="flex flex-wrap gap-2"><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => edit(offer)}>Edit</button><button type="button" disabled={processing || editorOpen} className={secondaryButton} onClick={() => duplicate(offer)}>Duplicate</button></div>
       </article>)}</div>
     </section>)}
-    {editorOpen && <form id="offer-editor" onSubmit={submit} className="glass-card scroll-mt-6 space-y-4 rounded-xl border-t-4 border-secondary p-4 sm:p-6">
+    {editorOpen && <dialog ref={dialogRef} aria-labelledby="campaign-editor-title" className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-4xl overflow-y-auto bg-white p-0 text-on-surface shadow-2xl backdrop:bg-slate-950/45" onCancel={event => {
+      event.preventDefault()
+      if (!processing) { reset(); setEditorOpen(false) }
+    }}><form id="offer-editor" onSubmit={submit} className="space-y-4 p-4 sm:p-6">
       <div>
         <p className="text-xs font-bold uppercase tracking-wider text-secondary">Extra discounts &amp; partner coupons</p>
-        <h2 className="mt-1 text-xl font-bold text-admin-primary">{id === undefined ? 'Create offer' : 'Edit offer'}</h2>
+        <button type="button" className="float-right rounded-lg px-3 py-2 text-sm text-secondary" disabled={processing} onClick={() => { reset(); setEditorOpen(false) }}>Close</button>
+        <h2 id="campaign-editor-title" className="mt-1 text-xl font-bold text-admin-primary">{id === undefined ? 'Create offer' : 'Edit offer'}</h2>
         <p className="mt-1 text-sm text-on-surface-variant">An extra discount changes the eligible transfer price unless it is already included in the published tariff. Saved changes do not rewrite historical booking terms.</p>
       </div>
       <fieldset disabled={processing || loading || !!loadError} className="min-w-0 space-y-4 disabled:opacity-60">
@@ -186,8 +199,27 @@ export function CampaignsPage() {
           <div className="rounded-lg bg-slate-50 p-3"><label className="flex items-center gap-2 text-sm font-semibold text-admin-primary"><input type="checkbox" role="switch" className="rounded border-outline-variant text-secondary focus:ring-secondary" checked={draft.bannerEnabled ?? false} onChange={event => patch({ bannerEnabled: event.target.checked })} />Show campaign banner</label><p className="mt-1 text-xs text-on-surface-variant">Only active general campaigns using booking dates appear publicly during their start/end window. A travel-date campaign never appears in the public banner.</p></div>
           {draft.bannerEnabled && draft.dateBasis === 'TRAVEL' && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">This banner is configured but hidden publicly because the campaign uses travel dates. Choose Booking date to make it eligible.</p>}
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <label className="text-sm font-medium">Template<select className={field} value={appearance.template} onChange={event => patch({ bannerTemplate: event.target.value as BannerTemplate })}>{(Object.keys(bannerPalettes) as BannerTemplate[]).map(template => <option key={template} value={template}>{bannerPalettes[template].label}</option>)}</select></label>
-            <div><label className="text-sm font-medium">Scroll cycle (seconds)<input className={field} type="number" min="8" max="120" step="1" value={draft.bannerSpeed === undefined ? 24 : Number.isFinite(draft.bannerSpeed) ? draft.bannerSpeed : ''} aria-describedby="offer-speed-help" onChange={event => patch({ bannerSpeed: event.target.value === '' ? NaN : Number(event.target.value) })} /></label><p id="offer-speed-help" className="mt-1 text-xs text-on-surface-variant">8–120 seconds. Higher values move more slowly. Guests can pause; reduced-motion preferences are respected.</p></div>
+            <fieldset className="min-w-0 sm:col-span-2">
+              <legend className="mb-2 text-sm font-semibold">Banner design</legend>
+              {['Year-round', 'Seasonal', 'Classic'].map(group => <details key={group} open={group === 'Year-round' || undefined} className="border-b border-outline-variant py-2">
+                <summary className="cursor-pointer text-sm font-medium">{group}</summary>
+                <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {(Object.keys(bannerPalettes) as BannerTemplate[]).filter(template => {
+                    if (!bannerPattern(template)) return group === 'Classic'
+                    const evergreen = ['CLEAN_TRAVEL', 'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION'].includes(template)
+                    return group === (evergreen ? 'Year-round' : 'Seasonal')
+                  }).map(template => {
+                    const palette = bannerPalettes[template]
+                    return <label key={template} className="cursor-pointer rounded-lg border border-outline-variant p-2 text-xs">
+                      <span aria-hidden="true" className="mb-2 block h-10 rounded" style={{ backgroundColor: palette.background, backgroundImage: bannerPattern(template), backgroundSize: '132px auto' }} />
+                      <input type="radio" name="banner-design" checked={appearance.template === template} onChange={() => patch({ bannerTemplate: template })} /> {palette.label}
+                    </label>
+                  })}
+                </div>
+              </details>)}
+            </fieldset>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.bannerSpeed !== 0} onChange={event => patch({ bannerSpeed: event.target.checked ? 24 : 0 })} />Animate banner text</label>
+            <div><label className="text-sm font-medium">Scroll cycle (seconds)<input className={field} type="number" disabled={draft.bannerSpeed === 0} min="8" max="120" step="1" value={draft.bannerSpeed === 0 ? '' : draft.bannerSpeed === undefined ? 24 : Number.isFinite(draft.bannerSpeed) ? draft.bannerSpeed : ''} aria-describedby="offer-speed-help" onChange={event => patch({ bannerSpeed: event.target.value === '' ? NaN : Number(event.target.value) })} /></label><p id="offer-speed-help" className="mt-1 text-xs text-on-surface-variant">8–120 seconds. Higher values move more slowly. Guests can pause; reduced-motion preferences are respected.</p></div>
             <div><label className="text-sm font-medium">Background colour override<input className={field} placeholder={bannerPalettes[appearance.template].background} pattern="#[0-9a-fA-F]{6}" maxLength={7} value={draft.bannerBackground ?? ''} onChange={event => patch({ bannerBackground: event.target.value || null })} /></label><div className="mt-2 flex items-center gap-2"><input aria-label="Pick banner background colour" type="color" className="h-8 w-10 cursor-pointer rounded border border-outline-variant" value={appearance.background} onChange={event => patch({ bannerBackground: event.target.value })} /><button type="button" className="text-xs text-secondary underline" onClick={() => patch({ bannerBackground: null })}>Use template background</button></div></div>
             <div><label className="text-sm font-medium">Text colour override<input className={field} placeholder={bannerPalettes[appearance.template].text} pattern="#[0-9a-fA-F]{6}" maxLength={7} value={draft.bannerTextColor ?? ''} onChange={event => patch({ bannerTextColor: event.target.value || null })} /></label><div className="mt-2 flex items-center gap-2"><input aria-label="Pick banner text colour" type="color" className="h-8 w-10 cursor-pointer rounded border border-outline-variant" value={appearance.text} onChange={event => patch({ bannerTextColor: event.target.value })} /><button type="button" className="text-xs text-secondary underline" onClick={() => patch({ bannerTextColor: null })}>Use template text colour</button></div></div>
           </div>
@@ -196,7 +228,8 @@ export function CampaignsPage() {
           {bannerError && <p role="alert" className="text-sm text-error">{bannerError}</p>}
           <div className="min-w-0 rounded-xl border border-outline-variant p-3">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as Language)}>{(Object.keys(languages) as Language[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
-            <CampaignBannerView campaign={preview} language={previewLanguage} />
+            <label className="mb-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={mobilePreview} onChange={event => setMobilePreview(event.target.checked)} />Mobile width (375px)</label>
+            <div style={{ maxWidth: mobilePreview ? 375 : undefined }}><CampaignBannerView campaign={preview} language={previewLanguage} /></div>
             <p className="mt-2 text-xs text-on-surface-variant">Preview remains visible while editing, even when the offer is inactive, banner is off, or dates are outside the current window. Save to publish eligible settings.</p>
           </div>
         </fieldset>}
@@ -214,7 +247,7 @@ export function CampaignsPage() {
       {loadError && <p role="alert" className="text-sm text-error">{loadError}</p>}
       {error && <p role="alert" className="text-sm text-error">{error}</p>}{notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
       <div className="flex flex-wrap gap-3"><ProcessingButton type="submit" disabled={loading || !!loadError} processing={processing} processingLabel="Saving..." className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">Save offer</ProcessingButton><button type="button" disabled={processing} onClick={() => { reset(); setEditorOpen(false) }} className={secondaryButton}>Cancel</button></div>
-    </form>}
+    </form></dialog>}
     <PartnerCampaigns />
 
   </section>

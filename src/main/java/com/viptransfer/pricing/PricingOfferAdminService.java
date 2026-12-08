@@ -54,10 +54,16 @@ public class PricingOfferAdminService {
   if((included||banner)&&(c.partnerId()!=null||!"BOOKING".equals(basis)))throw new IllegalArgumentException("Tariff metadata and banners require a booking-date general campaign.");
   if(included&&c.discountType()!=DiscountCalculator.Type.PERCENTAGE)throw new IllegalArgumentException("Included tariff discount must be a percentage.");
   String template=c.bannerTemplate()==null?o.bannerTemplate:c.bannerTemplate();
-  if(!Set.of("MINIMAL","LUXURY","SEASONAL","MODERN").contains(template))throw new IllegalArgumentException("Invalid banner template.");
+  if(!Set.of(
+    "MINIMAL", "LUXURY", "SEASONAL", "MODERN", "NEW_YEAR",
+    "VALENTINE", "SPRING", "EASTER", "EARLY_SUMMER", "MED_TRAVEL",
+    "PEAK_SUMMER", "LUX_HOLIDAY", "LATE_SUMMER", "AUTUMN", "HALLOWEEN",
+    "BLACK_FRIDAY", "WINTER", "XMAS_CLASSIC", "XMAS_PREMIUM", "EARLY_BOOKING",
+    "LAST_MINUTE", "CLEAN_TRAVEL", "GOLD_LINE", "MED_BREEZE", "SOFT_NEUTRAL",
+    "AIRPORT_MOTION").contains(template))throw new IllegalArgumentException("Invalid banner template.");
   for(String color:new String[]{c.bannerBackground(),c.bannerTextColor()})if(color!=null&&!color.isBlank()&&!color.matches("#[0-9A-Fa-f]{6}"))throw new IllegalArgumentException("Invalid banner color.");
   int speed=c.bannerSpeed()==null?o.bannerSpeed:c.bannerSpeed();
-  if(speed<8||speed>120)throw new IllegalArgumentException("Banner duration must be 8 to 120 seconds.");
+  if(speed!=0&&(speed<8||speed>120))throw new IllegalArgumentException("Use zero for a static banner or a duration of 8 to 120 seconds.");
   Map<String,String> messages=c.bannerMessage()==null?o.bannerMessage:new HashMap<>(c.bannerMessage());
   if(messages.size()>3||messages.entrySet().stream().anyMatch(e->!Set.of("en","de","ru").contains(e.getKey())||e.getValue()==null||e.getValue().length()>300))throw new IllegalArgumentException("Invalid localized banner message.");
   if(c.partnerId()==null){

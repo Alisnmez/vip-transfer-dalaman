@@ -29,7 +29,7 @@ public class PartnerProgramSchema implements ApplicationRunner {
   if(Boolean.TRUE.equals(jdbc.queryForObject("SELECT to_regclass('public.flyway_schema_history') IS NOT NULL",Boolean.class)))return;
   var scripts=new LinkedHashMap<Integer,String>();var checksums=new LinkedHashMap<Integer,String>();
   var digest=MessageDigest.getInstance("SHA-256");
-  for(String file:List.of("V17__reservation_partner_program.sql","V18__campaign_banner_and_tariff_metadata.sql","V19__owner_approved_normal_tariffs.sql","V20__persist_approved_normal_route_prices.sql","V21__route_price_history.sql")){
+  for(String file:List.of("V17__reservation_partner_program.sql","V18__campaign_banner_and_tariff_metadata.sql","V19__owner_approved_normal_tariffs.sql","V20__persist_approved_normal_route_prices.sql","V21__route_price_history.sql","V22__campaign_patterns.sql")){
    int version=Integer.parseInt(file.substring(1,file.indexOf("__")));
    String sql=new ClassPathResource("db/migration/"+file).getContentAsString(StandardCharsets.UTF_8);
    scripts.put(version,sql);checksums.put(version,HexFormat.of().formatHex(digest.digest(sql.getBytes(StandardCharsets.UTF_8))));

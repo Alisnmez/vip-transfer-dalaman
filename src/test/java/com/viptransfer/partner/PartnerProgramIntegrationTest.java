@@ -85,8 +85,8 @@ class PartnerProgramIntegrationTest {
   body.put("name","QA adjacent campaign");body.put("startsAt","2045-02-01T00:00:00Z");body.put("endsAt","2045-03-01T00:00:00Z");body.remove("version");
   mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body))).andExpect(status().isOk());
   body.put("active",false);body.put("bannerBackground","#F8FAFC");body.put("bannerTextColor","#1E3A5F");body.put("bannerMessage",Map.of("en","{name} {discount} {endDate}","de","{name} {discount} {endDate}","ru","{name} {discount} {endDate}"));body.put("bannerSpeed",24);
-  for(String template:List.of("MINIMAL","LUXURY","SEASONAL","MODERN")){
-   body.put("name","QA template "+template);body.put("bannerTemplate",template);
+  for(String template:List.of("MINIMAL","LUXURY","SEASONAL","MODERN","XMAS_CLASSIC","AIRPORT_MOTION")){
+   body.put("bannerSpeed",0);body.put("name","QA template "+template);body.put("bannerTemplate",template);
    mvc.perform(post("/admin/pricing-offers").with(httpBasic("testadmin","testpassword")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)))
     .andExpect(status().isOk()).andExpect(jsonPath("$.bannerTemplate").value(template));
   }

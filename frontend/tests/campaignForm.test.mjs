@@ -156,7 +156,7 @@ test('shared preview renderer escapes HTML and has repeated left-to-right tracks
     assert.match(html, /--banner-speed:40s/)
     assert.doesNotMatch(html, /<img/)
     assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 2)
-    assert.equal((html.match(/class="dw-campaign-item"/g) || []).length, 6)
+    assert.equal((html.match(/class="dw-campaign-item"/g) || []).length, 2)
     assert.equal((html.match(/class="dw-campaign-sr"/g) || []).length, 1)
     assert.match(html, /dw-campaign-viewport" aria-hidden="true"/)
     assert.match(html, /aria-label="Pause offer animation" aria-pressed="false"/)
