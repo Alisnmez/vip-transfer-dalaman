@@ -41,6 +41,62 @@ test('localized route URLs select their language and keep the destination on boo
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
+async function dragHeadingText(page, heading) {
+  await heading.scrollIntoViewIfNeeded()
+  const bounds = await heading.evaluate(element => {
+    window.getSelection()?.removeAllRanges()
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const rect = Array.from(range.getClientRects()).find(box => box.width > 30 && box.height > 8)
+    if (!rect) throw new Error('Heading text has no measurable line')
+    return { x: rect.x, y: rect.y + rect.height / 2, width: rect.width }
+  })
+  await page.mouse.move(bounds.x + 2, bounds.y)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width - 3, bounds.y, { steps: 10 })
+  await page.mouse.up()
+  return page.evaluate(() => window.getSelection()?.toString().trim() ?? '')
+}
+
+for (const width of [390, 1440]) {
+  test(`marketing copy resists drag selection without blocking the booking flow at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    await page.goto('http://127.0.0.1:4173/')
+    const heading = page.locator('main h1')
+    await expect(heading).toHaveCSS('user-select', 'none')
+    expect(await dragHeadingText(page, heading)).toBe('')
+    await page.locator('main').getByRole('link', { name: 'Book Now', exact: true }).first().click()
+    await expect(page).toHaveURL(/\/booking$/)
+    await expect(page.locator('.marketing-copy')).toHaveCount(0)
+    await expect(page.locator('main h1')).not.toHaveCSS('user-select', 'none')
+  })
+}
+
+test('copy restrictions spare contact, policy, booking inputs and route prices', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.goto('http://127.0.0.1:4173/contact')
+  const heading = page.locator('main h1')
+  expect((await dragHeadingText(page, heading)).length).toBeGreaterThan(0)
+  await expect(page.locator('main a[href^="mailto:"]')).not.toHaveCSS('user-select', 'none')
+  await page.goto('http://127.0.0.1:4173/booking-policy')
+  await expect(page.locator('main h1')).not.toHaveCSS('user-select', 'none')
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const reference = page.getByRole('region', { name: 'View booking' }).locator('input[type="text"]')
+  await reference.fill('QA12345')
+  await reference.press('ControlOrMeta+a')
+  expect(await reference.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('QA12345')
+  await page.goto('http://127.0.0.1:4173/routes')
+  const routeSearch = page.getByPlaceholder('Search destinations', { exact: true })
+  await routeSearch.fill('Marmaris')
+  await routeSearch.press('ControlOrMeta+a')
+  expect(await routeSearch.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('Marmaris')
+  await page.goto('http://127.0.0.1:4173/de/routes/marmaris')
+  await expect(page.locator('main h1')).toHaveCSS('user-select', 'none')
+  await expect(page.locator('#route-starting-fare')).not.toHaveCSS('user-select', 'none')
+  await expect(page.locator('#route-payment-terms')).not.toHaveCSS('user-select', 'none')
+})
+
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
 async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0 } = {}) {
