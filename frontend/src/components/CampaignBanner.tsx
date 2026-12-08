@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- Admin preview and scoped tests share the banner's pure helpers. */
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { request } from '../features/booking/api'
@@ -107,9 +107,9 @@ const monthlyTitles: Record<Language, readonly string[]> = {
   ru: ['Новогодние скидки на трансферы', 'Февральские скидки на трансферы', 'Весенние скидки на трансферы', 'Апрельские скидки на трансферы', 'Майские скидки на трансферы', 'Скидки на трансферы к началу лета', 'Летние скидки на трансферы', 'Августовские скидки на трансферы', 'Сентябрьские скидки на трансферы', 'Осенние скидки на трансферы', 'Ноябрьские скидки на трансферы', 'Декабрьские скидки на трансферы'],
 }
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'Private Dalaman transfers', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Book by ', dateTail: ' to save' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Private Dalaman-Transfers', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Bis ', dateTail: ' buchen und sparen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Частные трансферы', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'Your own private transfer', payment: 'Pay your driver on the day', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Book by ', dateTail: ' to save' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Ihr privater Transfer', payment: 'Am Fahrtag beim Fahrer zahlen', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Bis ', dateTail: ' buchen und sparen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Ваш индивидуальный трансфер', payment: 'Оплата водителю в день поездки', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на бронирования по ', dateTail: '' },
 }
 const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
@@ -155,29 +155,48 @@ export function campaignBannerMessage(campaign: BannerCampaign, language: Langua
 }
 
 const bannerCss = `
+@keyframes dw-message-slide {
+ 0%,28% { transform:translateX(0); }
+ 33.333%,61.333% { transform:translateX(-100%); }
+ 66.667%,94.667% { transform:translateX(-200%); }
+ 100% { transform:translateX(-300%); }
+}
 @keyframes dw-pattern-drift { to { background-position:-176px center; } }
 .dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; box-sizing:border-box; min-height:70px; padding-inline:12px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.24; }
-.dw-campaign-main { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 16px; min-width:0; min-height:44px; padding-block:5px; text-align:center; color:inherit; }
+.dw-campaign-main { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 16px; min-width:0; min-height:44px; width:100%; max-width:1040px; margin-inline:auto; padding-block:5px; text-align:center; color:inherit; }
 a.dw-campaign-main,.dw-campaign-cta,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
 a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:1px; border-radius:4px; }
-.dw-campaign-headline { font-size:21px; font-weight:700; line-height:1.16; overflow-wrap:anywhere; }
+.dw-campaign-viewport { display:block; min-width:0; overflow:hidden; }
+.dw-campaign-track { display:flex; width:100%; align-items:center; }
+.dw-campaign-slide { box-sizing:border-box; flex:0 0 100%; min-width:0; display:grid; place-items:center; text-align:center; }
+.dw-campaign-slide-text { font-size:21px; font-weight:700; line-height:1.16; overflow-wrap:break-word; }
 .dw-campaign-secondary { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:2px 10px; font-size:14px; line-height:1.22; font-weight:550; overflow-wrap:anywhere; }
 .dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; white-space:nowrap; font-weight:700; }
 a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
+.dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-message-slide 18s ease-in-out infinite; }
 .dw-campaign[data-moving=true] .dw-campaign-art { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true] .dw-campaign-art { animation-play-state:paused; }
+.dw-campaign[data-paused=true] :is(.dw-campaign-track,.dw-campaign-art),
+a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:paused; }
+@media(hover:hover) { a.dw-campaign-main:hover .dw-campaign-track { animation-play-state:paused; } }
+.dw-campaign[data-moving=false] .dw-campaign-track { flex-wrap:wrap; justify-content:center; gap:4px 12px; }
+.dw-campaign[data-moving=false] .dw-campaign-slide { flex:0 1 auto; }
+.dw-campaign[data-moving=false] .dw-campaign-slide[data-copy] { display:none; }
 .dw-campaign-toggle { display:grid; place-items:center; width:44px; height:44px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
  .dw-campaign { min-height:56px; padding-inline:4px; }
- .dw-campaign-main { flex-direction:column; gap:3px; }
- .dw-campaign-headline { font-size:16px; }
+ .dw-campaign-main { grid-template-columns:minmax(0,1fr); gap:3px; }
+ .dw-campaign-secondary:empty { display:none; }
+ .dw-campaign-slide-text { font-size:16px; }
  .dw-campaign-secondary { font-size:12px; column-gap:8px; }
  .dw-campaign-cta { font-size:13px; }
 }
 @container campaign-strip (max-width:374px) { .dw-campaign { min-height:64px; } }
 @media(prefers-reduced-motion:reduce) {
- .dw-campaign[data-moving=true] .dw-campaign-art { animation:none; }
+ .dw-campaign[data-moving=true] :is(.dw-campaign-track,.dw-campaign-art) { animation:none; }
+ .dw-campaign-track { flex-wrap:wrap; justify-content:center; gap:4px 12px; }
+ .dw-campaign-slide { flex:0 1 auto; }
+ .dw-campaign-slide[data-copy] { display:none; }
  .dw-campaign-toggle { display:none; }
 }
 `
@@ -186,6 +205,7 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number;
 }) {
   const [paused, setPaused] = useState(false)
+  const descriptionId = useId()
   const [previewNow] = useState(Date.now)
   const labels = copy[language]
   const { custom, headline, dateLead, date, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
@@ -197,11 +217,20 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
   const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
+  const firstText = dateLead ? labels.dateLead + date + labels.dateTail : headline
+  const lead = dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{date}</span>{labels.dateTail}</> : headline
+  const messages = [lead, labels.scope, labels.payment, lead]
   const content = <>
-    <strong className="dw-campaign-headline">{dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{date}</span>{labels.dateTail}</> : headline}</strong>
+    <span className="dw-campaign-viewport" aria-hidden="true">
+      <span className="dw-campaign-track">
+        {messages.map((message, index) => <span className="dw-campaign-slide" key={index} data-copy={index === 3 || undefined}>
+          <strong className={index === 0 ? 'dw-campaign-headline dw-campaign-slide-text' : 'dw-campaign-slide-text'}>{message}</strong>
+        </span>)}
+      </span>
+    </span>
     <span className="dw-campaign-secondary">
       {custom && !small && <span>{custom}</span>}
-      <span>{scope}</span>
+      {campaign.restricted && <span>{scope}</span>}
       {date && !dateLead && <span className="dw-campaign-date">{labels.bookBy} {date}</span>}
       {timeLabel && <span>{timeLabel}</span>}
       {included && <span>{included}</span>}
@@ -211,7 +240,8 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
     <span aria-hidden="true" className="dw-campaign-art" />
-    {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
+    <span className="sr-only" id={descriptionId}>{[firstText, labels.scope, labels.payment].join(" · ")}</span>
+    {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} aria-describedby={descriptionId} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
     {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
     </button>}
