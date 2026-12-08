@@ -159,6 +159,7 @@ const bannerCss = `
 .dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; box-sizing:border-box; min-height:70px; padding-inline:12px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.24; }
 .dw-campaign-main { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 16px; min-width:0; min-height:44px; padding-block:5px; text-align:center; color:inherit; }
+a.dw-campaign-main,.dw-campaign-cta,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
 a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:1px; border-radius:4px; }
 .dw-campaign-headline { font-size:21px; font-weight:700; line-height:1.16; overflow-wrap:anywhere; }
 .dw-campaign-secondary { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:2px 10px; font-size:14px; line-height:1.22; font-weight:550; overflow-wrap:anywhere; }
@@ -263,5 +264,5 @@ export function CampaignBanner(props: { language?: string } = {}) {
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
   if (!active.length) return null
-  return <div className="relative top-20 z-10 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div>
+  return <div className="relative top-20 z-30 min-w-0 max-w-full" style={{ container: 'campaign-strip / inline-size' }}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div>
 }
