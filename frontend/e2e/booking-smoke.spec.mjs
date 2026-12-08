@@ -978,14 +978,15 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
-const stripHeadlines = /Book by 31 December to save|Bis 31\. Dezember buchen und sparen|Скидка на бронирования по 31 декабря/
-for (const width of [390, 1440]) {
+const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
+const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
+for (const width of [390, 1440, 2048]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width, height: 900 })
     await page.route('**/campaigns', route => route.fulfill({ json: [decemberStrip] }))
     test.setTimeout(90000)
-    const routes = ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
+    const routes = width === 2048 ? ['/'] : ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
       '/booking-policy', '/booking/lookup', '/booking', '/booking/passenger', '/booking/confirmation',
       ...destinationRoutes.map(({ slug }) => '/routes/' + slug),
       ...travelGuides.map(({ path }) => path),
@@ -998,12 +999,11 @@ for (const width of [390, 1440]) {
       const box = await strip.boundingBox()
       const nav = await page.locator('header.fixed').boundingBox()
       expect(box.y, route).toBe(nav.y + nav.height)
-      expect(box.width, route).toBe(width)
-      if (width <= 640) {
-        expect(box.height, route).toBeGreaterThanOrEqual(56)
-        expect(box.height, route).toBeLessThanOrEqual(70)
-      } else expect(box.height, route).toBe(70)
-      await expect(strip.getByRole('button', { name: 'Fare details' })).toHaveCount(0)
+      expect(box.width, route).toBe(nav.width)
+      expect(box.x, route).toBe(nav.x)
+      expect(box.x, route).toBe(0)
+      expect(box.height, route).toBe(width <= 640 ? 38 : 43)
+      await expect(strip.getByRole('button')).toHaveCount(0)
       await expect(strip.locator('.dw-campaign-headline')).toHaveText(stripHeadlines)
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
       expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)
@@ -1021,29 +1021,34 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width: 320, height: 900 })
     // Keep an English preference when arriving from another site's localised route.
-    await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
     await page.route('**/campaigns', route => route.fulfill({ json: [{ ...decemberStrip, restricted: true }] }))
     await page.goto('http://127.0.0.1:4173' + (language === 'en' ? '/' : `/${language}/routes/marmaris`))
     const strip = page.locator('.dw-campaign')
     const headline = strip.locator('.dw-campaign-headline')
-    await expect(headline).toHaveText(stripHeadlines)
+    await expect(headline).toHaveText(restrictedStripHeadlines)
     const track = strip.locator('.dw-campaign-track')
     const group = track.locator('.dw-campaign-group:not([data-copy])')
     await expect(group.locator('.dw-campaign-secondary').first()).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
     expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
     const expected = {
-      en: ['Your own private transfer', 'Pay your driver on the day'],
-      de: ['Ihr privater Transfer', 'Am Fahrtag beim Fahrer zahlen'],
-      ru: ['Ваш индивидуальный трансфер', 'Оплата водителю в день поездки'],
+      en: ['From arrivals to your door', 'No deposit. Pay your driver.'],
+      de: ['Vom Flughafen direkt ans Ziel', 'Keine Anzahlung. Beim Fahrer zahlen.'],
+      ru: ['Из аэропорта прямо по адресу', 'Без предоплаты. Оплата водителю.'],
     }[language]
     await expect(group.locator('[data-message]')).toHaveCount(3)
     await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
     await expect(group.locator('[data-message="2"]')).toHaveText(expected[1])
     await expect(track).toHaveCSS('animation-name', 'dw-offer-ticker')
     await expect(track).toHaveCSS('animation-timing-function', 'linear')
-    const button = strip.getByRole('button')
+    await expect(strip.getByRole('button')).toHaveCount(0)
+    const button = page.locator('.dw-campaign-toggle')
+    const pause = await button.boundingBox()
+    expect(Math.min(pause.width, pause.height)).toBeGreaterThanOrEqual(24)
     await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
     await expect(track).toHaveCSS('animation-play-state', 'paused')
     const positions = await track.evaluate(el => {
       const animation = el.getAnimations()[0]
@@ -1061,6 +1066,8 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
       expect(dx2).toBeCloseTo(dx1, 0)
       expect(dx1).toBeCloseTo(positions[0][0] - positions[1][0], 0)
     }
+    await button.click()
+    await expect(track).toHaveCSS('animation-play-state', 'running')
     const link = strip.getByRole('link', { name: new RegExp(cta) })
     await expect(link).toHaveAttribute('href', '/booking')
     await link.click()
@@ -1068,7 +1075,7 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     await expect(strip.getByRole('link')).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await expect(button).toHaveCount(0)
+    await expect(button).toBeHidden()
     await expect(track).toHaveCSS('animation-name', 'none')
     await expect(track.locator('.dw-campaign-group[data-copy]').first()).toBeHidden()
   })
