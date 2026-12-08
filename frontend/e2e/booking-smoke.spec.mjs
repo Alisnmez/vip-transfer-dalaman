@@ -1021,7 +1021,7 @@ for (const width of [375, 1440]) {
           return current.textX < start.textX && current.artX < start.artX
         }).toBe(true)
       }
-      await expect(strip.locator('.dw-campaign-headline')).toContainText('pay your driver')
+      await expect(strip.locator('.dw-campaign-headline')).toHaveText(/pay your driver|beim Fahrer bezahlen|платите водителю/i)
       await expect(strip.locator('.dw-campaign-date')).toContainText('2098')
       expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
       expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)
