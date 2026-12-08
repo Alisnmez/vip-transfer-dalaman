@@ -132,7 +132,7 @@ class PartnerLegacySchemaTest {
             jdbc.update("DELETE FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'");
             latest.migrate();
             latest.validate();
-            assertEquals("21", latest.info().current().getVersion().getVersion());
+            assertEquals("22", latest.info().current().getVersion().getVersion());
             assertEquals(0, latest.migrate().migrationsExecuted);
             assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE round_trip_price IS DISTINCT FROM price*2", Integer.class));
