@@ -135,29 +135,32 @@ const copy = {
 }
 
 const bannerCss = `
-@keyframes dw-pattern-drift { to { transform:translateX(176px); } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 18px; min-height:76px; padding:10px max(24px, calc((100% - 76rem) / 2)); overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
-.dw-campaign-art { position:absolute; inset:0; overflow:clip; pointer-events:none; z-index:-1; }
-.dw-campaign-art::before { content:''; position:absolute; inset:0 0 0 -176px; pointer-events:none; background-image:var(--banner-pattern); background-size:176px 62px; opacity:.13; }
-.dw-campaign[data-moving=true] .dw-campaign-art::before { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true] .dw-campaign-art::before { animation-play-state:paused; }
-.dw-campaign--LUXURY .dw-campaign-art::before { background:linear-gradient(115deg,transparent 25%,currentColor 50%,transparent 75%); }
-.dw-campaign--SEASONAL .dw-campaign-art::before { background:radial-gradient(ellipse at 0% 100%,currentColor,transparent 48%); }
-.dw-campaign--MODERN .dw-campaign-art::before { background:repeating-linear-gradient(120deg,transparent 0 65px,currentColor 65px 90px); }
-.dw-campaign-main { min-width:0; overflow-wrap:anywhere; }
-.dw-campaign-title { margin:3px 0 0; font-size:14px; font-weight:600; line-height:1.35; }
-.dw-campaign-headline { font-size:clamp(19px,2vw,24px); font-weight:750; line-height:1.18; }
-.dw-campaign-controls { display:flex; align-items:center; gap:12px; }
-.dw-campaign-controls button { color:inherit; background:transparent; min-height:32px; }
-.dw-campaign-details { text-decoration:underline; text-underline-offset:3px; font-size:13px; }
-.dw-campaign-toggle { display:grid; place-items:center; width:32px; border:1px solid currentColor; border-radius:50%; }
-.dw-campaign-terms { grid-column:1/-1; margin:0; font-size:14px; }
-@container campaign-strip (max-width:640px) {
-  .dw-campaign { min-height:88px; padding:10px 14px; gap:6px; align-items:start; }
-  .dw-campaign-controls { flex-direction:column-reverse; gap:1px; align-items:end; }
-  .dw-campaign-title { font-size:13px; }
+@keyframes dw-offer-scroll { to { transform:translateX(calc(-100% / 12)); } }
+@keyframes dw-pattern-drift { to { background-position:-176px center; } }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; overflow:hidden; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.30; }
+.dw-campaign-main { overflow:hidden; min-width:0; }
+.dw-campaign-track { display:flex; width:max-content; }
+.dw-campaign-copy { display:inline-flex; align-items:center; gap:.55em; padding-inline:8px; min-height:38px; white-space:nowrap; font-size:14px; font-weight:550; }
+.dw-campaign-copy::after { content:'✦'; padding-inline:4px; opacity:.65; }
+.dw-campaign-copy strong { font-size:16px; font-weight:750; }
+.dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-scroll var(--banner-speed) linear infinite; }
+.dw-campaign[data-moving=true] .dw-campaign-art { animation:dw-pattern-drift calc(var(--banner-speed) / 3) linear infinite; }
+.dw-campaign[data-paused=true] :is(.dw-campaign-track,.dw-campaign-art) { animation-play-state:paused; }
+.dw-campaign-controls { display:flex; align-items:center; gap:4px; padding-inline:6px; background:var(--banner-bg); }
+.dw-campaign-controls button { background:transparent; color:inherit; min-height:36px; }
+.dw-campaign-details { text-decoration:underline; font-size:12px; }
+.dw-campaign-toggle { display:grid; place-items:center; width:30px; }
+.dw-campaign-terms { grid-column:1/-1; margin:0; padding:6px 12px; font-size:14px; background:var(--banner-bg); }
+.dw-campaign[data-static=true] .dw-campaign-track { width:auto; }
+.dw-campaign[data-static=true] .dw-campaign-copy { display:block; white-space:normal; padding-block:6px; }
+.dw-campaign[data-static=true] .dw-campaign-copy + .dw-campaign-copy { display:none; }
+@media(prefers-reduced-motion:reduce) {
+ .dw-campaign[data-moving=true] :is(.dw-campaign-track,.dw-campaign-art) { animation:none; }
+ .dw-campaign-track { width:auto; }
+ .dw-campaign-copy { display:block; white-space:normal; padding-block:6px; }
+ .dw-campaign-copy + .dw-campaign-copy,.dw-campaign-toggle { display:none; }
 }
-@media(prefers-reduced-motion:reduce) { .dw-campaign[data-moving=true] .dw-campaign-art::before { animation:none; } .dw-campaign-toggle { display:none; } }
 `
 
 export function CampaignBannerView({ campaign, language }: { campaign: BannerCampaign; language: Language }) {
@@ -166,17 +169,21 @@ export function CampaignBannerView({ campaign, language }: { campaign: BannerCam
   const appearance = bannerAppearance(campaign)
   const { title, headline, included, deadline } = bannerContent(campaign, language)
   const labels = copy[language]
-  const pattern = bannerPattern(appearance.template)
-  const moving = !!pattern && campaign.bannerSpeed !== 0
+  const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
+  const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
   return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={campaign.bannerSpeed === 0} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
     <span aria-hidden="true" className="dw-campaign-art" />
     <div className="dw-campaign-main">
-      <strong className="dw-campaign-headline">{headline}</strong>
-      <p className="dw-campaign-title">
-        {title}{deadline && <> · <span className="dw-campaign-date">{deadline}</span></>}
-      </p>
+      <div className="dw-campaign-track">
+        {Array.from({ length: moving ? 12 : 1 }, (_, index) => (
+          <span key={index} className="dw-campaign-copy" aria-hidden={index > 0 || undefined}>
+            <strong className={index === 0 ? 'dw-campaign-headline' : undefined}>{headline}</strong>
+            <span> · {title}{deadline && <> · <span className={index === 0 ? 'dw-campaign-date' : undefined}>{deadline}</span></>}</span>
+          </span>
+        ))}
+      </div>
     </div>
     <div className="dw-campaign-controls">
       <button type="button" className="dw-campaign-details" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{labels.details}</button>
