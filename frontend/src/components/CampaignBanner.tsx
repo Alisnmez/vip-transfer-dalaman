@@ -171,7 +171,7 @@ export function campaignBannerMessage(campaign: BannerCampaign, language: Langua
 
 const bannerCss = `
 @keyframes dw-offer-ticker { to { transform:translateX(-10%); } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:44px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:36px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
 .dw-campaign-main { display:grid; min-width:0; align-items:stretch; overflow:hidden; color:inherit; }
 a.dw-campaign-main,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
 a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:4px; }
@@ -191,10 +191,10 @@ a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:pause
 .dw-campaign[data-static=true] .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
 .dw-campaign[data-static=true] .dw-campaign-item { display:inline; }
 .dw-campaign[data-static=true] .dw-campaign-item::after { content:none; }
-.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:42px; background:transparent; color:inherit; }
+.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:34px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
- .dw-campaign-toggle { width:40px; height:38px; }
- .dw-campaign { min-height:40px; }
+ .dw-campaign-toggle { width:40px; height:32px; }
+ .dw-campaign { min-height:34px; }
  .dw-campaign-slide-text { font-size:13.5px; }
  .dw-campaign-secondary { font-size:12px; }
 }
