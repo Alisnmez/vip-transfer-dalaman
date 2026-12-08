@@ -76,6 +76,10 @@ class RoutePriceIntegrationTest {
     }
 
     @Test void bulkPreviewAndApplyUseNormalTariffsAndRejectReplay() throws Exception {
+        var retired = repository.findByOrigin("Dalaman Airport").stream()
+            .filter(row -> java.util.Set.of("taxi", "maybach-plus").contains(row.vehicleType)).toList();
+        assertEquals(118, retired.size());
+        var retiredBefore = retired.stream().collect(java.util.stream.Collectors.toMap(row -> row.id, row -> java.util.List.of(row.price, row.roundTripPrice, row.version)));
         String payload = "{\"percentage\":6}";
         mvc.perform(post("/route-prices/bulk/preview").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(payload))
             .andExpect(status().isUnauthorized());
@@ -83,13 +87,18 @@ class RoutePriceIntegrationTest {
             .andExpect(status().isUnauthorized());
         String preview = mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isOk())
-            .andExpect(jsonPath("$.changes.length()").value(531)).andReturn().getResponse().getContentAsString();
+            .andExpect(jsonPath("$.changes.length()").value(413)).andReturn().getResponse().getContentAsString();
         assertEquals(0, new BigDecimal("44.50").compareTo(currentPrice().price));
         String apply = mapper.writeValueAsString(Map.of("percentage", 6, "revision", mapper.readTree(preview).get("revision").asText()));
         mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isOk());
         assertEquals(0, new BigDecimal("47.50").compareTo(currentPrice().price));
         assertEquals(0, new BigDecimal("95.00").compareTo(currentPrice().roundTripPrice));
+        for (var row : retired) {
+            var saved = repository.findById(row.id).orElseThrow();
+            assertEquals(retiredBefore.get(row.id), java.util.List.of(saved.price, saved.roundTripPrice, saved.version));
+        }
+        assertEquals(531, repository.count());
         mvc.perform(put("/route-prices/bulk").with(csrf()).with(httpBasic("testadmin", "testpassword"))
             .contentType(MediaType.APPLICATION_JSON).content(apply)).andExpect(status().isConflict());
     }
@@ -118,6 +127,18 @@ class RoutePriceIntegrationTest {
         assertEquals(0, new BigDecimal("39.50").compareTo(currentPrice().price));
         assertEquals(0, unaffected.compareTo(repository.findById(unrelated.id).orElseThrow().price));
         assertEquals(531, repository.count());
+    }
+
+    @Test void retiredVehiclesCannotBeEditedOrSelectedForBulkAdjustment() throws Exception {
+        var auth = httpBasic("testadmin", "testpassword");
+        for (String vehicle : java.util.List.of("taxi", "maybach-plus")) {
+            var row = repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", "Marmaris(Any Hotel)", vehicle).orElseThrow();
+            var payload = mapper.writeValueAsString(Map.of("destination", row.destination, "vehicleId", vehicle, "oneWay", 60, "roundTrip", 120, "version", row.version));
+            mvc.perform(put("/route-prices").with(csrf()).with(auth).contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isBadRequest());
+            var bulk = mapper.writeValueAsString(Map.of("fixedAmount", 5, "vehicleIds", java.util.List.of(vehicle)));
+            mvc.perform(post("/route-prices/bulk/preview").with(csrf()).with(auth).contentType(MediaType.APPLICATION_JSON).content(bulk)).andExpect(status().isBadRequest());
+            mvc.perform(put("/route-prices/bulk").with(csrf()).with(auth).contentType(MediaType.APPLICATION_JSON).content(bulk)).andExpect(status().isBadRequest());
+        }
     }
 
     @Test void bulkRejectsInvalidFixedAmountAndScope() throws Exception {

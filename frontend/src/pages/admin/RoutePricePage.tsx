@@ -16,7 +16,7 @@ const pageSize = 25
 export function RoutePricePage() {
   const { prices: publishedPrices, loading, error, refresh } = useTransferPrices()
   // The public final fare can be discounted; admin edits only the authoritative base tariff.
-  const prices = useMemo(() => publishedPrices.map(item => ({
+  const prices = useMemo(() => publishedPrices.filter(item => vehicleNames.has(item.vehicleId)).map(item => ({
     ...item, oneWay: item.tariffOneWay ?? item.oneWay, roundTrip: item.tariffRoundTrip ?? item.roundTrip,
   })), [publishedPrices])
   const { processing, run } = useAsyncAction()
@@ -39,7 +39,7 @@ export function RoutePricePage() {
   const adjustment: BulkAdjustment = {
     [method]: signedAmount,
     destinations: scope === 'destinations' || scope === 'combinations' ? bulkDestinations : [],
-    vehicleIds: scope === 'vehicles' || scope === 'combinations' ? bulkVehicles : [],
+    vehicleIds: scope === 'vehicles' || scope === 'combinations' ? bulkVehicles : bookingVehicles.map(vehicle => vehicle.id),
   }
   const [bulkPreview, setBulkPreview] = useState<BulkPricePreview | null>(null)
   const [notice, setNotice] = useState('')
@@ -63,7 +63,7 @@ export function RoutePricePage() {
   const [vehicleId, setVehicleId] = useState('')
   const [destination, setDestination] = useState('')
   const destinations = useMemo(() => [...new Set(prices.map(item => item.destination))], [prices])
-  const indexedPrices = useMemo(() => prices.filter(item => vehicleNames.has(item.vehicleId)).map(item => ({ item, searchText: normalize(`${item.destination} ${vehicleNames.get(item.vehicleId) ?? item.vehicleId}`) })), [prices])
+  const indexedPrices = useMemo(() => prices.map(item => ({ item, searchText: normalize(`${item.destination} ${vehicleNames.get(item.vehicleId) ?? item.vehicleId}`) })), [prices])
 
   const filteredPrices = useMemo(() => {
     const query = normalize(search.trim())
@@ -308,7 +308,7 @@ export function RoutePricePage() {
               {listFiltered && <p className="text-sm text-on-surface-variant">The list shows {filteredPrices.length} matching tariffs. The adjustment scope is separate; selecting All prices affects every tariff, not just this list.</p>}
               {canUseListFilters && <button type="button" onClick={useListFilters} className="rounded-lg border px-3 py-2 text-sm font-semibold">Use list filters</button>}
               {!!search.trim() && <p className="text-sm text-on-surface-variant">Clear the text search and use destination or vehicle filters to copy the list scope.</p>}
-              {scope === 'all' && <p className="rounded-lg border border-amber-500 bg-amber-50 p-2 text-sm font-semibold text-amber-900">All {prices.length} tariffs are in scope, including those outside the list filters.</p>}
+              {scope === 'all' && <p className="rounded-lg border border-amber-500 bg-amber-50 p-2 text-sm font-semibold text-amber-900">All {prices.length} active vehicle tariffs are in scope, including those outside the list filters.</p>}
             </div>
             {(scope === 'destinations' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Destinations</legend><div className="max-h-44 overflow-y-auto">{destinations.map(value => <label key={value} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkDestinations.includes(value)} onChange={() => { setBulkDestinations(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value]); setBulkPreview(null) }} />{value}</label>)}</div></fieldset>}
             {(scope === 'vehicles' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Vehicle types</legend><div className="max-h-44 overflow-y-auto">{bookingVehicles.map(value => <label key={value.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkVehicles.includes(value.id)} onChange={() => { setBulkVehicles(current => current.includes(value.id) ? current.filter(item => item !== value.id) : [...current, value.id]); setBulkPreview(null) }} />{value.name}</label>)}</div></fieldset>}

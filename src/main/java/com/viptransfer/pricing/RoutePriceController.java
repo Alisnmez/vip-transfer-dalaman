@@ -20,6 +20,8 @@ import java.time.Instant;
 @RestController
 @RequestMapping("/route-prices")
 public class RoutePriceController {
+    // Retired categories remain in the published catalogue for historical compatibility.
+    private static final Set<String> ACTIVE_VEHICLES = Set.of("vip-minivan", "premium-vip-minivan", "maybach", "minibus", "minibus-long", "vip-minibus", "vip-minibus-long");
     private final TransferPricingService pricing;
     private final RoutePriceRepository repository;
     private final OfferQuoteService quotes;
@@ -60,7 +62,7 @@ public class RoutePriceController {
     @PutMapping
     @Transactional
     public TransferPricingService.PublishedPrice update(@Valid @RequestBody PriceEdit edit) {
-        if (!pricing.isPublishedRoute(edit.destination(), edit.vehicleId())) {
+        if (!ACTIVE_VEHICLES.contains(edit.vehicleId()) || !pricing.isPublishedRoute(edit.destination(), edit.vehicleId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown route or vehicle.");
         }
         BigDecimal roundTrip = TransferPricingService.roundTripPrice(edit.oneWay());
@@ -104,7 +106,7 @@ public class RoutePriceController {
     }
 
     private boolean inScope(BulkRequest request, String destination, String vehicleId) {
-        return (request.destinations() == null || request.destinations().isEmpty() || request.destinations().contains(destination))
+        return ACTIVE_VEHICLES.contains(vehicleId) && (request.destinations() == null || request.destinations().isEmpty() || request.destinations().contains(destination))
             && (request.vehicleIds() == null || request.vehicleIds().isEmpty() || request.vehicleIds().contains(vehicleId));
     }
 
@@ -114,7 +116,7 @@ public class RoutePriceController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Enter exactly one non-zero adjustment.");
         var catalogue = pricing.publishedPrices(rows);
         var knownDestinations = catalogue.stream().map(TransferPricingService.PublishedPrice::destination).collect(Collectors.toSet());
-        var knownVehicles = catalogue.stream().map(TransferPricingService.PublishedPrice::vehicleId).collect(Collectors.toSet());
+        var knownVehicles = catalogue.stream().map(TransferPricingService.PublishedPrice::vehicleId).filter(ACTIVE_VEHICLES::contains).collect(Collectors.toSet());
         if ((request.destinations() != null && !knownDestinations.containsAll(request.destinations()))
                 || (request.vehicleIds() != null && !knownVehicles.containsAll(request.vehicleIds())))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown destination or vehicle in adjustment scope.");
