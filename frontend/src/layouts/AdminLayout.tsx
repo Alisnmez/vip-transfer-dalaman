@@ -99,6 +99,8 @@ export function AdminLayout() {
   const usesCustomPageChrome = ['/admin/bookings', '/admin/calendar'].includes(
     location.pathname,
   )
+  // Only the calendar needs a viewport-sized canvas. Bookings must scroll as a page.
+  const usesFixedDesktopViewport = location.pathname === '/admin/calendar'
 
   return (
     <div className="min-h-screen min-w-0 bg-admin-background text-admin-on-surface">
@@ -148,7 +150,7 @@ export function AdminLayout() {
 
       <main
         className={
-          usesCustomPageChrome
+          usesFixedDesktopViewport
             ? 'min-w-0 md:ml-64 flex min-h-[calc(100dvh-4rem)] flex-col md:h-screen md:min-h-0 md:overflow-hidden'
             : 'min-w-0 md:ml-64 min-h-[calc(100dvh-4rem)] md:min-h-screen flex flex-col'
         }
