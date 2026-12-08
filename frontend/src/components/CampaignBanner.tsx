@@ -155,49 +155,39 @@ export function campaignBannerMessage(campaign: BannerCampaign, language: Langua
 }
 
 const bannerCss = `
-@keyframes dw-message-slide {
- 0%,28% { transform:translateX(0); }
- 33.333%,61.333% { transform:translateX(-100%); }
- 66.667%,94.667% { transform:translateX(-200%); }
- 100% { transform:translateX(-300%); }
-}
-@keyframes dw-pattern-drift { to { background-position:-176px center; } }
-.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; box-sizing:border-box; min-height:70px; padding-inline:12px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+@keyframes dw-offer-ticker { to { transform:translateX(-10%); } }
+.dw-campaign { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:stretch; box-sizing:border-box; min-height:70px; background:var(--banner-bg); color:var(--banner-text); border-block:1px solid color-mix(in srgb,currentColor 15%,transparent); }
+.dw-campaign-main { display:grid; min-width:0; align-items:stretch; overflow:hidden; color:inherit; }
+a.dw-campaign-main,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
+a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:-3px; border-radius:4px; }
+.dw-campaign-track { display:flex; width:max-content; }
+.dw-campaign-group { position:relative; isolation:isolate; display:flex; flex:none; align-items:center; gap:clamp(18px,2.3vw,34px); padding-inline:18px; white-space:nowrap; }
 .dw-campaign-art { position:absolute; inset:0; z-index:-1; pointer-events:none; background-image:var(--banner-pattern); background-repeat:repeat; background-position:0 center; background-size:176px auto; opacity:.24; }
-.dw-campaign-main { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 16px; min-width:0; min-height:44px; width:100%; max-width:1040px; margin-inline:auto; padding-block:5px; text-align:center; color:inherit; }
-a.dw-campaign-main,.dw-campaign-cta,.dw-campaign-toggle { scroll-margin-block-start:5rem; }
-a.dw-campaign-main:focus-visible,.dw-campaign-toggle:focus-visible { outline:2px solid currentColor; outline-offset:1px; border-radius:4px; }
-.dw-campaign-viewport { display:block; min-width:0; overflow:hidden; }
-.dw-campaign-track { display:flex; width:100%; align-items:center; }
-.dw-campaign-slide { box-sizing:border-box; flex:0 0 100%; min-width:0; display:grid; place-items:center; text-align:center; }
-.dw-campaign-slide-text { font-size:21px; font-weight:700; line-height:1.16; overflow-wrap:break-word; }
-.dw-campaign-secondary { display:inline-flex; flex-wrap:wrap; justify-content:center; align-items:baseline; gap:2px 10px; font-size:14px; line-height:1.22; font-weight:550; overflow-wrap:anywhere; }
-.dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; white-space:nowrap; font-weight:700; }
+.dw-campaign-item { display:inline-flex; align-items:baseline; gap:clamp(18px,2.3vw,34px); }
+.dw-campaign-item::after { content:'✧'; opacity:.65; font-size:14px; }
+.dw-campaign-slide-text { font-size:21px; font-weight:700; line-height:1.16; }
+.dw-campaign-secondary { font-size:14px; line-height:1.22; font-weight:550; }
+.dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; font-weight:700; }
 a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
-.dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-message-slide 18s ease-in-out infinite; }
-.dw-campaign[data-moving=true] .dw-campaign-art { animation:dw-pattern-drift var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true] :is(.dw-campaign-track,.dw-campaign-art),
+.dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-ticker var(--banner-speed) linear infinite; }
+.dw-campaign[data-paused=true] .dw-campaign-track,
 a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:paused; }
-@media(hover:hover) { a.dw-campaign-main:hover .dw-campaign-track { animation-play-state:paused; } }
-.dw-campaign[data-moving=false] .dw-campaign-track { flex-wrap:wrap; justify-content:center; gap:4px 12px; }
-.dw-campaign[data-moving=false] .dw-campaign-slide { flex:0 1 auto; }
-.dw-campaign[data-moving=false] .dw-campaign-slide[data-copy] { display:none; }
-.dw-campaign-toggle { display:grid; place-items:center; width:44px; height:44px; background:transparent; color:inherit; }
+.dw-campaign[data-static=true] .dw-campaign-track { width:100%; min-width:0; }
+.dw-campaign[data-static=true] .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
+.dw-campaign[data-static=true] .dw-campaign-item { display:inline; }
+.dw-campaign[data-static=true] .dw-campaign-item::after { content:none; }
+.dw-campaign-toggle { display:grid; place-items:center; align-self:center; width:44px; height:44px; background:transparent; color:inherit; }
 @container campaign-strip (max-width:640px) {
- .dw-campaign { min-height:56px; padding-inline:4px; }
- .dw-campaign-main { grid-template-columns:minmax(0,1fr); gap:3px; }
- .dw-campaign-secondary:empty { display:none; }
+ .dw-campaign { min-height:56px; }
  .dw-campaign-slide-text { font-size:16px; }
- .dw-campaign-secondary { font-size:12px; column-gap:8px; }
- .dw-campaign-cta { font-size:13px; }
+ .dw-campaign-secondary { font-size:13px; }
 }
-@container campaign-strip (max-width:374px) { .dw-campaign { min-height:64px; } }
 @media(prefers-reduced-motion:reduce) {
- .dw-campaign[data-moving=true] :is(.dw-campaign-track,.dw-campaign-art) { animation:none; }
- .dw-campaign-track { flex-wrap:wrap; justify-content:center; gap:4px 12px; }
- .dw-campaign-slide { flex:0 1 auto; }
- .dw-campaign-slide[data-copy] { display:none; }
- .dw-campaign-toggle { display:none; }
+ .dw-campaign[data-moving=true] .dw-campaign-track { animation:none; width:100%; min-width:0; transform:none; }
+ .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
+ .dw-campaign-item { display:inline; }
+ .dw-campaign-item::after { content:none; }
+ .dw-campaign-group[data-copy],.dw-campaign-toggle { display:none; }
 }
 `
 
@@ -219,28 +209,28 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
   const firstText = dateLead ? labels.dateLead + date + labels.dateTail : headline
   const lead = dateLead ? <>{labels.dateLead}<span className="dw-campaign-date">{date}</span>{labels.dateTail}</> : headline
-  const messages = [lead, labels.scope, labels.payment, lead]
-  const content = <>
-    <span className="dw-campaign-viewport" aria-hidden="true">
-      <span className="dw-campaign-track">
-        {messages.map((message, index) => <span className="dw-campaign-slide" key={index} data-copy={index === 3 || undefined}>
-          <strong className={index === 0 ? 'dw-campaign-headline dw-campaign-slide-text' : 'dw-campaign-slide-text'}>{message}</strong>
+  const messages = [lead, labels.scope, labels.payment]
+  const detail = [
+    custom && !small ? custom : '',
+    campaign.restricted ? scope : '',
+    date && !dateLead ? `${labels.bookBy} ${date}` : '',
+    timeLabel,
+    included,
+  ].filter(Boolean).join(' · ')
+  const content = <span className="dw-campaign-track" aria-hidden="true">
+    {Array.from({ length: moving ? 10 : 1 }, (_, group) =>
+      <span className="dw-campaign-group" key={group} data-copy={group > 0 || undefined}>
+        <span className="dw-campaign-art" />
+        {messages.map((message, index) => <span className="dw-campaign-item" data-message={index} key={index}>
+          <strong className={index === 0 && group === 0 ? 'dw-campaign-headline dw-campaign-slide-text' : 'dw-campaign-slide-text'}>{message}</strong>
         </span>)}
-      </span>
-    </span>
-    <span className="dw-campaign-secondary">
-      {custom && !small && <span>{custom}</span>}
-      {campaign.restricted && <span>{scope}</span>}
-      {date && !dateLead && <span className="dw-campaign-date">{labels.bookBy} {date}</span>}
-      {timeLabel && <span>{timeLabel}</span>}
-      {included && <span>{included}</span>}
-      {fareHref !== null && <span className="dw-campaign-cta">{labels.fare} <span aria-hidden="true">→</span></span>}
-    </span>
-  </>
+        {detail && <span className="dw-campaign-item dw-campaign-secondary">{detail}</span>}
+        {fareHref !== null && <span className="dw-campaign-item dw-campaign-secondary dw-campaign-cta">{labels.fare} →</span>}
+      </span>)}
+  </span>
   return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
-    <span aria-hidden="true" className="dw-campaign-art" />
-    <span className="sr-only" id={descriptionId}>{[firstText, labels.scope, labels.payment].join(" · ")}</span>
+    <span className="sr-only" id={descriptionId}>{[firstText, labels.scope, labels.payment, detail].filter(Boolean).join(' · ')}</span>
     {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} aria-describedby={descriptionId} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
     {moving && <button type="button" className="dw-campaign-toggle" aria-label={paused ? labels.resume : labels.pause} aria-pressed={paused} onClick={() => setPaused(!paused)}>
       <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">{paused ? <path d="M3 1 11 6 3 11Z" /> : <path d="M2 1h3v10H2zM7 1h3v10H7z" />}</svg>
