@@ -680,7 +680,9 @@ class PartnerPaidEventStore2027IntegrationTest {
         var aOutput = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(aOutput);
         for (String token : List.of("£4.00", "£50.00", "To be confirmed")) assertTrue(aOutput.contains(token));
-        String detail = "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00";
+        String detail = "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00"
+                + " · Booked at 1 Jun 2027 10:00:00 UTC · Cash received at 1 Jul 2027 11:15:00 UTC"
+                + " · DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC";
         assertTrue(java.util.stream.StreamSupport.stream(json.get("preview").spliterator(), false).anyMatch(
                 row -> "Booking reference ***7K8W".equals(row.get("item").asText()) && detail.equals(row.get("value").asText())));
         for (String output : List.of(json.get("csv").asText(), json.at("/draft/body").asText(), json.at("/draft/html").asText())) {
@@ -908,7 +910,15 @@ class PartnerPaidEventStore2027IntegrationTest {
         var next = reportPreview.read(partner, end, end.plusSeconds(1));
         assertRow(next, "Bookings with customer cash confirmed", "1");
         assertRow(next, "New commission recorded (GBP)", "£4.00");
-        assertTrue(next.csv().contains("***8A2X"));
+        String received = "Cash received at 1 Jul 2027 11:15:00 UTC";
+        String confirmed = "DalamanWay confirmed at 2 Jul 2027 09:30:01 UTC";
+        assertRow(next, "Booking reference ***8A2X",
+                "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00"
+                + " · Booked at 1 Jun 2027 10:00:00 UTC · " + received + " · " + confirmed);
+        for (String view : List.of(next.csv(), next.draft().body(), next.draft().html())) {
+            assertTrue(view.contains("***8A2X") && view.contains(received) && view.contains(confirmed));
+        }
+        assertFalse(closed.csv().contains(confirmed));
         assertFalse(next.csv().contains("Pending booking reference ***8A2X"));
         assertFalse(next.csv().contains("***0000"));
     }
@@ -949,7 +959,9 @@ class PartnerPaidEventStore2027IntegrationTest {
         }
         var end = RECORDED.plusSeconds(1);
         var original = reportPreview.read(partner, BOOKED, end);
-        assertRow(original, "Booking reference ***HT64", "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00");
+        assertRow(original, "Booking reference ***HT64", "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00"
+                + " · Booked at 1 Jun 2027 10:00:00 UTC · Cash received at 1 Jul 2027 11:15:00 UTC"
+                + " · DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC");
         assertEquals(2, original.preview().stream().filter(row -> row.item().equals("Booking reference Not recorded")).count());
         assertRow(original, "Customer cash confirmed (GBP)", "£150.00");
         assertRow(original, "New commission recorded (GBP)", "£12.00");

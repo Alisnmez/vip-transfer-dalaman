@@ -109,7 +109,10 @@ final class PartnerWeeklyReport2027 {
                         UK_SERVICE_DATE.format(transfer.serviceAt()) + " · Fare " + money(transfer.farePence())
                         + " · Customer cash confirmed · "
                         + (transfer.earnedPence() == null ? "Commission under review"
-                                : "Commission earned " + money(transfer.earnedPence()))));
+                                : "Commission earned " + money(transfer.earnedPence()))
+                        + " · Booked at " + UK_UTC.format(transfer.bookedAt())
+                        + " · Cash received at " + UK_UTC.format(transfer.receivedAt())
+                        + " · DalamanWay confirmed at " + UK_UTC.format(transfer.confirmedAt())));
             }
             long total = delta(end.customerPaidBookings(), before.customerPaidBookings());
             if (total > confirmed.size()) {

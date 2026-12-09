@@ -55,13 +55,14 @@ final class PartnerBalanceSnapshot2027 {
         long eligibleOneWayTransfers() { return earnedBookings; }
     }
 
-    record ConfirmedTransfer(String maskedReference, LocalDateTime serviceAt, long farePence, Long earnedPence) {}
+    record ConfirmedTransfer(String maskedReference, LocalDateTime serviceAt, long farePence, Long earnedPence,
+                             Instant bookedAt, Instant receivedAt, Instant confirmedAt) {}
 
     /** Rows explain newly confirmed cash, not all referrals or a count of the month's service dates. */
     List<ConfirmedTransfer> readConfirmedTransfers(Period period) {
         return jdbc.query("""
                 SELECT coalesce(s.masked_reference, 'Not recorded') AS masked_reference,
-                       p.service_at, s.fare_pence, a.earned_pence
+                       p.service_at, s.fare_pence, a.earned_pence, s.booked_at, p.received_at, p.recorded_at
                 FROM partner_policy_snapshot_2027 s
                 JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id AND p.partner_id = s.partner_id
                 LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
@@ -69,7 +70,9 @@ final class PartnerBalanceSnapshot2027 {
                 ORDER BY p.recorded_at, p.booking_id LIMIT ?
                 """, (rs, row) -> new ConfirmedTransfer(rs.getString("masked_reference"),
                 rs.getObject("service_at", LocalDateTime.class), rs.getLong("fare_pence"),
-                rs.getObject("earned_pence", Long.class)), period.partnerId(), exactCutoff(period.closing().before()),
+                rs.getObject("earned_pence", Long.class), rs.getObject("booked_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("received_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("recorded_at", OffsetDateTime.class).toInstant()), period.partnerId(), exactCutoff(period.closing().before()),
                 exactCutoff(period.opening().before()), exactCutoff(period.closing().before()), DETAIL_LIMIT);
     }
 

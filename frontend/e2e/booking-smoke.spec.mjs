@@ -377,7 +377,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Scheduled payment date', value: 'To be confirmed' },
       ]
       const detailRows = alpha ? [
-        { item: 'Booking reference ***7K8W', value: '1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00' },
+        { item: 'Booking reference ***7K8W', value: '1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00 · Booked at 1 Jun 2027 10:00:00 UTC · Cash received at 1 Jul 2027 11:15:00 UTC · DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC' },
       ] : [
         { item: 'Booking reference ***9D2X', value: '1 Jul 2027 · Fare £100.00 · Customer cash confirmed · Commission earned £8.00' },
         { item: 'Booking reference ***9D2X', value: '2 Jul 2027 · Fare £200.00 · Customer cash confirmed · Commission earned £16.00' },
@@ -481,6 +481,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const confirmedSection = panel.getByRole('region', { name: 'Customer cash confirmed in this period' })
   await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toBeVisible()
+  await expect(confirmedSection.getByText(/Cash received at 1 Jul 2027 11:15:00 UTC/)).toBeVisible()
+  await expect(confirmedSection.getByText(/DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC/)).toBeVisible()
   const pendingSection = panel.getByRole('region', { name: 'Customer cash not yet confirmed at close' })
   await expect(pendingSection.getByText('Pending booking reference ***5M8W', { exact: true })).toBeVisible()
   await expect(pendingSection.getByText('Pending booking reference ***7N8B', { exact: true })).toBeVisible()
