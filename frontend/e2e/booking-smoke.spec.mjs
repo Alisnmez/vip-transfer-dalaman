@@ -292,13 +292,20 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   expect(actions).toEqual([{ method: 'POST', evidence: {
     receivedPence: 5000, currency: 'GBP', receivedAt: '2027-07-01T11:15:00.000Z',
   }, csrf: 'fixture-csrf-token' }])
-  await page.reload()
+  // This fixture deliberately provides no persistent admin session. Reauthenticate after reload.
+  const reloadAsAdmin = async () => {
+    await page.reload()
+    await page.getByLabel('Username', { exact: true }).fill('fixture-admin')
+    await page.getByLabel('Password', { exact: true }).fill('fixture-only')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  }
+  await reloadAsAdmin()
   await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
   await expect(cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' })).toHaveCount(0)
   await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
   available = false
-  await page.reload()
-  await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  await reloadAsAdmin()
   await expect(cash).toHaveCount(0)
   expect(actions).toHaveLength(1)
   expect(requests.some(r => r.method === 'PATCH' && r.path === '/bookings/901/status')).toBe(false)
