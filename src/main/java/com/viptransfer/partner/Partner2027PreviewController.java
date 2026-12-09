@@ -27,7 +27,17 @@ final class Partner2027PreviewController {
 
     @GetMapping("/weekly-preview")
     ResponseEntity<PartnerWeeklyReport2027.Output> weeklyPreview(@PathVariable long partner,
-            @RequestParam String from, @RequestParam String to) {
+            @RequestParam(required = false) String from, @RequestParam(required = false) String to,
+            @RequestParam(required = false) String period) {
+        if (period != null) {
+            if (!"previous-uk-week".equals(period) || from != null || to != null) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose one reporting period");
+            }
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.readPreviousUkWeek(partner));
+        }
+        if (from == null || to == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use explicit ISO reporting boundaries");
+        }
         try {
             var output = service.read(partner, Instant.parse(from), Instant.parse(to));
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(output);

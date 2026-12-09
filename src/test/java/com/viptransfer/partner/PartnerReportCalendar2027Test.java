@@ -1,5 +1,6 @@
 package com.viptransfer.partner;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
@@ -16,6 +17,20 @@ class PartnerReportCalendar2027Test {
         assertEquals(0, PartnerReportCalendar2027.forTime(Instant.parse("2027-07-04T23:00:00Z")).daysUntil());
         assertEquals(0, PartnerReportCalendar2027.forTime(Instant.parse("2027-07-05T10:00:00Z")).daysUntil());
         assertEquals(6, PartnerReportCalendar2027.forTime(Instant.parse("2027-07-05T23:00:00Z")).daysUntil());
+    }
+
+    @Test
+    void previousCompletedWeekDoesNotRollOverBeforeLondonMondayAndHandlesBothClockChanges() {
+        var before = PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-03-28T22:59:59Z"));
+        assertEquals(Instant.parse("2027-03-22T00:00:00Z"), before.end());
+        var spring = PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-03-28T23:00:00Z"));
+        assertEquals(Instant.parse("2027-03-22T00:00:00Z"), spring.start());
+        assertEquals(Instant.parse("2027-03-28T23:00:00Z"), spring.end());
+        assertEquals(Duration.ofHours(167), Duration.between(spring.start(), spring.end()));
+        var autumn = PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-11-01T00:00:00Z"));
+        assertEquals(Instant.parse("2027-10-24T23:00:00Z"), autumn.start());
+        assertEquals(Instant.parse("2027-11-01T00:00:00Z"), autumn.end());
+        assertEquals(Duration.ofHours(169), Duration.between(autumn.start(), autumn.end()));
     }
 
     @Test

@@ -333,7 +333,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     const req = route.request()
     if (req.isNavigationRequest()) return route.fallback()
     const url = new URL(req.url())
-    requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to') })
+    requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to'), period: url.searchParams.get('period') })
     if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
     if (url.pathname.endsWith('/summary')) return route.fulfill({ json: { ...totals,
       report_schedule: { daysUntil: reportDueToday ? 0 : 1, sendAt: '2027-07-05T09:00:00Z' },
@@ -475,6 +475,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await page.setViewportSize({ width: 1280, height: 900 })
   await chooseTab('Weekly reports').click()
   await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
+  await panel.getByRole('button', { name: 'Preview previous UK week' }).click()
+  await expect(panel.getByRole('region', { name: 'Partner earnings' })).toBeVisible()
   await run()
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const confirmedSection = panel.getByRole('region', { name: 'Customer cash confirmed in this period' })
@@ -563,9 +565,14 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(page.getByRole('heading', { name: 'Current report settings' })).toBeVisible()
   await expect(panel).toHaveCount(0)
   expect(requests.every(row => row.method === 'GET')).toBe(true)
-  expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 41, 42].map(id => ({
+  const previewRequests = requests.filter(row => row.path.endsWith('/weekly-preview'))
+  expect(previewRequests[0]).toEqual({
+    path: '/admin/partner-program/41/programme-2027/weekly-preview', method: 'GET',
+    from: null, to: null, period: 'previous-uk-week',
+  })
+  expect(previewRequests.slice(1)).toEqual([41, 41, 42].map(id => ({
     path: `/admin/partner-program/${id}/programme-2027/weekly-preview`, method: 'GET',
-    from: '2027-06-26T00:00:00Z', to: '2027-07-03T00:00:00Z',
+    from: '2027-06-26T00:00:00Z', to: '2027-07-03T00:00:00Z', period: null,
   })))
 })
 

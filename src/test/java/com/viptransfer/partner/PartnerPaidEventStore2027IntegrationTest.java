@@ -968,6 +968,30 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     @Test
+    void previousUkWeekReadsTheSameScopedReportAsItsExplicitClosedBounds() throws Exception {
+        long partner = partner();
+        seedEarned(partner, 5_000, RECORDED); // Outside the previous completed week, no commission included.
+        var request = get(previewPath(partner)).param("period", "previous-uk-week");
+        mvc.perform(request).andExpect(status().isUnauthorized());
+        mvc.perform(get(previewPath(partner)).param("period", "previous-uk-week").with(user("qa-partner").roles("PARTNER")))
+                .andExpect(status().isForbidden());
+        var selected = mvc.perform(get(previewPath(partner)).param("period", "previous-uk-week").with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        var explicit = mvc.perform(get(previewPath(partner)).param("from", "2027-06-20T23:00:00Z")
+                .param("to", "2027-06-27T23:00:00Z").with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(explicit, selected);
+        assertTrue(selected.contains("27 Jun 2027 23:00:00 UTC"));
+        assertFalse(selected.contains("Commission earned £4.00"));
+        mvc.perform(get(previewPath(partner)).param("period", "previous-uk-week").param("from", "2027-06-21T00:00:00Z")
+                .with(user("qa-admin").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(get(previewPath(partner)).param("period", "current-week").with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isBadRequest());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id = ?", Integer.class, partner));
+    }
+
+    @Test
     void reportPreviewRejectsUnknownPartnerMalformedAndFutureCutoffs() throws Exception {
         long partner = partner();
         mvc.perform(previewRequest(Long.MAX_VALUE).with(user("qa-admin").roles("ADMIN"))).andExpect(status().isNotFound());

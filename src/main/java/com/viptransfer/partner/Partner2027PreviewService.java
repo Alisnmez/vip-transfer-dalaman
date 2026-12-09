@@ -82,13 +82,22 @@ final class Partner2027PreviewService {
         }
     }
 
+    PartnerWeeklyReport2027.Output readPreviousUkWeek(long partnerId) {
+        Instant now = clock.instant();
+        var week = PartnerReportCalendar2027.previousCompletedWeek(now);
+        return read(partnerId, week.start(), week.end(), now);
+    }
+
     PartnerWeeklyReport2027.Output read(long partnerId, Instant start, Instant end) {
+        return read(partnerId, start, end, clock.instant());
+    }
+
+    private PartnerWeeklyReport2027.Output read(long partnerId, Instant start, Instant end, Instant now) {
         if (!available() || partnerId <= 0 || !Boolean.TRUE.equals(jdbc.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM partners WHERE id = ?)", Boolean.class, partnerId))) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
         try {
-            Instant now = clock.instant();
             if (!start.isBefore(end) || end.isAfter(now)) throw new IllegalArgumentException("Invalid period");
             return readSnapshot.execute(ignored -> {
                 var period = snapshots.readPeriod(partnerId, start, end);

@@ -13,9 +13,16 @@ final class PartnerReportCalendar2027 {
     private static final ZoneId UK = ZoneId.of("Europe/London");
     private static final LocalTime SEND_TIME = LocalTime.of(10, 0);
 
+    record Week(Instant start, Instant end) {}
     record Reminder(LocalDate dueDate, Instant sendAt, int daysUntil, Instant periodStart, Instant periodEnd) {}
 
     private PartnerReportCalendar2027() {}
+
+    /** Last completed Monday–Sunday, independent of the report reminder or any payout due date. */
+    static Week previousCompletedWeek(Instant now) {
+        LocalDate monday = now.atZone(UK).toLocalDate().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return new Week(monday.minusWeeks(1).atStartOfDay(UK).toInstant(), monday.atStartOfDay(UK).toInstant());
+    }
 
     static Reminder forTime(Instant now) {
         LocalDate today = now.atZone(UK).toLocalDate();

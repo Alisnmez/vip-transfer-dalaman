@@ -27,7 +27,7 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  async function load(event: React.FormEvent<HTMLFormElement>) {
+  function submitRange(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (loading) return
     setReport(null)
@@ -38,7 +38,13 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
       return
     }
     // The form includes both selected UTC dates. The server still uses its exclusive end boundary.
-    const bounds = new URLSearchParams({ from: from + 'T00:00:00Z', to: new Date(lastDay + 86_400_000).toISOString().replace('.000Z', 'Z') })
+    void load(new URLSearchParams({ from: from + 'T00:00:00Z', to: new Date(lastDay + 86_400_000).toISOString().replace('.000Z', 'Z') }))
+  }
+
+  async function load(bounds: URLSearchParams) {
+    if (loading) return
+    setReport(null)
+    setError('')
     setLoading(true)
     try {
       setReport(await request<Report>(`${previewUrl}?${bounds}`, { cache: 'no-store' }, true))
@@ -52,8 +58,11 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
   const emailHtml = report?.draft.html
   return <section aria-label="2027 partner report preview" className="min-w-0 space-y-3 rounded-xl border border-outline-variant bg-slate-50 p-4">
     <h3 className="text-lg font-bold">2027 partner report preview</h3>
-    <p className="text-sm">Choose the first and last day you want in the report. Both days are included. This TEST preview uses UTC and does not send email or plan a payment.</p>
-    <form onSubmit={event => { void load(event) }} className="grid gap-3 sm:grid-cols-3">
+    <p className="text-sm">Preview the last completed Monday to Sunday in UK time, or choose a custom date range. This TEST preview does not send email or plan a payment.</p>
+    <button type="button" disabled={loading} className="rounded-lg border px-3 py-2 disabled:opacity-50"
+      onClick={() => { void load(new URLSearchParams({ period: 'previous-uk-week' })) }}>Preview previous UK week</button>
+    <p className="text-sm">Custom date ranges use UTC and include both selected days.</p>
+    <form onSubmit={submitRange} className="grid gap-3 sm:grid-cols-3">
       <label className="min-w-0 text-sm font-semibold">First day in the report<input required type="date" disabled={loading} value={from} className={field}
         onChange={event => { setFrom(event.target.value); setReport(null); setError('') }} /></label>
       <label className="min-w-0 text-sm font-semibold">Last day in the report<input required type="date" disabled={loading} value={to} className={field}
