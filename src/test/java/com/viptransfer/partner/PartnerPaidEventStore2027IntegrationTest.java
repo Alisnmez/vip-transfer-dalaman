@@ -631,10 +631,20 @@ class PartnerPaidEventStore2027IntegrationTest {
         long b = partner();
         long paid = assigned(a, 5_000);
         long foreign = assigned(b, 25_000);
-        jdbc.update("UPDATE booking SET customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
-                "Secret Test Person", "private-test@example.invalid", "+44 7000 777777", paid);
+
+        long pending = assigned(a, 5_000);
+        long review = assigned(a, 5_000);
+        jdbc.update("UPDATE booking SET reference = ?, customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
+                "Q2H7K8W", "Secret Test Person", "private-test@example.invalid", "+44 7000 777777", paid);
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "Y6Z2M8B", foreign);
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "N9H3C7T", pending);
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "R6G2J4K", review);
         login("internal-preview-actor", "ROLE_ADMIN");
         accrual.confirmAndAccrue(paid, a, FULL, TEST_ALLOWANCE);
+        accrual.confirmAndAccrue(review, a, FULL,
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.HALF_UP));
+        // A later booking edit must not change the service date captured at customer cash confirmation.
+        jdbc.update("UPDATE booking SET transfer_date_time = ? WHERE id = ?", SERVICE.plusDays(2), paid);
         accrual.confirmAndAccrue(foreign, b, new PartnerPaidEventStore2027.Receipt(25_000, "GBP", RECEIVED),
                 new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(3_000), RoundingMode.HALF_UP));
         clearIdentity();
@@ -642,13 +652,32 @@ class PartnerPaidEventStore2027IntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.preview").isArray())
                 .andExpect(jsonPath("$.csv").isString()).andExpect(jsonPath("$.draft.body").isString()).andReturn();
         var aOutput = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().readTree(aOutput);
         for (String token : List.of("£4.00", "£50.00", "To be confirmed")) assertTrue(aOutput.contains(token));
+        String detail = "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00";
+        assertTrue(java.util.stream.StreamSupport.stream(json.get("preview").spliterator(), false).anyMatch(
+                row -> "Booking reference ***7K8W".equals(row.get("item").asText()) && detail.equals(row.get("value").asText())));
+        for (String output : List.of(json.get("csv").asText(), json.at("/draft/body").asText(), json.at("/draft/html").asText())) {
+            assertTrue(output.contains("***7K8W") && output.contains(detail));
+            assertTrue(output.contains("***2J4K") && output.contains("Commission under review"));
+        }
+        var atExclusiveBoundary = mvc.perform(get(previewPath(a)).param("from", BOOKED.toString())
+                .param("to", RECORDED.toString()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertFalse(atExclusiveBoundary.contains("***7K8W"));
+        var atInclusiveBoundary = mvc.perform(get(previewPath(a)).param("from", RECORDED.toString())
+                .param("to", RECORDED.plusSeconds(1).toString()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(atInclusiveBoundary.contains("***7K8W"));
         for (String token : List.of("£20.00", "£250.00", "£30.00", "Secret Test Person",
-                "private-test@example.invalid", "7000 777777", "internal-preview-actor")) assertFalse(aOutput.contains(token));
+                "private-test@example.invalid", "7000 777777", "internal-preview-actor",
+                "Q2H7K8W", "R6G2J4K", "***2M8B", "***3C7T", "3 Jul 2027")) assertFalse(aOutput.contains(token));
         var bOutput = mvc.perform(previewRequest(b).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(bOutput.contains("£20.00"));
+        assertTrue(bOutput.contains("***2M8B"));
         assertFalse(bOutput.contains("£4.00"));
+        assertFalse(bOutput.contains("***7K8W"));
         assertEquals(1, eventCount(paid));
         assertEquals(1, earnedCount(paid));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_monthly_payments WHERE partner_id = ?",

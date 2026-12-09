@@ -94,7 +94,8 @@ final class Partner2027PreviewService {
                 var period = snapshots.readPeriod(partnerId, start, end);
                 var closing = payoutEvidence.read(partnerId, start, end).orElse(null);
                 var opening = closing == null ? null : payoutEvidence.read(partnerId, start, start).orElse(null);
-                return PartnerWeeklyReport2027.render(period, now, opening, closing);
+                return PartnerWeeklyReport2027.render(period, now, opening, closing,
+                        snapshots.readConfirmedTransfers(period));
             });
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid elapsed reporting period", ex);

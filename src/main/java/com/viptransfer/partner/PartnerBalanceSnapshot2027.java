@@ -3,6 +3,7 @@ package com.viptransfer.partner;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -24,6 +25,7 @@ final class PartnerBalanceSnapshot2027 {
                 ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
             """;
 
+    private static final int CONFIRMED_DETAIL_LIMIT = 100;
     private final JdbcTemplate jdbc;
 
     PartnerBalanceSnapshot2027(JdbcTemplate jdbc) {
@@ -51,6 +53,26 @@ final class PartnerBalanceSnapshot2027 {
         // This projection includes only qualified, staged one-way snapshots with a explicit accepted eligibility decision.
         // Confirmed cash awaiting a cost/cap decision is kept in review, never used to advance a counter here.
         long eligibleOneWayTransfers() { return earnedBookings; }
+    }
+
+    record ConfirmedTransfer(String maskedReference, LocalDateTime serviceAt, long farePence, Long earnedPence) {}
+
+    /** Rows explain newly confirmed cash, not all referrals or a count of the month's service dates. */
+    List<ConfirmedTransfer> readConfirmedTransfers(Period period) {
+        return jdbc.query("""
+                SELECT CASE WHEN b.reference ~ '^[A-Z0-9]{7}$' THEN '***' || right(b.reference, 4)
+                            ELSE 'Not recorded' END AS masked_reference,
+                       p.service_at, s.fare_pence, a.earned_pence
+                FROM partner_policy_snapshot_2027 s
+                JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id AND p.partner_id = s.partner_id
+                JOIN booking b ON b.id = s.booking_id
+                LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
+                WHERE s.partner_id = ? AND s.booked_at < ? AND p.recorded_at >= ? AND p.recorded_at < ?
+                ORDER BY p.recorded_at, p.booking_id LIMIT ?
+                """, (rs, row) -> new ConfirmedTransfer(rs.getString("masked_reference"),
+                rs.getObject("service_at", LocalDateTime.class), rs.getLong("fare_pence"),
+                rs.getObject("earned_pence", Long.class)), period.partnerId(), exactCutoff(period.closing().before()),
+                exactCutoff(period.opening().before()), exactCutoff(period.closing().before()), CONFIRMED_DETAIL_LIMIT);
     }
 
     record Preview(Facts facts, PartnerAccrualPolicy2027.PayoutCandidate candidate, OptionalLong availablePence) {}

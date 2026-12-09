@@ -15,7 +15,7 @@ import org.springframework.web.util.HtmlUtils;
 import java.util.Objects;
 import java.util.StringJoiner;
 
-/** Staged, aggregate-only output. There is no mail recipient, delivery action or payment instruction. */
+/** Staged, allow-listed output. There is no mail recipient, delivery action or payment instruction. */
 final class PartnerWeeklyReport2027 {
     private static final DateTimeFormatter UK_UTC = new DateTimeFormatterBuilder()
             .appendPattern("d MMM uuuu HH:mm:ss")
@@ -23,6 +23,8 @@ final class PartnerWeeklyReport2027 {
             .appendLiteral(" UTC")
             .toFormatter(Locale.UK).withZone(ZoneOffset.UTC);
     private static final String TITLE = "DalamanWay weekly partner report";
+    private static final DateTimeFormatter UK_SERVICE_DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK);
+    private static final String CONFIRMED_TRANSFERS = "Customer cash confirmed in this period";
 
     record Row(String item, String value) {}
     record Draft(String subject, String body, String html) {}
@@ -52,6 +54,12 @@ final class PartnerWeeklyReport2027 {
     /** The net balance movement needs separate evidence at both exact cutoffs. */
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
                          Settlement openingSettlement, Settlement settlement) {
+        return render(period, generatedAt, openingSettlement, settlement, List.of());
+    }
+
+    static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
+                         Settlement openingSettlement, Settlement settlement,
+                         List<PartnerBalanceSnapshot2027.ConfirmedTransfer> confirmed) {
         var before = period.opening();
         var end = period.closing();
         var cash = end.cashObservations();
@@ -82,6 +90,21 @@ final class PartnerWeeklyReport2027 {
                 new Row("Cash with driver — recorded at close (GBP)", money(cash.withDriverPence())),
                 new Row("No cash observation recorded at close", Long.toString(cash.noObservation()))));
         sections.add(new Section("Referrals and customer cash", referralStart, rows.size()));
+        int detailStart = rows.size();
+        if (!confirmed.isEmpty()) {
+            for (var transfer : confirmed) {
+                rows.add(new Row("Booking reference " + transfer.maskedReference(),
+                        UK_SERVICE_DATE.format(transfer.serviceAt()) + " · Fare " + money(transfer.farePence())
+                        + " · Customer cash confirmed · "
+                        + (transfer.earnedPence() == null ? "Commission under review"
+                                : "Commission earned " + money(transfer.earnedPence()))));
+            }
+            long total = delta(end.customerPaidBookings(), before.customerPaidBookings());
+            if (total > confirmed.size()) {
+                rows.add(new Row("Details shown", confirmed.size() + " of " + total + " confirmed bookings. Totals include all."));
+            }
+            sections.add(new Section(CONFIRMED_TRANSFERS, detailStart, rows.size()));
+        }
         int exceptionStart = rows.size();
         rows.add(new Row("Bookings with a reported cash difference at close", Long.toString(cash.differencesReported())));
         rows.add(new Row("Bookings with a reported refund at close", Long.toString(cash.refundsReported())));
@@ -143,11 +166,11 @@ final class PartnerWeeklyReport2027 {
             csv.add(quote(row.item()) + "," + quote(row.value()));
             draft.add(row.item() + ": " + row.value());
         }
-        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString(), emailDraft(rows)), List.copyOf(sections));
+        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString(), emailDraft(rows, sections)), List.copyOf(sections));
     }
 
     /** Short partner email preview. Values come from the same rows as the admin and CSV. */
-    private static String emailDraft(List<Row> rows) {
+    private static String emailDraft(List<Row> rows, List<Section> sections) {
         Map<String, String> values = new LinkedHashMap<>();
         for (Row row : rows) values.put(row.item(), row.value());
         String stillToPay = values.getOrDefault("Unpaid earned balance before reservations (GBP)", "Not recorded");
@@ -159,13 +182,11 @@ final class PartnerWeeklyReport2027 {
                 new Row("Payments to you recorded in this period", "Under review".equals(stillToPay) ? "Under review"
                         : values.getOrDefault("Payouts recorded in the reporting period (GBP)", "Not recorded")),
                 new Row("Still to pay at the end", stillToPay));
-        var lines = new StringBuilder();
-        for (Row metric : metrics) {
-            lines.append("""
-                    <tr><th scope="row" align="left" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:normal">%s</th>
-                    <td align="right" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:bold">%s</td></tr>
-                    """.formatted(HtmlUtils.htmlEscape(metric.item(), "UTF-8"), HtmlUtils.htmlEscape(metric.value(), "UTF-8")));
-        }
+        var lines = htmlRows(metrics);
+        var details = new StringBuilder();
+        sections.stream().filter(section -> CONFIRMED_TRANSFERS.equals(section.heading())).findFirst().ifPresent(section ->
+                details.append("<h2>").append(CONFIRMED_TRANSFERS).append("</h2><table width=\"100%\" cellspacing=\"0\">")
+                        .append(htmlRows(rows.subList(section.fromInclusive(), section.toExclusive()))).append("</table>"));
         return """
                 <!doctype html><html lang="en-GB"><head><meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -177,12 +198,24 @@ final class PartnerWeeklyReport2027 {
                 <p>Thank you for sending bookings our way.</p>
                 <p><strong>From:</strong> %s<br><strong>To:</strong> %s (not included)</p>
                 <table width="100%%" cellspacing="0" style="border-top:3px solid #2A9D8F">%s</table>
+                %s
                 <p style="background:#edf9f6;padding:12px">You earn commission after we receive the full fare for an eligible transfer. Cash we are waiting for is not commission we owe.</p>
                 <p>Payments are monthly. Balances below £20 carry forward. This report does not promise a payment date.</p>
                 </td></tr><tr><td style="background:#f1f5f9;padding:16px;text-align:center">DalamanWay · Private Airport Transfers</td></tr>
                 </table></td></tr></table></body></html>
                 """.formatted(HtmlUtils.htmlEscape(values.get("Reporting period starts (inclusive)")),
-                HtmlUtils.htmlEscape(values.get("Reporting period ends (exclusive)")), lines);
+                HtmlUtils.htmlEscape(values.get("Reporting period ends (exclusive)")), lines, details);
+    }
+
+    private static StringBuilder htmlRows(List<Row> rows) {
+        var lines = new StringBuilder();
+        for (Row row : rows) {
+            lines.append("""
+                    <tr><th scope="row" align="left" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:normal">%s</th>
+                    <td align="right" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:bold">%s</td></tr>
+                    """.formatted(HtmlUtils.htmlEscape(row.item(), "UTF-8"), HtmlUtils.htmlEscape(row.value(), "UTF-8")));
+        }
+        return lines;
     }
 
     private static void validateSettlement(long partner, Instant cutoff, Settlement settlement) {
