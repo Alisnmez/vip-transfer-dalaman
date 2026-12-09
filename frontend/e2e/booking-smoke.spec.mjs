@@ -1670,15 +1670,29 @@ for (const width of [320, 390, 1440]) {
           const box = node.getBoundingClientRect()
           const card = node.parentElement.getBoundingClientRect()
           if (box.width < 65 || box.height < 62 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
-              || getComputedStyle(node).zIndex !== '0' || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
+              || getComputedStyle(node).zIndex !== (node.matches('.dw-home-art--frost') ? '-1' : '0')
+              || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
           return {
             anchor: [box.width, box.height, box.right - card.right, box.bottom - card.bottom],
             motifs: [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(','),
           }
         })
         expect(cardSignature, theme).not.toBeNull()
-        cardBox ??= cardSignature.anchor
-        expect(cardSignature.anchor).toEqual(cardBox)
+        const pendants = page.locator('article > .dw-card-bauble')
+        if (theme === 'XMAS_CLASSIC') {
+          await expect(pendants).toHaveCount(await cards.count())
+          expect(await cards.evaluateAll(nodes => nodes.every(node => {
+            const frame = node.parentElement.getBoundingClientRect()
+            const frost = node.getBoundingClientRect()
+            const pendant = node.parentElement.querySelector('.dw-card-bauble').getBoundingClientRect()
+            return Math.abs(frost.bottom - frame.bottom) <= 2 && Math.abs(frost.right - frame.right) <= 2
+              && Math.abs(pendant.top - frame.top) <= 2 && pendant.bottom < frost.top
+          }))).toBe(true)
+        } else {
+          await expect(pendants).toHaveCount(0)
+          cardBox ??= cardSignature.anchor
+          expect(cardSignature.anchor).toEqual(cardBox)
+        }
         expect(cardSignatures.has(cardSignature.motifs), theme).toBe(false)
         cardSignatures.add(cardSignature.motifs)
         const drawing = hero.locator('.dw-home-art--right path[fill="currentColor"]')
@@ -1693,7 +1707,9 @@ for (const width of [320, 390, 1440]) {
         expect(await art.evaluateAll(nodes => {
           const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
           return nodes.flatMap(node => {
-            const nearby = node.matches('.dw-home-art--card')
+            const nearby = node.matches('.dw-home-art--frost')
+              ? node.parentElement.querySelectorAll('img')
+              : node.matches('.dw-home-art--card,.dw-card-bauble')
               ? node.parentElement.querySelectorAll('a,button')
               : node.matches('.dw-home-art--routes')
                 ? node.parentElement.querySelectorAll('h2')
@@ -1790,16 +1806,23 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
       const area = node.getBoundingClientRect()
       const styles = getComputedStyle(node)
       const vehicle = node.parentElement.matches('.dw-home-vehicle-card,.dw-fleet-vehicle-card')
-      if (styles.zIndex !== (vehicle ? '0' : '-1') || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
-      const photo = node.parentElement.querySelector('img')
-      if (vehicle && photo && Math.abs(area.top - photo.getBoundingClientRect().bottom) > 16) return false
-      // Route artwork sits behind the opaque controls. Vehicle artwork meets the photo edge.
-      const protectedElements = node.parentElement.querySelectorAll(vehicle ? 'a,button' : 'img')
+      const frame = node.parentElement.getBoundingClientRect()
+      if (styles.zIndex !== '-1' || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
+      if (Math.abs(frame.right - area.right) > 2 || Math.abs(frame.bottom - area.bottom) > 2) return false
+      const pendant = node.parentElement.querySelector('.dw-card-bauble')
+      if (Boolean(pendant) !== vehicle || (pendant && Math.abs(pendant.getBoundingClientRect().top - frame.top) > 2)) return false
+      const protectedElements = node.parentElement.querySelectorAll('img')
       return [...protectedElements].every(element => {
         const part = element.getBoundingClientRect()
         return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
       })
     }))).toBe(true)
+    const action = cardArt.first().locator('xpath=..').locator('a').first()
+    await action.scrollIntoViewIfNeeded()
+    expect(await action.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.right - 8, box.bottom - 8))
+    })).toBe(true)
   }
   await checkCardPadding()
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Vehicles', exact: true }).click()

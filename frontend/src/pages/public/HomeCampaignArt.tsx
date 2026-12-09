@@ -1,13 +1,13 @@
-import { useId, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { isCampaignThemeTestHost } from '../../components/testCampaignTheme'
 import { goldLineTestScene, homeCampaignScenes, motifs } from './homeCampaignMotifs'
-import { frostFronds } from './frostFronds'
+import { ChristmasCardArt } from './ChristmasCardArt'
 import { sleighSilhouette } from './sleighSilhouette'
 import { seasonalSilhouettes } from './seasonalSilhouettes'
 import './homeCampaignArt.css'
 
-type Slot = 'hero' | 'card' | 'routes'
+type Slot = 'hero' | 'card' | 'vehicle-card' | 'routes'
 type SeasonalTemplate = keyof typeof homeCampaignScenes
 type Motif = keyof typeof motifs
 
@@ -49,7 +49,6 @@ const edgePaths = {
 }
 
 export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme | null; slot: Slot }) {
-  const fernId = useId()
   if (!theme) return null
   const isTestGoldLine = theme.template === 'GOLD_LINE' && typeof window !== 'undefined'
     && isCampaignThemeTestHost(window.location.hostname)
@@ -66,25 +65,18 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
   const illustration = isSeasonal(theme.template) && theme.template !== 'XMAS_CLASSIC'
     ? seasonalSilhouettes[theme.template] : null
 
-  if (slot === 'card') {
-    const cardTone = classic ? '#34689a' : theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
+  if (slot === 'card' || slot === 'vehicle-card') {
+    if (classic) return <ChristmasCardArt vehicle={slot === 'vehicle-card'} />
+    const cardTone = theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
       ? `color-mix(in srgb, ${theme.text} 70%, #77511c)` : ink.detail
-    const style = { '--dw-corner-tone': cardTone, color: classic ? '#f5fbff' : cardTone } as CSSProperties
-    return <svg {...svg} className={`dw-home-art dw-home-art--card${classic ? ' dw-home-art--frost' : ''}`}
+    const style = { '--dw-corner-tone': cardTone, color: cardTone } as CSSProperties
+    return <svg {...svg} className="dw-home-art dw-home-art--card"
       style={style} viewBox="0 0 150 140" preserveAspectRatio="none">
-      {classic ? <g data-home-art-motif="frost">
-        <defs><path id={fernId} d={frostFronds} /></defs>
-        <g transform="translate(149 139)" stroke="#fff" strokeWidth="1.1">
-          {[[-7, 1.04], [-28, .81], [-45, .96], [-65, .71], [-81, 1.18]].map(([angle, scale]) =>
-            <use key={angle} href={`#${fernId}`} transform={`rotate(${angle}) scale(${scale})`} />)}
-        </g>
-      </g> : <>
         <path d={cornerFlourishes[scene.edge]} strokeWidth=".9" opacity=".5" />
         {illustration
           ? <path data-home-art-motif={theme.template} d={illustration} transform="translate(46 57) scale(1.05)"
               stroke="none" fill="currentColor" fillRule="evenodd" />
           : <Drawing motif={scene.corner} x={86} y={65} scale={.82} detail />}
-      </>}
     </svg>
   }
 
