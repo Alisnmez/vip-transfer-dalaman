@@ -64,7 +64,30 @@ for (const width of [320, 390, 1440]) {
       expect(icon.x).toBeGreaterThan(textEnd + 2)
       expect(icon.x + icon.width).toBeLessThan(box.x + box.width)
       expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThan(1)
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      const layout = await page.evaluate(() => {
+        const viewport = document.documentElement.clientWidth
+        const scrollWidth = document.documentElement.scrollWidth
+        if (scrollWidth === viewport) return { scrollWidth }
+        const label = element => element.tagName.toLowerCase() + (element.id ? '#' + element.id : '')
+          + (typeof element.className === 'string' && element.className ? '.' + element.className.trim().replace(/ +/g, '.') : '')
+        const clipped = (element, right) => {
+          for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
+            if (ancestor.getBoundingClientRect().right <= right - 0.1
+                && ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(ancestor).overflowX)) return true
+          }
+          return false
+        }
+        const offenders = [...document.body.querySelectorAll('*')].flatMap(element => {
+          const box = element.getBoundingClientRect()
+          const innerRight = box.left + element.scrollWidth
+          if (!box.width || Math.max(box.right, innerRight) <= viewport + 0.15
+              || clipped(element, Math.max(box.right, innerRight))) return []
+          return [{ element: label(element), parent: label(element.parentElement), left: box.left,
+            right: box.right, innerRight, clientWidth: element.clientWidth, overflow: getComputedStyle(element).overflowX }]
+        }).slice(0, 25)
+        return { scrollWidth, viewport, offenders }
+      })
+      expect(layout.scrollWidth, `Document bounds in ${language}: ${JSON.stringify(layout)}`).toBe(width)
     }
   })
 }
