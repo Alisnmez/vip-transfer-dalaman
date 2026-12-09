@@ -7,6 +7,7 @@ import { ProcessingButton } from '../../components/ProcessingButton'
 import { bookingPickupMs, sortBookingsByPriority } from '../../features/booking/bookingPriority'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { BookingStatusIndicators } from '../../features/booking/components/BookingStatusIndicators'
+import { BookingUnreadBadge } from '../../features/booking/components/BookingUnreadBadge'
 import { formatTransferDateTime } from '../../features/booking/formatters'
 import { isBookingLive } from '../../features/booking/liveBooking'
 import type { Booking } from '../../features/booking/types'
@@ -32,13 +33,13 @@ function TransferList({ bookings, nowMs }: { bookings: Booking[]; nowMs: number 
           <li key={booking.id}>
             <Link
               to={`/admin/bookings/${booking.id}`}
-              className="grid min-w-0 gap-4 px-4 py-5 hover:bg-surface-container-low focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-admin-primary sm:px-6 lg:grid-cols-[9rem_minmax(0,1fr)_auto]"
+              className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-3 px-4 py-5 hover:bg-surface-container-low focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-admin-primary sm:px-6 lg:grid-cols-[9rem_minmax(0,1fr)_auto] lg:gap-4"
             >
               <time dateTime={booking.transferDateTime} className="flex flex-wrap items-baseline gap-x-2 lg:block">
                 <span className="text-xl font-bold tabular-nums text-admin-primary">{pickupTime.format(pickup)}</span>
                 <span className="text-sm text-on-surface-variant lg:block">{pickupDate.format(pickup)}</span>
               </time>
-              <div className="min-w-0">
+              <div className="col-span-2 row-start-2 min-w-0 lg:col-start-2 lg:col-span-1 lg:row-start-1">
                 <p className="break-words font-semibold text-admin-primary">#{booking.id} · {booking.customerName}</p>
                 <p className="mt-1 break-words text-sm">{booking.pickUpLocation} <span aria-label="to">→</span> {booking.dropOffLocation}</p>
                 <dl className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
@@ -56,7 +57,8 @@ function TransferList({ bookings, nowMs }: { bookings: Booking[]; nowMs: number 
                   )}
                 </dl>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 lg:flex-col lg:items-end lg:justify-start">
+              <div className="col-start-2 row-start-1 flex flex-col items-end gap-2 lg:col-start-3">
+                <BookingUnreadBadge id={booking.id} />
                 <BookingStatusIndicators status={booking.status} transferDateTime={booking.transferDateTime} nowMs={nowMs} />
                 <span className="text-sm font-semibold tabular-nums">{fare.format(booking.price)}</span>
               </div>
@@ -154,7 +156,7 @@ export function DashboardPage() {
         {!recent.loading && !recent.error && <ul className="mt-3 divide-y divide-outline-variant">
           {recent.bookings.slice(0, 8).map(booking => <li key={booking.id}>
             <Link to={`/admin/bookings/${booking.id}`} className="block rounded-lg px-2 py-3 hover:bg-surface-container-low">
-              <div className="flex flex-wrap justify-between gap-2"><strong>#{booking.id} · {booking.customerName}</strong><BookingStatusIndicators status={booking.status} transferDateTime={undefined} nowMs={nowMs} /></div>
+              <div className="flex items-start justify-between gap-2"><strong className="min-w-0 break-words">#{booking.id} · {booking.customerName}</strong><div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row-reverse sm:items-center"><BookingUnreadBadge id={booking.id} /><BookingStatusIndicators status={booking.status} transferDateTime={undefined} nowMs={nowMs} /></div></div>
               <p className="text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
               <p className="text-sm text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)} · Pickup: {formatTransferDateTime(booking.transferDateTime)}</p>
             </Link>
