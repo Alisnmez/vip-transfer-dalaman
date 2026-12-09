@@ -23,7 +23,8 @@ final class PartnerWeeklyReport2027 {
 
     record Row(String item, String value) {}
     record Draft(String subject, String body) {}
-    record Output(List<Row> preview, String csv, Draft draft) {}
+    record Section(String heading, int fromInclusive, int toExclusive) {}
+    record Output(List<Row> preview, String csv, Draft draft, List<Section> sections) {}
     record Settlement(long partnerId, Instant before, long paidPence, long reservedPence, boolean alreadyGrouped) {}
 
     private PartnerWeeklyReport2027() {}
@@ -40,19 +41,30 @@ final class PartnerWeeklyReport2027 {
             throw new IllegalArgumentException("A completed reporting period is required");
         }
         // One allow-listed row set. No customer fields, actor, internal costs, or raw booking records.
-        var rows = new ArrayList<>(List.of(
+        var rows = new ArrayList<Row>();
+        var sections = new ArrayList<Section>();
+        rows.addAll(List.of(
                 new Row("Reporting period starts (inclusive)", UK_UTC.format(before.before())),
                 new Row("Reporting period ends (exclusive)", UK_UTC.format(end.before())),
-                new Row("Generated at", UK_UTC.format(generatedAt)),
+                new Row("Generated at", UK_UTC.format(generatedAt))));
+        sections.add(new Section("Reporting period", 0, rows.size()));
+        int referralStart = rows.size();
+        rows.addAll(List.of(
                 new Row("New referred bookings", count(end.referrals(), before.referrals())),
                 new Row("New referred fares (GBP)", money(delta(end.expectedCashPence(), before.expectedCashPence()))),
                 new Row("Bookings with customer cash confirmed", count(end.customerPaidBookings(), before.customerPaidBookings())),
                 new Row("Customer cash confirmed (GBP)", money(delta(end.customerPaidPence(), before.customerPaidPence()))),
+                new Row("Referred cash not yet confirmed at close (GBP)", money(delta(end.expectedCashPence(), end.customerPaidPence())))));
+        sections.add(new Section("Referrals and customer cash", referralStart, rows.size()));
+        int earningStart = rows.size();
+        rows.addAll(List.of(
                 new Row("Bookings with new earnings recorded", count(end.earnedBookings(), before.earnedBookings())),
                 new Row("Opening recorded earnings before payouts (GBP)", money(before.earnedPence())),
                 new Row("New earnings recorded (GBP)", money(delta(end.earnedPence(), before.earnedPence()))),
                 new Row("Closing recorded earnings before payouts (GBP)", money(end.earnedPence())),
                 new Row("Cash confirmed, earnings under review at close", Long.toString(end.reviewBookings()))));
+        sections.add(new Section("Partner earnings", earningStart, rows.size()));
+        int payoutStart = rows.size();
         if (settlement == null) {
             rows.add(new Row("Payout reconciliation", "Not included"));
         } else {
@@ -75,13 +87,14 @@ final class PartnerWeeklyReport2027 {
             rows.add(new Row("New payout group candidate (GBP)", money(preview.candidate().amountPence())));
         }
         rows.add(new Row("Scheduled payment date", "To be confirmed"));
+        sections.add(new Section("Payout information", payoutStart, rows.size()));
         var csv = new StringJoiner("\r\n", "\"Item\",\"Value\"\r\n", "\r\n");
         var draft = new StringJoiner("\n", TITLE + "\n\n", "\n");
         for (Row row : rows) {
             csv.add(quote(row.item()) + "," + quote(row.value()));
             draft.add(row.item() + ": " + row.value());
         }
-        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString()));
+        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString()), List.copyOf(sections));
     }
 
     private static String quote(String value) {

@@ -265,6 +265,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
     bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
   const requests = []
+  let holdAlpha = false
+  let releaseAlpha
   await page.route(/\/admin\/(partners|partner-program)(?:\/|\?|$)/, async route => {
     const req = route.request()
     if (req.isNavigationRequest()) return route.fallback()
@@ -273,9 +275,14 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
     if (url.pathname.endsWith('/summary')) return route.fulfill({ json: totals })
     if (url.pathname.endsWith('/weekly-preview')) {
-      const earned = url.pathname.includes('/41/') ? '£4.00' : '£20.00'
+      const alpha = url.pathname.includes('/41/')
+      if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
+      const earned = alpha ? '£4.00' : '£20.00'
       const item = 'New earnings recorded (GBP)'
-      return route.fulfill({ json: { preview: [{ item, value: earned }],
+      return route.fulfill({ json: {
+        preview: [{ item: 'Customer cash confirmed (GBP)', value: '£50.00' }, { item, value: earned }],
+        sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: 1 },
+          { heading: 'Partner earnings', fromInclusive: 1, toExclusive: 2 }],
         csv: `"Item","Value"\r\n"${item}","${earned}"\r\n`,
         draft: { subject: 'DalamanWay weekly partner report', body: `DalamanWay weekly partner report\n\n${item}: ${earned}\n` } } })
     }
@@ -292,7 +299,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   }
   await select('Fixture Alpha').click()
   await run()
-  await expect(panel.getByText('£4.00', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('region', { name: 'Referrals and customer cash' }).getByText('£50.00', { exact: true })).toBeVisible()
+  await expect(panel.getByRole('region', { name: 'Partner earnings' }).getByText('£4.00', { exact: true })).toBeVisible()
   for (const [label, expected] of [['Download preview CSV', '"New earnings recorded (GBP)","£4.00"'],
     ['Download report draft', 'New earnings recorded (GBP): £4.00']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
@@ -301,16 +309,21 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     for await (const chunk of stream) chunks.push(chunk)
     expect(Buffer.concat(chunks).toString('utf8')).toContain(expected)
   }
+  holdAlpha = true
+  await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
+  await expect.poll(() => typeof releaseAlpha).toBe('function')
   await select('Fixture Beta').click()
   await expect(panel.getByText('£4.00', { exact: true })).toHaveCount(0)
   await expect(panel.getByLabel('Start date (UTC, inclusive)')).toHaveValue('')
+  releaseAlpha()
   await run()
   await expect(panel.getByText('£20.00', { exact: true })).toBeVisible()
+  await expect(panel.getByText('£4.00', { exact: true })).toHaveCount(0)
   await select('Legacy only').click()
   await expect(page.getByRole('heading', { name: 'Partner accounting · Legacy only' })).toBeVisible()
   await expect(panel).toHaveCount(0)
   expect(requests.every(row => row.method === 'GET')).toBe(true)
-  expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 42].map(id => ({
+  expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 41, 42].map(id => ({
     path: `/admin/partner-program/${id}/programme-2027/weekly-preview`, method: 'GET',
     from: '2027-06-26T00:00:00Z', to: '2027-07-03T00:00:00Z',
   })))

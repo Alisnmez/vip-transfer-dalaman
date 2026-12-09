@@ -3,6 +3,7 @@ import { request } from '../../features/booking/api'
 
 type Report = {
   preview: { item: string; value: string }[]
+  sections: { heading: string; fromInclusive: number; toExclusive: number }[]
   csv: string
   draft: { subject: string; body: string }
 }
@@ -60,9 +61,12 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
     </form>
     {error && <p role="alert" className="text-error">{error}</p>}
     {report && <>
-      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Report figures">
-        {report.preview.map(row => <div key={row.item} className="min-w-0 break-words rounded-lg bg-white p-2 text-sm"><dt>{row.item}</dt><dd className="font-semibold">{row.value}</dd></div>)}
-      </dl>
+      {report.sections.map(section => <section key={section.heading} aria-label={section.heading} className="space-y-2">
+        <h4 className="font-semibold">{section.heading}</h4>
+        <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {report.preview.slice(section.fromInclusive, section.toExclusive).map(row => <div key={row.item} className="min-w-0 break-words rounded-lg bg-white p-2 text-sm"><dt>{row.item}</dt><dd className="font-semibold">{row.value}</dd></div>)}
+        </dl>
+      </section>)}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="rounded-lg border px-3 py-2" onClick={() => download(report.csv, 'text/csv;charset=utf-8', 'dalamanway-partner-preview.csv')}>Download preview CSV</button>
         <button type="button" className="rounded-lg border px-3 py-2" onClick={() => download(report.draft.body, 'text/plain;charset=utf-8', 'dalamanway-partner-draft.txt')}>Download report draft</button>

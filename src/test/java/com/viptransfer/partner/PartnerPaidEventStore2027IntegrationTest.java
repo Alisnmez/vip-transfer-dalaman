@@ -521,6 +521,14 @@ class PartnerPaidEventStore2027IntegrationTest {
         var output = PartnerWeeklyReport2027.render(period, RECORDED.plusSeconds(1));
         assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New referred fares (GBP)", "£150.00")));
         assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("Customer cash confirmed (GBP)", "£50.00")));
+        var cash = output.sections().stream().filter(section -> section.heading().equals("Referrals and customer cash")).findFirst().orElseThrow();
+        var earnings = output.sections().stream().filter(section -> section.heading().equals("Partner earnings")).findFirst().orElseThrow();
+        assertTrue(output.preview().subList(cash.fromInclusive(), cash.toExclusive())
+                .contains(new PartnerWeeklyReport2027.Row("Referred cash not yet confirmed at close (GBP)", "£100.00")));
+        assertTrue(output.preview().subList(earnings.fromInclusive(), earnings.toExclusive())
+                .contains(new PartnerWeeklyReport2027.Row("New earnings recorded (GBP)", "£4.00")));
+        assertEquals(output.preview(), output.sections().stream()
+                .flatMap(section -> output.preview().subList(section.fromInclusive(), section.toExclusive()).stream()).toList());
         assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New earnings recorded (GBP)", "£4.00")));
         assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("Payout reconciliation", "Not included")));
         for (var row : output.preview()) {
