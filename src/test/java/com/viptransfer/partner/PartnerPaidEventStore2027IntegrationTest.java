@@ -562,6 +562,11 @@ class PartnerPaidEventStore2027IntegrationTest {
             assertTrue(output.csv().contains("\"" + row.item() + "\",\"" + row.value() + "\"\r\n"));
             assertTrue(output.draft().body().contains(row.item() + ": " + row.value() + "\n"));
         }
+        String html = output.draft().html();
+        assertTrue(html.contains("Your weekly partner report"));
+        for (String value : List.of("Bookings you brought", "Customer cash we received", "Commission you earned",
+                "Still to pay", "£50.00", "£100.00", "£4.00", "Not recorded")) assertTrue(html.contains(value));
+        assertFalse(html.contains("£0.00")); // Missing payout evidence is not a zero payment or balance.
         var exported = output.toString();
         for (String secret : List.of("Only Testing Customer", "customer-secret", "7000 123456", "internal-staff-secret",
                 "£250.00", "£30.00", "cap_allowance", "customer_name")) assertFalse(exported.contains(secret));
@@ -1192,6 +1197,10 @@ class PartnerPaidEventStore2027IntegrationTest {
                         .param("from", from.toString()).param("to", end.toString()).with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var output = settlementReport(partner, from, end);
+        assertTrue(output.draft().html().contains("Paid to you in this period"));
+        assertTrue(output.draft().html().contains("Still to pay at the end"));
+        assertTrue(output.draft().html().contains("£10.00")); // This period, not the £20 cumulative payout.
+        assertFalse(output.draft().html().contains("£20.00"));
         for (String value : List.of("Payout group for the supplied cycle", "Recorded payouts (GBP)", "£20.00", "£4.00",
                 "Opening available balance (GBP)", "Closing available balance (GBP)", "-£10.00")) {
             assertTrue(response.contains(value));

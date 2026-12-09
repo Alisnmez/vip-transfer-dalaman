@@ -8,9 +8,13 @@ import { ProcessingButton } from '../../components/ProcessingButton'
 import { PartnerProgramPanel, programUrl, PartnerTotals } from './PartnerProgramPanel'
 type PartnerOverview = {
   partner_id: number; bookings: number; earned: number; paid: number; outstanding: number
-  cash_waiting: number | null; commission_waiting_for_cash: number | null
+  cash_waiting: number | null; commission_waiting_for_cash: number | null; reports_enabled?: boolean
 }
-type CommissionSummary = React.ComponentProps<typeof PartnerTotals>['totals'] & { partner_overview?: PartnerOverview[] }
+type CommissionSummary = React.ComponentProps<typeof PartnerTotals>['totals'] & {
+  partner_overview?: PartnerOverview[]
+  report_schedule?: { daysUntil: number; sendAt: string }
+}
+const ukSendDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'long', day: 'numeric', month: 'short' })
 const gbp = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' })
 const cash = (value: number | null | undefined) => value == null ? 'Not recorded' : gbp.format(value)
 const summaryUrl = `${programUrl}/summary`
@@ -19,8 +23,8 @@ export function PartnersPage() {
   const [summary, setSummary] = useState<CommissionSummary | null>(null)
   const [summaryError, setSummaryError] = useState(false)
   function refreshSummary() {
-    setSummaryError(false)
-    void request<CommissionSummary>(summaryUrl, { cache: 'no-store' }, true).then(setSummary)
+    void request<CommissionSummary>(summaryUrl, { cache: 'no-store' }, true)
+      .then(data => { setSummary(data); setSummaryError(false) })
       .catch(() => { setSummary(null); setSummaryError(true) })
   }
   useEffect(() => { refreshSummary() }, [])
@@ -60,6 +64,7 @@ export function PartnersPage() {
     })
   }
   const overview = new Map<number, PartnerOverview>(summary?.partner_overview?.map(row => [row.partner_id, row]))
+  const reportSchedule = summary?.report_schedule
   const visible = partners.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()))
   return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
     <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Partner management</p><h1 className="font-title-lg text-title-lg text-on-surface">Partners</h1><p className="mt-2 text-sm text-on-surface-variant">See the bookings each partner brings and what you have paid them.</p></div>
@@ -72,6 +77,8 @@ export function PartnersPage() {
         <h2 className="text-lg font-bold">Bookings and payments by partner</h2>
         <p className="mt-1 text-sm text-on-surface-variant">All linked bookings are counted, including cancellations. Cash and payment figures use the current partner accounts. The 2027 TEST figures are separate.</p>
       </div>
+      {reportSchedule && Array.from(overview.values()).some(row => row.reports_enabled) &&
+        <p className="text-sm text-on-surface-variant">Weekly reports use the past Monday to Sunday. The schedule below is a preview and does not send emails.</p>}
       {summaryError && <p role="status">Could not load the figures. <button type="button" className="underline" onClick={refreshSummary}>Try again</button></p>}
       <ul className="grid gap-3">
         {visible.map(p => {
@@ -81,6 +88,14 @@ export function PartnersPage() {
               <div className="min-w-0">
                 <h3 className="break-words font-bold">{p.name}</h3>
                 <p className="text-sm text-on-surface-variant">{p.archived ? 'Archived' : p.active ? 'Active' : 'Inactive'}</p>
+                {figures?.reports_enabled && reportSchedule &&
+                  <div className={reportSchedule.daysUntil === 0
+                    ? 'mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900'
+                    : 'mt-2 rounded-lg border border-outline-variant bg-slate-50 px-3 py-2 text-sm'}>
+                    <p className="font-bold">{reportSchedule.daysUntil === 0 ? 'Report due today'
+                      : `Report due in ${reportSchedule.daysUntil} ${reportSchedule.daysUntil === 1 ? 'day' : 'days'}`}</p>
+                    <p>{ukSendDate.format(new Date(reportSchedule.sendAt))} at 10:00 UK time</p>
+                  </div>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" onClick={() => setSelectedPartner(p)} className="rounded-lg bg-admin-primary px-3 py-2 text-sm text-white">View partner</button>
                   <button type="button" disabled={processing || p.archived} onClick={() => { setEditing(p); setName(p.name); setActive(p.active) }} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Edit</button>

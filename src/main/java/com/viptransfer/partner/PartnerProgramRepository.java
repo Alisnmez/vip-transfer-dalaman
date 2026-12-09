@@ -68,6 +68,7 @@ public class PartnerProgramRepository {
     SELECT partner_id, sum(amount) AS amount FROM partner_monthly_payments GROUP BY partner_id
    )
    SELECT p.id AS partner_id, COALESCE(c.bookings,0) AS bookings,
+    (p.weekly_reports AND NOT p.archived AND NULLIF(BTRIM(p.report_email),'') IS NOT NULL) AS reports_enabled,
     COALESCE(e.amount,0)+COALESCE(b.amount,0) AS earned, COALESCE(m.amount,0) AS paid,
     GREATEST(COALESCE(e.amount,0)+COALESCE(b.amount,0)-COALESCE(m.amount,0),0) AS outstanding,
     CASE WHEN COALESCE(c.cash_not_tracked,0)=0 THEN COALESCE(c.cash_waiting,0) END AS cash_waiting,

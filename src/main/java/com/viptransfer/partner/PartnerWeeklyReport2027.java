@@ -9,6 +9,9 @@ import java.time.temporal.ChronoField;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.web.util.HtmlUtils;
 import java.util.Objects;
 import java.util.StringJoiner;
 
@@ -22,7 +25,7 @@ final class PartnerWeeklyReport2027 {
     private static final String TITLE = "DalamanWay weekly partner report";
 
     record Row(String item, String value) {}
-    record Draft(String subject, String body) {}
+    record Draft(String subject, String body, String html) {}
     record Section(String heading, int fromInclusive, int toExclusive) {}
     record Output(List<Row> preview, String csv, Draft draft, List<Section> sections) {}
     enum GroupState { NOT_RECORDED, PLAN_RECORDED, PARTLY_PAID, PAID, UNDER_REVIEW }
@@ -140,7 +143,46 @@ final class PartnerWeeklyReport2027 {
             csv.add(quote(row.item()) + "," + quote(row.value()));
             draft.add(row.item() + ": " + row.value());
         }
-        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString()), List.copyOf(sections));
+        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString(), emailDraft(rows)), List.copyOf(sections));
+    }
+
+    /** Short partner email preview. Values come from the same rows as the admin and CSV. */
+    private static String emailDraft(List<Row> rows) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (Row row : rows) values.put(row.item(), row.value());
+        String stillToPay = values.getOrDefault("Unpaid earned balance before reservations (GBP)", "Not recorded");
+        var metrics = List.of(
+                new Row("Bookings you brought", values.get("New referred bookings")),
+                new Row("Customer cash we received in this period", values.get("Customer cash confirmed (GBP)")),
+                new Row("Customer cash we were still waiting for at the end", values.get("Referred cash not yet confirmed at close (GBP)")),
+                new Row("Commission you earned in this period", values.get("New earnings recorded (GBP)")),
+                new Row("Paid to you in this period", "Under review".equals(stillToPay) ? "Under review"
+                        : values.getOrDefault("Payouts recorded in the reporting period (GBP)", "Not recorded")),
+                new Row("Still to pay at the end", stillToPay));
+        var lines = new StringBuilder();
+        for (Row metric : metrics) {
+            lines.append("""
+                    <tr><th scope="row" align="left" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:normal">%s</th>
+                    <td align="right" style="padding:12px;border-bottom:1px solid #e2e8f0;font-weight:bold">%s</td></tr>
+                    """.formatted(HtmlUtils.htmlEscape(metric.item(), "UTF-8"), HtmlUtils.htmlEscape(metric.value(), "UTF-8")));
+        }
+        return """
+                <!doctype html><html lang="en-GB"><head><meta charset="UTF-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+                <body style="margin:0;background:#f8fafc;color:#1E3A5F;font:15px Arial,sans-serif">
+                <table role="presentation" width="100%%" cellspacing="0"><tr><td align="center" style="padding:20px 10px">
+                <table role="presentation" width="100%%" cellspacing="0" style="max-width:600px;background:white;border:1px solid #e2e8f0">
+                <tr><td style="background:#1E3A5F;padding:20px;color:white;font-size:26px;font-weight:bold">Dalaman<span style="color:#55C6B6">Way</span></td></tr>
+                <tr><td style="padding:22px"><h1 style="font-size:23px;margin:0 0 10px">Your weekly partner report</h1>
+                <p>Thank you for sending bookings our way.</p>
+                <p><strong>From:</strong> %s<br><strong>To:</strong> %s (not included)</p>
+                <table width="100%%" cellspacing="0" style="border-top:3px solid #2A9D8F">%s</table>
+                <p style="background:#edf9f6;padding:12px">You earn commission after we receive the full fare for an eligible transfer. Cash we are waiting for is not commission we owe.</p>
+                <p>Payments are monthly. This report does not promise a payment date.</p>
+                </td></tr><tr><td style="background:#f1f5f9;padding:16px;text-align:center">DalamanWay · Private Airport Transfers</td></tr>
+                </table></td></tr></table></body></html>
+                """.formatted(HtmlUtils.htmlEscape(values.get("Reporting period starts (inclusive)")),
+                HtmlUtils.htmlEscape(values.get("Reporting period ends (exclusive)")), lines);
     }
 
     private static void validateSettlement(long partner, Instant cutoff, Settlement settlement) {

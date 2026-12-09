@@ -326,6 +326,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
     bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
   const requests = []
+  let reportDueToday = false
   let holdAlpha = false
   let releaseAlpha
   await page.route(/\/admin\/(partners|partner-program)(?:\/|\?|$)/, async route => {
@@ -334,8 +335,10 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     const url = new URL(req.url())
     requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to') })
     if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
-    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: { ...totals, partner_overview: [
-      { partner_id: 41, bookings: 3, earned: 4, paid: 0, outstanding: 4, cash_waiting: 100, commission_waiting_for_cash: 8 },
+    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: { ...totals,
+      report_schedule: { daysUntil: reportDueToday ? 0 : 1, sendAt: '2027-07-05T09:00:00Z' },
+      partner_overview: [
+      { partner_id: 41, bookings: 3, earned: 4, paid: 0, outstanding: 4, cash_waiting: 100, commission_waiting_for_cash: 8, reports_enabled: true },
       { partner_id: 42, bookings: 2, earned: 24, paid: 10, outstanding: 14, cash_waiting: 0, commission_waiting_for_cash: 0 },
       { partner_id: 43, bookings: 1, earned: 0, paid: 0, outstanding: 0, cash_waiting: null, commission_waiting_for_cash: null },
     ] } })
@@ -393,7 +396,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
           { heading: 'Available balance movement', fromInclusive: payoutEnd, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
         draft: { subject: 'DalamanWay weekly partner report',
-          body: preview.map(row => `${row.item}: ${row.value}`).join('\n') } } })
+          body: preview.map(row => `${row.item}: ${row.value}`).join('\n'),
+          html: `<!doctype html><h1>Your weekly partner report</h1><p>Commission you earned: ${earned}</p>` } } })
     }
     return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
       ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
@@ -408,6 +412,11 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   }
   await expect(figure('Fixture Beta', 'Paid to partner')).toHaveText('£10.00')
   await expect(figure('Legacy only', 'Customer cash not yet received')).toHaveText('Not recorded')
+  await expect(partnerCard('Fixture Alpha').getByText('Report due in 1 day', { exact: true })).toBeVisible()
+  await expect(partnerCard('Fixture Beta').getByText(/Report due/)).toHaveCount(0)
+  reportDueToday = true
+  await page.reload()
+  await expect(partnerCard('Fixture Alpha').getByText('Report due today', { exact: true })).toBeVisible()
   const panel = page.getByRole('region', { name: '2027 partner report preview' })
   const run = async () => {
     await panel.getByLabel('Start date (UTC, inclusive)').fill('2027-06-26')
@@ -436,6 +445,11 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(payoutField('Most recent actual payout at close')).toHaveText('Not recorded')
   await expect(field(movement, 'Balance movement')).toHaveText('Not included — evidence at both cutoffs is required')
   await expect(field(movement, 'Opening available balance (GBP)')).toHaveCount(0)
+  await panel.getByText('View email draft', { exact: true }).click()
+  const draftFrame = panel.frameLocator('iframe[title="Weekly partner email draft"]')
+  await expect(draftFrame.getByText('Commission you earned: £4.00', { exact: true })).toBeVisible()
+  const [email] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download email draft' }).click()])
+  expect(email.suggestedFilename()).toBe('dalamanway-partner-email.html')
   for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
     ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])

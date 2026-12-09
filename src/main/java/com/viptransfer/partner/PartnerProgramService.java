@@ -27,6 +27,7 @@ public class PartnerProgramService {
   if(partner==null){
    var summary=repo.totals(null);
    summary.put("partner_overview",repo.overview());
+   summary.put("report_schedule",PartnerReportCalendar2027.forTime(Instant.now()));
    return summary;
   }
   return Map.of("totals",repo.totals(partner),"bookings",repo.accounts(partner),"bonuses",repo.awards(partner),"payments",repo.payments(partner),"events",repo.events(partner),"reports",repo.reports(partner),"legacy",repo.legacy(partner));
