@@ -783,6 +783,32 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(0, earnedCount(id));
     }
 
+    @Test
+    void bookingCashReadBackShowsSavedFareThenTheSameRecordedConfirmation() throws Exception {
+        long id = assigned(partner(), 5_000);
+        var path = "/bookings/" + id + "/programme-2027/cash";
+        cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        mvc.perform(get(path)).andExpect(status().isUnauthorized());
+        mvc.perform(get(path).with(user("qa-partner").roles("PARTNER"))).andExpect(status().isForbidden());
+        mvc.perform(get(path).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.expectedPence").value(5000L)).andExpect(jsonPath("$.confirmation").doesNotExist());
+        assertEquals(0, eventCount(id));
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk());
+        mvc.perform(get(path).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.confirmation.receivedAt").value(RECEIVED.toString()))
+                .andExpect(jsonPath("$.confirmation.recordedAt").value(RECORDED.toString()))
+                .andExpect(jsonPath("$.confirmation.customerCashStatus").value("DALAMANWAY_VERIFIED"))
+                .andExpect(jsonPath("$.confirmation.earnedPence").value(400L))
+                .andExpect(jsonPath("$.confirmation.recordedBy").doesNotExist());
+        long unrelated = assigned(partner(), 5_000);
+        mvc.perform(get("/bookings/{id}/programme-2027/cash", unrelated).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isNoContent());
+        assertEquals(1, eventCount(id));
+        assertEquals(1, earnedCount(id));
+    }
+
     private static MockHttpServletRequestBuilder cashRequest(long id, long pence, String currency, Instant receivedAt) {
         return post("/bookings/{id}/programme-2027/cash/confirm", id).contentType("application/json").content("""
                 {"receivedPence":%d,"currency":"%s","receivedAt":"%s"}

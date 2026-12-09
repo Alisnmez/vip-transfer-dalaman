@@ -257,6 +257,53 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
   return { requests, booking, prices, reviews }
 }
 
+test('Bookings confirms DalamanWay cash once and reads it back without changing service status', async ({ page }) => {
+  const { booking, requests } = await adminFixture(page)
+  let confirmation = null
+  let available = true
+  const actions = []
+  await page.route(/\/bookings\/901$/, route => route.fulfill({ json: { ...booking, status: 'COMPLETED' } }))
+  await page.route(/\/bookings\/901\/programme-2027\/cash(?:\/confirm)?$/, async route => {
+    const req = route.request()
+    if (req.method() === 'GET') {
+      return available ? route.fulfill({ json: { expectedPence: 5000, currency: 'GBP', confirmation } })
+        : route.fulfill({ status: 204 })
+    }
+    const evidence = req.postDataJSON()
+    actions.push({ method: req.method(), evidence, csrf: req.headers()['x-csrf-token'] })
+    confirmation = { bookingId: 901, serviceStatus: 'COMPLETED', customerCashStatus: 'DALAMANWAY_VERIFIED',
+      ...evidence, recordedAt: '2027-07-02T09:30:00Z', partnerEarningsStatus: 'EARNED', earnedPence: 400 }
+    return route.fulfill({ json: confirmation })
+  })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  const cash = page.getByRole('region', { name: '2027 DalamanWay cash confirmation' })
+  await expect(cash.getByText('£50.00', { exact: true })).toBeVisible()
+  await expect(cash.getByText('No earnings recorded', { exact: true })).toBeVisible()
+  await cash.getByLabel('GBP cash received by DalamanWay').fill('25')
+  await cash.getByLabel('Actual cash receipt time (UTC)').fill('2027-07-01T11:15')
+  await cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' }).click()
+  await expect(cash.getByRole('alert')).toBeVisible()
+  expect(actions).toHaveLength(0)
+  await cash.getByLabel('GBP cash received by DalamanWay').fill('50')
+  await cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' }).click()
+  await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Earned £4.00', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
+  expect(actions).toEqual([{ method: 'POST', evidence: {
+    receivedPence: 5000, currency: 'GBP', receivedAt: '2027-07-01T11:15:00.000Z',
+  }, csrf: 'fixture-csrf-token' }])
+  await page.reload()
+  await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
+  await expect(cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' })).toHaveCount(0)
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
+  available = false
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  await expect(cash).toHaveCount(0)
+  expect(actions).toHaveLength(1)
+  expect(requests.some(r => r.method === 'PATCH' && r.path === '/bookings/901/status')).toBe(false)
+})
+
 test('2027 partner report is read-only, scoped to the selected partner and hidden without TEST capability', async ({ page }) => {
   await adminFixture(page)
   const partners = [41, 42, 43].map((id, index) => ({

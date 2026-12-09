@@ -29,6 +29,8 @@ final class Partner2027BookingCashService {
                         long receivedPence, String currency, Instant receivedAt, Instant recordedAt,
                         String partnerEarningsStatus, Long earnedPence) {}
 
+    record Status(long expectedPence, String currency, Confirmation confirmation) {}
+
     private record AssignedBooking(long partnerId, String serviceStatus) {}
 
     private final DataSource dataSource;
@@ -48,11 +50,7 @@ final class Partner2027BookingCashService {
     }
 
     Confirmation confirm(long bookingId, PartnerPaidEventStore2027.Receipt receipt) {
-        var fixture = evidence.getIfAvailable();
-        if (bookingId <= 0 || fixture == null || !Partner2027PreviewService.stagedTablesAvailable(dataSource)) {
-            throw notFound();
-        }
-        var evaluation = fixture.evaluation(bookingId).orElseThrow(Partner2027BookingCashService::notFound);
+        var evaluation = fixtureEvaluation(bookingId).orElseThrow(Partner2027BookingCashService::notFound);
 
         return Objects.requireNonNull(transaction.execute(ignored -> {
             // Derive the partner from the immutable snapshot, never from the HTTP request.
@@ -74,6 +72,34 @@ final class Partner2027BookingCashService {
                     paid.verifiedPence(), paid.currency(), paid.receivedAt(), paid.recordedAt(),
                     earned ? "EARNED" : "UNDER_REVIEW", earned ? result.earnedPence().getAsLong() : null);
         }));
+    }
+
+    Optional<Status> status(long bookingId) {
+        if (fixtureEvaluation(bookingId).isEmpty()) return Optional.empty();
+        return jdbc.query("""
+                SELECT s.fare_pence, b.status, e.verified_pence, e.received_at, e.recorded_at, a.earned_pence
+                FROM partner_policy_snapshot_2027 s JOIN booking b ON b.id = s.booking_id
+                LEFT JOIN partner_paid_event_2027 e ON e.booking_id = s.booking_id AND e.partner_id = s.partner_id
+                LEFT JOIN partner_accrual_2027 a ON a.booking_id = s.booking_id AND a.partner_id = s.partner_id
+                WHERE s.booking_id = ? AND s.policy_version = 'PARTNER_2027' AND b.status = 'COMPLETED'
+                """, (row, index) -> {
+            Long received = row.getObject("verified_pence", Long.class);
+            Long earned = row.getObject("earned_pence", Long.class);
+            var confirmation = received == null ? null : new Confirmation(bookingId, row.getString("status"),
+                    "DALAMANWAY_VERIFIED", received, "GBP",
+                    row.getObject("received_at", java.time.OffsetDateTime.class).toInstant(),
+                    row.getObject("recorded_at", java.time.OffsetDateTime.class).toInstant(),
+                    earned == null ? "UNDER_REVIEW" : "EARNED", earned);
+            return new Status(row.getLong("fare_pence"), "GBP", confirmation);
+        }, bookingId).stream().findFirst();
+    }
+
+    private Optional<PartnerPaidAccrualStore2027.Evaluation> fixtureEvaluation(long bookingId) {
+        var fixture = evidence.getIfAvailable();
+        if (bookingId <= 0 || fixture == null || !Partner2027PreviewService.stagedTablesAvailable(dataSource)) {
+            return Optional.empty();
+        }
+        return fixture.evaluation(bookingId);
     }
 
     private static ResponseStatusException notFound() {

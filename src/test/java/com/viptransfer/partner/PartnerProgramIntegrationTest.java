@@ -50,6 +50,8 @@ class PartnerProgramIntegrationTest {
     .andExpect(status().isNotFound());
  }
  @Test void stagedBookingCashRouteIsUnmappedByDefault() throws Exception {
+  mvc.perform(get("/bookings/123/programme-2027/cash").with(user("qa-admin").roles("ADMIN")))
+    .andExpect(status().isNoContent()).andExpect(header().string("Cache-Control","no-store"));
   mvc.perform(post("/bookings/123/programme-2027/cash/confirm").with(user("qa-admin").roles("ADMIN")).with(csrf())
     .contentType("application/json").content("{\"receivedPence\":5000,\"currency\":\"GBP\",\"receivedAt\":\"2026-12-01T10:00:00Z\"}"))
     .andExpect(status().isNotFound());

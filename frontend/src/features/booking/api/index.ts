@@ -28,6 +28,38 @@ export async function createAdminSession(): Promise<void> {
   if (!response.ok) throw bookingHttpError(response.status)
 }
 
+export type Programme2027CashConfirmation = {
+  bookingId: number
+  serviceStatus: 'COMPLETED'
+  customerCashStatus: 'DALAMANWAY_VERIFIED'
+  receivedPence: number
+  currency: 'GBP'
+  receivedAt: string
+  recordedAt: string
+  partnerEarningsStatus: 'EARNED' | 'UNDER_REVIEW'
+  earnedPence: number | null
+}
+
+type Programme2027CashStatus = {
+  expectedPence: number
+  currency: 'GBP'
+  confirmation: Programme2027CashConfirmation | null
+}
+
+export function getProgramme2027Cash(id: number) {
+  return request<Programme2027CashStatus | undefined>(`${BOOKING_URL}/${id}/programme-2027/cash`, { cache: 'no-store' }, true)
+}
+
+export async function confirmProgramme2027Cash(id: number, receivedPence: number, receivedAt: string) {
+  // Unlike older booking mutations, this isolated endpoint demands CSRF even with Basic.
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  return request<Programme2027CashConfirmation>(`${BOOKING_URL}/${id}/programme-2027/cash/confirm`, {
+    method: 'POST',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({ receivedPence, receivedAt, currency: 'GBP' }),
+  }, true)
+}
+
 export async function endAdminSession(): Promise<void> {
   const authorization = getAdminAuthorization()
   const token = authorization ? null : await fetchCsrfToken()
