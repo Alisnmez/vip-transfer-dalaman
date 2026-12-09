@@ -262,7 +262,9 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   let confirmation = null
   let available = true
   const actions = []
-  await page.route(/\/bookings\/901$/, route => route.fulfill({ json: { ...booking, status: 'COMPLETED' } }))
+  await page.route(/\/bookings\/901$/, route => route.request().isNavigationRequest()
+    ? route.fallback()
+    : route.fulfill({ json: { ...booking, status: 'COMPLETED' } }))
   await page.route(/\/bookings\/901\/programme-2027\/cash(?:\/confirm)?$/, async route => {
     const req = route.request()
     if (req.method() === 'GET') {
