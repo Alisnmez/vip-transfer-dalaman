@@ -808,10 +808,62 @@ class PartnerPaidEventStore2027IntegrationTest {
 
     @Test
     @Transactional
+    void pendingDetailUsesTheOriginalScheduleAndFareAndTheClosingCashObservation() throws Exception {
+        long partner = partner();
+        long driver = assigned(partner, 5_000, "QF8DY24");
+        long partial = assigned(partner, 5_000, "NP8VQ72");
+        long noCash = assigned(partner, 5_000, "MN8EZ62");
+        long unknown = assigned(partner, 5_000, "QR8KU34");
+        long foreign = assigned(partner(), 5_000, "TF8WX93");
+        long confirmed = assigned(partner, 5_000, "HG8ZA52");
+        observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
+        observe(partner, partial, 5_000, "PARTIAL", 2_500, RECEIVED, RECEIVED);
+        observe(partner, noCash, 5_000, "NOT_COLLECTED", 0, RECEIVED, RECEIVED);
+        login("report-test-admin", "ROLE_ADMIN");
+        assertEquals(400, accrual.confirmAndAccrue(confirmed, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
+
+        var end = RECORDED.plusSeconds(1);
+        var closed = reportPreview.read(partner, BOOKED, end);
+        String label = "Pending booking reference ***DY24";
+        String row = "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Cash with driver £50.00 · No commission earned yet";
+        assertRow(closed, label, row);
+        assertRow(closed, "Pending booking reference ***VQ72",
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Partial cash reported £25.00 · No commission earned yet");
+        assertRow(closed, "Pending booking reference ***EZ62",
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet");
+        assertRow(closed, "Pending booking reference ***KU34",
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash observation recorded · No commission earned yet");
+        assertRow(closed, "New earnings recorded (GBP)", "£4.00");
+        assertEquals(4, closed.preview().stream().filter(r -> r.item().startsWith("Pending booking reference")).count());
+        for (String output : List.of(closed.csv(), closed.draft().body(), closed.draft().html())) {
+            assertTrue(output.contains(label) && output.contains(row));
+            assertFalse(output.contains("QF8DY24") || output.contains("***WX93"));
+            assertFalse(output.contains("Pending booking reference ***ZA52"));
+        }
+
+        // Both a mutable booking edit and a late cash observation must leave the closed report unchanged.
+        jdbc.update("UPDATE booking SET price = 60.00, reference = ?, transfer_date_time = ? WHERE id = ?",
+                "JH9QS28", SERVICE.plusDays(2), driver);
+        observe(partner, unknown, 5_000, "NOT_COLLECTED", 0, RECEIVED.plusSeconds(1), end);
+        assertEquals(closed, reportPreview.read(partner, BOOKED, end));
+        var later = reportPreview.read(partner, end, end.plusSeconds(1));
+        assertRow(later, "Pending booking reference ***KU34",
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet");
+        assertRow(later, label, row);
+        assertEquals(0, eventCount(driver));
+        assertEquals(0, eventCount(partial));
+        assertEquals(0, eventCount(foreign));
+        clearIdentity();
+        var result = mvc.perform(previewRequest(partner).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals(mapper.valueToTree(closed), mapper.readTree(result));
+    }
+
+    @Test
+    @Transactional
     void reportLimitsOnlyDetailRowsAndLatePaidDoesNotChangeTheClosedWeek() {
         long partner = partner();
-        long pending = assigned(partner, 5_000);
-        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "QAL8A2X", pending);
+        long pending = assigned(partner, 5_000, "QAL8A2X");
         login("report-test-admin", "ROLE_ADMIN");
         for (int i = 0; i <= 100; i++) {
             long booking = assigned(partner, 5_000);
@@ -829,7 +881,7 @@ class PartnerPaidEventStore2027IntegrationTest {
             assertTrue(output.contains("***0000"));
             assertTrue(output.contains("***0099"));
             assertFalse(output.contains("***0100"));
-            assertFalse(output.contains("***8A2X"));
+            assertTrue(output.contains("Pending booking reference ***8A2X"));
             assertTrue(output.contains("100 of 101 confirmed bookings. Totals include all."));
         }
 
@@ -841,6 +893,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(next, "Bookings with customer cash confirmed", "1");
         assertRow(next, "New earnings recorded (GBP)", "£4.00");
         assertTrue(next.csv().contains("***8A2X"));
+        assertFalse(next.csv().contains("Pending booking reference ***8A2X"));
         assertFalse(next.csv().contains("***0000"));
     }
 
@@ -1436,9 +1489,14 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     private long assigned(long partner, long farePence) {
+        return assigned(partner, farePence, null);
+    }
+
+    private long assigned(long partner, long farePence, String reference) {
         return new TransactionTemplate(transactions).execute(tx -> {
             long id = booking(partner, "CONFIRMED", "one-way");
-            jdbc.update("UPDATE booking SET price = ? WHERE id = ?", BigDecimal.valueOf(farePence, 2), id);
+            jdbc.update("UPDATE booking SET price = ?, reference = ? WHERE id = ?",
+                    BigDecimal.valueOf(farePence, 2), reference, id);
             accrual.assignQualifiedBooking(id, partner, farePence);
             jdbc.update("UPDATE booking SET status = 'COMPLETED' WHERE id = ?", id);
             return id;

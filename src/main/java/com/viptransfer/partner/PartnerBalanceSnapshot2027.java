@@ -25,7 +25,7 @@ final class PartnerBalanceSnapshot2027 {
                 ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
             """;
 
-    private static final int CONFIRMED_DETAIL_LIMIT = 100;
+    private static final int DETAIL_LIMIT = 100;
     private final JdbcTemplate jdbc;
 
     PartnerBalanceSnapshot2027(JdbcTemplate jdbc) {
@@ -72,7 +72,27 @@ final class PartnerBalanceSnapshot2027 {
                 """, (rs, row) -> new ConfirmedTransfer(rs.getString("masked_reference"),
                 rs.getObject("service_at", LocalDateTime.class), rs.getLong("fare_pence"),
                 rs.getObject("earned_pence", Long.class)), period.partnerId(), exactCutoff(period.closing().before()),
-                exactCutoff(period.opening().before()), exactCutoff(period.closing().before()), CONFIRMED_DETAIL_LIMIT);
+                exactCutoff(period.opening().before()), exactCutoff(period.closing().before()), DETAIL_LIMIT);
+    }
+
+    record PendingTransfer(String maskedReference, LocalDateTime scheduledAt, long farePence,
+                           String cashStatus, Long observedPence) {}
+
+    /** Detail of the same closing balance: includes earlier referrals still unconfirmed at close. */
+    List<PendingTransfer> readPendingTransfers(Period period) {
+        return jdbc.query("""
+                WITH cutoff AS (SELECT ?::timestamptz AS boundary)
+                SELECT s.masked_reference, s.scheduled_service_at, s.fare_pence, o.cash_status, o.observed_pence
+                FROM cutoff c
+                JOIN partner_policy_snapshot_2027 s ON s.partner_id = ? AND s.booked_at < c.boundary
+                LEFT JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id AND p.partner_id = s.partner_id
+                    AND p.recorded_at < c.boundary
+                LEFT JOIN LATERAL (%s) o ON true
+                WHERE p.booking_id IS NULL ORDER BY s.booked_at, s.booking_id LIMIT ?
+                """.formatted(CASH_OBSERVATION_AT_CUTOFF), (rs, row) -> new PendingTransfer(
+                rs.getString("masked_reference"), rs.getObject("scheduled_service_at", LocalDateTime.class),
+                rs.getLong("fare_pence"), rs.getString("cash_status"), rs.getObject("observed_pence", Long.class)),
+                exactCutoff(period.closing().before()), period.partnerId(), DETAIL_LIMIT);
     }
 
     record Preview(Facts facts, PartnerAccrualPolicy2027.PayoutCandidate candidate, OptionalLong availablePence) {}

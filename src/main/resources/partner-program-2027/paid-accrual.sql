@@ -7,6 +7,8 @@ CREATE TABLE partner_policy_snapshot_2027 (
     policy_version varchar(24) NOT NULL CHECK (policy_version = 'PARTNER_2027'),
     fare_pence bigint NOT NULL CHECK (fare_pence > 0),
     booked_at timestamptz NOT NULL,
+    scheduled_service_at timestamp,
+    masked_reference varchar(7) CHECK (masked_reference ~ '^[*]{3}[A-Z0-9]{4}$'),
     UNIQUE (booking_id, partner_id),
     UNIQUE (booking_id, partner_id, fare_pence, booked_at)
 );;
@@ -75,6 +77,8 @@ BEGIN
         RAISE EXCEPTION 'Booking cannot be allocated to the staged 2027 policy' USING ERRCODE = '23514';
     END IF;
     NEW.booked_at := b.created_at;
+    NEW.scheduled_service_at := b.transfer_date_time;
+    NEW.masked_reference := CASE WHEN b.reference ~ '^[A-Z0-9]{7}$' THEN '***' || right(b.reference, 4) END;
     RETURN NEW;
 END;
 $$;;

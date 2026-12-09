@@ -25,6 +25,7 @@ final class PartnerWeeklyReport2027 {
     private static final String TITLE = "DalamanWay weekly partner report";
     private static final DateTimeFormatter UK_SERVICE_DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK);
     private static final String CONFIRMED_TRANSFERS = "Customer cash confirmed in this period";
+    private static final String PENDING_TRANSFERS = "Customer cash not yet confirmed at close";
 
     record Row(String item, String value) {}
     record Draft(String subject, String body, String html) {}
@@ -60,6 +61,13 @@ final class PartnerWeeklyReport2027 {
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
                          Settlement openingSettlement, Settlement settlement,
                          List<PartnerBalanceSnapshot2027.ConfirmedTransfer> confirmed) {
+        return render(period, generatedAt, openingSettlement, settlement, confirmed, List.of());
+    }
+
+    static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
+                         Settlement openingSettlement, Settlement settlement,
+                         List<PartnerBalanceSnapshot2027.ConfirmedTransfer> confirmed,
+                         List<PartnerBalanceSnapshot2027.PendingTransfer> pending) {
         var before = period.opening();
         var end = period.closing();
         var cash = end.cashObservations();
@@ -104,6 +112,21 @@ final class PartnerWeeklyReport2027 {
                 rows.add(new Row("Details shown", confirmed.size() + " of " + total + " confirmed bookings. Totals include all."));
             }
             sections.add(new Section(CONFIRMED_TRANSFERS, detailStart, rows.size()));
+        }
+        int pendingStart = rows.size();
+        if (!pending.isEmpty()) {
+            for (var transfer : pending) {
+                String date = transfer.scheduledAt() == null ? "Not recorded" : UK_SERVICE_DATE.format(transfer.scheduledAt());
+                rows.add(new Row("Pending booking reference " + Objects.requireNonNullElse(transfer.maskedReference(), "Not recorded"),
+                        "Originally scheduled " + date + " · Expected fare " + money(transfer.farePence()) + " · "
+                        + pendingCash(transfer) + " · No commission earned yet"));
+            }
+            long total = delta(end.referrals(), end.customerPaidBookings());
+            if (total > pending.size()) {
+                rows.add(new Row("Pending details shown", pending.size() + " of " + total
+                        + " unconfirmed bookings. Totals include all."));
+            }
+            sections.add(new Section(PENDING_TRANSFERS, pendingStart, rows.size()));
         }
         int exceptionStart = rows.size();
         rows.add(new Row("Bookings with a reported cash difference at close", Long.toString(cash.differencesReported())));
@@ -169,6 +192,15 @@ final class PartnerWeeklyReport2027 {
         return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString(), emailDraft(rows, sections)), List.copyOf(sections));
     }
 
+    private static String pendingCash(PartnerBalanceSnapshot2027.PendingTransfer transfer) {
+        return switch (Objects.requireNonNullElse(transfer.cashStatus(), "")) {
+            case "NOT_COLLECTED" -> "No cash collected";
+            case "PARTIAL" -> "Partial cash reported " + money(transfer.observedPence());
+            case "WITH_DRIVER" -> "Cash with driver " + money(transfer.observedPence());
+            default -> "No cash observation recorded";
+        };
+    }
+
     /** Short partner email preview. Values come from the same rows as the admin and CSV. */
     private static String emailDraft(List<Row> rows, List<Section> sections) {
         Map<String, String> values = new LinkedHashMap<>();
@@ -184,8 +216,9 @@ final class PartnerWeeklyReport2027 {
                 new Row("Still to pay at the end", stillToPay));
         var lines = htmlRows(metrics);
         var details = new StringBuilder();
-        sections.stream().filter(section -> CONFIRMED_TRANSFERS.equals(section.heading())).findFirst().ifPresent(section ->
-                details.append("<h2>").append(CONFIRMED_TRANSFERS).append("</h2><table width=\"100%\" cellspacing=\"0\">")
+        sections.stream().filter(section -> CONFIRMED_TRANSFERS.equals(section.heading())
+                || PENDING_TRANSFERS.equals(section.heading())).forEach(section ->
+                details.append("<h2>").append(section.heading()).append("</h2><table width=\"100%\" cellspacing=\"0\">")
                         .append(htmlRows(rows.subList(section.fromInclusive(), section.toExclusive()))).append("</table>"));
         return """
                 <!doctype html><html lang="en-GB"><head><meta charset="UTF-8">
