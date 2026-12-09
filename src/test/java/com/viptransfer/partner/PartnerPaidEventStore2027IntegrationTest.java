@@ -1030,6 +1030,32 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     @Test
+    @Transactional
+    void preparedUkWeekDoesNotReuseOrChangeAnOldSentReportForTheSamePartnerAndWeek() {
+        long partner = partner();
+        assigned(partner, 5_000, "YP8MR29");
+        var first = reportPreview.preparePreviousUkWeek(partner);
+        var historicalId = UUID.randomUUID();
+        // Historical synthetic fixture only: never a pending delivery and always rolled back.
+        jdbc.update("""
+                INSERT INTO partner_weekly_reports(id, partner_id, week_start, recipient, payload, status, sent_at)
+                VALUES (?, ?, ?, ?, ?, 'SENT', ?)
+                """, historicalId, partner, first.key().londonMonday(), "former-contact@example.invalid",
+                "legacy-only-sentinel", RECORDED.atOffset(ZoneOffset.UTC));
+        var legacyBefore = jdbc.queryForMap("SELECT * FROM partner_weekly_reports WHERE id = ?", historicalId);
+        assertEquals(first, reportPreview.preparePreviousUkWeek(partner));
+        var draft = first.forPartner(partner);
+        for (String view : List.of(draft.csv(), draft.draft().body(), draft.draft().html())) {
+            assertFalse(view.contains("former-contact@example.invalid") || view.contains("legacy-only-sentinel"));
+        }
+        assertEquals(legacyBefore, jdbc.queryForMap("SELECT * FROM partner_weekly_reports WHERE id = ?", historicalId));
+        assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id = ?",
+                Integer.class, partner));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id = ? AND status = 'PENDING'",
+                Integer.class, partner));
+    }
+
+    @Test
     void reportPreviewRejectsUnknownPartnerMalformedAndFutureCutoffs() throws Exception {
         long partner = partner();
         mvc.perform(previewRequest(Long.MAX_VALUE).with(user("qa-admin").roles("ADMIN"))).andExpect(status().isNotFound());
