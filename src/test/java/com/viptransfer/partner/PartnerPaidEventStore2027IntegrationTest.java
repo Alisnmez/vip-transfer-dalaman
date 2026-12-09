@@ -401,6 +401,83 @@ class PartnerPaidEventStore2027IntegrationTest {
                 Integer.class, partner));
     }
 
+    @Test
+    void partnerSnapshotKeepsCashAndEarnedSeparateAndDoesNotIncludeAnotherPartner() {
+        long partner = partner();
+        long one = assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        long other = partner();
+        long otherBooking = assigned(other, 5_000);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(one, partner, FULL, TEST_ALLOWANCE);
+        accrual.confirmAndAccrue(otherBooking, other, FULL, TEST_ALLOWANCE);
+        var read = new PartnerBalanceSnapshot2027(jdbc);
+        assertEquals(0, read.read(partner, RECORDED).customerPaidBookings()); // Exclusive cutoff.
+        Instant cutoff = RECORDED.plusSeconds(1);
+        var facts = read.read(partner, cutoff);
+        assertEquals(new PartnerBalanceSnapshot2027.Facts(cutoff, 3, 1, 5_000, 15_000, 1, 400, 0), facts);
+        var preview = PartnerBalanceSnapshot2027.preview(facts, 0, 0, false);
+        assertEquals(PartnerAccrualPolicy2027.PayoutStatus.BELOW_MINIMUM, preview.candidate().status());
+        assertEquals(1_600, preview.candidate().remainingToMinimumPence());
+    }
+
+    @Test
+    void sixteenPoundsCarriesForwardAndOneLaterEarnedEntryReachesTwentyOnce() {
+        long partner = partner();
+        login("admin", "ROLE_ADMIN");
+        for (int i = 0; i < 4; i++) {
+            accrual.confirmAndAccrue(assigned(partner, 5_000), partner, FULL, TEST_ALLOWANCE);
+        }
+        var snapshot = new PartnerBalanceSnapshot2027(jdbc);
+        Instant cutoff = RECORDED.plusSeconds(1);
+        var earlier = snapshot.read(partner, cutoff);
+        assertEquals(1_600, earlier.earnedPence());
+        assertEquals(0, PartnerBalanceSnapshot2027.preview(earlier, 0, 0, false).candidate().amountPence());
+
+        var later = new PartnerPaidAccrualStore2027(jdbc, transactions, Clock.fixed(cutoff, ZoneOffset.UTC));
+        later.confirmAndAccrue(assigned(partner, 5_000), partner, FULL, TEST_ALLOWANCE);
+        assertEquals(earlier.earnedPence(), snapshot.read(partner, cutoff).earnedPence());
+        var next = snapshot.read(partner, cutoff.plusSeconds(1));
+        assertEquals(2_000, next.earnedPence());
+        assertEquals(2_000, PartnerBalanceSnapshot2027.preview(next, 0, 0, false).candidate().amountPence());
+        assertEquals(0, PartnerBalanceSnapshot2027.preview(next, 0, 0, true).candidate().amountPence());
+    }
+
+    @Test
+    void projectionUsesStoredAmountsForTheThreeThresholdCases() {
+        var snapshot = new PartnerBalanceSnapshot2027(jdbc);
+        login("admin", "ROLE_ADMIN");
+        long[] fares = {24_987, 25_000, 29_375};
+        long[] expectedEarned = {1_999, 2_000, 2_350};
+        for (int i = 0; i < fares.length; i++) {
+            long partner = partner();
+            long booking = assigned(partner, fares[i]);
+            var receipt = new PartnerPaidEventStore2027.Receipt(fares[i], "GBP", RECEIVED);
+            var evaluated = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(3_000), RoundingMode.HALF_UP);
+            accrual.confirmAndAccrue(booking, partner, receipt, evaluated);
+            var preview = PartnerBalanceSnapshot2027.preview(snapshot.read(partner, RECORDED.plusSeconds(1)), 0, 0, false);
+            assertEquals(expectedEarned[i], preview.availablePence().orElseThrow());
+            assertEquals(i == 0 ? 0 : expectedEarned[i], preview.candidate().amountPence());
+        }
+    }
+
+    @Test
+    void reviewIsSeparateFromConfirmedCustomerCashAndNoPaymentCandidateIsInferred() {
+        long partner = partner();
+        long booking = assigned(partner, 5_000);
+        login("admin", "ROLE_ADMIN");
+        var missing = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.HALF_UP);
+        accrual.confirmAndAccrue(booking, partner, FULL, missing);
+        var snapshot = new PartnerBalanceSnapshot2027(jdbc).read(partner, RECORDED.plusSeconds(1));
+        assertEquals(5_000, snapshot.customerPaidPence());
+        assertEquals(0, snapshot.earnedPence());
+        assertEquals(1, snapshot.reviewBookings());
+        var preview = PartnerBalanceSnapshot2027.preview(snapshot, 0, 0, false);
+        assertEquals(PartnerAccrualPolicy2027.PayoutStatus.REVIEW_REQUIRED, preview.candidate().status());
+        assertTrue(preview.availablePence().isEmpty());
+    }
+
     private long assigned(long partner, long farePence) {
         return new TransactionTemplate(transactions).execute(tx -> {
             long id = booking(partner, "CONFIRMED", "one-way");

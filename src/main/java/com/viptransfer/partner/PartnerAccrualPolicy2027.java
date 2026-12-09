@@ -115,12 +115,22 @@ public final class PartnerAccrualPolicy2027 {
             return new MonthlyBalance(PayoutStatus.REVIEW_REQUIRED, OptionalLong.of(cap), OptionalLong.empty(), 0, 0);
         }
         long available = maximumEarned - committed;
-        PayoutStatus status = available == 0 ? PayoutStatus.NO_BALANCE
-                : available < PAYOUT_MINIMUM_PENCE ? PayoutStatus.BELOW_MINIMUM
-                : monthlyGroupAlreadyOpened ? PayoutStatus.ALREADY_GROUPED_THIS_MONTH : PayoutStatus.ELIGIBLE_FOR_MONTHLY_PAYOUT;
-        return new MonthlyBalance(status, OptionalLong.of(cap), OptionalLong.of(available),
-                status == PayoutStatus.BELOW_MINIMUM ? PAYOUT_MINIMUM_PENCE - available : 0,
-                status == PayoutStatus.ELIGIBLE_FOR_MONTHLY_PAYOUT ? available : 0);
+        var candidate = payoutCandidate(available, monthlyGroupAlreadyOpened);
+        return new MonthlyBalance(candidate.status(), OptionalLong.of(cap), OptionalLong.of(available),
+                candidate.remainingToMinimumPence(), candidate.amountPence());
+    }
+
+    record PayoutCandidate(PayoutStatus status, long remainingToMinimumPence, long amountPence) {}
+
+    /** Eligibility only, with the current period's already-grouped flag supplied by the caller. */
+    static PayoutCandidate payoutCandidate(long available, boolean alreadyGrouped) {
+        nonNegative(available);
+        if (available == 0) return new PayoutCandidate(PayoutStatus.NO_BALANCE, 0, 0);
+        if (available < PAYOUT_MINIMUM_PENCE) {
+            return new PayoutCandidate(PayoutStatus.BELOW_MINIMUM, PAYOUT_MINIMUM_PENCE - available, 0);
+        }
+        if (alreadyGrouped) return new PayoutCandidate(PayoutStatus.ALREADY_GROUPED_THIS_MONTH, 0, 0);
+        return new PayoutCandidate(PayoutStatus.ELIGIBLE_FOR_MONTHLY_PAYOUT, 0, available);
     }
 
     private static long nonNegative(long pence) {

@@ -6,6 +6,7 @@ CREATE TABLE partner_policy_snapshot_2027 (
     partner_id bigint NOT NULL REFERENCES partners(id) ON DELETE RESTRICT,
     policy_version varchar(24) NOT NULL CHECK (policy_version = 'PARTNER_2027'),
     fare_pence bigint NOT NULL CHECK (fare_pence > 0),
+    booked_at timestamptz NOT NULL,
     UNIQUE (booking_id, partner_id)
 );;
 
@@ -21,6 +22,7 @@ CREATE TABLE partner_accrual_2027 (
     CHECK ((earned_pence IS NOT NULL) = (cap_allowance_pence IS NOT NULL AND nominal_pence <= cap_allowance_pence))
 );;
 
+CREATE INDEX idx_partner_policy_snapshot_2027_partner_date ON partner_policy_snapshot_2027(partner_id, booked_at);;
 CREATE INDEX idx_partner_accrual_2027_partner ON partner_accrual_2027(partner_id);;
 
 CREATE TRIGGER immutable_partner_policy_snapshot_2027 BEFORE UPDATE OR DELETE ON partner_policy_snapshot_2027
@@ -36,16 +38,17 @@ BEGIN
     SELECT * INTO b FROM booking WHERE id = NEW.booking_id FOR UPDATE;
     IF NOT FOUND OR b.pricing_partner_id IS DISTINCT FROM NEW.partner_id
         OR b.price IS DISTINCT FROM NEW.fare_pence / 100.00
-        OR b.trip_type IS DISTINCT FROM 'one-way' OR b.status IS DISTINCT FROM 'CONFIRMED'
+        OR b.created_at IS NULL OR b.trip_type IS DISTINCT FROM 'one-way' OR b.status IS DISTINCT FROM 'CONFIRMED'
         OR b.commission_per_leg IS NOT NULL
         OR EXISTS (SELECT 1 FROM partner_booking_accounts WHERE booking_id = NEW.booking_id)
         OR EXISTS (SELECT 1 FROM partner_commission_legs WHERE booking_id = NEW.booking_id)
     THEN
         RAISE EXCEPTION 'Booking cannot be allocated to the staged 2027 policy' USING ERRCODE = '23514';
     END IF;
+    NEW.booked_at := b.created_at;
     RETURN NEW;
 END;
-$$;;
+$;;
 
 CREATE TRIGGER check_partner_policy_snapshot_2027 BEFORE INSERT ON partner_policy_snapshot_2027
     FOR EACH ROW EXECUTE FUNCTION fence_partner_policy_snapshot_2027();;
