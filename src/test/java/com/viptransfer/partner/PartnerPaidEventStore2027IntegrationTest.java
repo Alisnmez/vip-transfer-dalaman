@@ -671,7 +671,9 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertTrue(atInclusiveBoundary.contains("***7K8W"));
         for (String token : List.of("£20.00", "£250.00", "£30.00", "Secret Test Person",
                 "private-test@example.invalid", "7000 777777", "internal-preview-actor",
-                "Q2H7K8W", "R6G2J4K", "***2M8B", "***3C7T", "3 Jul 2027")) assertFalse(aOutput.contains(token));
+                "Q2H7K8W", "R6G2J4K", "***2M8B", "***3C7T", "3 Jul 2027 · Fare")) {
+            assertFalse(aOutput.contains(token), () -> "Unexpected value in the partner report: " + token);
+        }
         var bOutput = mvc.perform(previewRequest(b).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(bOutput.contains("£20.00"));

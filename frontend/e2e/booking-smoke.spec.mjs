@@ -374,7 +374,14 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'New payout group candidate (GBP)', value: '£0.00' },
         { item: 'Scheduled payment date', value: 'To be confirmed' },
       ]
-      const earningsEnd = cashRows.length + exceptionRows.length + earningsRows.length
+      const detailRows = alpha ? [
+        { item: 'Booking reference ***7K8W', value: '1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00' },
+      ] : [
+        { item: 'Booking reference ***9D2X', value: '1 Jul 2027 · Fare £100.00 · Customer cash confirmed · Commission earned £8.00' },
+        { item: 'Booking reference ***9D2X', value: '2 Jul 2027 · Fare £200.00 · Customer cash confirmed · Commission earned £16.00' },
+      ]
+      const detailEnd = cashRows.length + detailRows.length
+      const earningsEnd = detailEnd + exceptionRows.length + earningsRows.length
       const movementRows = alpha ? [
         { item: 'Balance movement', value: 'Not included — evidence at both cutoffs is required' },
       ] : [
@@ -385,13 +392,13 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Closing available balance (GBP)', value: '£4.00' },
       ]
       const payoutEnd = earningsEnd + payoutRows.length
-      const preview = [...cashRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
+      const preview = [...cashRows, ...detailRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
       return route.fulfill({ json: {
         preview,
         sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
-          { heading: 'Cash exceptions (reported only)', fromInclusive: cashRows.length,
-            toExclusive: cashRows.length + exceptionRows.length },
-          { heading: 'Partner earnings', fromInclusive: cashRows.length + exceptionRows.length, toExclusive: earningsEnd },
+          { heading: 'Customer cash confirmed in this period', fromInclusive: cashRows.length, toExclusive: detailEnd },
+          { heading: 'Cash exceptions (reported only)', fromInclusive: detailEnd, toExclusive: detailEnd + exceptionRows.length },
+          { heading: 'Partner earnings', fromInclusive: detailEnd + exceptionRows.length, toExclusive: earningsEnd },
           { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: payoutEnd },
           { heading: 'Available balance movement', fromInclusive: payoutEnd, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
@@ -462,6 +469,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
   await run()
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
+  const confirmedSection = panel.getByRole('region', { name: 'Customer cash confirmed in this period' })
+  await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toBeVisible()
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
   const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
   const payout = panel.getByRole('region', { name: 'Payout information' })
@@ -506,6 +515,10 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   releaseAlpha()
   await run()
   await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
+  await expect(confirmedSection.getByText('Booking reference ***9D2X', { exact: true })).toHaveCount(2)
+  await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toHaveCount(0)
+  await expect(confirmedSection.getByText(/Fare £100\.00/)).toBeVisible()
+  await expect(confirmedSection.getByText(/Fare £200\.00/)).toBeVisible()
   await expect(payoutField('Payout group for the supplied cycle')).toHaveText('Partly paid')
   await expect(payoutField('Recorded payouts (GBP)')).toHaveText('£10.00')
   await expect(payoutField('Reserved for payout (GBP)')).toHaveText('£10.00')

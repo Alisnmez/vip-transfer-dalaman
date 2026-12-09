@@ -73,7 +73,7 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
         <h4 className="font-semibold">{section.heading}</h4>
         {section.heading === 'Payout information' && <p className="text-sm">A possible payment has not been planned or paid.</p>}
         <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {report.preview.slice(section.fromInclusive, section.toExclusive).map(row => <div key={row.item} className="min-w-0 break-words rounded-lg bg-white p-2 text-sm"><dt>{row.item}</dt><dd className="font-semibold">{row.value}</dd></div>)}
+          {report.preview.slice(section.fromInclusive, section.toExclusive).map((row, index) => <div key={`${section.fromInclusive + index}-${row.item}`} className="min-w-0 break-words rounded-lg bg-white p-2 text-sm"><dt>{row.item}</dt><dd className="font-semibold">{row.value}</dd></div>)}
         </dl>
       </section>)}
       <div className="flex flex-wrap gap-2">
