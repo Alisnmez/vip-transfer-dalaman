@@ -1592,6 +1592,72 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
+test('home seasonal decoration follows the visible strip without restyling the hero or layout', async ({ page }, testInfo) => {
+  test.setTimeout(120000)
+  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    localStorage.setItem('dalamanway-language', new URLSearchParams(location.search).get('qaLanguage') || 'en')
+    localStorage.setItem('vip-analytics-consent', 'denied')
+  })
+  let offers = []
+  await page.route('**/campaigns', route => route.fulfill({ json: offers }))
+  const hero = page.locator('main > header')
+  const art = page.locator('[data-home-campaign-art]')
+  const strip = page.locator('.dw-campaign')
+  const readLayout = () => hero.evaluate(async el => {
+    await document.fonts.ready
+    const rect = el.getBoundingClientRect()
+    const children = [el, el.firstElementChild, el.querySelector('h1'), ...el.querySelectorAll('a')]
+    return children.map(node => {
+      const css = getComputedStyle(node)
+      const box = node.getBoundingClientRect()
+      return [css.backgroundColor, css.backgroundImage, css.color, css.fontFamily, css.fontSize,
+        box.x - rect.x, box.y - rect.y, box.width, box.height]
+    })
+  })
+  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    for (const language of ['en', 'de', 'ru']) {
+      offers = []
+      await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
+      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(art).toHaveCount(0)
+      const baseline = await readLayout()
+      for (const [theme, background, rgb] of [
+        ['HALLOWEEN', '#6D3E83', 'rgb(109, 62, 131)'],
+        ['XMAS_CLASSIC', '#852B35', 'rgb(133, 43, 53)'],
+      ]) {
+        offers = [{ ...decemberStrip, bannerTemplate: theme, bannerBackground: background }]
+        await refresh()
+        await expect(strip).toHaveClass(new RegExp('dw-campaign--' + theme))
+        await expect(strip).toHaveCSS('background-color', rgb)
+        await expect(hero.locator('[data-home-campaign-art="' + theme + '"]')).toHaveCount(3)
+        await expect(page.locator('#routes [data-home-campaign-art="' + theme + '"]')).toHaveCount(1)
+        await expect(page.locator('article [data-home-campaign-art="' + theme + '"]').first()).toBeVisible()
+        expect(await readLayout()).toEqual(baseline)
+        expect(await art.evaluateAll(nodes => nodes.every(node =>
+          node.getAttribute('aria-hidden') === 'true' && node.getAttribute('focusable') === 'false'
+          && getComputedStyle(node).pointerEvents === 'none' && node.getAnimations().length === 0))).toBe(true)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        if (language === 'en' && width !== 320) {
+          await page.screenshot({ path: testInfo.outputPath('home-decor-' + theme + '-' + width + '.png'), fullPage: true })
+        }
+      }
+      offers = [{ ...decemberStrip, bannerTemplate: 'MINIMAL', bannerBackground: '#D5EEEA' }]
+      await refresh()
+      await expect(strip).toHaveClass(/dw-campaign--MINIMAL/)
+      await expect(art).toHaveCount(0)
+      expect(await readLayout()).toEqual(baseline)
+      offers = []
+      await refresh()
+      await expect(strip).toHaveCount(0)
+      await expect(art).toHaveCount(0)
+    }
+  }
+})
+
 const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
 const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
 for (const width of [390, 1440, 2048]) {

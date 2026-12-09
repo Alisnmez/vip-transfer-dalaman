@@ -245,7 +245,13 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   </section>
 }
 
-export function CampaignBanner(props: { language?: string; motionControlHost?: HTMLElement | null } = {}) {
+export type VisibleCampaignTheme = Pick<ReturnType<typeof campaignBannerAppearance>, 'template' | 'background' | 'text'>
+
+export function CampaignBanner(props: {
+  language?: string
+  motionControlHost?: HTMLElement | null
+  onThemeChange?: (theme: VisibleCampaignTheme | null) => void
+} = {}) {
   const { language: globalLanguage, setLanguage } = useLanguage()
   const { pathname } = useLocation()
   const fareHref = /^\/booking(?:\/|$)/i.test(pathname) ? null : '/booking'
@@ -291,6 +297,15 @@ export function CampaignBanner(props: { language?: string; motionControlHost?: H
     return () => window.clearTimeout(expiryTimer)
   }, [campaigns, now])
   const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
+  // Match the topmost visible strip. Decoration cannot change the rendered strip or its ordering.
+  const primary = active[0] ? campaignBannerAppearance(active[0]) : null
+  const { onThemeChange } = props
+  const template = primary?.template
+  const background = primary?.background
+  const text = primary?.text
+  useEffect(() => {
+    onThemeChange?.(template && background && text ? { template, background, text } : null)
+  }, [onThemeChange, template, background, text])
   if (!active.length) return null
   const labels = copy[language]
   const canPause = active.some(campaign => campaign.bannerSpeed !== 0)

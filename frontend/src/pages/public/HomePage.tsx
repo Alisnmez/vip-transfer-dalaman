@@ -1,6 +1,8 @@
 import { supportEmail } from '../../features/booking/support'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
@@ -165,6 +167,7 @@ const homeCopy = {
 export function HomePage() {
   const { language } = useLanguage()
   const copy = homeCopy[language]
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   useEffect(() => {
     const previousTitle = document.title
     const existingMeta = document.querySelector('meta[name="description"]')
@@ -191,6 +194,7 @@ export function HomePage() {
       <main>
       <header className="relative min-h-[700px] flex items-center justify-center overflow-hidden bg-primary">
         <div className="absolute inset-0 bg-gradient-to-b from-primary/60 to-primary" />
+        <HomeCampaignArt theme={campaignTheme} slot="hero" />
         <div className="relative z-10 w-full min-w-0 max-w-container-max mx-auto px-gutter text-center">
           <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.hero}
@@ -289,7 +293,8 @@ export function HomePage() {
           </div>
           <div className="grid grid-cols-1 gap-stack-lg sm:grid-cols-2 lg:grid-cols-4">
             {fleetCatalogue.map((vehicle) => (
-              <article key={vehicle.bookingVehicleId} className="professional-card accent-border-left flex min-w-0 flex-col rounded-xl p-6">
+              <article key={vehicle.bookingVehicleId} className="professional-card accent-border-left relative flex min-w-0 flex-col rounded-xl p-6">
+                <HomeCampaignArt theme={campaignTheme} slot="vehicle" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
                 <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label="Vehicle comfort features">
@@ -320,7 +325,8 @@ export function HomePage() {
 
       <GuestPhotos />
 
-      <section className="py-24 bg-white border-y border-outline" id="routes">
+      <section className="relative py-24 bg-white border-y border-outline" id="routes">
+        <HomeCampaignArt theme={campaignTheme} slot="routes" />
         <div className="max-w-container-max mx-auto px-gutter">
           <h2 className="font-headline-lg text-headline-lg text-on-surface mb-stack-lg">
             {copy.popular}
