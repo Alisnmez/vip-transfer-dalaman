@@ -1669,8 +1669,8 @@ for (const width of [320, 390, 1440]) {
         const cardSignature = await cards.first().evaluate(node => {
           const box = node.getBoundingClientRect()
           const card = node.parentElement.getBoundingClientRect()
-          if (box.width < 95 || box.height < 88 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
-              || getComputedStyle(node).zIndex !== '-1' || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
+          if (box.width < 65 || box.height < 62 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
+              || getComputedStyle(node).zIndex !== '0' || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
           return {
             anchor: [box.width, box.height, box.right - card.right, box.bottom - card.bottom],
             motifs: [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(','),
@@ -1681,8 +1681,10 @@ for (const width of [320, 390, 1440]) {
         expect(cardSignature.anchor).toEqual(cardBox)
         expect(cardSignatures.has(cardSignature.motifs), theme).toBe(false)
         cardSignatures.add(cardSignature.motifs)
-        await expect(page.locator('[data-home-art-motif="sleigh"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
-        await expect(page.locator('[data-home-art-motif="deer"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 2 : 0)
+        const drawing = hero.locator('.dw-home-art--right path[fill="currentColor"]')
+        await expect(drawing).toHaveCount(1)
+        await expect(drawing).toHaveAttribute('data-home-art-motif', theme === 'XMAS_CLASSIC' ? 'sleigh-team' : theme)
+        expect(await drawing.evaluate(el => el.getTotalLength())).toBeGreaterThan(50)
         await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
         expect(await snapshot()).toEqual(baseline)
         expect(await art.evaluateAll(nodes => nodes.every(node =>
@@ -1692,7 +1694,7 @@ for (const width of [320, 390, 1440]) {
           const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
           return nodes.flatMap(node => {
             const nearby = node.matches('.dw-home-art--card')
-              ? node.parentElement.querySelectorAll('img')
+              ? node.parentElement.querySelectorAll('a,button')
               : node.matches('.dw-home-art--routes')
                 ? node.parentElement.querySelectorAll('h2')
                 : node.parentElement.querySelectorAll('h1, p, a')
@@ -1779,7 +1781,7 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
   await expect(strip.locator('.dw-campaign-headline')).toHaveText(normalHeadline)
   await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
-  await expect(home.locator('[data-home-art-motif="deer"]')).toHaveCount(2)
+  await expect(home.locator('[data-home-art-motif="sleigh-team"]')).toHaveCount(1)
   const cardArt = page.locator('article .dw-home-art--card')
   await expect(cardArt).toHaveCount(7)
   const checkCardPadding = async () => {
@@ -1787,8 +1789,12 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
     expect(await cardArt.evaluateAll(nodes => nodes.every(node => {
       const area = node.getBoundingClientRect()
       const styles = getComputedStyle(node)
-      if (styles.zIndex !== '-1' || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
-      const protectedElements = node.parentElement.querySelectorAll('img')
+      const vehicle = node.parentElement.matches('.dw-home-vehicle-card,.dw-fleet-vehicle-card')
+      if (styles.zIndex !== (vehicle ? '0' : '-1') || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
+      const photo = node.parentElement.querySelector('img')
+      if (vehicle && photo && Math.abs(area.top - photo.getBoundingClientRect().bottom) > 16) return false
+      // Route artwork sits behind the opaque controls. Vehicle artwork meets the photo edge.
+      const protectedElements = node.parentElement.querySelectorAll(vehicle ? 'a,button' : 'img')
       return [...protectedElements].every(element => {
         const part = element.getBoundingClientRect()
         return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
@@ -1807,9 +1813,9 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await checkCardPadding()
 
   await page.goto(site + '/vehicles?theme-preview=VALENTINE')
-  await expect(cardArt.locator('[data-home-art-motif="heart"]')).toHaveCount(7)
+  await expect(cardArt.locator('[data-home-art-motif="VALENTINE"]')).toHaveCount(7)
   await page.goto(site + '/routes?theme-preview=HALLOWEEN')
-  await expect(cardArt.locator('[data-home-art-motif="web"]').first()).toBeVisible()
+  await expect(cardArt.locator('[data-home-art-motif="HALLOWEEN"]').first()).toBeVisible()
 
   await page.goto('https://not-test.invalid/?theme-preview=HALLOWEEN')
   await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)

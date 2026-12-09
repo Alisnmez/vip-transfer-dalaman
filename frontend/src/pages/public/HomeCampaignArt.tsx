@@ -1,7 +1,10 @@
-import type { CSSProperties } from 'react'
+import { useId, type CSSProperties } from 'react'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { isCampaignThemeTestHost } from '../../components/testCampaignTheme'
 import { goldLineTestScene, homeCampaignScenes, motifs } from './homeCampaignMotifs'
+import { frostFronds } from './frostFronds'
+import { sleighSilhouette } from './sleighSilhouette'
+import { seasonalSilhouettes } from './seasonalSilhouettes'
 import './homeCampaignArt.css'
 
 type Slot = 'hero' | 'card' | 'routes'
@@ -34,20 +37,6 @@ function Drawing({ motif, x, y, scale, angle = 0, detail = false }: {
   </g>
 }
 
-// The Halloween reference sets the anchor positions. Theme data supplies shapes only.
-const heroAnchors = {
-  left: [[0, 0, 1.08], [72, 0, .23]],
-  right: [[85, 0, .57], [130, 9, .65], [174, 13, .70]],
-} as const
-
-// Fine, forked fronds grow inward from the bottom-right, as in the Christmas reference.
-const iceFronds = [
-  'M150 140Q126 127 111 99T83 74M124 121l-1-26m-3 19-17-4m15-3-7-17m-3 6-14-2m24 13 3-10m-9 4-2-9m-18-8-7-1',
-  'M150 140Q135 125 134 99T120 61M139 119l7-21m-9 11-11-8m9-1 6-15m-8 9-7-9m5 3 2-17m-7 6-9-6m10 11 1-10',
-  'M150 140Q117 139 93 124T51 112M125 135l-17-19m8 18-21-1m11-6-7-14m2 14-13 1m5-4-10-12m4 8-11-1m6-4-5-7m0 9-12 1',
-  'M148 140Q142 118 149 101T146 78M146 117l-5-12m7 4 2-11m-2-1-7-8M151 140Q133 138 122 131m15 6-6-10m1 8-11 0',
-  'M147 139q-15-4-24-9t-17-5m25 8-8-10m4 8-13 2m4-5-7-6M144 137q-7-16-11-20m7 9-2-12m1 10-10-5',
-]
 const cornerFlourishes = {
   trail: 'M150 128Q117 137 97 120T48 109m102-1q-33 10-53-5T55 92m95 27q-31 13-57-2T76 93',
   coast: 'M150 127q-19-4-31 4t-31-3-42-9m104-7q-17-5-32 4t-27-4-34-6m93 14q-23-9-37 1t-34-6',
@@ -60,6 +49,7 @@ const edgePaths = {
 }
 
 export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme | null; slot: Slot }) {
+  const fernId = useId()
   if (!theme) return null
   const isTestGoldLine = theme.template === 'GOLD_LINE' && typeof window !== 'undefined'
     && isCampaignThemeTestHost(window.location.hostname)
@@ -73,22 +63,27 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
     fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
   }
 
+  const illustration = isSeasonal(theme.template) && theme.template !== 'XMAS_CLASSIC'
+    ? seasonalSilhouettes[theme.template] : null
+
   if (slot === 'card') {
     const cardTone = classic ? '#34689a' : theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
       ? `color-mix(in srgb, ${theme.text} 70%, #77511c)` : ink.detail
     const style = { '--dw-corner-tone': cardTone, color: classic ? '#f5fbff' : cardTone } as CSSProperties
     return <svg {...svg} className={`dw-home-art dw-home-art--card${classic ? ' dw-home-art--frost' : ''}`}
-      style={style} viewBox="0 0 150 140">
-      {classic ? <g data-home-art-motif="frost" strokeWidth="1.18">
-        {iceFronds.map(d => <path key={d} d={d} />)}
-        <Drawing motif="snow" x={121} y={65} scale={.22} />
-        <Drawing motif="snow" x={107} y={87} scale={.13} />
-        <Drawing motif="snow" x={69} y={103} scale={.12} />
+      style={style} viewBox="0 0 150 140" preserveAspectRatio="none">
+      {classic ? <g data-home-art-motif="frost">
+        <defs><path id={fernId} d={frostFronds} /></defs>
+        <g transform="translate(149 139)" stroke="#fff" strokeWidth="1.1">
+          {[[-7, 1.04], [-28, .81], [-45, .96], [-65, .71], [-81, 1.18]].map(([angle, scale]) =>
+            <use key={angle} href={`#${fernId}`} transform={`rotate(${angle}) scale(${scale})`} />)}
+        </g>
       </g> : <>
-        <path d={cornerFlourishes[scene.edge]} strokeWidth="1.15" opacity=".58" />
-        <Drawing motif={scene.divider} x={73} y={97} scale={.43} detail />
-        <Drawing motif={scene.corner} x={113} y={105} scale={.53} angle={scene.corner === 'web' ? 180 : 0} detail />
-        <Drawing motif={scene.divider} x={124} y={44} scale={.31} detail />
+        <path d={cornerFlourishes[scene.edge]} strokeWidth=".9" opacity=".5" />
+        {illustration
+          ? <path data-home-art-motif={theme.template} d={illustration} transform="translate(46 57) scale(1.05)"
+              stroke="none" fill="currentColor" fillRule="evenodd" />
+          : <Drawing motif={scene.corner} x={86} y={65} scale={.82} detail />}
       </>}
     </svg>
   }
@@ -101,11 +96,16 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
 
   return <>
     <svg {...svg} className="dw-home-art dw-home-art--left" style={{ color: ink.hero }} viewBox="0 0 96 76">
-      {heroAnchors.left.map(([x, y, scale], index) => <Drawing key={x} motif={scene.left[index]} {...{ x, y, scale }} />)}
+      <Drawing motif={scene.left[0]} x={0} y={0} scale={1.08} />
+      <Drawing motif={scene.left[1]} x={72} y={0} scale={.23} />
     </svg>
-    <svg {...svg} className="dw-home-art dw-home-art--right" style={{ color: ink.hero }} viewBox="0 0 228 80">
-      {heroAnchors.right.map(([x, y, scale], index) => <Drawing key={x} motif={scene.right[index]} {...{ x, y, scale }} />)}
-      {classic && <path d="M118 22l13-1m37 5 10 2m38 0 9-5" opacity=".72" strokeDasharray="2 3.5" />}
+    <svg {...svg} className="dw-home-art dw-home-art--right" style={{ color: classic ? '#fff1d2' : ink.hero }}
+      viewBox={classic ? '0 0 454 145' : '0 0 228 80'}>
+      {classic ? <path data-home-art-motif="sleigh-team" fill="currentColor" stroke="none"
+        fillRule="evenodd" d={sleighSilhouette} /> : illustration ?
+        <path data-home-art-motif={theme.template} fill="currentColor" stroke="none" fillRule="evenodd"
+          transform="translate(101 0) scale(1.22)" d={illustration} /> :
+        <Drawing motif={scene.right[2]} x={160} y={7} scale={.93} />}
     </svg>
     <svg {...svg} className="dw-home-art dw-home-art--edge" style={{ color: ink.hero }} viewBox="0 0 1000 32" preserveAspectRatio="none">
       <path d={edgePaths[scene.edge]} strokeWidth="1.1" vectorEffect="non-scaling-stroke" />

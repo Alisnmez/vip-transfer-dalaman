@@ -30,3 +30,23 @@ article:has(> .dw-home-art--card) { isolation: isolate; }
   .dw-home-art--left { width: 38px; }
   .dw-home-art--right { width: 82px; }
 }
+
+/* The miniature meets the photo and caption at their shared edge. Its centre stays clear of the title. */
+.dw-home-vehicle-card > .dw-home-art--card,
+.dw-fleet-vehicle-card > .dw-home-art--card {
+  width: min(31%, 118px); height: 74px; bottom: auto; z-index: 0;
+  border-radius: 0; mask-image: none; opacity: .8;
+}
+.dw-home-vehicle-card > .dw-home-art--card { top: calc(10.5rem - 8px); }
+.dw-fleet-vehicle-card > .dw-home-art--card { top: calc(14rem - 8px); }
+.dw-home-vehicle-card > h3, .dw-fleet-vehicle-card > div:last-child { position: relative; }
+.dw-home-vehicle-card:nth-child(3n + 2) > .dw-home-art--card,
+.dw-fleet-vehicle-card:nth-child(3n + 2) > .dw-home-art--card { opacity: .16; }
+.dw-home-art--frost {
+  background: radial-gradient(ellipse at 100% 100%, #92b0ce 0%, #cbdcebcc 29%, #e6f0f777 49%, transparent 73%);
+}
+.dw-home-art--right[data-home-campaign-art="XMAS_CLASSIC"] { opacity: 1; }
+.dw-home-vehicle-card > .dw-home-art--frost,
+.dw-fleet-vehicle-card > .dw-home-art--frost {
+  mask-image: linear-gradient(to bottom, #000 88%, transparent);
+}

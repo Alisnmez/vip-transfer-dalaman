@@ -223,7 +223,7 @@ export function VehiclesPage() {
           {fleetCatalogue.map((vehicle) => {
             const details = language === 'en' ? vehicle : { feature: fleetCopy[language].feature(vehicle.maxPassengers), amenities: fleetCopy[language].amenities }
             return (
-              <article className="relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
+              <article className="dw-fleet-vehicle-card relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
                 <HomeCampaignArt theme={campaignTheme} slot="card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="h-56 shrink-0" />
                 <div className="flex flex-1 flex-col gap-4 p-6">
