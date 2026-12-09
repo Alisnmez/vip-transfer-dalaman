@@ -381,7 +381,12 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Booking reference ***9D2X', value: '2 Jul 2027 · Fare £200.00 · Customer cash confirmed · Commission earned £16.00' },
       ]
       const detailEnd = cashRows.length + detailRows.length
-      const earningsEnd = detailEnd + exceptionRows.length + earningsRows.length
+      const pendingRows = alpha ? [
+        { item: 'Pending booking reference ***5M8W', value: 'Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Cash with driver £50.00 · No commission earned yet' },
+        { item: 'Pending booking reference ***7N8B', value: 'Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet' },
+      ] : []
+      const pendingEnd = detailEnd + pendingRows.length
+      const earningsEnd = pendingEnd + exceptionRows.length + earningsRows.length
       const movementRows = alpha ? [
         { item: 'Balance movement', value: 'Not included — evidence at both cutoffs is required' },
       ] : [
@@ -392,13 +397,14 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Closing available balance (GBP)', value: '£4.00' },
       ]
       const payoutEnd = earningsEnd + payoutRows.length
-      const preview = [...cashRows, ...detailRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
+      const preview = [...cashRows, ...detailRows, ...pendingRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
       return route.fulfill({ json: {
         preview,
         sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
           { heading: 'Customer cash confirmed in this period', fromInclusive: cashRows.length, toExclusive: detailEnd },
-          { heading: 'Cash exceptions (reported only)', fromInclusive: detailEnd, toExclusive: detailEnd + exceptionRows.length },
-          { heading: 'Partner earnings', fromInclusive: detailEnd + exceptionRows.length, toExclusive: earningsEnd },
+          ...(pendingRows.length ? [{ heading: 'Customer cash not yet confirmed at close', fromInclusive: detailEnd, toExclusive: pendingEnd }] : []),
+          { heading: 'Cash exceptions (reported only)', fromInclusive: pendingEnd, toExclusive: pendingEnd + exceptionRows.length },
+          { heading: 'Partner earnings', fromInclusive: pendingEnd + exceptionRows.length, toExclusive: earningsEnd },
           { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: payoutEnd },
           { heading: 'Available balance movement', fromInclusive: payoutEnd, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
@@ -471,6 +477,11 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const confirmedSection = panel.getByRole('region', { name: 'Customer cash confirmed in this period' })
   await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toBeVisible()
+  const pendingSection = panel.getByRole('region', { name: 'Customer cash not yet confirmed at close' })
+  await expect(pendingSection.getByText('Pending booking reference ***5M8W', { exact: true })).toBeVisible()
+  await expect(pendingSection.getByText('Pending booking reference ***7N8B', { exact: true })).toBeVisible()
+  await expect(pendingSection.getByText(/No commission earned yet/)).toHaveCount(2)
+  await expect(confirmedSection.getByText('Pending booking reference ***5M8W', { exact: true })).toHaveCount(0)
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
   const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
   const payout = panel.getByRole('region', { name: 'Payout information' })
@@ -516,6 +527,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await run()
   await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
   await expect(confirmedSection.getByText('Booking reference ***9D2X', { exact: true })).toHaveCount(2)
+  await expect(pendingSection).toHaveCount(0)
   await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toHaveCount(0)
   await expect(confirmedSection.getByText(/Fare £100\.00/)).toBeVisible()
   await expect(confirmedSection.getByText(/Fare £200\.00/)).toBeVisible()

@@ -898,6 +898,27 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     @Test
+    @Transactional
+    void pendingDetailLimitDoesNotHideTheFullClosingCashBalance() {
+        long partner = partner();
+        for (int i = 0; i <= 100; i++) {
+            assigned(partner, 5_000, String.format(Locale.ROOT, "QB%05d", i));
+        }
+        var report = reportPreview.read(partner, RECORDED, RECORDED.plusSeconds(1));
+        assertRow(report, "New referred bookings", "0");
+        assertRow(report, "Referred cash not yet confirmed at close (GBP)", "£5050.00");
+        assertRow(report, "No cash observation recorded at close", "101");
+        assertRow(report, "New earnings recorded (GBP)", "£0.00");
+        assertRow(report, "Pending details shown", "100 of 101 unconfirmed bookings. Totals include all.");
+        assertEquals(100L, report.preview().stream().filter(r -> r.item().startsWith("Pending booking reference")).count());
+        for (String output : List.of(report.csv(), report.draft().body(), report.draft().html())) {
+            assertTrue(output.contains("***0000") && output.contains("***0099"));
+            assertFalse(output.contains("***0100"));
+            assertTrue(output.contains("100 of 101 unconfirmed bookings. Totals include all."));
+        }
+    }
+
+    @Test
     void reportPreviewRejectsUnknownPartnerMalformedAndFutureCutoffs() throws Exception {
         long partner = partner();
         mvc.perform(previewRequest(Long.MAX_VALUE).with(user("qa-admin").roles("ADMIN"))).andExpect(status().isNotFound());
