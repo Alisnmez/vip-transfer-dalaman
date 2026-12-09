@@ -60,12 +60,10 @@ final class PartnerBalanceSnapshot2027 {
     /** Rows explain newly confirmed cash, not all referrals or a count of the month's service dates. */
     List<ConfirmedTransfer> readConfirmedTransfers(Period period) {
         return jdbc.query("""
-                SELECT CASE WHEN b.reference ~ '^[A-Z0-9]{7}$' THEN '***' || right(b.reference, 4)
-                            ELSE 'Not recorded' END AS masked_reference,
+                SELECT coalesce(s.masked_reference, 'Not recorded') AS masked_reference,
                        p.service_at, s.fare_pence, a.earned_pence
                 FROM partner_policy_snapshot_2027 s
                 JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id AND p.partner_id = s.partner_id
-                JOIN booking b ON b.id = s.booking_id
                 LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
                 WHERE s.partner_id = ? AND s.booked_at < ? AND p.recorded_at >= ? AND p.recorded_at < ?
                 ORDER BY p.recorded_at, p.booking_id LIMIT ?

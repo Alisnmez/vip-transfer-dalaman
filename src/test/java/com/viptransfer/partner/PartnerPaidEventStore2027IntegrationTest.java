@@ -657,16 +657,14 @@ class PartnerPaidEventStore2027IntegrationTest {
     void reportPreviewHttpOutputIsScopedToSelectedPartnerAndNeverWritesToTheLedger() throws Exception {
         long a = partner();
         long b = partner();
-        long paid = assigned(a, 5_000);
-        long foreign = assigned(b, 25_000);
+        long paid = assigned(a, 5_000, "Q2H7K8W");
+        long foreign = assigned(b, 25_000, "Y6Z2M8B");
 
         long pending = assigned(a, 5_000);
-        long review = assigned(a, 5_000);
-        jdbc.update("UPDATE booking SET reference = ?, customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
-                "Q2H7K8W", "Secret Test Person", "private-test@example.invalid", "+44 7000 777777", paid);
-        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "Y6Z2M8B", foreign);
+        long review = assigned(a, 5_000, "R6G2J4K");
+        jdbc.update("UPDATE booking SET customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
+                "Secret Test Person", "private-test@example.invalid", "+44 7000 777777", paid);
         jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "N9H3C7T", pending);
-        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "R6G2J4K", review);
         login("internal-preview-actor", "ROLE_ADMIN");
         accrual.confirmAndAccrue(paid, a, FULL, TEST_ALLOWANCE);
         accrual.confirmAndAccrue(review, a, FULL,
@@ -692,7 +690,8 @@ class PartnerPaidEventStore2027IntegrationTest {
         var atExclusiveBoundary = mvc.perform(get(previewPath(a)).param("from", BOOKED.toString())
                 .param("to", RECORDED.toString()).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
-        assertFalse(atExclusiveBoundary.contains("***7K8W"));
+        assertFalse(atExclusiveBoundary.contains("Booking reference ***7K8W"));
+        assertTrue(atExclusiveBoundary.contains("Pending booking reference ***7K8W"));
         var atInclusiveBoundary = mvc.perform(get(previewPath(a)).param("from", RECORDED.toString())
                 .param("to", RECORDED.plusSeconds(1).toString()).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
@@ -884,8 +883,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         long pending = assigned(partner, 5_000, "QAL8A2X");
         login("report-test-admin", "ROLE_ADMIN");
         for (int i = 0; i <= 100; i++) {
-            long booking = assigned(partner, 5_000);
-            jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", String.format(Locale.ROOT, "QA%05d", i), booking);
+            long booking = assigned(partner, 5_000, String.format(Locale.ROOT, "QA%05d", i));
             assertEquals(400, accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
         }
         var end = RECORDED.plusSeconds(1);
@@ -933,6 +931,39 @@ class PartnerPaidEventStore2027IntegrationTest {
             assertTrue(output.contains("***0000") && output.contains("***0099"));
             assertFalse(output.contains("***0100"));
             assertTrue(output.contains("100 of 101 unconfirmed bookings. Totals include all."));
+        }
+    }
+
+    @Test
+    @Transactional
+    void closedPaidReportUsesOnlyTheOriginalMaskedReferenceEvenWhenTheBookingChanges() {
+        long partner = partner();
+        long known = assigned(partner, 5_000, "KQ8HT64");
+        long missing = assigned(partner, 5_000);
+        long invalid = assigned(partner, 5_000, "bad.ref");
+        // A live reference that appears before Paid is still not historical assignment evidence.
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "NW8JQ74", missing);
+        login("snapshot-test-admin", "ROLE_ADMIN");
+        for (long booking : List.of(known, missing, invalid)) {
+            assertEquals(400, accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
+        }
+        var end = RECORDED.plusSeconds(1);
+        var original = reportPreview.read(partner, BOOKED, end);
+        assertRow(original, "Booking reference ***HT64", "1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00");
+        assertEquals(2, original.preview().stream().filter(row -> row.item().equals("Booking reference Not recorded")).count());
+        assertRow(original, "Customer cash confirmed (GBP)", "£150.00");
+        assertRow(original, "New commission recorded (GBP)", "£12.00");
+        for (String revised : List.of("VR8LM29", "bad!ref")) {
+            jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", revised, known);
+            jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "PQ8TC29", invalid);
+            var revisedReport = reportPreview.read(partner, BOOKED, end);
+            // Includes identical preview rows/sections and byte-identical CSV, text and HTML drafts.
+            assertEquals(original, revisedReport);
+            for (String output : List.of(revisedReport.csv(), revisedReport.draft().body(), revisedReport.draft().html())) {
+                for (String token : List.of("KQ8HT64", "VR8LM29", "***LM29", "bad!ref", "***JQ74", "***TC29")) {
+                    assertFalse(output.contains(token));
+                }
+            }
         }
     }
 
