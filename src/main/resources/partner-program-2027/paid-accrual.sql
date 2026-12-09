@@ -48,7 +48,7 @@ BEGIN
     NEW.booked_at := b.created_at;
     RETURN NEW;
 END;
-$;;
+$$;;
 
 CREATE TRIGGER check_partner_policy_snapshot_2027 BEFORE INSERT ON partner_policy_snapshot_2027
     FOR EACH ROW EXECUTE FUNCTION fence_partner_policy_snapshot_2027();;
