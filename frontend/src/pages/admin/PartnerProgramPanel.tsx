@@ -20,9 +20,9 @@ const retryKeys = createRetryKeyStore(storage, () => crypto.randomUUID())
 const field = 'mt-1 w-full rounded-lg border border-outline-variant bg-white px-3 py-2 text-on-surface'
 export function PartnerTotals({ totals }: { totals: Totals }) {
   return <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[
-    ['Earned commission', gbp(totals.earned)], ['Pending / held commission', gbp(totals.pending)], ['Cumulative bonuses', gbp(totals.bonus)], ['Paid to partner', gbp(totals.paid)],
-    ['Available balance', gbp(totals.outstanding)], ['Partner credit / recovery', gbp(totals.credit)], ['Eligible bookings', `${totals.eligible_bookings} / ${totals.bookings}`],
-    ['Contribution after supplier costs', totals.contribution === null ? `Incomplete: ${totals.unknown_costs} costs missing` : gbp(totals.contribution)],
+    ['Commission earned', gbp(totals.earned)], ['Commission not yet earned', gbp(totals.pending)], ['Bonuses', gbp(totals.bonus)], ['Paid to partner', gbp(totals.paid)],
+    ['Still to pay', gbp(totals.outstanding)], ['Overpayment', gbp(totals.credit)], ['Bookings that earned commission', `${totals.eligible_bookings} / ${totals.bookings}`],
+    ['Income after direct costs', totals.contribution === null ? `Incomplete: ${totals.unknown_costs} costs missing` : gbp(totals.contribution)],
   ].map(([label, value]) => <div key={label} className="rounded-xl border border-outline-variant bg-white p-4"><p className="text-sm text-on-surface-variant">{label}</p><p className="mt-2 text-lg font-bold">{value}</p></div>)}</div>
 }
 export function PartnerProgramPanel({ partner, onChange }: { partner: Partner; onChange: () => void }) {
@@ -52,25 +52,25 @@ export function PartnerProgramPanel({ partner, onChange }: { partner: Partner; o
     change('payments', { amount: normalized, month, note: note.trim(), requestKey: retryKeys.getOrCreate(slot) }, slot)
   }
   return <section className="space-y-5 rounded-xl border border-outline-variant p-4 sm:p-6">
-    <h2 className="text-xl font-bold">Partner accounting · {partner.name}</h2>
+    <h2 className="text-xl font-bold">Partner details · {partner.name}</h2>
     {data?.programme2027Preview && <Partner2027PreviewPanel key={partner.id} previewUrl={`${programUrl}/${partner.id}/programme-2027/weekly-preview`} />}
-    <p className="text-sm">One commission per reservation: £1.50 up to £70, otherwise £2, using the saved final fare. Both transfers of a return booking must be completed and the full customer payment received.</p>
+    <p className="text-sm">Current rates are £1.50 for a booking of £70 or less, and £2 above £70. A return booking earns commission after both journeys are complete and we receive the full fare.</p>
     {error && <p role="alert" className="text-error">{error}</p>}{notice && <p role="status">{notice}</p>}
-    <button disabled={processing} onClick={() => { void run(async () => { try { setData(await request<Dashboard>(`${programUrl}/${partner.id}`, {}, true)); setError('') } catch { setError('Unable to refresh accounting.') } }) }}>Refresh accounting</button>
-    {!data ? <p role="status">Loading accounting...</p> : <>
+    <button disabled={processing} onClick={() => { void run(async () => { try { setData(await request<Dashboard>(`${programUrl}/${partner.id}`, {}, true)); setError('') } catch { setError('Unable to refresh accounting.') } }) }}>Refresh figures</button>
+    {!data ? <p role="status">Loading partner figures...</p> : <>
       <PartnerTotals totals={data.totals} />
-      <p className="text-xs">Contribution excludes overheads and taxes. Missing supplier costs are never treated as zero.</p>
-      <h3 className="font-bold">Booking evidence and refund review</h3>
+      <p className="text-xs">Income after direct costs does not include taxes or overheads. If a cost is missing, we cannot show an income figure.</p>
+      <h3 className="font-bold">Booking payments and refunds</h3>
       <div className="grid gap-4 lg:grid-cols-2">{data.bookings.map(b => <BookingEvidence key={`${b.booking_id}:${b.revision}`} booking={b} disabled={processing} save={values => change(`bookings/${b.booking_id}`, values)} />)}</div>
-      {!data.bookings.length && <p>No reservations under the existing reservation accounting policy yet.</p>}
-      {!!data.legacy.length && <details><summary>Historical bookings — original terms retained ({data.legacy.length})</summary><p>These are not silently repriced under the new policy. Existing historical commission snapshots remain unchanged.</p><ul>{data.legacy.map(b => <li key={b.id}>{b.reference} · original commission per leg: {b.commission_per_leg === null ? 'not recorded' : gbp(b.commission_per_leg)}</li>)}</ul></details>}
+      {!data.bookings.length && <p>No bookings in these accounts yet.</p>}
+      {!!data.legacy.length && <details><summary>Older bookings ({data.legacy.length})</summary><p>Older bookings keep their original rates.</p><ul>{data.legacy.map(b => <li key={b.id}>{b.reference} · original commission per leg: {b.commission_per_leg === null ? 'not recorded' : gbp(b.commission_per_leg)}</li>)}</ul></details>}
       <h3 className="font-bold">Seasonal bonuses</h3><p className="text-sm">Each milestone is added once per campaign: 25 → £5; 50 → £15; 100 → £40; 250 → £125; 500 → £300; 1,000 → £750. Only earned reservations count, grouped by their saved booking-date campaign.</p>
       <ul>{data.bonuses.map(b => <li key={`${b.campaign_id}:${b.threshold}`}>{b.name} · {b.threshold} bookings · {gbp(b.amount)} · {b.reversed_at ? 'Reversed / held' : 'Earned'}</li>)}</ul>
-      <form onSubmit={payment} className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-3"><h3 className="font-bold sm:col-span-3">Record monthly commission payment</h3><label>Amount (GBP)<input className={field} required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label><label>Accounting month<input className={field} required type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><label>Payment reference<input className={field} required maxLength={255} value={note} onChange={e => setNote(e.target.value)} /></label><button disabled={processing} className="rounded-lg bg-admin-primary px-4 py-3 text-white">Record payment</button></form>
+      <form onSubmit={payment} className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-3"><h3 className="font-bold sm:col-span-3">Record a payment you already made</h3><label>Amount (GBP)<input className={field} required inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} /></label><label>Payment month<input className={field} required type="month" value={month} onChange={e => setMonth(e.target.value)} /></label><label>Payment reference<input className={field} required maxLength={255} value={note} onChange={e => setNote(e.target.value)} /></label><button disabled={processing} className="rounded-lg bg-admin-primary px-4 py-3 text-white">Record payment</button></form>
       <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="text-left font-bold">Payment history</caption><thead><tr>{['Month', 'Amount', 'Reference', 'Recorded'].map(h => <th className="p-3" key={h}>{h}</th>)}</tr></thead><tbody>{data.payments.map(p => <tr key={p.id}><td className="p-3">{p.payment_month}</td><td className="p-3">{gbp(p.amount)}</td><td className="p-3">{p.note}</td><td className="p-3">{new Date(p.paid_at).toLocaleString('en-GB')}</td></tr>)}</tbody></table></div>
-      <form onSubmit={e => { e.preventDefault(); change('reports', { email, enabled: reports }) }} className="space-y-3 rounded-xl bg-slate-50 p-4"><h3 className="font-bold">Weekly partner performance reports</h3><label className="block">Partner report email<input type="email" className={field} maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label><label className="flex gap-2"><input type="checkbox" checked={reports} onChange={e => setReports(e.target.checked)} />Prepare weekly reports</label><p className="text-sm">TEST prepares reports without emailing real recipients. No per-booking partner emails are sent.</p><button disabled={processing}>Save report settings</button></form>
+      <form onSubmit={e => { e.preventDefault(); change('reports', { email, enabled: reports }) }} className="space-y-3 rounded-xl bg-slate-50 p-4"><h3 className="font-bold">Weekly reports</h3><label className="block">Partner report email<input type="email" className={field} maxLength={254} value={email} onChange={e => setEmail(e.target.value)} /></label><label className="flex gap-2"><input type="checkbox" checked={reports} onChange={e => setReports(e.target.checked)} />Prepare a report each week</label><p className="text-sm">TEST prepares reports without emailing real recipients. No per-booking partner emails are sent.</p><button disabled={processing}>Save report settings</button></form>
       <ul>{data.reports.map(r => <li key={r.id}>Week {r.week_start} · {r.status}</li>)}</ul>
-      <details><summary>Audit history</summary><ul className="space-y-2">{data.events.map(e => <li key={e.id}>{new Date(e.created_at).toLocaleString('en-GB')} · {e.event_type} · {e.details}</li>)}</ul></details>
+      <details><summary>Change history</summary><ul className="space-y-2">{data.events.map(e => <li key={e.id}>{new Date(e.created_at).toLocaleString('en-GB')} · {e.event_type} · {e.details}</li>)}</ul></details>
     </>}
   </section>
 }

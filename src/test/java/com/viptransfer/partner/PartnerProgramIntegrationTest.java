@@ -56,6 +56,41 @@ class PartnerProgramIntegrationTest {
     .contentType("application/json").content("{\"receivedPence\":5000,\"currency\":\"GBP\",\"receivedAt\":\"2026-12-01T10:00:00Z\"}"))
     .andExpect(status().isNotFound());
  }
+ @Test void partnerListShowsBookingsAndSeparatesCashWaitingFromPartnerMoney() throws Exception {
+  long alpha=partner(), beta=partner(), empty=partner();
+  Booking paid=booking(alpha,"80","COMPLETED");
+  evidence(alpha,paid,"80","0","NONE");
+  service.pay(alpha,new PartnerProgramService.Payment(money("0.50"),"2026-12",UUID.randomUUID().toString(),"QA paid"));
+  Booking partial=booking(alpha,"50","COMPLETED");
+  evidence(alpha,partial,"20","0","NONE");
+  booking(alpha,"60","CONFIRMED");
+  booking(alpha,"70","CANCELLED");
+  Booking unknown=new Booking();
+  unknown.setPrice(money("50"));unknown.setStatus("COMPLETED");
+  unknown.snapshotOffer(money("60"),money("10"),null,beta,money("1.50"));
+  bookings.saveAndFlush(unknown); // No reliable cash record for this historical booking.
+
+  var response=mvc.perform(get("/admin/partner-program/summary").with(user("qa-admin").roles("ADMIN")))
+    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  var overview=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).path("partner_overview");
+  var rows=new HashMap<Long,com.fasterxml.jackson.databind.JsonNode>();
+  overview.forEach(row->rows.put(row.path("partner_id").asLong(),row));
+  var a=rows.get(alpha);
+  assertEquals(4,a.path("bookings").asInt()); // The return booking is one referral.
+  amount("2.00",a.path("earned").decimalValue());
+  amount("0.50",a.path("paid").decimalValue());
+  amount("1.50",a.path("outstanding").decimalValue());
+  amount("90.00",a.path("cash_waiting").decimalValue()); // £30 partial + £60 upcoming, not cancelled.
+  amount("1.50",a.path("commission_waiting_for_cash").decimalValue()); // Not earned, not owed.
+  assertEquals(1,rows.get(beta).path("bookings").asInt());
+  assertTrue(rows.get(beta).path("cash_waiting").isNull());
+  assertTrue(rows.get(beta).path("commission_waiting_for_cash").isNull());
+  assertEquals(0,rows.get(empty).path("bookings").asInt());
+  assertTrue(rows.get(empty).path("cash_waiting").isNumber());
+  amount("0",rows.get(empty).path("cash_waiting").decimalValue());
+  assertFalse(a.has("known_costs"));
+  assertEquals(1,repo.payments(alpha).size()); // The summary is read-only.
+ }
  @Test void finalDiscountedFareBoundaryIsExact(){amount("1.50",PartnerProgramService.commission(money("70.00")));amount("2",PartnerProgramService.commission(money("70.01")));assertThrows(IllegalArgumentException.class,()->PartnerProgramService.commission(money("1.001")));}
  @Test void returnReservationEarnsOnceOnlyAfterCompletionAndFullReceipt(){long p=partner();Booking b=booking(p,"80","CONFIRMED");evidence(p,b,"40","0","NONE");amount("0",total(p,"earned"));b.setStatus("COMPLETED");service.statusChanged(b);amount("0",total(p,"earned"));evidence(p,b,"80","0","NONE");amount("2",total(p,"earned"));service.statusChanged(b);amount("2",total(p,"earned"));}
  @Test void elapsedDateAloneNeverEarns(){long p=partner();Booking b=booking(p,"70","CONFIRMED");b.setTransferDateTime(LocalDateTime.of(2020,1,1,0,0));b.setReturnDateTime(LocalDateTime.of(2020,1,2,0,0));evidence(p,b,"70","0","NONE");amount("0",total(p,"earned"));}

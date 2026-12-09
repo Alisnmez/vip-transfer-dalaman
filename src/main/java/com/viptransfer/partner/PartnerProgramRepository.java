@@ -48,6 +48,35 @@ public class PartnerProgramRepository {
   }else{BigDecimal balance=(BigDecimal)totals.get("balance");totals.put("outstanding",balance.max(BigDecimal.ZERO));totals.put("credit",balance.negate().max(BigDecimal.ZERO));}
   return totals;
  }
+ /** One read for the partner list. Count bookings, not transfer legs; keep cash apart from commission. */
+ public List<Map<String,Object>> overview(){
+  return jdbc.queryForList("""
+   WITH booking_counts AS (
+    SELECT b.pricing_partner_id AS partner_id, count(*) AS bookings,
+     count(*) FILTER(WHERE b.status IS DISTINCT FROM 'CANCELLED' AND a.booking_id IS NULL) AS cash_not_tracked,
+     COALESCE(sum(GREATEST(a.fare-a.received,0)) FILTER(WHERE b.status IS DISTINCT FROM 'CANCELLED'),0) AS cash_waiting,
+     COALESCE(sum(a.commission) FILTER(WHERE b.status='COMPLETED' AND a.received<a.fare
+      AND a.refunded=0 AND a.refund_review='NONE'),0) AS commission_waiting_for_cash
+    FROM booking b LEFT JOIN partner_booking_accounts a ON a.booking_id=b.id AND a.partner_id=b.pricing_partner_id
+    WHERE b.pricing_partner_id IS NOT NULL GROUP BY b.pricing_partner_id
+   ), earned AS (
+    SELECT partner_id, sum(commission) AS amount FROM partner_booking_accounts
+    WHERE earned_at IS NOT NULL AND reversed_at IS NULL GROUP BY partner_id
+   ), bonuses AS (
+    SELECT partner_id, sum(amount) AS amount FROM partner_bonus_awards WHERE reversed_at IS NULL GROUP BY partner_id
+   ), payouts AS (
+    SELECT partner_id, sum(amount) AS amount FROM partner_monthly_payments GROUP BY partner_id
+   )
+   SELECT p.id AS partner_id, COALESCE(c.bookings,0) AS bookings,
+    COALESCE(e.amount,0)+COALESCE(b.amount,0) AS earned, COALESCE(m.amount,0) AS paid,
+    GREATEST(COALESCE(e.amount,0)+COALESCE(b.amount,0)-COALESCE(m.amount,0),0) AS outstanding,
+    CASE WHEN COALESCE(c.cash_not_tracked,0)=0 THEN COALESCE(c.cash_waiting,0) END AS cash_waiting,
+    CASE WHEN COALESCE(c.cash_not_tracked,0)=0 THEN COALESCE(c.commission_waiting_for_cash,0) END AS commission_waiting_for_cash
+   FROM partners p LEFT JOIN booking_counts c ON c.partner_id=p.id
+   LEFT JOIN earned e ON e.partner_id=p.id LEFT JOIN bonuses b ON b.partner_id=p.id
+   LEFT JOIN payouts m ON m.partner_id=p.id ORDER BY p.id
+   """);
+ }
  public List<Map<String,Object>> accounts(long partner){return jdbc.queryForList("SELECT a.*,b.reference,b.status,b.trip_type,b.transfer_date_time,b.return_date_time FROM partner_booking_accounts a JOIN booking b ON b.id=a.booking_id WHERE a.partner_id=? ORDER BY a.booked_at DESC,a.booking_id DESC",partner);}
  public List<Map<String,Object>> legacy(long partner){return jdbc.queryForList("SELECT b.id,b.reference,b.price,b.commission_per_leg,b.trip_type,b.status FROM booking b WHERE b.pricing_partner_id=? AND NOT EXISTS(SELECT 1 FROM partner_booking_accounts a WHERE a.booking_id=b.id)",partner);}
  public List<Map<String,Object>> awards(long partner){return jdbc.queryForList("SELECT a.*,c.name FROM partner_bonus_awards a JOIN partner_campaigns c ON c.id=a.campaign_id WHERE a.partner_id=? ORDER BY a.campaign_id,a.threshold",partner);}

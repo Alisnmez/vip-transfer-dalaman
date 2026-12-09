@@ -334,7 +334,11 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     const url = new URL(req.url())
     requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to') })
     if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
-    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: totals })
+    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: { ...totals, partner_overview: [
+      { partner_id: 41, bookings: 3, earned: 4, paid: 0, outstanding: 4, cash_waiting: 100, commission_waiting_for_cash: 8 },
+      { partner_id: 42, bookings: 2, earned: 24, paid: 10, outstanding: 14, cash_waiting: 0, commission_waiting_for_cash: 0 },
+      { partner_id: 43, bookings: 1, earned: 0, paid: 0, outstanding: 0, cash_waiting: null, commission_waiting_for_cash: null },
+    ] } })
     if (url.pathname.endsWith('/weekly-preview')) {
       const alpha = url.pathname.includes('/41/')
       if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
@@ -395,7 +399,15 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
       ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
   })
   await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Partners', exact: true }).click()
-  const select = name => page.getByRole('row', { name: new RegExp(name) }).getByRole('button', { name: 'Commissions' })
+  const partnerCard = name => page.getByRole('article', { name, exact: true })
+  const select = name => partnerCard(name).getByRole('button', { name: 'View partner' })
+  const figure = (name, label) => partnerCard(name).locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  for (const [label, expected] of [['Bookings', '3'], ['Earned', '£4.00'], ['Still to pay', '£4.00'],
+    ['Customer cash not yet received', '£100.00'], ['Commission waiting for cash', '£8.00']]) {
+    await expect(figure('Fixture Alpha', label)).toHaveText(expected)
+  }
+  await expect(figure('Fixture Beta', 'Paid to partner')).toHaveText('£10.00')
+  await expect(figure('Legacy only', 'Customer cash not yet received')).toHaveText('Not recorded')
   const panel = page.getByRole('region', { name: '2027 partner report preview' })
   const run = async () => {
     await panel.getByLabel('Start date (UTC, inclusive)').fill('2027-06-26')
@@ -463,7 +475,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(panel.getByRole('button', { name: /schedule payout|record payment|send/i })).toHaveCount(0)
   await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
   await select('Legacy only').click()
-  await expect(page.getByRole('heading', { name: 'Partner accounting · Legacy only' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Partner details · Legacy only' })).toBeVisible()
   await expect(panel).toHaveCount(0)
   expect(requests.every(row => row.method === 'GET')).toBe(true)
   expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 41, 42].map(id => ({

@@ -24,7 +24,11 @@ public class PartnerProgramService {
  public record Payment(BigDecimal amount,String month,String requestKey,String note){}
  public record Campaign(Long id,String name,Instant startsAt,Instant endsAt,boolean active,Long revision){}
  @Transactional(readOnly=true) public Map<String,Object> dashboard(Long partner){
-  if(partner==null)return repo.totals(null);
+  if(partner==null){
+   var summary=repo.totals(null);
+   summary.put("partner_overview",repo.overview());
+   return summary;
+  }
   return Map.of("totals",repo.totals(partner),"bookings",repo.accounts(partner),"bonuses",repo.awards(partner),"payments",repo.payments(partner),"events",repo.events(partner),"reports",repo.reports(partner),"legacy",repo.legacy(partner));
  }
  public void evidence(long partner,long booking,Evidence e){
