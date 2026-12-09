@@ -1352,10 +1352,10 @@ class PartnerPaidEventStore2027IntegrationTest {
     @Test
     void reportedDifferencesAndRefundsDoNotRewriteCashOrEarningsAndCountOncePerBooking() {
         long partner = partner();
-        long paid = assigned(partner, 5_000, "YP8MR29");
-        long driver = assigned(partner, 5_000, "QF8DY24");
+        long paid = assigned(partner, 5_000, "HF4FG63");
+        long driver = assigned(partner, 5_000, "TV7KQ94");
         long otherPartner = partner();
-        long foreign = assigned(otherPartner, 5_000, "ZB8NS75");
+        long foreign = assigned(otherPartner, 5_000, "MC6RL57");
         observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
         login("admin", "ROLE_ADMIN");
         accrual.confirmAndAccrue(paid, partner, FULL, TEST_ALLOWANCE);
@@ -1383,22 +1383,22 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(1, eventCount(paid));
         assertEquals(1, earnedCount(paid));
         assertEquals(0, eventCount(driver));
-        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "NW8JQ74", paid);
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "WE2SZ68", paid);
         assertEquals(closedBeforeLateRecords, reportPreview.read(partner, first, second));
-        assertRow(closedBeforeLateRecords, "Cash exception for booking reference ***MR29",
+        assertRow(closedBeforeLateRecords, "Cash exception for booking reference ***FG63",
                 "Refund reported · Observed at 2 Jul 2027 09:30:01 UTC · Recorded at 2 Jul 2027 09:30:01 UTC");
         assertEquals(1, closedBeforeLateRecords.preview().stream().filter(r -> r.item().startsWith("Cash exception for booking")).count());
 
         var report = reportPreview.read(partner, second, second.plusSeconds(1));
         String refund = "Refund reported · Observed at 2 Jul 2027 09:30:02 UTC · Recorded at 2 Jul 2027 09:30:02 UTC";
         String difference = "Cash difference reported · Observed at 2 Jul 2027 09:30:01 UTC · Recorded at 2 Jul 2027 09:30:02 UTC";
-        assertRow(report, "Cash exception for booking reference ***MR29", refund);
-        assertRow(report, "Cash exception for booking reference ***DY24", difference);
+        assertRow(report, "Cash exception for booking reference ***FG63", refund);
+        assertRow(report, "Cash exception for booking reference ***KQ94", difference);
         assertEquals(2, report.preview().stream().filter(r -> r.item().startsWith("Cash exception for booking")).count());
         for (String output : List.of(report.csv(), report.draft().body(), report.draft().html())) {
-            assertTrue(output.contains("***MR29") && output.contains(refund));
-            assertTrue(output.contains("***DY24") && output.contains(difference));
-            assertFalse(output.contains("YP8MR29") || output.contains("QF8DY24") || output.contains("***NS75"));
+            assertTrue(output.contains("***FG63") && output.contains(refund));
+            assertTrue(output.contains("***KQ94") && output.contains(difference));
+            assertFalse(output.contains("HF4FG63") || output.contains("TV7KQ94") || output.contains("***RL57"));
         }
         assertRow(report, "New commission recorded (GBP)", "£0.00");
         assertRow(report, "Closing recorded commission before payouts (GBP)", "£4.00");
