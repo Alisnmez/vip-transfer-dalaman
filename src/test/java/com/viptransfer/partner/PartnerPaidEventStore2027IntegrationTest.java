@@ -1,5 +1,7 @@
 package com.viptransfer.partner;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -14,6 +16,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -22,6 +25,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -34,7 +38,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -52,6 +59,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {"app.email.enabled=false", "app.partner.preview-2027.enabled=true",
@@ -89,6 +97,8 @@ class PartnerPaidEventStore2027IntegrationTest {
     @Autowired CashFixtures cashFixtures;
     @Autowired DataSource dataSource;
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper mapper;
+    @Autowired Partner2027PreviewService reportPreview;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     private PartnerPaidEventStore2027 store;
@@ -686,6 +696,152 @@ class PartnerPaidEventStore2027IntegrationTest {
                 Integer.class, a));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id = ?",
                 Integer.class, a));
+    }
+
+    @Test
+    @Transactional
+    void campaignExpiryChangesOnlyNewQuotesAndLeavesThePaid2027ReportAndLegacyPaymentUnchanged() throws Exception {
+        jdbc.update("UPDATE pricing_offers SET active = false WHERE partner_id IS NULL AND active");
+        var now = Instant.now();
+        var campaign = new HashMap<String, Object>(Map.of(
+                "name", "QA 2027 fare protection", "active", true,
+                "startsAt", now.minusSeconds(3600).toString(), "endsAt", now.plusSeconds(3600).toString(),
+                "dateBasis", "BOOKING", "discountType", "PERCENTAGE", "discountValue", 5));
+        long campaignId = mapper.readTree(mvc.perform(post("/admin/pricing-offers").with(csrf())
+                .with(httpBasic("fixture-admin", "fixture-only")).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(campaign))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber()).andReturn().getResponse().getContentAsString()).path("id").asLong();
+
+        assertCampaignQuote(42.50);
+        long booked = createCampaignBooking("42.50");
+        long partner = partner();
+        // Qualification/attribution is explicit fixture setup, not an asserted commercial rule.
+        jdbc.update("UPDATE booking SET pricing_partner_id = ? WHERE id = ?", partner, booked);
+        accrual.assignQualifiedBooking(booked, partner, 4_250);
+        jdbc.update("UPDATE booking SET status = 'COMPLETED' WHERE id = ?", booked);
+        var persisted = jdbc.queryForMap("""
+                SELECT price, pricing_offer_id, original_price, discount_amount, created_at, transfer_date_time
+                FROM booking WHERE id = ?
+                """, booked);
+        assertEquals(campaignId, persisted.get("pricing_offer_id"));
+        assertEquals(new BigDecimal("42.50"), persisted.get("price"));
+
+        long legacy = booking(partner, "COMPLETED", "one-way");
+        legacyReservationAccount(legacy, partner);
+        jdbc.update("""
+                INSERT INTO partner_monthly_payments(partner_id, amount, payment_month, request_key, note, recorded_by)
+                VALUES (?, 1.50, ?, ?, 'legacy fixture', 'test-admin')
+                """, partner, LocalDate.of(2026, 12, 1), UUID.randomUUID().toString());
+        var legacyAccount = jdbc.queryForMap("SELECT * FROM partner_booking_accounts WHERE booking_id = ?", legacy);
+        var legacyPayment = jdbc.queryForMap("SELECT * FROM partner_monthly_payments WHERE partner_id = ?", partner);
+
+        var opened = jdbc.queryForObject("SELECT created_at FROM booking WHERE id = ?",
+                (rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant(), booked);
+        var received = jdbc.queryForObject("SELECT transfer_date_time FROM booking WHERE id = ?",
+                (rs, row) -> rs.getObject(1, LocalDateTime.class).atZone(ZoneId.of("Europe/Istanbul"))
+                        .toInstant().plusSeconds(60), booked);
+        var recorded = received.plusSeconds(60);
+        var staging = new PartnerPaidAccrualStore2027(jdbc, transactions, Clock.fixed(recorded, ZoneOffset.UTC));
+        var receipt = new PartnerPaidEventStore2027.Receipt(4_250, "GBP", received);
+        login("campaign-test-admin", "ROLE_ADMIN");
+        var earned = staging.confirmAndAccrue(booked, partner, receipt, TEST_ALLOWANCE);
+        assertEquals(340, earned.earnedPence().orElseThrow());
+        var policy = jdbc.queryForMap("SELECT * FROM partner_policy_snapshot_2027 WHERE booking_id = ?", booked);
+        var earnedRecord = jdbc.queryForMap("SELECT * FROM partner_accrual_2027 WHERE booking_id = ?", booked);
+        var before = campaignReport(partner, opened, recorded.plusSeconds(1));
+        assertRow(before, "New referred fares (GBP)", "£42.50");
+        assertRow(before, "New earnings recorded (GBP)", "£3.40");
+        assertRow(before, "Payout reconciliation", "Not included");
+        assertTrue(before.draft().html().contains("Commission earned £3.40"));
+
+        campaign.put("version", jdbc.queryForObject("SELECT version FROM pricing_offers WHERE id = ?", Long.class, campaignId));
+        campaign.put("endsAt", Instant.now().minusSeconds(10).toString());
+        mvc.perform(put("/admin/pricing-offers/{id}", campaignId).with(csrf())
+                .with(httpBasic("fixture-admin", "fixture-only")).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(campaign))).andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+        mvc.perform(get("/campaigns")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        assertCampaignQuote(44.50);
+        long newBooking = createCampaignBooking("44.50");
+        assertNotEquals(booked, newBooking);
+        assertEquals(new BigDecimal("44.50"), jdbc.queryForObject("SELECT price FROM booking WHERE id = ?", BigDecimal.class, newBooking));
+
+        assertEquals(persisted, jdbc.queryForMap("""
+                SELECT price, pricing_offer_id, original_price, discount_amount, created_at, transfer_date_time
+                FROM booking WHERE id = ?
+                """, booked));
+        assertEquals(policy, jdbc.queryForMap("SELECT * FROM partner_policy_snapshot_2027 WHERE booking_id = ?", booked));
+        login("second-test-admin", "ROLE_ADMIN");
+        assertEquals(earned, staging.confirmAndAccrue(booked, partner, receipt, TEST_ALLOWANCE));
+        assertEquals(1, eventCount(booked));
+        assertEquals(earnedRecord, jdbc.queryForMap("SELECT * FROM partner_accrual_2027 WHERE booking_id = ?", booked));
+        assertEquals(legacyAccount, jdbc.queryForMap("SELECT * FROM partner_booking_accounts WHERE booking_id = ?", legacy));
+        assertEquals(legacyPayment, jdbc.queryForMap("SELECT * FROM partner_monthly_payments WHERE partner_id = ?", partner));
+        assertEquals(0, eventCount(legacy));
+        assertEquals(before, campaignReport(partner, opened, recorded.plusSeconds(1)));
+    }
+
+    private void assertCampaignQuote(double expected) throws Exception {
+        mvc.perform(get("/campaigns/quote").param("pickup", "Dalaman Airport").param("destination", "Marmaris(Any Hotel)")
+                .param("vehicle", "vip-minivan").param("trip", "one-way").param("passengers", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(expected));
+    }
+
+    private long createCampaignBooking(String expected) throws Exception {
+        var pickup = LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusDays(4).withNano(0);
+        var request = Map.of("customerName", "QA combined fare", "passengerCount", 2,
+                "pickUpLocation", "Dalaman Airport", "dropOffLocation", "Marmaris(Any Hotel)", "vehicleId", "vip-minivan",
+                "tripType", "one-way", "transferDateTime", pickup.toString(), "phoneNumber", "+447700900123",
+                "email", "combined-fare-test@example.invalid", "expectedPrice", new BigDecimal(expected));
+        JsonNode body = mapper.readTree(mvc.perform(post("/bookings").with(csrf())
+                .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").isNumber()).andExpect(jsonPath("$.price").value(Double.parseDouble(expected)))
+                .andExpect(jsonPath("$.status").value("CONFIRMED")).andReturn().getResponse().getContentAsString());
+        return body.path("id").asLong();
+    }
+
+    private PartnerWeeklyReport2027.Output campaignReport(long partner, Instant start, Instant end) {
+        var snapshots = new PartnerBalanceSnapshot2027(jdbc);
+        var period = snapshots.readPeriod(partner, start, end);
+        return PartnerWeeklyReport2027.render(period, end, null, null, snapshots.readConfirmedTransfers(period));
+    }
+
+    @Test
+    @Transactional
+    void reportLimitsOnlyDetailRowsAndLatePaidDoesNotChangeTheClosedWeek() {
+        long partner = partner();
+        long pending = assigned(partner, 5_000);
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "QAL8A2X", pending);
+        login("report-test-admin", "ROLE_ADMIN");
+        for (int i = 0; i <= 100; i++) {
+            long booking = assigned(partner, 5_000);
+            jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", String.format(Locale.ROOT, "QA%05d", i), booking);
+            assertEquals(400, accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
+        }
+        var end = RECORDED.plusSeconds(1);
+        var closed = reportPreview.read(partner, BOOKED, end);
+        assertRow(closed, "Bookings with customer cash confirmed", "101");
+        assertRow(closed, "Customer cash confirmed (GBP)", "£5050.00");
+        assertRow(closed, "New earnings recorded (GBP)", "£404.00");
+        assertRow(closed, "Details shown", "100 of 101 confirmed bookings. Totals include all.");
+        assertEquals(100, closed.preview().stream().filter(row -> row.item().startsWith("Booking reference ")).count());
+        for (String output : List.of(closed.csv(), closed.draft().body(), closed.draft().html())) {
+            assertTrue(output.contains("***0000"));
+            assertTrue(output.contains("***0099"));
+            assertFalse(output.contains("***0100"));
+            assertFalse(output.contains("***8A2X"));
+            assertTrue(output.contains("100 of 101 confirmed bookings. Totals include all."));
+        }
+
+        // Real receipt came before the close, but DalamanWay verified it exactly at the exclusive cutoff.
+        var late = new PartnerPaidAccrualStore2027(jdbc, transactions, Clock.fixed(end, ZoneOffset.UTC));
+        assertEquals(400, late.confirmAndAccrue(pending, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
+        assertEquals(closed, reportPreview.read(partner, BOOKED, end));
+        var next = reportPreview.read(partner, end, end.plusSeconds(1));
+        assertRow(next, "Bookings with customer cash confirmed", "1");
+        assertRow(next, "New earnings recorded (GBP)", "£4.00");
+        assertTrue(next.csv().contains("***8A2X"));
+        assertFalse(next.csv().contains("***0000"));
     }
 
     @Test
