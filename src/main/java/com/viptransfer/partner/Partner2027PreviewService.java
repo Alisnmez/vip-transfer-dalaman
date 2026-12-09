@@ -92,7 +92,9 @@ final class Partner2027PreviewService {
             if (!start.isBefore(end) || end.isAfter(now)) throw new IllegalArgumentException("Invalid period");
             return readSnapshot.execute(ignored -> {
                 var period = snapshots.readPeriod(partnerId, start, end);
-                return PartnerWeeklyReport2027.render(period, now, payoutEvidence.read(partnerId, start, end).orElse(null));
+                var closing = payoutEvidence.read(partnerId, start, end).orElse(null);
+                var opening = closing == null ? null : payoutEvidence.read(partnerId, start, start).orElse(null);
+                return PartnerWeeklyReport2027.render(period, now, opening, closing);
             });
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid elapsed reporting period", ex);

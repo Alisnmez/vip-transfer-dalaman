@@ -43,12 +43,20 @@ final class PartnerWeeklyReport2027 {
 
     /** Settlement evidence is optional and must be bound to the exact partner and closing snapshot. */
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt, Settlement settlement) {
+        return render(period, generatedAt, null, settlement);
+    }
+
+    /** The net balance movement needs separate evidence at both exact cutoffs. */
+    static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
+                         Settlement openingSettlement, Settlement settlement) {
         var before = period.opening();
         var end = period.closing();
         var cash = end.cashObservations();
         if (Objects.requireNonNull(generatedAt).isBefore(end.before())) {
             throw new IllegalArgumentException("A completed reporting period is required");
         }
+        validateSettlement(period.partnerId(), before.before(), openingSettlement);
+        validateSettlement(period.partnerId(), end.before(), settlement);
         // One allow-listed row set. No customer fields, actor, internal costs, or raw booking records.
         var rows = new ArrayList<Row>();
         var sections = new ArrayList<Section>();
@@ -90,9 +98,6 @@ final class PartnerWeeklyReport2027 {
         if (settlement == null) {
             rows.add(new Row("Payout reconciliation", "Not included"));
         } else {
-            if (settlement.partnerId() != period.partnerId() || !end.before().equals(settlement.before())) {
-                throw new IllegalArgumentException("Settlement does not match the report partner and cutoff");
-            }
             var preview = PartnerBalanceSnapshot2027.preview(end, settlement.paidPence(),
                     settlement.reservedPence(), settlement.alreadyGrouped());
             boolean reconciled = !settlement.inconsistent() && preview.availablePence().isPresent();
@@ -126,6 +131,9 @@ final class PartnerWeeklyReport2027 {
         }
         rows.add(new Row("Scheduled payment date", "To be confirmed"));
         sections.add(new Section("Payout information", payoutStart, rows.size()));
+        int movementStart = rows.size();
+        appendBalanceMovement(rows, period, openingSettlement, settlement);
+        sections.add(new Section("Available balance movement", movementStart, rows.size()));
         var csv = new StringJoiner("\r\n", "\"Item\",\"Value\"\r\n", "\r\n");
         var draft = new StringJoiner("\n", TITLE + "\n\n", "\n");
         for (Row row : rows) {
@@ -133,6 +141,36 @@ final class PartnerWeeklyReport2027 {
             draft.add(row.item() + ": " + row.value());
         }
         return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString()), List.copyOf(sections));
+    }
+
+    private static void validateSettlement(long partner, Instant cutoff, Settlement settlement) {
+        if (settlement != null && (settlement.partnerId() != partner || !cutoff.equals(settlement.before()))) {
+            throw new IllegalArgumentException("Settlement does not match the report partner and cutoff");
+        }
+    }
+
+    private static void appendBalanceMovement(List<Row> rows, PartnerBalanceSnapshot2027.Period period,
+                                              Settlement opening, Settlement closing) {
+        if (opening == null || closing == null || closing.paidRecordedInPeriodPence() == null) {
+            rows.add(new Row("Balance movement", "Not included — evidence at both cutoffs is required"));
+            return;
+        }
+        var openAvailable = PartnerBalanceSnapshot2027.preview(period.opening(), opening.paidPence(),
+                opening.reservedPence(), opening.alreadyGrouped()).availablePence();
+        var closeAvailable = PartnerBalanceSnapshot2027.preview(period.closing(), closing.paidPence(),
+                closing.reservedPence(), closing.alreadyGrouped()).availablePence();
+        long paid = closing.paidPence() - opening.paidPence();
+        if (opening.inconsistent() || closing.inconsistent() || openAvailable.isEmpty() || closeAvailable.isEmpty()
+                || paid < 0 || paid != closing.paidRecordedInPeriodPence()) {
+            rows.add(new Row("Balance movement", "Under review"));
+            return;
+        }
+        // An actual payout linked to a plan reduces the remaining reservation, so it is not deducted twice.
+        rows.add(new Row("Opening available balance (GBP)", money(openAvailable.getAsLong())));
+        rows.add(new Row("Earnings added in the period (GBP)", money(delta(period.closing().earnedPence(), period.opening().earnedPence()))));
+        rows.add(new Row("Payouts deducted in the period (GBP)", money(paid)));
+        rows.add(new Row("Net change in payout reservations (GBP)", money(closing.reservedPence() - opening.reservedPence())));
+        rows.add(new Row("Closing available balance (GBP)", money(closeAvailable.getAsLong())));
     }
 
     private static String quote(String value) {
@@ -146,5 +184,7 @@ final class PartnerWeeklyReport2027 {
     }
 
     private static String count(long close, long open) { return Long.toString(delta(close, open)); }
-    private static String money(long pence) { return "£" + BigDecimal.valueOf(pence, 2).toPlainString(); }
+    private static String money(long pence) {
+        return (pence < 0 ? "-£" : "£") + BigDecimal.valueOf(pence, 2).abs().toPlainString();
+    }
 }

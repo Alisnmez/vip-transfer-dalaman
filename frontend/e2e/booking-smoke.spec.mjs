@@ -368,14 +368,25 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Scheduled payment date', value: 'To be confirmed' },
       ]
       const earningsEnd = cashRows.length + exceptionRows.length + earningsRows.length
-      const preview = [...cashRows, ...exceptionRows, ...earningsRows, ...payoutRows]
+      const movementRows = alpha ? [
+        { item: 'Balance movement', value: 'Not included — evidence at both cutoffs is required' },
+      ] : [
+        { item: 'Opening available balance (GBP)', value: '£0.00' },
+        { item: 'Earnings added in the period (GBP)', value: '£24.00' },
+        { item: 'Payouts deducted in the period (GBP)', value: '£10.00' },
+        { item: 'Net change in payout reservations (GBP)', value: '£10.00' },
+        { item: 'Closing available balance (GBP)', value: '£4.00' },
+      ]
+      const payoutEnd = earningsEnd + payoutRows.length
+      const preview = [...cashRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
       return route.fulfill({ json: {
         preview,
         sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
           { heading: 'Cash exceptions (reported only)', fromInclusive: cashRows.length,
             toExclusive: cashRows.length + exceptionRows.length },
           { heading: 'Partner earnings', fromInclusive: cashRows.length + exceptionRows.length, toExclusive: earningsEnd },
-          { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: preview.length }],
+          { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: payoutEnd },
+          { heading: 'Available balance movement', fromInclusive: payoutEnd, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
         draft: { subject: 'DalamanWay weekly partner report',
           body: preview.map(row => `${row.item}: ${row.value}`).join('\n') } } })
@@ -397,7 +408,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
   const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
   const payout = panel.getByRole('region', { name: 'Payout information' })
-  const payoutField = label => payout.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  const movement = panel.getByRole('region', { name: 'Available balance movement' })
+  const field = (section, label) => section.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  const payoutField = label => field(payout, label)
   await expect(cashSection.getByText('New referred bookings', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('3', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('Cash with driver — recorded at close (GBP)', { exact: true })).toBeVisible()
@@ -409,6 +422,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(payoutField('Payout status')).toHaveText('Below £20 minimum — carried forward')
   await expect(payoutField('New payout group candidate (GBP)')).toHaveText('£0.00')
   await expect(payoutField('Most recent actual payout at close')).toHaveText('Not recorded')
+  await expect(field(movement, 'Balance movement')).toHaveText('Not included — evidence at both cutoffs is required')
+  await expect(field(movement, 'Opening available balance (GBP)')).toHaveCount(0)
   for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
     ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
@@ -432,11 +447,19 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(payoutField('Available balance (GBP)')).toHaveText('£4.00')
   await expect(payoutField('Most recent actual payout at close')).toHaveText('2 Jul 2027 09:30:20 UTC')
   await expect(payoutField('Scheduled payment date')).toHaveText('To be confirmed')
-  const [paidCsv] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download preview CSV' }).click()])
-  const stream = await paidCsv.createReadStream()
-  const chunks = []
-  for await (const chunk of stream) chunks.push(chunk)
-  expect(Buffer.concat(chunks).toString('utf8')).toContain('"Recorded payouts (GBP)","£10.00"')
+  await expect(field(movement, 'Opening available balance (GBP)')).toHaveText('£0.00')
+  await expect(field(movement, 'Net change in payout reservations (GBP)')).toHaveText('£10.00')
+  await expect(field(movement, 'Closing available balance (GBP)')).toHaveText('£4.00')
+  for (const [label, expected] of [['Download preview CSV', ['"Recorded payouts (GBP)","£10.00"', '"Closing available balance (GBP)","£4.00"']],
+    ['Download report draft', ['Opening available balance (GBP): £0.00', 'Closing available balance (GBP): £4.00']]]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
+    const stream = await download.createReadStream()
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    const contents = Buffer.concat(chunks).toString('utf8')
+    for (const row of expected) expect(contents).toContain(row)
+    expect(contents).not.toContain('evidence at both cutoffs is required')
+  }
   await expect(panel.getByRole('button', { name: /schedule payout|record payment|send/i })).toHaveCount(0)
   await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
   await select('Legacy only').click()

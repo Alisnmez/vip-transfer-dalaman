@@ -1025,6 +1025,11 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(later, "New earnings recorded (GBP)", "£4.00");
         assertRow(later, "New payout group candidate (GBP)", "£20.00");
         assertRow(later, "Payout group for the supplied cycle", "Not recorded");
+        assertRow(later, "Opening available balance (GBP)", "£16.00");
+        assertRow(later, "Earnings added in the period (GBP)", "£4.00");
+        assertRow(later, "Payouts deducted in the period (GBP)", "£0.00");
+        assertRow(later, "Net change in payout reservations (GBP)", "£0.00");
+        assertRow(later, "Closing available balance (GBP)", "£20.00");
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_payout_group_2027 WHERE partner_id = ?",
                 Integer.class, partner));
     }
@@ -1061,6 +1066,11 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(partial, "Unpaid earned balance before reservations (GBP)", "£14.00");
         assertRow(partial, "Available balance (GBP)", "£4.00");
         assertRow(partial, "Most recent actual payout at close", "2 Jul 2027 09:30:20 UTC");
+        assertRow(partial, "Opening available balance (GBP)", "£4.00");
+        assertRow(partial, "Earnings added in the period (GBP)", "£0.00");
+        assertRow(partial, "Payouts deducted in the period (GBP)", "£10.00");
+        assertRow(partial, "Net change in payout reservations (GBP)", "-£10.00");
+        assertRow(partial, "Closing available balance (GBP)", "£4.00");
         var paid = settlementReport(partner, afterPartial, afterFull);
         assertRow(paid, "Payout group for the supplied cycle", "Paid");
         assertRow(paid, "Recorded payouts (GBP)", "£20.00");
@@ -1100,6 +1110,10 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(review, "Payout group for the supplied cycle", "Under review");
         assertRow(review, "Available balance (GBP)", "Under review");
         assertRow(review, "New payout group candidate (GBP)", "£0.00");
+        assertRow(review, "Balance movement", "Not included — evidence at both cutoffs is required");
+        var reviewWithBothCutoffs = settlementReport(partner, earlierClose, laterClose);
+        assertRow(reviewWithBothCutoffs, "Balance movement", "Under review");
+        assertFalse(reviewWithBothCutoffs.csv().contains("Closing available balance (GBP)"));
     }
 
     @Test
@@ -1127,6 +1141,50 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(later, "Available balance (GBP)", "£16.00");
         assertRow(later, "Payout status", "Below £20 minimum — carried forward");
         assertRow(later, "New payout group candidate (GBP)", "£0.00");
+        assertRow(later, "Opening available balance (GBP)", "£20.00");
+        assertRow(later, "Payouts deducted in the period (GBP)", "£4.00");
+        assertRow(later, "Net change in payout reservations (GBP)", "£0.00");
+        assertRow(later, "Closing available balance (GBP)", "£16.00");
+    }
+
+    @Test
+    void availableBalanceMovementRequiresEvidenceAtBothExactCutoffsForTheSamePartner() {
+        long partner = partner();
+        long other = partner();
+        seedEarned(partner, 25_000, RECORDED);
+        Instant start = RECORDED.plusSeconds(5);
+        Instant end = start.plusSeconds(5);
+        var cycle = UUID.randomUUID();
+        insertPayoutCutoff(partner, cycle, start);
+        insertPayoutCutoff(other, cycle, end);
+        insertPayoutCutoff(partner, cycle, end.plusNanos(1_000));
+        var openingOnly = settlementReport(partner, start, end);
+        assertRow(openingOnly, "Payout reconciliation", "Not included");
+        assertRow(openingOnly, "Balance movement", "Not included — evidence at both cutoffs is required");
+        assertFalse(openingOnly.csv().contains("Opening available balance (GBP)"));
+
+        insertPayoutCutoff(partner, cycle, end);
+        var closingOnly = settlementReport(partner, start.minusNanos(1_000), end);
+        assertRow(closingOnly, "Available balance (GBP)", "£20.00");
+        assertRow(closingOnly, "Balance movement", "Not included — evidence at both cutoffs is required");
+        assertFalse(closingOnly.draft().body().contains("Closing available balance (GBP)"));
+    }
+
+    @Test
+    void aPlanAtTheOpeningBoundaryMovesAvailableBalanceWithoutCreatingAPayout() {
+        long partner = partner();
+        seedEarned(partner, 25_000, RECORDED);
+        var cycle = UUID.randomUUID();
+        Instant start = RECORDED.plusSeconds(10);
+        Instant end = start.plusNanos(1_000);
+        insertPayoutCutoff(partner, cycle, start);
+        insertPayoutCutoff(partner, cycle, end);
+        insertPayoutGroup(partner, cycle, 2_000, start);
+        var report = settlementReport(partner, start, end);
+        assertRow(report, "Opening available balance (GBP)", "£20.00");
+        assertRow(report, "Payouts deducted in the period (GBP)", "£0.00");
+        assertRow(report, "Net change in payout reservations (GBP)", "£20.00");
+        assertRow(report, "Closing available balance (GBP)", "£0.00");
     }
 
     private void assertSameSettlementInHttpAndExports(long partner, Instant from, Instant end) throws Exception {
@@ -1134,7 +1192,8 @@ class PartnerPaidEventStore2027IntegrationTest {
                         .param("from", from.toString()).param("to", end.toString()).with(user("admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         var output = settlementReport(partner, from, end);
-        for (String value : List.of("Payout group for the supplied cycle", "Recorded payouts (GBP)", "£20.00", "£4.00")) {
+        for (String value : List.of("Payout group for the supplied cycle", "Recorded payouts (GBP)", "£20.00", "£4.00",
+                "Opening available balance (GBP)", "Closing available balance (GBP)", "-£10.00")) {
             assertTrue(response.contains(value));
             assertTrue(output.csv().contains(value));
             assertTrue(output.draft().body().contains(value));
@@ -1147,8 +1206,9 @@ class PartnerPaidEventStore2027IntegrationTest {
 
     private PartnerWeeklyReport2027.Output settlementReport(long partner, Instant from, Instant end) {
         var period = new PartnerBalanceSnapshot2027(jdbc).readPeriod(partner, from, end);
-        var evidence = new PartnerPayoutEvidence2027(jdbc).read(partner, from, end).orElse(null);
-        return PartnerWeeklyReport2027.render(period, end, evidence);
+        var evidence = new PartnerPayoutEvidence2027(jdbc);
+        return PartnerWeeklyReport2027.render(period, end, evidence.read(partner, from, from).orElse(null),
+                evidence.read(partner, from, end).orElse(null));
     }
 
     private void seedEarned(long partner, long fare, Instant recordedAt) {
