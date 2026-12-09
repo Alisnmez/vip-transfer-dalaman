@@ -36,21 +36,26 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Callable;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"app.email.enabled=false", "app.partner.preview-2027.enabled=true"})
+@SpringBootTest(properties = {"app.email.enabled=false", "app.partner.preview-2027.enabled=true",
+        "app.partner.cash-2027.enabled=true", "app.admin.username=fixture-admin", "app.admin.password=fixture-only"})
 @AutoConfigureMockMvc
 @Import(PartnerPaidEventStore2027IntegrationTest.PreviewClockConfig.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -66,8 +71,22 @@ class PartnerPaidEventStore2027IntegrationTest {
     static class PreviewClockConfig {
         @Bean("partner2027PreviewClock")
         Clock previewClock() { return Clock.fixed(RECORDED.plusSeconds(86_400), ZoneOffset.UTC); }
+
+        @Bean("partner2027CashClock")
+        Clock cashClock() { return Clock.fixed(RECORDED, ZoneOffset.UTC); }
+
+        @Bean
+        CashFixtures cashFixtures() { return new CashFixtures(); }
     }
 
+    static class CashFixtures implements Partner2027BookingCashService.FixtureEvidence {
+        final Map<Long, PartnerPaidAccrualStore2027.Evaluation> decisions = new ConcurrentHashMap<>();
+        @Override public Optional<PartnerPaidAccrualStore2027.Evaluation> evaluation(long id) {
+            return Optional.ofNullable(decisions.get(id));
+        }
+    }
+
+    @Autowired CashFixtures cashFixtures;
     @Autowired DataSource dataSource;
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
@@ -647,6 +666,127 @@ class PartnerPaidEventStore2027IntegrationTest {
 
     private static MockHttpServletRequestBuilder previewRequest(long partner) {
         return get(previewPath(partner)).param("from", BOOKED.toString()).param("to", RECORDED.plusSeconds(1).toString());
+    }
+
+    @Test
+    void bookingCashConfirmationRequiresAdminAndAnExplicitCsrfToken() throws Exception {
+        long id = assigned(partner(), 5_000);
+        cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-partner").roles("PARTNER")))
+                .andExpect(status().isForbidden());
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isForbidden());
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(httpBasic("fixture-admin", "fixture-only"))
+                .header("X-Admin-Request", "1")).andExpect(status().isForbidden());
+        assertEquals(0, eventCount(id));
+        assertEquals(0, earnedCount(id));
+    }
+
+    @Test
+    void bookingCashConfirmationUpdatesTheSameReportAndDoesNotTouchStatusOrOutbox() throws Exception {
+        long partner = partner();
+        long id = assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        jdbc.update("INSERT INTO booking_email_outbox(id, booking_id, event_type, payload, status, created_at, next_attempt_at, expires_at) "
+                + "VALUES (?, ?, 'CREATED', '{}', 'SENT', now(), now(), now())", UUID.randomUUID(), id);
+        var beforeOutbox = jdbc.queryForList("SELECT * FROM booking_email_outbox WHERE booking_id = ?", id);
+        try {
+            assertEquals(0, eventCount(id));
+            mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                    .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                    .andExpect(jsonPath("$.serviceStatus").value("COMPLETED"))
+                    .andExpect(jsonPath("$.customerCashStatus").value("DALAMANWAY_VERIFIED"))
+                    .andExpect(jsonPath("$.partnerEarningsStatus").value("EARNED"))
+                    .andExpect(jsonPath("$.receivedPence").value(5000L)).andExpect(jsonPath("$.earnedPence").value(400L))
+                    .andExpect(jsonPath("$.receivedAt").value(RECEIVED.toString()))
+                    .andExpect(jsonPath("$.recordedBy").doesNotExist());
+            var facts = new PartnerBalanceSnapshot2027(jdbc).read(partner, RECORDED.plusSeconds(1));
+            assertEquals(3L, facts.referrals());
+            assertEquals(5_000L, facts.customerPaidPence());
+            assertEquals(400L, facts.earnedPence());
+            var report = mvc.perform(previewRequest(partner).with(user("qa-admin").roles("ADMIN")))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            for (String value : List.of("£50.00", "£100.00", "£4.00")) assertTrue(report.contains(value));
+            assertEquals("COMPLETED", jdbc.queryForObject("SELECT status FROM booking WHERE id = ?", String.class, id));
+            assertEquals(new BigDecimal("50.00"), jdbc.queryForObject("SELECT price FROM booking WHERE id = ?", BigDecimal.class, id));
+            assertEquals(beforeOutbox, jdbc.queryForList("SELECT * FROM booking_email_outbox WHERE booking_id = ?", id));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_booking_accounts WHERE booking_id = ?", Integer.class, id));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_monthly_payments WHERE partner_id = ?", Integer.class, partner));
+        } finally {
+            jdbc.update("DELETE FROM booking_email_outbox WHERE booking_id = ?", id);
+        }
+    }
+
+    @Test
+    void bookingCashConfirmationRejectsUnassignedIncompletePartialAndForeignCurrency() throws Exception {
+        long partner = partner();
+        long noEvidence = assigned(partner, 5_000);
+        long legacy = booking(partner, "COMPLETED", "one-way");
+        long incomplete = assigned(partner, 5_000);
+        long complete = assigned(partner, 5_000);
+        jdbc.update("UPDATE booking SET status = 'CONFIRMED' WHERE id = ?", incomplete);
+        for (long id : List.of(legacy, incomplete, complete)) cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        for (long id : List.of(noEvidence, legacy)) {
+            mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                    .andExpect(status().isNotFound());
+        }
+        mvc.perform(cashRequest(incomplete, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isConflict());
+        mvc.perform(cashRequest(complete, 2_500, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isConflict());
+        mvc.perform(cashRequest(complete, 5_000, "EUR", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isConflict());
+        for (long id : List.of(noEvidence, legacy, incomplete, complete)) {
+            assertEquals(0, eventCount(id));
+            assertEquals(0, earnedCount(id));
+        }
+    }
+
+    @Test
+    void simultaneousCashHttpConfirmationsProduceOneImmutableEventAndOneEarnedEntry() throws Exception {
+        long id = assigned(partner(), 5_000);
+        cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        var start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<String> command = () -> {
+                assertTrue(start.await(10, TimeUnit.SECONDS));
+                return mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf())
+                        .with(user(Thread.currentThread().getName()).roles("ADMIN")))
+                        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            };
+            var a = pool.submit(command);
+            var b = pool.submit(command);
+            start.countDown();
+            assertEquals(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+        }
+        assertEquals(1, eventCount(id));
+        assertEquals(1, earnedCount(id));
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED.plusSeconds(1)).with(csrf())
+                .with(user("qa-admin").roles("ADMIN"))).andExpect(status().isConflict());
+        assertEquals(1, eventCount(id));
+        assertEquals(1, earnedCount(id));
+    }
+
+    @Test
+    void bookingCashConfirmationWithMissingCostKeepsCashButNoEarnings() throws Exception {
+        long id = assigned(partner(), 5_000);
+        cashFixtures.decisions.put(id, new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.HALF_UP));
+        mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.customerCashStatus").value("DALAMANWAY_VERIFIED"))
+                .andExpect(jsonPath("$.partnerEarningsStatus").value("UNDER_REVIEW"))
+                .andExpect(jsonPath("$.earnedPence").doesNotExist());
+        assertEquals(1, eventCount(id));
+        assertEquals(0, earnedCount(id));
+    }
+
+    private static MockHttpServletRequestBuilder cashRequest(long id, long pence, String currency, Instant receivedAt) {
+        return post("/bookings/{id}/programme-2027/cash/confirm", id).contentType("application/json").content("""
+                {"receivedPence":%d,"currency":"%s","receivedAt":"%s"}
+                """.formatted(pence, currency, receivedAt));
     }
 
     private long assigned(long partner, long farePence) {

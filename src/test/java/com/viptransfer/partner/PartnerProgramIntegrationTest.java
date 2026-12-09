@@ -49,6 +49,11 @@ class PartnerProgramIntegrationTest {
     .param("from","2026-12-01T00:00:00Z").param("to","2026-12-08T00:00:00Z").with(user("qa-admin").roles("ADMIN")))
     .andExpect(status().isNotFound());
  }
+ @Test void stagedBookingCashRouteIsUnmappedByDefault() throws Exception {
+  mvc.perform(post("/bookings/123/programme-2027/cash/confirm").with(user("qa-admin").roles("ADMIN")).with(csrf())
+    .contentType("application/json").content("{\"receivedPence\":5000,\"currency\":\"GBP\",\"receivedAt\":\"2026-12-01T10:00:00Z\"}"))
+    .andExpect(status().isNotFound());
+ }
  @Test void finalDiscountedFareBoundaryIsExact(){amount("1.50",PartnerProgramService.commission(money("70.00")));amount("2",PartnerProgramService.commission(money("70.01")));assertThrows(IllegalArgumentException.class,()->PartnerProgramService.commission(money("1.001")));}
  @Test void returnReservationEarnsOnceOnlyAfterCompletionAndFullReceipt(){long p=partner();Booking b=booking(p,"80","CONFIRMED");evidence(p,b,"40","0","NONE");amount("0",total(p,"earned"));b.setStatus("COMPLETED");service.statusChanged(b);amount("0",total(p,"earned"));evidence(p,b,"80","0","NONE");amount("2",total(p,"earned"));service.statusChanged(b);amount("2",total(p,"earned"));}
  @Test void elapsedDateAloneNeverEarns(){long p=partner();Booking b=booking(p,"70","CONFIRMED");b.setTransferDateTime(LocalDateTime.of(2020,1,1,0,0));b.setReturnDateTime(LocalDateTime.of(2020,1,2,0,0));evidence(p,b,"70","0","NONE");amount("0",total(p,"earned"));}
