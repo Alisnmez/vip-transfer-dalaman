@@ -1295,6 +1295,49 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     @Test
+    @Transactional
+    void legacyBonusAndPaymentNeverEnterTheSamePartners2027CommissionOrPayoutCandidate() {
+        long partner = partner();
+        seedEarned(partner, 25_000, RECORDED);
+        Instant cutoff = RECORDED.plusSeconds(1);
+        insertPayoutCutoff(partner, UUID.randomUUID(), cutoff);
+        var before = reportPreview.read(partner, BOOKED, cutoff);
+        assertRow(before, "New commission recorded (GBP)", "£20.00");
+        assertRow(before, "2027 bonus for this period", "Not included in this preview");
+        assertRow(before, "Available balance (GBP)", "£20.00");
+        assertRow(before, "New payout group candidate (GBP)", "£20.00");
+        assertRow(before, "Payout group for the supplied cycle", "Not recorded");
+        assertRow(before, "Recorded payouts (GBP)", "£0.00");
+
+        long booking = booking(partner, "COMPLETED", "one-way");
+        legacyReservationAccount(booking, partner);
+        long oldCampaign = jdbc.queryForObject("SELECT id FROM partner_campaigns WHERE name = ?",
+                Long.class, "December 2026 booking offer");
+        jdbc.update("""
+                INSERT INTO partner_bonus_awards(partner_id, campaign_id, threshold, amount, earned_at)
+                VALUES (?, ?, 25, 5.00, ?)
+                """, partner, oldCampaign, RECORDED.atOffset(ZoneOffset.UTC));
+        jdbc.update("""
+                INSERT INTO partner_monthly_payments(partner_id, amount, payment_month, request_key, note, recorded_by, paid_at)
+                VALUES (?, 2.00, ?, ?, 'legacy fixture', 'test-admin', ?)
+                """, partner, LocalDate.of(2026, 12, 1), UUID.randomUUID().toString(), RECORDED.atOffset(ZoneOffset.UTC));
+
+        var oldAccount = jdbc.queryForMap("SELECT * FROM partner_booking_accounts WHERE booking_id = ?", booking);
+        var oldBonus = jdbc.queryForMap("SELECT * FROM partner_bonus_awards WHERE partner_id = ?", partner);
+        var oldPayment = jdbc.queryForMap("SELECT * FROM partner_monthly_payments WHERE partner_id = ?", partner);
+        assertEquals(new BigDecimal("1.50"), oldAccount.get("commission"));
+        assertEquals(new BigDecimal("5.00"), oldBonus.get("amount"));
+        assertEquals(new BigDecimal("2.00"), oldPayment.get("amount"));
+        // Overlapping partner, cash timeframe and payment evidence still do not bridge programme versions.
+        assertEquals(before, reportPreview.read(partner, BOOKED, cutoff));
+        assertEquals(oldAccount, jdbc.queryForMap("SELECT * FROM partner_booking_accounts WHERE booking_id = ?", booking));
+        assertEquals(oldBonus, jdbc.queryForMap("SELECT * FROM partner_bonus_awards WHERE partner_id = ?", partner));
+        assertEquals(oldPayment, jdbc.queryForMap("SELECT * FROM partner_monthly_payments WHERE partner_id = ?", partner));
+        assertEquals(0, eventCount(booking));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_payout_group_2027 WHERE partner_id = ?", Integer.class, partner));
+    }
+
+    @Test
     void sixteenPoundsCarriesAndTheNextFourBecomesATwentyPoundCandidateWithoutAPlan() {
         long partner = partner();
         for (int i = 0; i < 4; i++) seedEarned(partner, 5_000, RECORDED);
