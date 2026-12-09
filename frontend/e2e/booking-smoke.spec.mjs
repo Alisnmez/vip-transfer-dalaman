@@ -390,10 +390,12 @@ test('admin Bookings combines search, status and date filters and clears them', 
   await page.getByRole('button', { name: 'Date and sort', exact: true }).click()
   await page.getByLabel('Transfer date from (Turkey)').fill('2026-11-01')
   await page.getByLabel('Transfer date to (Turkey)').fill('2026-11-30')
-  await expect.poll(() => requests.some(r => {
+  await expect.poll(() => requests.filter(r => r.path === '/bookings/page').map(r => {
     const p = new URLSearchParams(r.search)
-    return r.path === '/bookings/page' && p.get('search') === 'Menu test' && p.get('status') === 'COMPLETED' && p.get('from') === '2026-11-01' && p.get('to') === '2026-11-30'
-  })).toBe(true)
+    return { search: p.get('search'), status: p.get('status'), from: p.get('from'), to: p.get('to') }
+  })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-11-01', to: '2026-11-30' })
+  await expect(page.getByLabel('Transfer date from (Turkey)')).toHaveValue('2026-11-01')
+  await expect(page.getByLabel('Transfer date to (Turkey)')).toHaveValue('2026-11-30')
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('all')
