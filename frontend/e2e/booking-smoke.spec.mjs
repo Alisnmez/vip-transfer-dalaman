@@ -70,22 +70,37 @@ for (const width of [320, 390, 1440]) {
         if (scrollWidth === viewport) return { scrollWidth }
         const label = element => element.tagName.toLowerCase() + (element.id ? '#' + element.id : '')
           + (typeof element.className === 'string' && element.className ? '.' + element.className.trim().replace(/ +/g, '.') : '')
-        const clipped = (element, right) => {
-          for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-            if (ancestor.getBoundingClientRect().right <= right - 0.1
-                && ['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(ancestor).overflowX)) return true
+        const overflowingText = []
+        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!node.nodeValue.trim()) continue
+          const range = document.createRange()
+          range.selectNodeContents(node)
+          for (const rect of range.getClientRects()) {
+            if (rect.right > viewport + 0.1) overflowingText.push({
+              element: label(node.parentElement), parent: label(node.parentElement.parentElement), right: rect.right,
+              boxRight: node.parentElement.getBoundingClientRect().right
+            })
           }
-          return false
         }
-        const offenders = [...document.body.querySelectorAll('*')].flatMap(element => {
+        // Temporarily remove each semantic section and measure the scroll width, then restore it.
+        const containingSections = [...document.querySelectorAll('header,main,section,footer,aside,nav')]
+          .flatMap(element => {
+            if (!element.getClientRects().length) return []
+            const previous = element.getAttribute('style')
+            element.style.setProperty('display', 'none', 'important')
+            const reducedWidth = document.documentElement.scrollWidth
+            if (previous === null) element.removeAttribute('style')
+            else element.setAttribute('style', previous)
+            return reducedWidth < scrollWidth ? [{ element: label(element), reducedWidth }] : []
+          })
+        const wideBoxes = [...document.body.querySelectorAll('*')].flatMap(element => {
           const box = element.getBoundingClientRect()
-          const innerRight = box.left + element.scrollWidth
-          if (!box.width || Math.max(box.right, innerRight) <= viewport + 0.15
-              || clipped(element, Math.max(box.right, innerRight))) return []
+          if (!box.width || Math.max(box.right, box.left + element.scrollWidth) <= viewport + 0.1) return []
           return [{ element: label(element), parent: label(element.parentElement), left: box.left,
-            right: box.right, innerRight, clientWidth: element.clientWidth, overflow: getComputedStyle(element).overflowX }]
-        }).slice(0, 25)
-        return { scrollWidth, viewport, offenders }
+            right: box.right, innerRight: box.left + element.scrollWidth }]
+        }).slice(0, 15)
+        return { scrollWidth, viewport, containingSections, overflowingText: overflowingText.slice(0, 15), wideBoxes }
       })
       expect(layout.scrollWidth, `Document bounds in ${language}: ${JSON.stringify(layout)}`).toBe(width)
     }
@@ -413,10 +428,10 @@ test('admin Bookings combines search, status and date filters and clears them', 
   await page.getByRole('button', { name: 'Date and sort', exact: true }).click()
   await page.getByLabel('Transfer date from (Turkey)').fill('2026-11-01')
   await page.getByLabel('Transfer date to (Turkey)').fill('2026-11-30')
-  await expect.poll(() => requests.some(r => {
+  await expect.poll(() => requests.filter(r => r.path === '/bookings/page').map(r => {
     const p = new URLSearchParams(r.search)
-    return r.path === '/bookings/page' && p.get('search') === 'Menu test' && p.get('status') === 'COMPLETED' && p.get('from') === '2026-11-01' && p.get('to') === '2026-11-30'
-  })).toBe(true)
+    return { search: p.get('search'), status: p.get('status'), from: p.get('from'), to: p.get('to') }
+  })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-11-01', to: '2026-11-30' })
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('all')
