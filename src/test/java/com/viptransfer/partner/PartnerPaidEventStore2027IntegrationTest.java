@@ -94,6 +94,7 @@ class PartnerPaidEventStore2027IntegrationTest {
     private PartnerPaidEventStore2027 store;
     private PartnerPaidAccrualStore2027 accrual;
     private boolean accrualSchemaInstalled;
+    private boolean payoutSchemaInstalled;
     private static final PartnerPaidAccrualStore2027.Evaluation TEST_ALLOWANCE =
             new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(500), RoundingMode.HALF_UP);
     private final List<Long> bookings = new ArrayList<>();
@@ -113,6 +114,10 @@ class PartnerPaidEventStore2027IntegrationTest {
         allocationSchema.setSeparator(";;");
         new TransactionTemplate(transactions).executeWithoutResult(tx -> allocationSchema.execute(dataSource));
         accrualSchemaInstalled = true;
+        var payoutSchema = new ResourceDatabasePopulator(new ClassPathResource("partner-program-2027/payout-evidence.sql"));
+        payoutSchema.setSeparator(";;");
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> payoutSchema.execute(dataSource));
+        payoutSchemaInstalled = true;
         var clock = Clock.fixed(RECORDED, ZoneOffset.UTC);
         store = new PartnerPaidEventStore2027(jdbc, transactions, clock);
         accrual = new PartnerPaidAccrualStore2027(jdbc, transactions, clock);
@@ -126,6 +131,9 @@ class PartnerPaidEventStore2027IntegrationTest {
     @AfterAll
     void removeFixtures() {
         if (!schemaInstalled) return;
+        if (payoutSchemaInstalled) {
+            jdbc.execute("DROP TABLE partner_payout_receipt_2027, partner_payout_group_2027, partner_payout_cutoff_2027");
+        }
         if (accrualSchemaInstalled) {
             jdbc.execute("DROP TRIGGER fence_legacy_account_2027 ON partner_booking_accounts");
             jdbc.execute("DROP TRIGGER fence_legacy_leg_2027 ON partner_commission_legs");
@@ -974,6 +982,174 @@ class PartnerPaidEventStore2027IntegrationTest {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, booking, partner, fare, BOOKED.atOffset(ZoneOffset.UTC), state, observed,
                 at.atOffset(ZoneOffset.UTC), recorded.atOffset(ZoneOffset.UTC));
+    }
+
+    @Test
+    void payoutThresholdsAreRenderedFromExplicitCutoffsIncludingFirstEligibleBooking() {
+        long[] fares = {24_988, 25_000, 29_375};
+        String[] available = {"£19.99", "£20.00", "£23.50"};
+        String[] candidates = {"£0.00", "£20.00", "£23.50"};
+        Instant cutoff = RECORDED.plusSeconds(1);
+        for (int i = 0; i < fares.length; i++) {
+            long partner = partner();
+            seedEarned(partner, fares[i], RECORDED);
+            var unscoped = settlementReport(partner, BOOKED, cutoff);
+            assertRow(unscoped, "Payout reconciliation", "Not included");
+            insertPayoutCutoff(partner, UUID.randomUUID(), cutoff);
+            var scoped = settlementReport(partner, BOOKED, cutoff);
+            assertRow(scoped, "Unpaid earned balance before reservations (GBP)", available[i]);
+            assertRow(scoped, "Available balance (GBP)", available[i]);
+            assertRow(scoped, "New payout group candidate (GBP)", candidates[i]);
+            assertRow(scoped, "Recorded payouts (GBP)", "£0.00");
+            assertRow(scoped, "Scheduled payment date", "To be confirmed");
+            assertRow(scoped, "Payout status", i == 0 ? "Below £20 minimum — carried forward" : "Eligible for a monthly payout group");
+            assertFalse(scoped.csv().contains("Overdue"));
+        }
+    }
+
+    @Test
+    void sixteenPoundsCarriesAndTheNextFourBecomesATwentyPoundCandidateWithoutAPlan() {
+        long partner = partner();
+        for (int i = 0; i < 4; i++) seedEarned(partner, 5_000, RECORDED);
+        Instant earlierClose = RECORDED.plusSeconds(1);
+        Instant laterRecorded = RECORDED.plusSeconds(120);
+        Instant laterClose = laterRecorded.plusSeconds(1);
+        seedEarned(partner, 5_000, laterRecorded);
+        insertPayoutCutoff(partner, UUID.randomUUID(), earlierClose);
+        insertPayoutCutoff(partner, UUID.randomUUID(), laterClose);
+        var earlier = settlementReport(partner, BOOKED, earlierClose);
+        assertRow(earlier, "Available balance (GBP)", "£16.00");
+        assertRow(earlier, "New payout group candidate (GBP)", "£0.00");
+        var later = settlementReport(partner, earlierClose, laterClose);
+        assertRow(later, "Opening recorded earnings before payouts (GBP)", "£16.00");
+        assertRow(later, "New earnings recorded (GBP)", "£4.00");
+        assertRow(later, "New payout group candidate (GBP)", "£20.00");
+        assertRow(later, "Payout group for the supplied cycle", "Not recorded");
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_payout_group_2027 WHERE partner_id = ?",
+                Integer.class, partner));
+    }
+
+    @Test
+    void planAndPartialAndFullPayoutUseDifferentFactsWithoutDoubleSubtracting() throws Exception {
+        long partner = partner();
+        seedEarned(partner, 25_000, RECORDED);
+        seedEarned(partner, 5_000, RECORDED);
+        var cycle = UUID.randomUUID();
+        Instant recordedPlan = RECORDED.plusSeconds(10);
+        Instant beforePartial = RECORDED.plusSeconds(30);
+        Instant paidAt = RECORDED.plusSeconds(20);
+        Instant partialRecorded = RECORDED.plusSeconds(40);
+        Instant afterPartial = RECORDED.plusSeconds(41);
+        Instant fullRecorded = RECORDED.plusSeconds(50);
+        Instant afterFull = fullRecorded.plusSeconds(1);
+        insertPayoutGroup(partner, cycle, 2_000, recordedPlan);
+        UUID firstEvidence = UUID.randomUUID();
+        insertPayoutReceipt(firstEvidence, partner, cycle, recordedPlan, 1_000, paidAt, partialRecorded);
+        insertPayoutReceipt(UUID.randomUUID(), partner, cycle, recordedPlan, 1_000, fullRecorded, fullRecorded);
+        for (Instant cutoff : List.of(beforePartial, afterPartial, afterFull)) insertPayoutCutoff(partner, cycle, cutoff);
+
+        var planned = settlementReport(partner, BOOKED, beforePartial);
+        assertRow(planned, "Payout group for the supplied cycle", "Plan recorded — not paid");
+        assertRow(planned, "Recorded payouts (GBP)", "£0.00");
+        assertRow(planned, "Reserved for payout (GBP)", "£20.00");
+        assertRow(planned, "Most recent actual payout at close", "Not recorded");
+        var partial = settlementReport(partner, beforePartial, afterPartial);
+        assertRow(partial, "Payout group for the supplied cycle", "Partly paid");
+        assertRow(partial, "Recorded payouts (GBP)", "£10.00");
+        assertRow(partial, "Payouts recorded in the reporting period (GBP)", "£10.00");
+        assertRow(partial, "Reserved for payout (GBP)", "£10.00");
+        assertRow(partial, "Unpaid earned balance before reservations (GBP)", "£14.00");
+        assertRow(partial, "Available balance (GBP)", "£4.00");
+        assertRow(partial, "Most recent actual payout at close", "2 Jul 2027 09:30:20 UTC");
+        var paid = settlementReport(partner, afterPartial, afterFull);
+        assertRow(paid, "Payout group for the supplied cycle", "Paid");
+        assertRow(paid, "Recorded payouts (GBP)", "£20.00");
+        assertRow(paid, "Payouts recorded in the reporting period (GBP)", "£10.00");
+        assertRow(paid, "Reserved for payout (GBP)", "£0.00");
+        assertRow(paid, "Available balance (GBP)", "£4.00");
+        assertThrows(DataAccessException.class, () -> insertPayoutGroup(partner, cycle, 2_000, recordedPlan));
+        assertThrows(DataAccessException.class, () -> insertPayoutReceipt(firstEvidence, partner, cycle, recordedPlan, 1_000, paidAt, partialRecorded));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE partner_payout_receipt_2027 SET paid_pence = 1 WHERE evidence_id = ?", firstEvidence));
+        assertSameSettlementInHttpAndExports(partner, afterPartial, afterFull);
+    }
+
+    @Test
+    void groupedCycleDoesNotProposeAgainAndOverallocatedEvidenceRequiresReview() {
+        long partner = partner();
+        seedEarned(partner, 50_000, RECORDED);
+        var cycle = UUID.randomUUID();
+        var groupAt = RECORDED.plusSeconds(10);
+        var earlierClose = groupAt.plusSeconds(1);
+        var laterClose = groupAt.plusSeconds(10);
+        insertPayoutGroup(partner, cycle, 2_000, groupAt);
+        insertPayoutCutoff(partner, cycle, earlierClose);
+        insertPayoutCutoff(partner, cycle, laterClose);
+        var grouped = settlementReport(partner, BOOKED, earlierClose);
+        assertRow(grouped, "Available balance (GBP)", "£20.00");
+        assertRow(grouped, "Payout status", "A payout group already exists");
+        assertRow(grouped, "New payout group candidate (GBP)", "£0.00");
+
+        long foreign = partner();
+        insertPayoutGroup(foreign, cycle, 2_000, groupAt);
+        insertPayoutReceipt(UUID.randomUUID(), foreign, cycle, groupAt, 2_000, groupAt, groupAt);
+        assertRow(settlementReport(partner, BOOKED, earlierClose), "Recorded payouts (GBP)", "£0.00");
+
+        insertPayoutReceipt(UUID.randomUUID(), partner, cycle, groupAt, 2_100, groupAt.plusSeconds(2), groupAt.plusSeconds(2));
+        var review = settlementReport(partner, BOOKED, laterClose);
+        assertRow(review, "Payout group for the supplied cycle", "Under review");
+        assertRow(review, "Available balance (GBP)", "Under review");
+        assertRow(review, "New payout group candidate (GBP)", "£0.00");
+    }
+
+    private void assertSameSettlementInHttpAndExports(long partner, Instant from, Instant end) throws Exception {
+        var response = mvc.perform(get("/admin/partner-program/{partner}/programme-2027/weekly-preview", partner)
+                        .param("from", from.toString()).param("to", end.toString()).with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        var output = settlementReport(partner, from, end);
+        for (String value : List.of("Payout group for the supplied cycle", "Recorded payouts (GBP)", "£20.00", "£4.00")) {
+            assertTrue(response.contains(value));
+            assertTrue(output.csv().contains(value));
+            assertTrue(output.draft().body().contains(value));
+        }
+    }
+
+    private static void assertRow(PartnerWeeklyReport2027.Output report, String label, String value) {
+        assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row(label, value)), report.preview()::toString);
+    }
+
+    private PartnerWeeklyReport2027.Output settlementReport(long partner, Instant from, Instant end) {
+        var period = new PartnerBalanceSnapshot2027(jdbc).readPeriod(partner, from, end);
+        var evidence = new PartnerPayoutEvidence2027(jdbc).read(partner, from, end).orElse(null);
+        return PartnerWeeklyReport2027.render(period, end, evidence);
+    }
+
+    private void seedEarned(long partner, long fare, Instant recordedAt) {
+        long bookingId = assigned(partner, fare);
+        login("isolated-admin", "ROLE_ADMIN");
+        var writer = new PartnerPaidAccrualStore2027(jdbc, transactions, Clock.fixed(recordedAt, ZoneOffset.UTC));
+        writer.confirmAndAccrue(bookingId, partner, new PartnerPaidEventStore2027.Receipt(fare, "GBP", RECEIVED),
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(10_000), RoundingMode.HALF_UP));
+        clearIdentity();
+    }
+
+    private void insertPayoutCutoff(long partner, UUID cycle, Instant cutoff) {
+        jdbc.update("INSERT INTO partner_payout_cutoff_2027(partner_id, cutoff, cycle_key) VALUES (?, ?, ?)",
+                partner, cutoff.atOffset(ZoneOffset.UTC), cycle);
+    }
+
+    private void insertPayoutGroup(long partner, UUID cycle, long pence, Instant recordedAt) {
+        jdbc.update("INSERT INTO partner_payout_group_2027(partner_id, cycle_key, planned_pence, recorded_at) VALUES (?, ?, ?, ?)",
+                partner, cycle, pence, recordedAt.atOffset(ZoneOffset.UTC));
+    }
+
+    private void insertPayoutReceipt(UUID evidence, long partner, UUID cycle, Instant groupAt, long pence,
+                                     Instant paidAt, Instant recordedAt) {
+        jdbc.update("""
+                INSERT INTO partner_payout_receipt_2027(evidence_id, partner_id, cycle_key, group_recorded_at,
+                    paid_pence, paid_at, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, evidence, partner, cycle, groupAt.atOffset(ZoneOffset.UTC), pence,
+                paidAt.atOffset(ZoneOffset.UTC), recordedAt.atOffset(ZoneOffset.UTC));
     }
 
     private long assigned(long partner, long farePence) {

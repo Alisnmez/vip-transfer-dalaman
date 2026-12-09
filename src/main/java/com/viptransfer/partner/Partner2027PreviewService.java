@@ -12,6 +12,9 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Isolated preview only. Never installs the staged schema or writes accounting records. */
@@ -21,13 +24,19 @@ final class Partner2027PreviewService {
     private final DataSource dataSource;
     private final JdbcTemplate jdbc;
     private final PartnerBalanceSnapshot2027 snapshots;
+    private final PartnerPayoutEvidence2027 payoutEvidence;
+    private final TransactionTemplate readSnapshot;
     private final Clock clock;
 
-    Partner2027PreviewService(DataSource dataSource, JdbcTemplate jdbc,
+    Partner2027PreviewService(DataSource dataSource, JdbcTemplate jdbc, PlatformTransactionManager transactions,
             @Qualifier("partner2027PreviewClock") ObjectProvider<Clock> suppliedClock) {
         this.dataSource = dataSource;
         this.jdbc = jdbc;
         this.snapshots = new PartnerBalanceSnapshot2027(jdbc);
+        this.payoutEvidence = new PartnerPayoutEvidence2027(jdbc);
+        this.readSnapshot = new TransactionTemplate(transactions);
+        this.readSnapshot.setReadOnly(true);
+        this.readSnapshot.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.clock = suppliedClock.getIfAvailable(Clock::systemUTC);
     }
 
@@ -37,7 +46,7 @@ final class Partner2027PreviewService {
     }
 
     boolean available() {
-        return stagedTablesAvailable(dataSource, true);
+        return stagedTablesAvailable(dataSource, true, true);
     }
 
     static boolean stagedTablesAvailable(DataSource dataSource) {
@@ -45,6 +54,11 @@ final class Partner2027PreviewService {
     }
 
     static boolean stagedTablesAvailable(DataSource dataSource, boolean requiresCashObservations) {
+        return stagedTablesAvailable(dataSource, requiresCashObservations, false);
+    }
+
+    private static boolean stagedTablesAvailable(DataSource dataSource, boolean requiresCashObservations,
+                                                  boolean requiresPayoutEvidence) {
         try (var connection = dataSource.getConnection()) {
             var metadata = connection.getMetaData();
             if (!disposableDatabase(metadata.getURL(), metadata.getUserName())) return false;
@@ -53,8 +67,12 @@ final class Partner2027PreviewService {
                        AND to_regclass('partner_paid_event_2027') IS NOT NULL
                        AND to_regclass('partner_accrual_2027') IS NOT NULL
                        AND (NOT ? OR to_regclass('partner_cash_observation_2027') IS NOT NULL)
+                       AND (NOT ? OR (to_regclass('partner_payout_cutoff_2027') IS NOT NULL
+                           AND to_regclass('partner_payout_group_2027') IS NOT NULL
+                           AND to_regclass('partner_payout_receipt_2027') IS NOT NULL))
                     """)) {
                 statement.setBoolean(1, requiresCashObservations);
+                statement.setBoolean(2, requiresPayoutEvidence);
                 try (var rows = statement.executeQuery()) {
                     return rows.next() && rows.getBoolean(1);
                 }
@@ -72,7 +90,10 @@ final class Partner2027PreviewService {
         try {
             Instant now = clock.instant();
             if (!start.isBefore(end) || end.isAfter(now)) throw new IllegalArgumentException("Invalid period");
-            return PartnerWeeklyReport2027.render(snapshots.readPeriod(partnerId, start, end), now);
+            return readSnapshot.execute(ignored -> {
+                var period = snapshots.readPeriod(partnerId, start, end);
+                return PartnerWeeklyReport2027.render(period, now, payoutEvidence.read(partnerId, start, end).orElse(null));
+            });
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid elapsed reporting period", ex);
         }

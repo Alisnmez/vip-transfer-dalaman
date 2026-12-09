@@ -25,7 +25,15 @@ final class PartnerWeeklyReport2027 {
     record Draft(String subject, String body) {}
     record Section(String heading, int fromInclusive, int toExclusive) {}
     record Output(List<Row> preview, String csv, Draft draft, List<Section> sections) {}
-    record Settlement(long partnerId, Instant before, long paidPence, long reservedPence, boolean alreadyGrouped) {}
+    enum GroupState { NOT_RECORDED, PLAN_RECORDED, PARTLY_PAID, PAID, UNDER_REVIEW }
+
+    record Settlement(long partnerId, Instant before, long paidPence, long reservedPence, boolean alreadyGrouped,
+                      Instant latestPaidAt, GroupState groupState, boolean inconsistent, Long paidRecordedInPeriodPence) {
+        Settlement(long partnerId, Instant before, long paidPence, long reservedPence, boolean alreadyGrouped) {
+            this(partnerId, before, paidPence, reservedPence, alreadyGrouped, null,
+                    alreadyGrouped ? GroupState.PLAN_RECORDED : GroupState.NOT_RECORDED, false, null);
+        }
+    }
 
     private PartnerWeeklyReport2027() {}
 
@@ -87,18 +95,34 @@ final class PartnerWeeklyReport2027 {
             }
             var preview = PartnerBalanceSnapshot2027.preview(end, settlement.paidPence(),
                     settlement.reservedPence(), settlement.alreadyGrouped());
+            boolean reconciled = !settlement.inconsistent() && preview.availablePence().isPresent();
+            rows.add(new Row("Unpaid earned balance before reservations (GBP)",
+                    reconciled ? money(end.earnedPence() - settlement.paidPence()) : "Under review"));
             rows.add(new Row("Recorded payouts (GBP)", money(settlement.paidPence())));
+            if (settlement.paidRecordedInPeriodPence() != null) {
+                rows.add(new Row("Payouts recorded in the reporting period (GBP)", money(settlement.paidRecordedInPeriodPence())));
+            }
+            rows.add(new Row("Most recent actual payout at close",
+                    settlement.latestPaidAt() == null ? "Not recorded" : UK_UTC.format(settlement.latestPaidAt())));
+            rows.add(new Row("Payout group for the supplied cycle", switch (settlement.groupState()) {
+                case NOT_RECORDED -> "Not recorded";
+                case PLAN_RECORDED -> "Plan recorded — not paid";
+                case PARTLY_PAID -> "Partly paid";
+                case PAID -> "Paid";
+                case UNDER_REVIEW -> "Under review";
+            }));
             rows.add(new Row("Reserved for payout (GBP)", money(settlement.reservedPence())));
             rows.add(new Row("Available balance (GBP)",
-                    preview.availablePence().isPresent() ? money(preview.availablePence().getAsLong()) : "Under review"));
-            rows.add(new Row("Payout status", switch (preview.candidate().status()) {
+                    reconciled ? money(preview.availablePence().getAsLong()) : "Under review"));
+            rows.add(new Row("Payout status", switch (reconciled ? preview.candidate().status()
+                    : PartnerAccrualPolicy2027.PayoutStatus.REVIEW_REQUIRED) {
                 case NO_BALANCE -> "No available balance";
                 case BELOW_MINIMUM -> "Below £20 minimum — carried forward";
                 case ELIGIBLE_FOR_MONTHLY_PAYOUT -> "Eligible for a monthly payout group";
                 case ALREADY_GROUPED_THIS_MONTH -> "A payout group already exists";
                 case REVIEW_REQUIRED -> "Under review";
             }));
-            rows.add(new Row("New payout group candidate (GBP)", money(preview.candidate().amountPence())));
+            rows.add(new Row("New payout group candidate (GBP)", money(reconciled ? preview.candidate().amountPence() : 0)));
         }
         rows.add(new Row("Scheduled payment date", "To be confirmed"));
         sections.add(new Section("Payout information", payoutStart, rows.size()));
