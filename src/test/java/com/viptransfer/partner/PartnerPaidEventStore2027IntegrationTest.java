@@ -1102,6 +1102,33 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(review, "New payout group candidate (GBP)", "£0.00");
     }
 
+    @Test
+    void recordedStandalonePayoutDoesNotInventAPlanOrTheTimeItWasMade() {
+        long partner = partner();
+        seedEarned(partner, 25_000, RECORDED);
+        Instant paidAt = RECORDED.plusSeconds(5);
+        Instant recordedAt = paidAt.plusSeconds(10);
+        Instant before = paidAt.plusSeconds(1);
+        Instant after = recordedAt.plusSeconds(1);
+        var cycle = UUID.randomUUID();
+        insertPayoutCutoff(partner, cycle, before);
+        insertPayoutCutoff(partner, cycle, after);
+        insertPayoutReceipt(UUID.randomUUID(), partner, null, null, 400, paidAt, recordedAt);
+
+        var earlier = settlementReport(partner, BOOKED, before);
+        assertRow(earlier, "Recorded payouts (GBP)", "£0.00");
+        assertRow(earlier, "Most recent actual payout at close", "Not recorded");
+        var later = settlementReport(partner, before, after);
+        assertRow(later, "Payout group for the supplied cycle", "Not recorded");
+        assertRow(later, "Recorded payouts (GBP)", "£4.00");
+        assertRow(later, "Payouts recorded in the reporting period (GBP)", "£4.00");
+        assertRow(later, "Most recent actual payout at close", "2 Jul 2027 09:30:05 UTC");
+        assertRow(later, "Reserved for payout (GBP)", "£0.00");
+        assertRow(later, "Available balance (GBP)", "£16.00");
+        assertRow(later, "Payout status", "Below £20 minimum — carried forward");
+        assertRow(later, "New payout group candidate (GBP)", "£0.00");
+    }
+
     private void assertSameSettlementInHttpAndExports(long partner, Instant from, Instant end) throws Exception {
         var response = mvc.perform(get("/admin/partner-program/{partner}/programme-2027/weekly-preview", partner)
                         .param("from", from.toString()).param("to", end.toString()).with(user("admin").roles("ADMIN")))
@@ -1148,7 +1175,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         jdbc.update("""
                 INSERT INTO partner_payout_receipt_2027(evidence_id, partner_id, cycle_key, group_recorded_at,
                     paid_pence, paid_at, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, evidence, partner, cycle, groupAt.atOffset(ZoneOffset.UTC), pence,
+                """, evidence, partner, cycle, groupAt == null ? null : groupAt.atOffset(ZoneOffset.UTC), pence,
                 paidAt.atOffset(ZoneOffset.UTC), recordedAt.atOffset(ZoneOffset.UTC));
     }
 

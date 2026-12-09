@@ -338,16 +338,16 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     if (url.pathname.endsWith('/weekly-preview')) {
       const alpha = url.pathname.includes('/41/')
       if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
-      const earned = alpha ? '£4.00' : '£20.00'
+      const earned = alpha ? '£4.00' : '£24.00'
       const item = 'New earnings recorded (GBP)'
       const cashRows = [
-        { item: 'New referred bookings', value: alpha ? '3' : '1' },
-        { item: 'Customer cash confirmed (GBP)', value: '£50.00' },
+        { item: 'New referred bookings', value: alpha ? '3' : '2' },
+        { item: 'Customer cash confirmed (GBP)', value: alpha ? '£50.00' : '£300.00' },
         { item: 'Cash with driver — recorded at close (GBP)', value: alpha ? '£50.00' : '£0.00' },
         { item: 'No cash collected — recorded at close', value: alpha ? '1' : '0' },
       ]
       const earningsRows = [
-        { item: 'New eligible paid transfers (one-way TEST scope)', value: '1' },
+        { item: 'New eligible paid transfers (one-way TEST scope)', value: alpha ? '1' : '2' },
         { item, value: earned },
       ]
       const exceptionRows = [
@@ -355,13 +355,27 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Bookings with a reported refund at close', value: '0' },
         { item: 'Cash exception treatment', value: 'Reported only — no financial adjustment applied' },
       ]
-      const preview = [...cashRows, ...exceptionRows, ...earningsRows]
+      const payoutRows = [
+        { item: 'Unpaid earned balance before reservations (GBP)', value: alpha ? '£4.00' : '£14.00' },
+        { item: 'Recorded payouts (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Payouts recorded in the reporting period (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Most recent actual payout at close', value: alpha ? 'Not recorded' : '2 Jul 2027 09:30:20 UTC' },
+        { item: 'Payout group for the supplied cycle', value: alpha ? 'Not recorded' : 'Partly paid' },
+        { item: 'Reserved for payout (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Available balance (GBP)', value: '£4.00' },
+        { item: 'Payout status', value: 'Below £20 minimum — carried forward' },
+        { item: 'New payout group candidate (GBP)', value: '£0.00' },
+        { item: 'Scheduled payment date', value: 'To be confirmed' },
+      ]
+      const earningsEnd = cashRows.length + exceptionRows.length + earningsRows.length
+      const preview = [...cashRows, ...exceptionRows, ...earningsRows, ...payoutRows]
       return route.fulfill({ json: {
         preview,
         sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
           { heading: 'Cash exceptions (reported only)', fromInclusive: cashRows.length,
             toExclusive: cashRows.length + exceptionRows.length },
-          { heading: 'Partner earnings', fromInclusive: cashRows.length + exceptionRows.length, toExclusive: preview.length }],
+          { heading: 'Partner earnings', fromInclusive: cashRows.length + exceptionRows.length, toExclusive: earningsEnd },
+          { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
         draft: { subject: 'DalamanWay weekly partner report',
           body: preview.map(row => `${row.item}: ${row.value}`).join('\n') } } })
@@ -382,6 +396,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
   const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
+  const payout = panel.getByRole('region', { name: 'Payout information' })
+  const payoutField = label => payout.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
   await expect(cashSection.getByText('New referred bookings', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('3', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('Cash with driver — recorded at close (GBP)', { exact: true })).toBeVisible()
@@ -390,6 +406,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
   await expect(exceptionSection.getByText('Reported only — no financial adjustment applied', { exact: true })).toBeVisible()
   await expect(panel.getByRole('region', { name: 'Partner earnings' }).getByText('£4.00', { exact: true })).toBeVisible()
+  await expect(payoutField('Payout status')).toHaveText('Below £20 minimum — carried forward')
+  await expect(payoutField('New payout group candidate (GBP)')).toHaveText('£0.00')
+  await expect(payoutField('Most recent actual payout at close')).toHaveText('Not recorded')
   for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
     ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
@@ -402,12 +421,24 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
   await expect.poll(() => typeof releaseAlpha).toBe('function')
   await select('Fixture Beta').click()
-  await expect(panel.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
   await expect(panel.getByLabel('Start date (UTC, inclusive)')).toHaveValue('')
   releaseAlpha()
   await run()
-  await expect(panel.getByText('£20.00', { exact: true })).toBeVisible()
-  await expect(panel.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
+  await expect(payoutField('Payout group for the supplied cycle')).toHaveText('Partly paid')
+  await expect(payoutField('Recorded payouts (GBP)')).toHaveText('£10.00')
+  await expect(payoutField('Reserved for payout (GBP)')).toHaveText('£10.00')
+  await expect(payoutField('Available balance (GBP)')).toHaveText('£4.00')
+  await expect(payoutField('Most recent actual payout at close')).toHaveText('2 Jul 2027 09:30:20 UTC')
+  await expect(payoutField('Scheduled payment date')).toHaveText('To be confirmed')
+  const [paidCsv] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download preview CSV' }).click()])
+  const stream = await paidCsv.createReadStream()
+  const chunks = []
+  for await (const chunk of stream) chunks.push(chunk)
+  expect(Buffer.concat(chunks).toString('utf8')).toContain('"Recorded payouts (GBP)","£10.00"')
+  await expect(panel.getByRole('button', { name: /schedule payout|record payment|send/i })).toHaveCount(0)
+  await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
   await select('Legacy only').click()
   await expect(page.getByRole('heading', { name: 'Partner accounting · Legacy only' })).toBeVisible()
   await expect(panel).toHaveCount(0)
