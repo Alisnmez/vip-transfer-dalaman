@@ -64,45 +64,26 @@ for (const width of [320, 390, 1440]) {
       expect(icon.x).toBeGreaterThan(textEnd + 2)
       expect(icon.x + icon.width).toBeLessThan(box.x + box.width)
       expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThan(1)
-      const layout = await page.evaluate(() => {
-        const viewport = document.documentElement.clientWidth
-        const scrollWidth = document.documentElement.scrollWidth
-        if (scrollWidth === viewport) return { scrollWidth }
-        const label = element => element.tagName.toLowerCase() + (element.id ? '#' + element.id : '')
-          + (typeof element.className === 'string' && element.className ? '.' + element.className.trim().replace(/ +/g, '.') : '')
-        const overflowingText = []
-        const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!node.nodeValue.trim()) continue
-          const range = document.createRange()
-          range.selectNodeContents(node)
-          for (const rect of range.getClientRects()) {
-            if (rect.right > viewport + 0.1) overflowingText.push({
-              element: label(node.parentElement), parent: label(node.parentElement.parentElement), right: rect.right,
-              boxRight: node.parentElement.getBoundingClientRect().right
-            })
-          }
-        }
-        // Temporarily remove each semantic section and measure the scroll width, then restore it.
-        const containingSections = [...document.querySelectorAll('header,main,section,footer,aside,nav')]
-          .flatMap(element => {
-            if (!element.getClientRects().length) return []
-            const previous = element.getAttribute('style')
-            element.style.setProperty('display', 'none', 'important')
-            const reducedWidth = document.documentElement.scrollWidth
-            if (previous === null) element.removeAttribute('style')
-            else element.setAttribute('style', previous)
-            return reducedWidth < scrollWidth ? [{ element: label(element), reducedWidth }] : []
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `Document bounds in ${language}`).toBe(width)
+      if (width === 320 && language === 'ru') {
+        const main = page.getByRole('main')
+        for (const heading of [
+          main.getByRole('heading', { name: 'Профессиональные трансферы из аэропорта Даламан', exact: true }),
+          main.getByRole('heading', { name: 'Готовы к комфортной поездке?', exact: true }),
+        ]) {
+          await expect(heading).toBeVisible()
+          const fit = await heading.evaluate(element => {
+            const container = element.getBoundingClientRect()
+            const text = document.createRange()
+            text.selectNodeContents(element)
+            return [...text.getClientRects()].every(rect => rect.left >= container.left - 1 && rect.right <= container.right + 1)
           })
-        const wideBoxes = [...document.body.querySelectorAll('*')].flatMap(element => {
-          const box = element.getBoundingClientRect()
-          if (!box.width || Math.max(box.right, box.left + element.scrollWidth) <= viewport + 0.1) return []
-          return [{ element: label(element), parent: label(element.parentElement), left: box.left,
-            right: box.right, innerRight: box.left + element.scrollWidth }]
-        }).slice(0, 15)
-        return { scrollWidth, viewport, containingSections, overflowingText: overflowingText.slice(0, 15), wideBoxes }
-      })
-      expect(layout.scrollWidth, `Document bounds in ${language}: ${JSON.stringify(layout)}`).toBe(width)
+          expect(fit).toBe(true)
+        }
+        await page.locator('header').getByRole('link').first().focus()
+        await page.keyboard.press('Tab')
+        await expect(select).toBeFocused()
+      }
     }
   })
 }
@@ -432,6 +413,8 @@ test('admin Bookings combines search, status and date filters and clears them', 
     const p = new URLSearchParams(r.search)
     return { search: p.get('search'), status: p.get('status'), from: p.get('from'), to: p.get('to') }
   })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-11-01', to: '2026-11-30' })
+  await expect(page.getByLabel('Transfer date from (Turkey)')).toHaveValue('2026-11-01')
+  await expect(page.getByLabel('Transfer date to (Turkey)')).toHaveValue('2026-11-30')
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('all')

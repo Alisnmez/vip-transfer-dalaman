@@ -2,7 +2,7 @@ import { DispatchQueue } from './DispatchPanel'
 import { BookingPager } from './BookingPager'
 import { BookingUnreadBadge } from '../../features/booking/components/BookingUnreadBadge'
 import { isOperationsView, updateRecordFilter } from '../../features/booking/adminBookingView'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { ProcessingButton } from '../../components/ProcessingButton'
@@ -37,6 +37,14 @@ function BookingRecords() {
     return () => window.clearTimeout(timeout)
   }, [search])
   const [params, setParams] = useSearchParams()
+  // Keep the latest intended URL available before the router finishes an in-flight navigation.
+  const intendedParams = useRef(params)
+  useLayoutEffect(() => { intendedParams.current = params }, [params])
+  function applyFilters(next: URLSearchParams) {
+    intendedParams.current = next
+    setParams(next, { replace: true })
+    resetPage()
+  }
   const sort = params.get('sort') || 'newest'
   const statusFilter = params.get('status') || 'all'
   const dateFrom = params.get('from') || ''
@@ -44,9 +52,7 @@ function BookingRecords() {
   const [moreFilters, setMoreFilters] = useState(Boolean(dateFrom || dateTo || sort !== 'newest'))
   const results = useRef<HTMLDivElement>(null)
   function updateFilter(key: string, value: string) {
-    const next = updateRecordFilter(params, key, value)
-    setParams(next, { replace: true })
-    resetPage()
+    applyFilters(updateRecordFilter(intendedParams.current, key, value))
   }
   const { bookings, totalPages, totalElements, page, pageSize, loading, refreshing, error, lastUpdatedAt, refresh, changePage, resetPage } = useBookingPage({ sort, status: statusFilter === 'all' ? undefined : statusFilter, from: dateFrom, to: dateTo, search: searchTerm })
 
@@ -97,7 +103,7 @@ function BookingRecords() {
             </select>
           </label>
           <button type="button" aria-expanded={moreFilters} aria-controls="booking-record-extra-filters" onClick={() => setMoreFilters(open => !open)} className="min-h-11 rounded-lg border border-outline-variant px-3 py-2 text-sm font-semibold">{moreFilters ? 'Hide date and sort' : 'Date and sort'}</button>
-          <button type="button" onClick={() => { setSearch(""); setParams({sort: "newest"}, { replace: true }); resetPage() }} className="min-h-11 px-2 py-2 text-sm font-semibold text-admin-primary underline underline-offset-2">Clear filters</button>
+          <button type="button" onClick={() => { setSearch(""); applyFilters(new URLSearchParams({ sort: "newest" })) }} className="min-h-11 px-2 py-2 text-sm font-semibold text-admin-primary underline underline-offset-2">Clear filters</button>
         </div>
         <div id="booking-record-extra-filters" hidden={!moreFilters} className={moreFilters ? 'mt-4 grid gap-3 sm:grid-cols-3' : undefined}>
           <label className="text-sm font-semibold">View

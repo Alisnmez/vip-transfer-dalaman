@@ -192,7 +192,7 @@ export function HomePage() {
       <header className="relative min-h-[700px] flex items-center justify-center overflow-hidden bg-primary">
         <div className="absolute inset-0 bg-gradient-to-b from-primary/60 to-primary" />
         <div className="relative z-10 w-full min-w-0 max-w-container-max mx-auto px-gutter text-center">
-          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto">
+          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.hero}
           </h1>
           <p className="font-body-lg text-body-lg text-white/80 mb-stack-lg max-w-2xl mx-auto">
@@ -429,7 +429,7 @@ export function HomePage() {
 
       <section className="py-24 relative bg-background">
         <div className="max-w-container-max mx-auto px-gutter text-center relative z-10">
-          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md">
+          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.cta}
           </h2>
           <p className="font-body-lg text-body-lg text-on-surface-variant mb-stack-lg max-w-xl mx-auto">
