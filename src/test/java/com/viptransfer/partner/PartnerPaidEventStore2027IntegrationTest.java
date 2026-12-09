@@ -478,6 +478,80 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertTrue(preview.availablePence().isEmpty());
     }
 
+    @Test
+    void weeklyReportFormatsUseOneScopedProjectionAndHaveNoPersonalOrInternalData() {
+        long partner = partner();
+        long unrelated = partner();
+        long first = assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        assigned(partner, 5_000);
+        long foreign = assigned(unrelated, 25_000);
+        jdbc.update("UPDATE booking SET customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
+                "Only Testing Customer", "customer-secret@example.invalid", "+44 7000 123456", first);
+        login("internal-staff-secret", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(first, partner, FULL, TEST_ALLOWANCE);
+        accrual.confirmAndAccrue(foreign, unrelated, new PartnerPaidEventStore2027.Receipt(25_000, "GBP", RECEIVED),
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(3_000), RoundingMode.HALF_UP));
+
+        var reader = new PartnerBalanceSnapshot2027(jdbc);
+        var period = reader.readPeriod(partner, BOOKED, RECORDED.plusSeconds(1));
+        assertEquals(0, period.opening().referrals());
+        assertEquals(3, period.closing().referrals());
+        assertEquals(reader.read(partner, RECORDED.plusSeconds(1)), period.closing());
+        var output = PartnerWeeklyReport2027.render(period, RECORDED.plusSeconds(1));
+        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New referred fares (GBP)", "£150.00")));
+        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("Customer cash confirmed (GBP)", "£50.00")));
+        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New earnings recorded (GBP)", "£4.00")));
+        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("Payout reconciliation", "Not included")));
+        for (var row : output.preview()) {
+            assertTrue(output.csv().contains("\"" + row.item() + "\",\"" + row.value() + "\"\r\n"));
+            assertTrue(output.draft().body().contains(row.item() + ": " + row.value() + "\n"));
+        }
+        var exported = output.toString();
+        for (String secret : List.of("Only Testing Customer", "customer-secret", "7000 123456", "internal-staff-secret",
+                "£250.00", "£30.00", "cap_allowance", "customer_name")) assertFalse(exported.contains(secret));
+    }
+
+    @Test
+    void weeklyPeriodSeparatesPriorBookingsFromLaterCashAtExactCutoff() {
+        long partner = partner();
+        long booking = assigned(partner, 5_000);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE);
+        var helper = new PartnerBalanceSnapshot2027(jdbc);
+        var earlier = helper.readPeriod(partner, BOOKED, RECORDED);
+        var later = helper.readPeriod(partner, RECORDED, RECORDED.plusNanos(1_000));
+        assertEquals(0, earlier.closing().customerPaidBookings());
+        assertEquals(0, later.opening().customerPaidBookings());
+        assertEquals(1, later.closing().customerPaidBookings());
+        var rows = PartnerWeeklyReport2027.render(later, later.closing().before()).preview();
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("New referred bookings", "0")));
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("Customer cash confirmed (GBP)", "£50.00")));
+        assertThrows(IllegalArgumentException.class, () -> helper.readPeriod(partner, RECORDED, RECORDED));
+        assertThrows(IllegalArgumentException.class, () -> helper.readPeriod(partner, RECORDED, RECORDED.plusNanos(1)));
+    }
+
+    @Test
+    void reportUsesSettlementPreviewOnlyWithMatchingPartnerAndCutoff() {
+        long partner = partner();
+        long booking = assigned(partner, 25_000);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(booking, partner, new PartnerPaidEventStore2027.Receipt(25_000, "GBP", RECEIVED),
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(2_500), RoundingMode.HALF_UP));
+        var end = RECORDED.plusSeconds(1);
+        var period = new PartnerBalanceSnapshot2027(jdbc).readPeriod(partner, RECORDED, end);
+        var matched = new PartnerWeeklyReport2027.Settlement(partner, end, 100, 0, false);
+        var rows = PartnerWeeklyReport2027.render(period, end, matched).preview();
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("Available balance (GBP)", "£19.00")));
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("Payout status", "Below £20 minimum — carried forward")));
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("New payout group candidate (GBP)", "£0.00")));
+        assertTrue(rows.contains(new PartnerWeeklyReport2027.Row("Scheduled payment date", "To be confirmed")));
+        assertThrows(IllegalArgumentException.class, () -> PartnerWeeklyReport2027.render(period, end,
+                new PartnerWeeklyReport2027.Settlement(partner + 1, end, 100, 0, false)));
+        assertThrows(IllegalArgumentException.class, () -> PartnerWeeklyReport2027.render(period, end,
+                new PartnerWeeklyReport2027.Settlement(partner, RECORDED, 100, 0, false)));
+    }
+
     private long assigned(long partner, long farePence) {
         return new TransactionTemplate(transactions).execute(tx -> {
             long id = booking(partner, "CONFIRMED", "one-way");

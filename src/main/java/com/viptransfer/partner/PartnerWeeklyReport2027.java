@@ -1,0 +1,99 @@
+package com.viptransfer.partner;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoField;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.StringJoiner;
+
+/** Staged, aggregate-only output. There is no mail recipient, delivery action or payment instruction. */
+final class PartnerWeeklyReport2027 {
+    private static final DateTimeFormatter UK_UTC = new DateTimeFormatterBuilder()
+            .appendPattern("d MMM uuuu HH:mm:ss")
+            .appendFraction(ChronoField.NANO_OF_SECOND, 0, 6, true)
+            .appendLiteral(" UTC")
+            .toFormatter(Locale.UK).withZone(ZoneOffset.UTC);
+    private static final String TITLE = "DalamanWay weekly partner report";
+
+    record Row(String item, String value) {}
+    record Draft(String subject, String body) {}
+    record Output(List<Row> preview, String csv, Draft draft) {}
+    record Settlement(long partnerId, Instant before, long paidPence, long reservedPence, boolean alreadyGrouped) {}
+
+    private PartnerWeeklyReport2027() {}
+
+    static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt) {
+        return render(period, generatedAt, null);
+    }
+
+    /** Settlement evidence is optional and must be bound to the exact partner and closing snapshot. */
+    static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt, Settlement settlement) {
+        var before = period.opening();
+        var end = period.closing();
+        if (Objects.requireNonNull(generatedAt).isBefore(end.before())) {
+            throw new IllegalArgumentException("A completed reporting period is required");
+        }
+        // One allow-listed row set. No customer fields, actor, internal costs, or raw booking records.
+        var rows = new ArrayList<>(List.of(
+                new Row("Reporting period starts (inclusive)", UK_UTC.format(before.before())),
+                new Row("Reporting period ends (exclusive)", UK_UTC.format(end.before())),
+                new Row("Generated at", UK_UTC.format(generatedAt)),
+                new Row("New referred bookings", count(end.referrals(), before.referrals())),
+                new Row("New referred fares (GBP)", money(delta(end.expectedCashPence(), before.expectedCashPence()))),
+                new Row("Bookings with customer cash confirmed", count(end.customerPaidBookings(), before.customerPaidBookings())),
+                new Row("Customer cash confirmed (GBP)", money(delta(end.customerPaidPence(), before.customerPaidPence()))),
+                new Row("Bookings with new earnings recorded", count(end.earnedBookings(), before.earnedBookings())),
+                new Row("Opening recorded earnings before payouts (GBP)", money(before.earnedPence())),
+                new Row("New earnings recorded (GBP)", money(delta(end.earnedPence(), before.earnedPence()))),
+                new Row("Closing recorded earnings before payouts (GBP)", money(end.earnedPence())),
+                new Row("Cash confirmed, earnings under review at close", Long.toString(end.reviewBookings()))));
+        if (settlement == null) {
+            rows.add(new Row("Payout reconciliation", "Not included"));
+        } else {
+            if (settlement.partnerId() != period.partnerId() || !end.before().equals(settlement.before())) {
+                throw new IllegalArgumentException("Settlement does not match the report partner and cutoff");
+            }
+            var preview = PartnerBalanceSnapshot2027.preview(end, settlement.paidPence(),
+                    settlement.reservedPence(), settlement.alreadyGrouped());
+            rows.add(new Row("Recorded payouts (GBP)", money(settlement.paidPence())));
+            rows.add(new Row("Reserved for payout (GBP)", money(settlement.reservedPence())));
+            rows.add(new Row("Available balance (GBP)",
+                    preview.availablePence().isPresent() ? money(preview.availablePence().getAsLong()) : "Under review"));
+            rows.add(new Row("Payout status", switch (preview.candidate().status()) {
+                case NO_BALANCE -> "No available balance";
+                case BELOW_MINIMUM -> "Below £20 minimum — carried forward";
+                case ELIGIBLE_FOR_MONTHLY_PAYOUT -> "Eligible for a monthly payout group";
+                case ALREADY_GROUPED_THIS_MONTH -> "A payout group already exists";
+                case REVIEW_REQUIRED -> "Under review";
+            }));
+            rows.add(new Row("New payout group candidate (GBP)", money(preview.candidate().amountPence())));
+        }
+        rows.add(new Row("Scheduled payment date", "To be confirmed"));
+        var csv = new StringJoiner("\r\n", "\"Item\",\"Value\"\r\n", "\r\n");
+        var draft = new StringJoiner("\n", TITLE + "\n\n", "\n");
+        for (Row row : rows) {
+            csv.add(quote(row.item()) + "," + quote(row.value()));
+            draft.add(row.item() + ": " + row.value());
+        }
+        return new Output(List.copyOf(rows), csv.toString(), new Draft(TITLE, draft.toString()));
+    }
+
+    private static String quote(String value) {
+        return "\"" + value.replace("\"", "\"\"") + "\"";
+    }
+
+    private static long delta(long close, long open) {
+        long difference = Math.subtractExact(close, open);
+        if (difference < 0) throw new IllegalArgumentException("Inconsistent append-only period facts");
+        return difference;
+    }
+
+    private static String count(long close, long open) { return Long.toString(delta(close, open)); }
+    private static String money(long pence) { return "£" + BigDecimal.valueOf(pence, 2).toPlainString(); }
+}
