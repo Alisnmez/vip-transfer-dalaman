@@ -153,10 +153,10 @@ final class PartnerWeeklyReport2027 {
         String stillToPay = values.getOrDefault("Unpaid earned balance before reservations (GBP)", "Not recorded");
         var metrics = List.of(
                 new Row("Bookings you brought", values.get("New referred bookings")),
-                new Row("Customer cash we received in this period", values.get("Customer cash confirmed (GBP)")),
+                new Row("Customer cash we confirmed in this period", values.get("Customer cash confirmed (GBP)")),
                 new Row("Customer cash we were still waiting for at the end", values.get("Referred cash not yet confirmed at close (GBP)")),
                 new Row("Commission you earned in this period", values.get("New earnings recorded (GBP)")),
-                new Row("Paid to you in this period", "Under review".equals(stillToPay) ? "Under review"
+                new Row("Payments to you recorded in this period", "Under review".equals(stillToPay) ? "Under review"
                         : values.getOrDefault("Payouts recorded in the reporting period (GBP)", "Not recorded")),
                 new Row("Still to pay at the end", stillToPay));
         var lines = new StringBuilder();
@@ -178,7 +178,7 @@ final class PartnerWeeklyReport2027 {
                 <p><strong>From:</strong> %s<br><strong>To:</strong> %s (not included)</p>
                 <table width="100%%" cellspacing="0" style="border-top:3px solid #2A9D8F">%s</table>
                 <p style="background:#edf9f6;padding:12px">You earn commission after we receive the full fare for an eligible transfer. Cash we are waiting for is not commission we owe.</p>
-                <p>Payments are monthly. This report does not promise a payment date.</p>
+                <p>Payments are monthly. Balances below £20 carry forward. This report does not promise a payment date.</p>
                 </td></tr><tr><td style="background:#f1f5f9;padding:16px;text-align:center">DalamanWay · Private Airport Transfers</td></tr>
                 </table></td></tr></table></body></html>
                 """.formatted(HtmlUtils.htmlEscape(values.get("Reporting period starts (inclusive)")),

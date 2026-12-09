@@ -415,7 +415,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(partnerCard('Fixture Alpha').getByText('Report due in 1 day', { exact: true })).toBeVisible()
   await expect(partnerCard('Fixture Beta').getByText(/Report due/)).toHaveCount(0)
   reportDueToday = true
-  await page.reload()
+  const nav = page.getByRole('navigation', { name: 'Admin navigation' })
+  await nav.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await nav.getByRole('link', { name: 'Partners', exact: true }).click()
   await expect(partnerCard('Fixture Alpha').getByText('Report due today', { exact: true })).toBeVisible()
   const panel = page.getByRole('region', { name: '2027 partner report preview' })
   const run = async () => {
