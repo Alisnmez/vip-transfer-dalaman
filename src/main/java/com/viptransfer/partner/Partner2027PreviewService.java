@@ -116,7 +116,8 @@ final class Partner2027PreviewService {
                 var closing = payoutEvidence.read(partnerId, start, end).orElse(null);
                 var opening = closing == null ? null : payoutEvidence.read(partnerId, start, start).orElse(null);
                 return PartnerWeeklyReport2027.render(period, now, opening, closing,
-                        snapshots.readConfirmedTransfers(period), snapshots.readPendingTransfers(period));
+                        snapshots.readConfirmedTransfers(period), snapshots.readPendingTransfers(period),
+                        snapshots.readCashExceptions(period));
             });
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid elapsed reporting period", ex);

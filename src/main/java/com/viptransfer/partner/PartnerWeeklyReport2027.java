@@ -25,6 +25,7 @@ final class PartnerWeeklyReport2027 {
     private static final String TITLE = "DalamanWay weekly partner report";
     private static final DateTimeFormatter UK_SERVICE_DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK);
     private static final String CONFIRMED_TRANSFERS = "Customer cash confirmed in this period";
+    private static final String CASH_EXCEPTIONS = "Cash exceptions (reported only)";
     private static final String PENDING_TRANSFERS = "Customer cash not yet confirmed at close";
     private static final String COMMISSION = "New commission recorded (GBP)";
     private static final String BONUS = "2027 bonus for this period";
@@ -65,13 +66,14 @@ final class PartnerWeeklyReport2027 {
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
                          Settlement openingSettlement, Settlement settlement,
                          List<PartnerBalanceSnapshot2027.ConfirmedTransfer> confirmed) {
-        return render(period, generatedAt, openingSettlement, settlement, confirmed, List.of());
+        return render(period, generatedAt, openingSettlement, settlement, confirmed, List.of(), List.of());
     }
 
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt,
                          Settlement openingSettlement, Settlement settlement,
                          List<PartnerBalanceSnapshot2027.ConfirmedTransfer> confirmed,
-                         List<PartnerBalanceSnapshot2027.PendingTransfer> pending) {
+                         List<PartnerBalanceSnapshot2027.PendingTransfer> pending,
+                         List<PartnerBalanceSnapshot2027.CashException> exceptions) {
         var before = period.opening();
         var end = period.closing();
         var cash = end.cashObservations();
@@ -142,7 +144,20 @@ final class PartnerWeeklyReport2027 {
         rows.add(new Row("Bookings with a reported cash difference at close", Long.toString(cash.differencesReported())));
         rows.add(new Row("Bookings with a reported refund at close", Long.toString(cash.refundsReported())));
         rows.add(new Row("Cash exception treatment", "Reported only — no financial adjustment applied"));
-        sections.add(new Section("Cash exceptions (reported only)", exceptionStart, rows.size()));
+        for (var notice : exceptions.stream().limit(PartnerBalanceSnapshot2027.DETAIL_LIMIT).toList()) {
+            String description = switch (notice.kind()) {
+                case DIFFERENCE_REPORTED -> "Cash difference reported";
+                case REFUND_REPORTED -> "Refund reported";
+            };
+            rows.add(new Row("Cash exception for booking reference " + notice.maskedReference(),
+                    description + " · Observed at " + UK_UTC.format(notice.observedAt())
+                    + " · Recorded at " + UK_UTC.format(notice.recordedAt())));
+        }
+        if (exceptions.size() > PartnerBalanceSnapshot2027.DETAIL_LIMIT) {
+            rows.add(new Row("Cash exception details shown", "First " + PartnerBalanceSnapshot2027.DETAIL_LIMIT
+                    + " notices recorded in this period. Counts at close include all bookings."));
+        }
+        sections.add(new Section(CASH_EXCEPTIONS, exceptionStart, rows.size()));
         int earningStart = rows.size();
         rows.addAll(List.of(
                 new Row("New eligible paid transfers (one-way TEST scope)",
@@ -239,7 +254,9 @@ final class PartnerWeeklyReport2027 {
         var lines = htmlRows(metrics);
         var details = new StringBuilder();
         sections.stream().filter(section -> CONFIRMED_TRANSFERS.equals(section.heading())
-                || PENDING_TRANSFERS.equals(section.heading())).forEach(section ->
+                || PENDING_TRANSFERS.equals(section.heading())
+                || CASH_EXCEPTIONS.equals(section.heading()))
+                .forEach(section ->
                 details.append("<h2>").append(section.heading()).append("</h2><table width=\"100%\" cellspacing=\"0\">")
                         .append(htmlRows(rows.subList(section.fromInclusive(), section.toExclusive()))).append("</table>"));
         return """

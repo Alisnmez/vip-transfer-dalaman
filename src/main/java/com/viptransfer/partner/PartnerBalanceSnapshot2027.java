@@ -25,7 +25,7 @@ final class PartnerBalanceSnapshot2027 {
                 ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
             """;
 
-    private static final int DETAIL_LIMIT = 100;
+    static final int DETAIL_LIMIT = 100;
     private final JdbcTemplate jdbc;
 
     PartnerBalanceSnapshot2027(JdbcTemplate jdbc) {
@@ -98,6 +98,28 @@ final class PartnerBalanceSnapshot2027 {
                 instantOrNull(rs.getObject("observed_at", OffsetDateTime.class)),
                 instantOrNull(rs.getObject("recorded_at", OffsetDateTime.class))),
                 exactCutoff(period.closing().before()), period.partnerId(), DETAIL_LIMIT);
+    }
+
+    enum CashExceptionKind { DIFFERENCE_REPORTED, REFUND_REPORTED }
+
+    record CashException(String maskedReference, CashExceptionKind kind, Instant observedAt, Instant recordedAt) {}
+
+    /** Notices recorded in this period, including those for previously confirmed bookings. */
+    List<CashException> readCashExceptions(Period period) {
+        return jdbc.query("""
+                SELECT coalesce(s.masked_reference, 'Not recorded') AS masked_reference,
+                       n.cash_status, n.observed_at, n.recorded_at
+                FROM partner_policy_snapshot_2027 s
+                JOIN partner_cash_observation_2027 n ON n.booking_id = s.booking_id AND n.partner_id = s.partner_id
+                WHERE s.partner_id = ? AND n.recorded_at >= ? AND n.recorded_at < ?
+                    AND n.cash_status IN ('DIFFERENCE_REPORTED', 'REFUND_REPORTED')
+                ORDER BY n.recorded_at, n.booking_id, n.observed_at LIMIT ?
+                """, (rs, row) -> new CashException(rs.getString("masked_reference"),
+                CashExceptionKind.valueOf(rs.getString("cash_status")),
+                rs.getObject("observed_at", OffsetDateTime.class).toInstant(),
+                rs.getObject("recorded_at", OffsetDateTime.class).toInstant()),
+                period.partnerId(), exactCutoff(period.opening().before()), exactCutoff(period.closing().before()),
+                DETAIL_LIMIT + 1);
     }
 
     private static Instant instantOrNull(OffsetDateTime value) {

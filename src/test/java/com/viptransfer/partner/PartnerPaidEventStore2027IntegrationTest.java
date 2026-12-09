@@ -1352,10 +1352,10 @@ class PartnerPaidEventStore2027IntegrationTest {
     @Test
     void reportedDifferencesAndRefundsDoNotRewriteCashOrEarningsAndCountOncePerBooking() {
         long partner = partner();
-        long paid = assigned(partner, 5_000);
-        long driver = assigned(partner, 5_000);
+        long paid = assigned(partner, 5_000, "YP8MR29");
+        long driver = assigned(partner, 5_000, "QF8DY24");
         long otherPartner = partner();
-        long foreign = assigned(otherPartner, 5_000);
+        long foreign = assigned(otherPartner, 5_000, "ZB8NS75");
         observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
         login("admin", "ROLE_ADMIN");
         accrual.confirmAndAccrue(paid, partner, FULL, TEST_ALLOWANCE);
@@ -1363,6 +1363,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         Instant first = RECORDED.plusSeconds(1);
         Instant second = first.plusSeconds(1);
         observe(partner, paid, 5_000, "REFUND_REPORTED", null, first, first);
+        var closedBeforeLateRecords = reportPreview.read(partner, first, second);
         observe(partner, paid, 5_000, "REFUND_REPORTED", null, second, second);
         observe(partner, driver, 5_000, "DIFFERENCE_REPORTED", null, first, second);
         observe(otherPartner, foreign, 5_000, "DIFFERENCE_REPORTED", null, first, first);
@@ -1382,11 +1383,47 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(1, eventCount(paid));
         assertEquals(1, earnedCount(paid));
         assertEquals(0, eventCount(driver));
-        var report = PartnerWeeklyReport2027.render(period, second.plusSeconds(1));
+        jdbc.update("UPDATE booking SET reference = ? WHERE id = ?", "NW8JQ74", paid);
+        assertEquals(closedBeforeLateRecords, reportPreview.read(partner, first, second));
+        assertRow(closedBeforeLateRecords, "Cash exception for booking reference ***MR29",
+                "Refund reported · Observed at 2 Jul 2027 09:30:01 UTC · Recorded at 2 Jul 2027 09:30:01 UTC");
+        assertEquals(1, closedBeforeLateRecords.preview().stream().filter(r -> r.item().startsWith("Cash exception for booking")).count());
+
+        var report = reportPreview.read(partner, second, second.plusSeconds(1));
+        String refund = "Refund reported · Observed at 2 Jul 2027 09:30:02 UTC · Recorded at 2 Jul 2027 09:30:02 UTC";
+        String difference = "Cash difference reported · Observed at 2 Jul 2027 09:30:01 UTC · Recorded at 2 Jul 2027 09:30:02 UTC";
+        assertRow(report, "Cash exception for booking reference ***MR29", refund);
+        assertRow(report, "Cash exception for booking reference ***DY24", difference);
+        assertEquals(2, report.preview().stream().filter(r -> r.item().startsWith("Cash exception for booking")).count());
+        for (String output : List.of(report.csv(), report.draft().body(), report.draft().html())) {
+            assertTrue(output.contains("***MR29") && output.contains(refund));
+            assertTrue(output.contains("***DY24") && output.contains(difference));
+            assertFalse(output.contains("YP8MR29") || output.contains("QF8DY24") || output.contains("***NS75"));
+        }
+        assertRow(report, "New commission recorded (GBP)", "£0.00");
+        assertRow(report, "Closing recorded commission before payouts (GBP)", "£4.00");
         assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Bookings with a reported refund at close", "1")));
         assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Bookings with a reported cash difference at close", "1")));
         assertTrue(report.draft().body().contains("Reported only — no financial adjustment applied"));
-        assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Payout reconciliation", "Not included")));
+    }
+
+    @Test
+    void exceptionDetailsAreBoundedWithoutChangingTheBookingCountOrConfusingCollectionState() {
+        long partner = partner();
+        long booking = assigned(partner, 5_000); // The report must not manufacture a booking reference.
+        Instant from = RECORDED.plusSeconds(1);
+        for (int i = 0; i < 101; i++) {
+            var recorded = from.plusSeconds(i);
+            observe(partner, booking, 5_000, "REFUND_REPORTED", null, RECEIVED, recorded);
+        }
+        var report = reportPreview.read(partner, from, from.plusSeconds(101));
+        assertRow(report, "Bookings with a reported refund at close", "1");
+        assertRow(report, "No cash observation recorded at close", "1");
+        assertRow(report, "Cash exception details shown", "First 100 notices recorded in this period. Counts at close include all bookings.");
+        assertEquals(100, report.preview().stream().filter(r -> r.item().equals("Cash exception for booking reference Not recorded")).count());
+        assertRow(report, "Closing recorded commission before payouts (GBP)", "£0.00");
+        assertEquals(0, eventCount(booking));
+        assertEquals(0, earnedCount(booking));
     }
 
     private long partnerFor(long id) {

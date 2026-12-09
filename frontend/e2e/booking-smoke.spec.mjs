@@ -363,6 +363,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'Bookings with a reported cash difference at close', value: alpha ? '1' : '0' },
         { item: 'Bookings with a reported refund at close', value: '0' },
         { item: 'Cash exception treatment', value: 'Reported only — no financial adjustment applied' },
+        ...(alpha ? [{ item: 'Cash exception for booking reference ***5M8W',
+          value: 'Cash difference reported · Observed at 1 Jul 2027 11:15:00 UTC · Recorded at 2 Jul 2027 09:31:00 UTC' }] : []),
       ]
       const payoutRows = [
         { item: 'Unpaid earned balance before reservations (GBP)', value: alpha ? '£4.00' : '£14.00' },
@@ -412,7 +414,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
         draft: { subject: 'DalamanWay weekly partner report',
           body: preview.map(row => `${row.item}: ${row.value}`).join('\n'),
-          html: `<!doctype html><h1>Your weekly partner report</h1><p>Commission you earned: ${earned}</p>` } } })
+          html: `<!doctype html><h1>Your weekly partner report</h1><p>Commission you earned: ${earned}</p>${alpha ? '<p>' + exceptionRows.at(-1).value + '</p>' : ''}` } } })
     }
     const alpha = url.pathname.endsWith('/41')
     const booking = { booking_id: 401, reference: 'DW-QA-41', status: 'COMPLETED', trip_type: 'one-way',
@@ -501,6 +503,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(earningsSection.getByText('New eligible paid transfers (one-way TEST scope)', { exact: true })).toBeVisible()
   await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
   await expect(exceptionSection.getByText('Reported only — no financial adjustment applied', { exact: true })).toBeVisible()
+  const notice = 'Cash exception for booking reference ***5M8W'
+  const noticeTimes = 'Cash difference reported · Observed at 1 Jul 2027 11:15:00 UTC · Recorded at 2 Jul 2027 09:31:00 UTC'
+  await expect(field(exceptionSection, notice)).toHaveText(noticeTimes)
   await expect(field(earningsSection, 'New commission recorded (GBP)')).toHaveText('£4.00')
   await expect(field(earningsSection, '2027 bonus for this period')).toHaveText('Not included in this preview')
   await expect(field(earningsSection, 'Next 2027 bonus milestone')).toHaveText('Not calculated in this preview')
@@ -512,6 +517,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await panel.getByText('View email draft', { exact: true }).click()
   const draftFrame = panel.frameLocator('iframe[title="Weekly partner email draft"]')
   await expect(draftFrame.getByText('Commission you earned: £4.00', { exact: true })).toBeVisible()
+  await expect(draftFrame.getByText(noticeTimes, { exact: true })).toBeVisible()
   const [email] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download email draft' }).click()])
   expect(email.suggestedFilename()).toBe('dalamanway-partner-email.html')
   for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
@@ -520,7 +526,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
     const stream = await download.createReadStream()
     const chunks = []
     for await (const chunk of stream) chunks.push(chunk)
-    expect(Buffer.concat(chunks).toString('utf8')).toContain(expected)
+    const contents = Buffer.concat(chunks).toString('utf8')
+    expect(contents).toContain(expected)
+    expect(contents).toContain(noticeTimes)
   }
   holdAlpha = true
   await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
@@ -536,6 +544,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
   await expect(confirmedSection.getByText('Booking reference ***9D2X', { exact: true })).toHaveCount(2)
   await expect(pendingSection).toHaveCount(0)
+  await expect(exceptionSection.getByText(notice, { exact: true })).toHaveCount(0)
   await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toHaveCount(0)
   await expect(confirmedSection.getByText(/Fare £100\.00/)).toBeVisible()
   await expect(confirmedSection.getByText(/Fare £200\.00/)).toBeVisible()
