@@ -6,6 +6,11 @@ const gbp = (pence: number) => new Intl.NumberFormat('en-GB', { style: 'currency
 const moment = (value: string) => new Intl.DateTimeFormat('en-GB', {
   dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC',
 }).format(new Date(value)) + ' UTC'
+const observedLabels = {
+  NOT_COLLECTED: 'No cash collected — recorded',
+  PARTIAL: 'Partial cash recorded — not verified by DalamanWay',
+  WITH_DRIVER: 'Cash with driver — not verified by DalamanWay',
+} as const
 const field = 'mt-1 block w-full min-w-0 rounded-lg border px-3 py-2'
 
 export function Booking2027CashPanel({ id }: { id: number }) {
@@ -26,6 +31,7 @@ export function Booking2027CashPanel({ id }: { id: number }) {
   if (!status) return null
   const expected = status.expectedPence
   const confirmed = status.confirmation
+  const observation = confirmed ? null : status.observation
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,7 +46,7 @@ export function Booking2027CashPanel({ id }: { id: number }) {
       setError('')
       try {
         const confirmation = await confirmProgramme2027Cash(id, pence, receiptTime.toISOString())
-        setStatus(previous => previous ? { ...previous, confirmation } : previous)
+        setStatus(previous => previous ? { ...previous, confirmation, observation: null } : previous)
       } catch {
         setError('Cash confirmation could not be verified. Reload the booking to check the recorded status before retrying.')
       }
@@ -53,10 +59,15 @@ export function Booking2027CashPanel({ id }: { id: number }) {
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
       <div><dt>Service status</dt><dd className="font-semibold">Completed</dd></div>
       <div><dt>Saved expected cash</dt><dd className="font-semibold">{gbp(expected)}</dd></div>
-      <div><dt>Customer cash</dt><dd className="font-semibold">{confirmed ? 'Paid — DalamanWay verified' : 'Not yet verified by DalamanWay'}</dd></div>
+      <div><dt>Customer cash</dt><dd className="font-semibold">{confirmed ? 'Paid — DalamanWay verified' : observation ? observedLabels[observation.state] : 'No cash observation recorded'}</dd></div>
       <div><dt>Partner earnings</dt><dd className="font-semibold">{confirmed
         ? confirmed.earnedPence == null ? 'Under review' : `Earned ${gbp(confirmed.earnedPence)}`
         : 'No earnings recorded'}</dd></div>
+      {observation && <>
+        <div><dt>Observed amount</dt><dd>{gbp(observation.observedPence)}</dd></div>
+        <div><dt>Cash observed at</dt><dd>{moment(observation.observedAt)}</dd></div>
+        <div><dt>Observation recorded at</dt><dd>{moment(observation.recordedAt)}</dd></div>
+      </>}
       {confirmed && <>
         <div><dt>Cash received at</dt><dd>{moment(confirmed.receivedAt)}</dd></div>
         <div><dt>Verified at</dt><dd>{moment(confirmed.recordedAt)}</dd></div>

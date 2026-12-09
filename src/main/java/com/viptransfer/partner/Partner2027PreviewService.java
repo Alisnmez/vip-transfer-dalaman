@@ -44,7 +44,7 @@ final class Partner2027PreviewService {
         return stagedTablesAvailable(dataSource, false);
     }
 
-    private static boolean stagedTablesAvailable(DataSource dataSource, boolean requiresCashObservations) {
+    static boolean stagedTablesAvailable(DataSource dataSource, boolean requiresCashObservations) {
         try (var connection = dataSource.getConnection()) {
             var metadata = connection.getMetaData();
             if (!disposableDatabase(metadata.getURL(), metadata.getUserName())) return false;

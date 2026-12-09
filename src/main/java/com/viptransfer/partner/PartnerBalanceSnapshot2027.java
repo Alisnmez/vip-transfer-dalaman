@@ -14,6 +14,15 @@ import java.util.OptionalLong;
  * No HTTP exposure, scheduling, customer identifiers or internal cost/cap data.
  */
 final class PartnerBalanceSnapshot2027 {
+    // Shared by report and Bookings read-back. Callers bind s (snapshot) and c.boundary (exclusive cutoff).
+    static final String CASH_OBSERVATION_AT_CUTOFF = """
+                SELECT observed.cash_status, observed.observed_pence, observed.observed_at, observed.recorded_at
+                FROM partner_cash_observation_2027 observed
+                WHERE observed.booking_id = s.booking_id AND observed.partner_id = s.partner_id
+                    AND observed.recorded_at < c.boundary
+                ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
+            """;
+
     private final JdbcTemplate jdbc;
 
     PartnerBalanceSnapshot2027(JdbcTemplate jdbc) {
@@ -86,15 +95,9 @@ final class PartnerBalanceSnapshot2027 {
                 LEFT JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id
                     AND p.partner_id = s.partner_id AND p.recorded_at < c.boundary
                 LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
-                LEFT JOIN LATERAL (
-                    SELECT observed.cash_status, observed.observed_pence
-                    FROM partner_cash_observation_2027 observed
-                    WHERE observed.booking_id = s.booking_id AND observed.partner_id = s.partner_id
-                        AND observed.recorded_at < c.boundary
-                    ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
-                ) o ON p.booking_id IS NULL
+                LEFT JOIN LATERAL (%s) o ON p.booking_id IS NULL
                 GROUP BY c.boundary ORDER BY c.boundary
-                """, (rs, row) -> new Facts(rs.getObject("boundary", OffsetDateTime.class).toInstant(),
+                """.formatted(CASH_OBSERVATION_AT_CUTOFF), (rs, row) -> new Facts(rs.getObject("boundary", OffsetDateTime.class).toInstant(),
                 rs.getLong("referrals"), rs.getLong("paid_count"),
                 rs.getBigDecimal("paid_pence").longValueExact(), rs.getBigDecimal("expected_pence").longValueExact(),
                 rs.getLong("earned_count"), rs.getBigDecimal("earned_pence").longValueExact(),

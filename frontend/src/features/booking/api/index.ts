@@ -44,6 +44,12 @@ type Programme2027CashStatus = {
   expectedPence: number
   currency: 'GBP'
   confirmation: Programme2027CashConfirmation | null
+  observation: {
+    state: 'NOT_COLLECTED' | 'PARTIAL' | 'WITH_DRIVER'
+    observedPence: number
+    observedAt: string
+    recordedAt: string
+  } | null
 }
 
 export function getProgramme2027Cash(id: number) {

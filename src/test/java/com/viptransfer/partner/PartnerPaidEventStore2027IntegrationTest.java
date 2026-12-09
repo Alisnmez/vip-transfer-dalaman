@@ -788,11 +788,16 @@ class PartnerPaidEventStore2027IntegrationTest {
         long id = assigned(partner(), 5_000);
         var path = "/bookings/" + id + "/programme-2027/cash";
         cashFixtures.decisions.put(id, TEST_ALLOWANCE);
+        observe(partnerFor(id), id, 5_000, "WITH_DRIVER", 5_000, RECEIVED.minusSeconds(1), RECEIVED);
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).with(user("qa-partner").roles("PARTNER"))).andExpect(status().isForbidden());
         mvc.perform(get(path).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
-                .andExpect(jsonPath("$.expectedPence").value(5000L)).andExpect(jsonPath("$.confirmation").doesNotExist());
+                .andExpect(jsonPath("$.expectedPence").value(5000L)).andExpect(jsonPath("$.confirmation").doesNotExist())
+                .andExpect(jsonPath("$.observation.state").value("WITH_DRIVER"))
+                .andExpect(jsonPath("$.observation.observedPence").value(5000L))
+                .andExpect(jsonPath("$.observation.observedAt").value(RECEIVED.minusSeconds(1).toString()))
+                .andExpect(jsonPath("$.observation.recordedAt").value(RECEIVED.toString()));
         assertEquals(0, eventCount(id));
         mvc.perform(cashRequest(id, 5_000, "GBP", RECEIVED).with(csrf()).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isOk());
@@ -801,7 +806,8 @@ class PartnerPaidEventStore2027IntegrationTest {
                 .andExpect(jsonPath("$.confirmation.recordedAt").value(RECORDED.toString()))
                 .andExpect(jsonPath("$.confirmation.customerCashStatus").value("DALAMANWAY_VERIFIED"))
                 .andExpect(jsonPath("$.confirmation.earnedPence").value(400L))
-                .andExpect(jsonPath("$.confirmation.recordedBy").doesNotExist());
+                .andExpect(jsonPath("$.confirmation.recordedBy").doesNotExist())
+                .andExpect(jsonPath("$.observation").doesNotExist());
         long unrelated = assigned(partner(), 5_000);
         mvc.perform(get("/bookings/{id}/programme-2027/cash", unrelated).with(user("qa-admin").roles("ADMIN")))
                 .andExpect(status().isNoContent());
@@ -911,6 +917,10 @@ class PartnerPaidEventStore2027IntegrationTest {
                 "DELETE FROM partner_cash_observation_2027 WHERE booking_id = ?", booking));
         assertEquals(0, eventCount(booking));
         assertEquals(0, earnedCount(booking));
+    }
+
+    private long partnerFor(long id) {
+        return jdbc.queryForObject("SELECT partner_id FROM partner_policy_snapshot_2027 WHERE booking_id = ?", Long.class, id);
     }
 
     private void observe(long partner, long booking, long fare, String state, long observed, Instant at, Instant recorded) {

@@ -268,7 +268,9 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   await page.route(/\/bookings\/901\/programme-2027\/cash(?:\/confirm)?$/, async route => {
     const req = route.request()
     if (req.method() === 'GET') {
-      return available ? route.fulfill({ json: { expectedPence: 5000, currency: 'GBP', confirmation } })
+      return available ? route.fulfill({ json: { expectedPence: 5000, currency: 'GBP', confirmation,
+        observation: confirmation ? null : {state: 'WITH_DRIVER', observedPence: 5000,
+          observedAt: '2027-07-01T10:00:00Z', recordedAt: '2027-07-01T10:15:00Z'} } })
         : route.fulfill({ status: 204 })
     }
     const evidence = req.postDataJSON()
@@ -279,7 +281,9 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   })
   await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   const cash = page.getByRole('region', { name: '2027 DalamanWay cash confirmation' })
-  await expect(cash.getByText('£50.00', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Cash with driver — not verified by DalamanWay', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Observed amount', { exact: true })).toBeVisible()
+  await expect(cash.getByText('£50.00', { exact: true })).toHaveCount(2)
   await expect(cash.getByText('No earnings recorded', { exact: true })).toBeVisible()
   await cash.getByLabel('GBP cash received by DalamanWay').fill('25')
   await cash.getByLabel('Actual cash receipt time (UTC)').fill('2027-07-01T11:15')
@@ -290,6 +294,7 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   await cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' }).click()
   await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
   await expect(cash.getByText('Earned £4.00', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Cash with driver — not verified by DalamanWay', { exact: true })).toHaveCount(0)
   await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
   expect(actions).toEqual([{ method: 'POST', evidence: {
     receivedPence: 5000, currency: 'GBP', receivedAt: '2027-07-01T11:15:00.000Z',
@@ -335,12 +340,24 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
       if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
       const earned = alpha ? '£4.00' : '£20.00'
       const item = 'New earnings recorded (GBP)'
+      const cashRows = [
+        { item: 'New referred bookings', value: alpha ? '3' : '1' },
+        { item: 'Customer cash confirmed (GBP)', value: '£50.00' },
+        { item: 'Cash with driver — recorded at close (GBP)', value: alpha ? '£50.00' : '£0.00' },
+        { item: 'No cash collected — recorded at close', value: alpha ? '1' : '0' },
+      ]
+      const earningsRows = [
+        { item: 'New eligible paid transfers (one-way TEST scope)', value: '1' },
+        { item, value: earned },
+      ]
+      const preview = [...cashRows, ...earningsRows]
       return route.fulfill({ json: {
-        preview: [{ item: 'Customer cash confirmed (GBP)', value: '£50.00' }, { item, value: earned }],
-        sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: 1 },
-          { heading: 'Partner earnings', fromInclusive: 1, toExclusive: 2 }],
-        csv: `"Item","Value"\r\n"${item}","${earned}"\r\n`,
-        draft: { subject: 'DalamanWay weekly partner report', body: `DalamanWay weekly partner report\n\n${item}: ${earned}\n` } } })
+        preview,
+        sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
+          { heading: 'Partner earnings', fromInclusive: cashRows.length, toExclusive: preview.length }],
+        csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
+        draft: { subject: 'DalamanWay weekly partner report',
+          body: preview.map(row => `${row.item}: ${row.value}`).join('\n') } } })
     }
     return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
       ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
@@ -355,10 +372,17 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   }
   await select('Fixture Alpha').click()
   await run()
-  await expect(panel.getByRole('region', { name: 'Referrals and customer cash' }).getByText('£50.00', { exact: true })).toBeVisible()
+  const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
+  const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
+  await expect(cashSection.getByText('New referred bookings', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('3', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('Cash with driver — recorded at close (GBP)', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('£50.00', { exact: true })).toHaveCount(2)
+  await expect(earningsSection.getByText('New eligible paid transfers (one-way TEST scope)', { exact: true })).toBeVisible()
+  await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
   await expect(panel.getByRole('region', { name: 'Partner earnings' }).getByText('£4.00', { exact: true })).toBeVisible()
-  for (const [label, expected] of [['Download preview CSV', '"New earnings recorded (GBP)","£4.00"'],
-    ['Download report draft', 'New earnings recorded (GBP): £4.00']]) {
+  for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
+    ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {
     const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
     const stream = await download.createReadStream()
     const chunks = []
