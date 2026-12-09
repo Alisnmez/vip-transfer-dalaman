@@ -20,8 +20,22 @@ final class PartnerBalanceSnapshot2027 {
         this.jdbc = Objects.requireNonNull(jdbc);
     }
 
+    record CashObservations(long notCollected, long partial, long partialPence,
+                            long withDriver, long withDriverPence, long noObservation) {}
+
     record Facts(Instant before, long referrals, long customerPaidBookings, long customerPaidPence,
-                 long expectedCashPence, long earnedBookings, long earnedPence, long reviewBookings) {}
+                 long expectedCashPence, long earnedBookings, long earnedPence, long reviewBookings,
+                 CashObservations cashObservations) {
+        Facts(Instant before, long referrals, long customerPaidBookings, long customerPaidPence,
+              long expectedCashPence, long earnedBookings, long earnedPence, long reviewBookings) {
+            this(before, referrals, customerPaidBookings, customerPaidPence, expectedCashPence, earnedBookings,
+                    earnedPence, reviewBookings, new CashObservations(0, 0, 0, 0, 0, referrals - customerPaidBookings));
+        }
+
+        // This projection includes only qualified, staged one-way snapshots with a explicit accepted eligibility decision.
+        // Confirmed cash awaiting a cost/cap decision is kept in review, never used to advance a counter here.
+        long eligibleOneWayTransfers() { return earnedBookings; }
+    }
 
     record Preview(Facts facts, PartnerAccrualPolicy2027.PayoutCandidate candidate, OptionalLong availablePence) {}
 
@@ -59,18 +73,34 @@ final class PartnerBalanceSnapshot2027 {
                        coalesce(sum(s.fare_pence), 0) AS expected_pence,
                        count(a.earned_pence) AS earned_count,
                        coalesce(sum(a.earned_pence), 0) AS earned_pence,
-                       count(*) FILTER (WHERE p.booking_id IS NOT NULL AND a.earned_pence IS NULL) AS review_count
+                       count(*) FILTER (WHERE p.booking_id IS NOT NULL AND a.earned_pence IS NULL) AS review_count,
+                       count(*) FILTER (WHERE o.cash_status = 'NOT_COLLECTED') AS not_collected,
+                       count(*) FILTER (WHERE o.cash_status = 'PARTIAL') AS partial,
+                       coalesce(sum(o.observed_pence) FILTER (WHERE o.cash_status = 'PARTIAL'), 0) AS partial_pence,
+                       count(*) FILTER (WHERE o.cash_status = 'WITH_DRIVER') AS with_driver,
+                       coalesce(sum(o.observed_pence) FILTER (WHERE o.cash_status = 'WITH_DRIVER'), 0) AS with_driver_pence,
+                       count(*) FILTER (WHERE s.booking_id IS NOT NULL AND p.booking_id IS NULL
+                           AND o.cash_status IS NULL) AS no_observation
                 FROM cutoffs c
                 LEFT JOIN partner_policy_snapshot_2027 s ON s.partner_id = ? AND s.booked_at < c.boundary
                 LEFT JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id
                     AND p.partner_id = s.partner_id AND p.recorded_at < c.boundary
                 LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
+                LEFT JOIN LATERAL (
+                    SELECT observed.cash_status, observed.observed_pence
+                    FROM partner_cash_observation_2027 observed
+                    WHERE observed.booking_id = s.booking_id AND observed.partner_id = s.partner_id
+                        AND observed.recorded_at < c.boundary
+                    ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
+                ) o ON p.booking_id IS NULL
                 GROUP BY c.boundary ORDER BY c.boundary
                 """, (rs, row) -> new Facts(rs.getObject("boundary", OffsetDateTime.class).toInstant(),
                 rs.getLong("referrals"), rs.getLong("paid_count"),
                 rs.getBigDecimal("paid_pence").longValueExact(), rs.getBigDecimal("expected_pence").longValueExact(),
                 rs.getLong("earned_count"), rs.getBigDecimal("earned_pence").longValueExact(),
-                rs.getLong("review_count")), lower, upper, partnerId);
+                rs.getLong("review_count"), new CashObservations(rs.getLong("not_collected"), rs.getLong("partial"),
+                rs.getBigDecimal("partial_pence").longValueExact(), rs.getLong("with_driver"),
+                rs.getBigDecimal("with_driver_pence").longValueExact(), rs.getLong("no_observation"))), lower, upper, partnerId);
     }
 
     private static OffsetDateTime exactCutoff(Instant time) {

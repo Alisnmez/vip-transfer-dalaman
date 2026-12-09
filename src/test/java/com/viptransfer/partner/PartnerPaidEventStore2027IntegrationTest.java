@@ -130,7 +130,7 @@ class PartnerPaidEventStore2027IntegrationTest {
             jdbc.execute("DROP TRIGGER fence_legacy_account_2027 ON partner_booking_accounts");
             jdbc.execute("DROP TRIGGER fence_legacy_leg_2027 ON partner_commission_legs");
             jdbc.execute("DROP TRIGGER fence_legacy_snapshot_2027 ON booking");
-            jdbc.execute("DROP TABLE partner_accrual_2027, partner_policy_snapshot_2027");
+            jdbc.execute("DROP TABLE partner_cash_observation_2027, partner_accrual_2027, partner_policy_snapshot_2027");
             jdbc.execute("DROP FUNCTION fence_partner_policy_snapshot_2027(), fence_partner_legacy_allocation_2027(), fence_partner_legacy_snapshot_2027()");
         }
         jdbc.execute("DROP TABLE partner_paid_event_2027");
@@ -813,6 +813,113 @@ class PartnerPaidEventStore2027IntegrationTest {
         return post("/bookings/{id}/programme-2027/cash/confirm", id).contentType("application/json").content("""
                 {"receivedPence":%d,"currency":"%s","receivedAt":"%s"}
                 """.formatted(pence, currency, receivedAt));
+    }
+
+    @Test
+    void threeReferralsKeepRecordedDriverAndNoCollectionSeparateFromOneEligiblePaidTransfer() throws Exception {
+        long partner = partner();
+        long paid = assigned(partner, 5_000);
+        long driver = assigned(partner, 5_000);
+        long notCollected = assigned(partner, 5_000);
+        observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
+        observe(partner, notCollected, 5_000, "NOT_COLLECTED", 0, RECEIVED, RECEIVED);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(paid, partner, FULL, TEST_ALLOWANCE);
+
+        var period = new PartnerBalanceSnapshot2027(jdbc).readPeriod(partner, BOOKED, RECORDED.plusSeconds(1));
+        var end = period.closing();
+        assertEquals(3L, end.referrals());
+        assertEquals(1L, end.eligibleOneWayTransfers());
+        assertEquals(5_000L, end.customerPaidPence());
+        assertEquals(400L, end.earnedPence());
+        assertEquals(new PartnerBalanceSnapshot2027.CashObservations(1, 0, 0, 1, 5_000, 0), end.cashObservations());
+        assertEquals(0, eventCount(driver));
+        assertEquals(0, eventCount(notCollected));
+        assertEquals(0, earnedCount(driver));
+        assertEquals(0, earnedCount(notCollected));
+
+        clearIdentity();
+        var output = mvc.perform(previewRequest(partner).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        for (String label : List.of("New eligible paid transfers (one-way TEST scope)",
+                "No cash collected — recorded at close", "Cash with driver — recorded at close",
+                "No cash observation recorded at close")) assertTrue(output.contains(label));
+        var rendered = PartnerWeeklyReport2027.render(period, RECORDED.plusSeconds(1));
+        for (String line : List.of("New referred bookings: 3", "New eligible paid transfers (one-way TEST scope): 1",
+                "Cash with driver — recorded at close (GBP): £50.00", "New earnings recorded (GBP): £4.00")) {
+            assertTrue(rendered.draft().body().contains(line));
+        }
+        assertTrue(rendered.csv().contains("\"Referred cash not yet confirmed at close (GBP)\",\"£100.00\""));
+    }
+
+    @Test
+    void partialAndMissingObservationStayDistinctFromVerifiedCashUnderReview() {
+        long partner = partner();
+        long partial = assigned(partner, 5_000);
+        assigned(partner, 5_000); // No observation is not the same as a recorded zero receipt.
+        long missingCost = assigned(partner, 5_000);
+        observe(partner, partial, 5_000, "PARTIAL", 2_500, RECEIVED, RECEIVED);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(missingCost, partner, FULL,
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.HALF_UP));
+        var facts = new PartnerBalanceSnapshot2027(jdbc).read(partner, RECORDED.plusSeconds(1));
+        assertEquals(3L, facts.referrals());
+        assertEquals(1L, facts.customerPaidBookings());
+        assertEquals(1L, facts.reviewBookings());
+        assertEquals(0L, facts.eligibleOneWayTransfers());
+        assertEquals(0L, facts.earnedPence());
+        assertEquals(new PartnerBalanceSnapshot2027.CashObservations(0, 1, 2_500, 0, 0, 1), facts.cashObservations());
+    }
+
+    @Test
+    void lateObservationsRespectTheHistoricalCutoffAndCannotOverrideVerification() {
+        long partner = partner();
+        long booking = assigned(partner, 5_000);
+        observe(partner, booking, 5_000, "PARTIAL", 1_500, RECEIVED, RECEIVED.plusSeconds(1));
+        // Older observation submitted later is history, not the current cash condition.
+        observe(partner, booking, 5_000, "NOT_COLLECTED", 0, RECEIVED.minusSeconds(1), RECEIVED.plusSeconds(2));
+        var read = new PartnerBalanceSnapshot2027(jdbc);
+        assertEquals(1L, read.read(partner, RECEIVED.plusSeconds(1)).cashObservations().noObservation());
+        assertEquals(1_500L, read.read(partner, RECEIVED.plusSeconds(3)).cashObservations().partialPence());
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE);
+        observe(partner, booking, 5_000, "WITH_DRIVER", 5_000, RECORDED.plusSeconds(1), RECORDED.plusSeconds(1));
+        assertEquals(1_500L, read.read(partner, RECORDED).cashObservations().partialPence());
+        var after = read.read(partner, RECORDED.plusSeconds(2));
+        assertEquals(5_000L, after.customerPaidPence());
+        assertEquals(1L, after.eligibleOneWayTransfers());
+        assertEquals(new PartnerBalanceSnapshot2027.CashObservations(0, 0, 0, 0, 0, 0), after.cashObservations());
+        assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM partner_cash_observation_2027 WHERE booking_id = ?",
+                Integer.class, booking)); // Superseded evidence was not erased.
+    }
+
+    @Test
+    void observationRequiresItsOwnVersionedSnapshotAndValidAmountsAndCannotBeEdited() {
+        long partner = partner();
+        long another = partner();
+        long booking = assigned(partner, 5_000);
+        assertThrows(DataAccessException.class, () -> observe(another, booking, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED));
+        assertThrows(DataAccessException.class, () -> observe(partner, booking, 4_000, "WITH_DRIVER", 4_000, RECEIVED, RECEIVED));
+        assertThrows(DataAccessException.class, () -> observe(partner, booking, 5_000, "WITH_DRIVER", 4_000, RECEIVED, RECEIVED));
+        assertThrows(DataAccessException.class, () -> observe(partner, booking, 5_000, "PARTIAL", 5_000, RECEIVED, RECEIVED));
+        assertThrows(DataAccessException.class, () -> observe(partner, booking, 5_000, "NOT_COLLECTED", 1, RECEIVED, RECEIVED));
+        assertThrows(DataAccessException.class, () -> observe(partner, booking, 5_000, "NOT_COLLECTED", 0, BOOKED.minusSeconds(1), RECEIVED));
+        observe(partner, booking, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE partner_cash_observation_2027 SET cash_status = 'NOT_COLLECTED', observed_pence = 0 WHERE booking_id = ?", booking));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM partner_cash_observation_2027 WHERE booking_id = ?", booking));
+        assertEquals(0, eventCount(booking));
+        assertEquals(0, earnedCount(booking));
+    }
+
+    private void observe(long partner, long booking, long fare, String state, long observed, Instant at, Instant recorded) {
+        jdbc.update("""
+                INSERT INTO partner_cash_observation_2027
+                (booking_id, partner_id, expected_pence, booked_at, cash_status, observed_pence, observed_at, recorded_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """, booking, partner, fare, BOOKED.atOffset(ZoneOffset.UTC), state, observed,
+                at.atOffset(ZoneOffset.UTC), recorded.atOffset(ZoneOffset.UTC));
     }
 
     private long assigned(long partner, long farePence) {

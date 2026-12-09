@@ -7,8 +7,33 @@ CREATE TABLE partner_policy_snapshot_2027 (
     policy_version varchar(24) NOT NULL CHECK (policy_version = 'PARTNER_2027'),
     fare_pence bigint NOT NULL CHECK (fare_pence > 0),
     booked_at timestamptz NOT NULL,
-    UNIQUE (booking_id, partner_id)
+    UNIQUE (booking_id, partner_id),
+    UNIQUE (booking_id, partner_id, fare_pence, booked_at)
 );;
+
+-- Stored observations do not verify cash or grant earnings. No absence-to-zero inference.
+CREATE TABLE partner_cash_observation_2027 (
+    booking_id bigint NOT NULL,
+    partner_id bigint NOT NULL,
+    expected_pence bigint NOT NULL,
+    booked_at timestamptz NOT NULL,
+    cash_status varchar(20) NOT NULL,
+    observed_pence bigint NOT NULL,
+    observed_at timestamptz NOT NULL,
+    recorded_at timestamptz NOT NULL,
+    PRIMARY KEY (booking_id, observed_at, recorded_at),
+    FOREIGN KEY (booking_id, partner_id, expected_pence, booked_at)
+        REFERENCES partner_policy_snapshot_2027(booking_id, partner_id, fare_pence, booked_at) ON DELETE RESTRICT,
+    CHECK (booked_at <= observed_at AND observed_at <= recorded_at),
+    CHECK (
+        (cash_status = 'NOT_COLLECTED' AND observed_pence = 0)
+        OR (cash_status = 'PARTIAL' AND observed_pence > 0 AND observed_pence < expected_pence)
+        OR (cash_status = 'WITH_DRIVER' AND observed_pence = expected_pence)
+    )
+);;
+
+CREATE TRIGGER immutable_partner_cash_observation_2027 BEFORE UPDATE OR DELETE ON partner_cash_observation_2027
+    FOR EACH ROW EXECUTE FUNCTION protect_partner_program_history();;
 
 CREATE TABLE partner_accrual_2027 (
     booking_id bigint PRIMARY KEY,

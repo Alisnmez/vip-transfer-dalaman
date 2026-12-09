@@ -37,6 +37,7 @@ final class PartnerWeeklyReport2027 {
     static Output render(PartnerBalanceSnapshot2027.Period period, Instant generatedAt, Settlement settlement) {
         var before = period.opening();
         var end = period.closing();
+        var cash = end.cashObservations();
         if (Objects.requireNonNull(generatedAt).isBefore(end.before())) {
             throw new IllegalArgumentException("A completed reporting period is required");
         }
@@ -54,10 +55,18 @@ final class PartnerWeeklyReport2027 {
                 new Row("New referred fares (GBP)", money(delta(end.expectedCashPence(), before.expectedCashPence()))),
                 new Row("Bookings with customer cash confirmed", count(end.customerPaidBookings(), before.customerPaidBookings())),
                 new Row("Customer cash confirmed (GBP)", money(delta(end.customerPaidPence(), before.customerPaidPence()))),
-                new Row("Referred cash not yet confirmed at close (GBP)", money(delta(end.expectedCashPence(), end.customerPaidPence())))));
+                new Row("Referred cash not yet confirmed at close (GBP)", money(delta(end.expectedCashPence(), end.customerPaidPence()))),
+                new Row("No cash collected — recorded at close", Long.toString(cash.notCollected())),
+                new Row("Partial cash recorded at close", Long.toString(cash.partial())),
+                new Row("Partial cash recorded at close (GBP)", money(cash.partialPence())),
+                new Row("Cash with driver — recorded at close", Long.toString(cash.withDriver())),
+                new Row("Cash with driver — recorded at close (GBP)", money(cash.withDriverPence())),
+                new Row("No cash observation recorded at close", Long.toString(cash.noObservation()))));
         sections.add(new Section("Referrals and customer cash", referralStart, rows.size()));
         int earningStart = rows.size();
         rows.addAll(List.of(
+                new Row("New eligible paid transfers (one-way TEST scope)",
+                        count(end.eligibleOneWayTransfers(), before.eligibleOneWayTransfers())),
                 new Row("Bookings with new earnings recorded", count(end.earnedBookings(), before.earnedBookings())),
                 new Row("Opening recorded earnings before payouts (GBP)", money(before.earnedPence())),
                 new Row("New earnings recorded (GBP)", money(delta(end.earnedPence(), before.earnedPence()))),

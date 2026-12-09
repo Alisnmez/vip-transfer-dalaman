@@ -37,10 +37,14 @@ final class Partner2027PreviewService {
     }
 
     boolean available() {
-        return stagedTablesAvailable(dataSource);
+        return stagedTablesAvailable(dataSource, true);
     }
 
     static boolean stagedTablesAvailable(DataSource dataSource) {
+        return stagedTablesAvailable(dataSource, false);
+    }
+
+    private static boolean stagedTablesAvailable(DataSource dataSource, boolean requiresCashObservations) {
         try (var connection = dataSource.getConnection()) {
             var metadata = connection.getMetaData();
             if (!disposableDatabase(metadata.getURL(), metadata.getUserName())) return false;
@@ -48,8 +52,12 @@ final class Partner2027PreviewService {
                     SELECT to_regclass('partner_policy_snapshot_2027') IS NOT NULL
                        AND to_regclass('partner_paid_event_2027') IS NOT NULL
                        AND to_regclass('partner_accrual_2027') IS NOT NULL
-                    """); var rows = statement.executeQuery()) {
-                return rows.next() && rows.getBoolean(1);
+                       AND (NOT ? OR to_regclass('partner_cash_observation_2027') IS NOT NULL)
+                    """)) {
+                statement.setBoolean(1, requiresCashObservations);
+                try (var rows = statement.executeQuery()) {
+                    return rows.next() && rows.getBoolean(1);
+                }
             }
         } catch (SQLException ex) {
             return false;
