@@ -63,6 +63,11 @@ final class PartnerWeeklyReport2027 {
                 new Row("Cash with driver — recorded at close (GBP)", money(cash.withDriverPence())),
                 new Row("No cash observation recorded at close", Long.toString(cash.noObservation()))));
         sections.add(new Section("Referrals and customer cash", referralStart, rows.size()));
+        int exceptionStart = rows.size();
+        rows.add(new Row("Bookings with a reported cash difference at close", Long.toString(cash.differencesReported())));
+        rows.add(new Row("Bookings with a reported refund at close", Long.toString(cash.refundsReported())));
+        rows.add(new Row("Cash exception treatment", "Reported only — no financial adjustment applied"));
+        sections.add(new Section("Cash exceptions (reported only)", exceptionStart, rows.size()));
         int earningStart = rows.size();
         rows.addAll(List.of(
                 new Row("New eligible paid transfers (one-way TEST scope)",

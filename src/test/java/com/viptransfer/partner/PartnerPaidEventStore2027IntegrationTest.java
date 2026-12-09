@@ -919,11 +919,55 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(0, earnedCount(booking));
     }
 
+    @Test
+    void reportedDifferencesAndRefundsDoNotRewriteCashOrEarningsAndCountOncePerBooking() {
+        long partner = partner();
+        long paid = assigned(partner, 5_000);
+        long driver = assigned(partner, 5_000);
+        long otherPartner = partner();
+        long foreign = assigned(otherPartner, 5_000);
+        observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
+        login("admin", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(paid, partner, FULL, TEST_ALLOWANCE);
+
+        Instant first = RECORDED.plusSeconds(1);
+        Instant second = first.plusSeconds(1);
+        observe(partner, paid, 5_000, "REFUND_REPORTED", null, first, first);
+        observe(partner, paid, 5_000, "REFUND_REPORTED", null, second, second);
+        observe(partner, driver, 5_000, "DIFFERENCE_REPORTED", null, first, second);
+        observe(otherPartner, foreign, 5_000, "DIFFERENCE_REPORTED", null, first, first);
+        assertThrows(DataAccessException.class, () -> observe(partner, paid, 5_000, "REFUND_REPORTED", 1L,
+                second.plusSeconds(1), second.plusSeconds(1)));
+
+        var read = new PartnerBalanceSnapshot2027(jdbc);
+        var period = read.readPeriod(partner, first, second.plusSeconds(1));
+        assertEquals(0, period.opening().cashObservations().refundsReported());
+        assertEquals(0, period.opening().cashObservations().differencesReported());
+        assertEquals(1, period.closing().cashObservations().refundsReported());
+        assertEquals(1, period.closing().cashObservations().differencesReported());
+        assertEquals(5_000, period.closing().cashObservations().withDriverPence());
+        assertEquals(5_000, period.closing().customerPaidPence());
+        assertEquals(400, period.closing().earnedPence());
+        assertEquals(1, period.closing().eligibleOneWayTransfers());
+        assertEquals(1, eventCount(paid));
+        assertEquals(1, earnedCount(paid));
+        assertEquals(0, eventCount(driver));
+        var report = PartnerWeeklyReport2027.render(period, second.plusSeconds(1));
+        assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Bookings with a reported refund at close", "1")));
+        assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Bookings with a reported cash difference at close", "1")));
+        assertTrue(report.draft().body().contains("Reported only — no financial adjustment applied"));
+        assertTrue(report.preview().contains(new PartnerWeeklyReport2027.Row("Payout reconciliation", "Not included")));
+    }
+
     private long partnerFor(long id) {
         return jdbc.queryForObject("SELECT partner_id FROM partner_policy_snapshot_2027 WHERE booking_id = ?", Long.class, id);
     }
 
     private void observe(long partner, long booking, long fare, String state, long observed, Instant at, Instant recorded) {
+        observe(partner, booking, fare, state, Long.valueOf(observed), at, recorded);
+    }
+
+    private void observe(long partner, long booking, long fare, String state, Long observed, Instant at, Instant recorded) {
         jdbc.update("""
                 INSERT INTO partner_cash_observation_2027
                 (booking_id, partner_id, expected_pence, booked_at, cash_status, observed_pence, observed_at, recorded_at)

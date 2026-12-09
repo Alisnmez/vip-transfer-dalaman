@@ -350,11 +350,18 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
         { item: 'New eligible paid transfers (one-way TEST scope)', value: '1' },
         { item, value: earned },
       ]
-      const preview = [...cashRows, ...earningsRows]
+      const exceptionRows = [
+        { item: 'Bookings with a reported cash difference at close', value: alpha ? '1' : '0' },
+        { item: 'Bookings with a reported refund at close', value: '0' },
+        { item: 'Cash exception treatment', value: 'Reported only — no financial adjustment applied' },
+      ]
+      const preview = [...cashRows, ...exceptionRows, ...earningsRows]
       return route.fulfill({ json: {
         preview,
         sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
-          { heading: 'Partner earnings', fromInclusive: cashRows.length, toExclusive: preview.length }],
+          { heading: 'Cash exceptions (reported only)', fromInclusive: cashRows.length,
+            toExclusive: cashRows.length + exceptionRows.length },
+          { heading: 'Partner earnings', fromInclusive: cashRows.length + exceptionRows.length, toExclusive: preview.length }],
         csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
         draft: { subject: 'DalamanWay weekly partner report',
           body: preview.map(row => `${row.item}: ${row.value}`).join('\n') } } })
@@ -374,12 +381,14 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await run()
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
+  const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
   await expect(cashSection.getByText('New referred bookings', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('3', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('Cash with driver — recorded at close (GBP)', { exact: true })).toBeVisible()
   await expect(cashSection.getByText('£50.00', { exact: true })).toHaveCount(2)
   await expect(earningsSection.getByText('New eligible paid transfers (one-way TEST scope)', { exact: true })).toBeVisible()
   await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
+  await expect(exceptionSection.getByText('Reported only — no financial adjustment applied', { exact: true })).toBeVisible()
   await expect(panel.getByRole('region', { name: 'Partner earnings' }).getByText('£4.00', { exact: true })).toBeVisible()
   for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
     ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {

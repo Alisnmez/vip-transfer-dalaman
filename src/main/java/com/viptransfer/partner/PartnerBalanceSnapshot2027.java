@@ -20,6 +20,7 @@ final class PartnerBalanceSnapshot2027 {
                 FROM partner_cash_observation_2027 observed
                 WHERE observed.booking_id = s.booking_id AND observed.partner_id = s.partner_id
                     AND observed.recorded_at < c.boundary
+                    AND observed.cash_status IN ('NOT_COLLECTED', 'PARTIAL', 'WITH_DRIVER')
                 ORDER BY observed.observed_at DESC, observed.recorded_at DESC LIMIT 1
             """;
 
@@ -30,7 +31,13 @@ final class PartnerBalanceSnapshot2027 {
     }
 
     record CashObservations(long notCollected, long partial, long partialPence,
-                            long withDriver, long withDriverPence, long noObservation) {}
+                            long withDriver, long withDriverPence, long noObservation,
+                            long differencesReported, long refundsReported) {
+        CashObservations(long notCollected, long partial, long partialPence,
+                         long withDriver, long withDriverPence, long noObservation) {
+            this(notCollected, partial, partialPence, withDriver, withDriverPence, noObservation, 0, 0);
+        }
+    }
 
     record Facts(Instant before, long referrals, long customerPaidBookings, long customerPaidPence,
                  long expectedCashPence, long earnedBookings, long earnedPence, long reviewBookings,
@@ -89,13 +96,23 @@ final class PartnerBalanceSnapshot2027 {
                        count(*) FILTER (WHERE o.cash_status = 'WITH_DRIVER') AS with_driver,
                        coalesce(sum(o.observed_pence) FILTER (WHERE o.cash_status = 'WITH_DRIVER'), 0) AS with_driver_pence,
                        count(*) FILTER (WHERE s.booking_id IS NOT NULL AND p.booking_id IS NULL
-                           AND o.cash_status IS NULL) AS no_observation
+                           AND o.cash_status IS NULL) AS no_observation,
+                       count(*) FILTER (WHERE exceptions.difference_reported) AS differences_reported,
+                       count(*) FILTER (WHERE exceptions.refund_reported) AS refunds_reported
                 FROM cutoffs c
                 LEFT JOIN partner_policy_snapshot_2027 s ON s.partner_id = ? AND s.booked_at < c.boundary
                 LEFT JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id
                     AND p.partner_id = s.partner_id AND p.recorded_at < c.boundary
                 LEFT JOIN partner_accrual_2027 a ON a.booking_id = p.booking_id AND a.partner_id = p.partner_id
                 LEFT JOIN LATERAL (%s) o ON p.booking_id IS NULL
+                LEFT JOIN LATERAL (
+                    SELECT bool_or(cash_status = 'DIFFERENCE_REPORTED') AS difference_reported,
+                           bool_or(cash_status = 'REFUND_REPORTED') AS refund_reported
+                    FROM partner_cash_observation_2027 notice
+                    WHERE notice.booking_id = s.booking_id AND notice.partner_id = s.partner_id
+                        AND notice.recorded_at < c.boundary
+                        AND notice.cash_status IN ('DIFFERENCE_REPORTED', 'REFUND_REPORTED')
+                ) exceptions ON true
                 GROUP BY c.boundary ORDER BY c.boundary
                 """.formatted(CASH_OBSERVATION_AT_CUTOFF), (rs, row) -> new Facts(rs.getObject("boundary", OffsetDateTime.class).toInstant(),
                 rs.getLong("referrals"), rs.getLong("paid_count"),
@@ -103,7 +120,8 @@ final class PartnerBalanceSnapshot2027 {
                 rs.getLong("earned_count"), rs.getBigDecimal("earned_pence").longValueExact(),
                 rs.getLong("review_count"), new CashObservations(rs.getLong("not_collected"), rs.getLong("partial"),
                 rs.getBigDecimal("partial_pence").longValueExact(), rs.getLong("with_driver"),
-                rs.getBigDecimal("with_driver_pence").longValueExact(), rs.getLong("no_observation"))), lower, upper, partnerId);
+                rs.getBigDecimal("with_driver_pence").longValueExact(), rs.getLong("no_observation"),
+                rs.getLong("differences_reported"), rs.getLong("refunds_reported"))), lower, upper, partnerId);
     }
 
     private static OffsetDateTime exactCutoff(Instant time) {

@@ -18,18 +18,22 @@ CREATE TABLE partner_cash_observation_2027 (
     expected_pence bigint NOT NULL,
     booked_at timestamptz NOT NULL,
     cash_status varchar(20) NOT NULL,
-    observed_pence bigint NOT NULL,
+    observed_pence bigint,
     observed_at timestamptz NOT NULL,
     recorded_at timestamptz NOT NULL,
     PRIMARY KEY (booking_id, observed_at, recorded_at),
     FOREIGN KEY (booking_id, partner_id, expected_pence, booked_at)
         REFERENCES partner_policy_snapshot_2027(booking_id, partner_id, fare_pence, booked_at) ON DELETE RESTRICT,
     CHECK (booked_at <= observed_at AND observed_at <= recorded_at),
-    CHECK (
-        (cash_status = 'NOT_COLLECTED' AND observed_pence = 0)
-        OR (cash_status = 'PARTIAL' AND observed_pence > 0 AND observed_pence < expected_pence)
-        OR (cash_status = 'WITH_DRIVER' AND observed_pence = expected_pence)
-    )
+    -- A reported exception is evidence only: no amount, authorisation or adjustment is inferred.
+    CHECK (CASE cash_status
+        WHEN 'NOT_COLLECTED' THEN observed_pence IS NOT NULL AND observed_pence = 0
+        WHEN 'PARTIAL' THEN observed_pence IS NOT NULL AND observed_pence > 0 AND observed_pence < expected_pence
+        WHEN 'WITH_DRIVER' THEN observed_pence IS NOT NULL AND observed_pence = expected_pence
+        WHEN 'DIFFERENCE_REPORTED' THEN observed_pence IS NULL
+        WHEN 'REFUND_REPORTED' THEN observed_pence IS NULL
+        ELSE FALSE
+    END)
 );;
 
 CREATE TRIGGER immutable_partner_cash_observation_2027 BEFORE UPDATE OR DELETE ON partner_cash_observation_2027
