@@ -56,16 +56,27 @@ final class PartnerPaidEventStore2027 {
         Instant received = receipt.receivedAt().truncatedTo(ChronoUnit.MICROS);
         return Objects.requireNonNull(transaction.execute(ignored -> {
             var bookings = jdbc.query("""
-                    SELECT status, trip_type, price, pricing_partner_id, created_at, transfer_date_time
+                    SELECT status, trip_type, price, pricing_partner_id, created_at, transfer_date_time, commission_per_leg
                     FROM booking WHERE id = ? FOR UPDATE
                     """, (rs, row) -> new BookingSnapshot(rs.getString("status"), rs.getString("trip_type"),
                     rs.getBigDecimal("price"), rs.getObject("pricing_partner_id", Long.class),
                     rs.getObject("created_at", OffsetDateTime.class),
-                    rs.getObject("transfer_date_time", LocalDateTime.class)), bookingId);
+                    rs.getObject("transfer_date_time", LocalDateTime.class), rs.getBigDecimal("commission_per_leg")), bookingId);
             if (bookings.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found.");
             var booking = bookings.getFirst();
             if (!Objects.equals(booking.partnerId(), expectedPartnerId)) {
                 throw review("Booking partner does not match the attributed partner.");
+            }
+            // No booking already allocated to either legacy ledger may enter this flow.
+            // When wired, routing must also prevent new legacy registration for 2027 bookings.
+            if (booking.legacyCommission() != null || Boolean.TRUE.equals(jdbc.queryForObject("""
+                    SELECT EXISTS (
+                        SELECT 1 FROM partner_booking_accounts WHERE booking_id = ?
+                        UNION ALL
+                        SELECT 1 FROM partner_commission_legs WHERE booking_id = ?
+                    )
+                    """, Boolean.class, bookingId, bookingId))) {
+                throw review("Booking already belongs to legacy partner accounting.");
             }
             var existing = jdbc.query("""
                     SELECT * FROM partner_paid_event_2027 WHERE booking_id = ?
@@ -106,7 +117,7 @@ final class PartnerPaidEventStore2027 {
     }
 
     private record BookingSnapshot(String status, String tripType, BigDecimal fare, Long partnerId,
-                                   OffsetDateTime bookedAt, LocalDateTime serviceAt) {}
+                                   OffsetDateTime bookedAt, LocalDateTime serviceAt, BigDecimal legacyCommission) {}
 
     private static ResponseStatusException review(String reason) {
         return new ResponseStatusException(HttpStatus.CONFLICT, reason);

@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import javax.sql.DataSource;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -59,7 +61,7 @@ class PartnerPaidEventStore2027IntegrationTest {
     void prepareDisposableSchema() throws Exception {
         try (var connection = dataSource.getConnection()) {
             var metadata = connection.getMetaData();
-            assertTrue(metadata.getURL().matches("jdbc:postgresql://localhost:5432/(vip_integration_test|vip_transfer_dalaman)")
+            assertTrue(metadata.getURL().matches("jdbc:postgresql://localhost:5432/(vip_integration_test|vip_flyway_test|vip_transfer_dalaman)")
                     && "vip_test".equals(metadata.getUserName()), "This audit test requires the disposable PostgreSQL CI target.");
         }
         new ResourceDatabasePopulator(new ClassPathResource("partner-program-2027/paid-event.sql")).execute(dataSource);
@@ -195,6 +197,67 @@ class PartnerPaidEventStore2027IntegrationTest {
             assertEquals(0, eventCount(legacy));
             status.setRollbackOnly();
         });
+    }
+
+    @Test
+    void refusesAllThreeLegacyAllocationMarkersWithoutChangingTheirRecords() {
+        long partner = partner();
+        long reservationAccount = booking(partner, "COMPLETED", "one-way");
+        long oldLeg = booking(partner, "COMPLETED", "one-way");
+        long oldSnapshot = booking(partner, "COMPLETED", "one-way");
+        login("admin", "ROLE_ADMIN");
+        // Commit the fixtures to exercise normal error handling without poisoning a shared transaction.
+        // V17 rows and V16 legs can be removed after checking the fence. No payment is inserted.
+        try {
+            jdbc.update("""
+                    INSERT INTO partner_booking_accounts(booking_id, partner_id, booked_at, fare, discount, commission)
+                    VALUES (?, ?, ?, 50, 0, 1.50)
+                    """, reservationAccount, partner, BOOKED.atOffset(ZoneOffset.UTC));
+            jdbc.update("INSERT INTO partner_commission_legs(booking_id, leg, amount) VALUES (?, 'outbound', 2.00)", oldLeg);
+            jdbc.update("UPDATE booking SET commission_per_leg = 1.50 WHERE id = ?", oldSnapshot);
+            for (long id : List.of(reservationAccount, oldLeg, oldSnapshot)) {
+                rejects(HttpStatus.CONFLICT, () -> store.confirm(id, partner, FULL));
+                assertEquals(0, eventCount(id));
+            }
+            assertEquals(new BigDecimal("1.50"), jdbc.queryForObject(
+                    "SELECT commission FROM partner_booking_accounts WHERE booking_id = ?", BigDecimal.class, reservationAccount));
+            assertEquals(new BigDecimal("2.00"), jdbc.queryForObject(
+                    "SELECT amount FROM partner_commission_legs WHERE booking_id = ?", BigDecimal.class, oldLeg));
+            assertEquals(new BigDecimal("1.50"), jdbc.queryForObject(
+                    "SELECT commission_per_leg FROM booking WHERE id = ?", BigDecimal.class, oldSnapshot));
+        } finally {
+            jdbc.update("DELETE FROM partner_commission_legs WHERE booking_id = ?", oldLeg);
+            jdbc.update("DELETE FROM partner_booking_accounts WHERE booking_id = ?", reservationAccount);
+        }
+    }
+
+    @Test
+    void onlyOneDurablePaidEventFeedsTheThreeBookingAccrualPreview() {
+        long partner = partner();
+        long withDriver = booking(partner, "COMPLETED", "one-way");
+        long uncollected = booking(partner, "COMPLETED", "one-way");
+        long verified = booking(partner, "COMPLETED", "one-way");
+        login("admin", "ROLE_ADMIN");
+        var event = store.confirm(verified, partner, FULL);
+        store.confirm(verified, partner, FULL);
+        assertEquals(0, eventCount(withDriver));
+        assertEquals(0, eventCount(uncollected));
+        assertEquals(1, eventCount(verified));
+        var preview = PartnerAccrualPolicy2027.preview(List.of(
+                transfer(withDriver, PartnerAccrualPolicy2027.CustomerCash.WITH_DRIVER, 5_000),
+                transfer(uncollected, PartnerAccrualPolicy2027.CustomerCash.UNCOLLECTED, 5_000),
+                transfer(event.bookingId(), PartnerAccrualPolicy2027.CustomerCash.PAID, event.verifiedPence())),
+                RoundingMode.HALF_UP);
+        var balance = PartnerAccrualPolicy2027.monthlyPreview(preview, OptionalLong.of(1_000), 0, 0, false);
+        assertEquals(1, preview.confirmedUnits());
+        assertEquals(2, preview.waitingForCustomerCashUnits());
+        assertEquals(400, balance.availablePence().orElseThrow());
+        assertEquals(0, balance.monthlyGroupCandidatePence());
+    }
+
+    private static PartnerAccrualPolicy2027.Transfer transfer(long id, PartnerAccrualPolicy2027.CustomerCash cash, long fare) {
+        return new PartnerAccrualPolicy2027.Transfer(Long.toString(id), PartnerAccrualPolicy2027.ProgrammeScope.ELIGIBLE,
+                PartnerAccrualPolicy2027.ServiceStatus.COMPLETED, cash, fare);
     }
 
     private Callable<PartnerPaidEventStore2027.PaidEvent> confirmAfter(CountDownLatch start, String actor,
