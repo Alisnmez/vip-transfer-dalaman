@@ -91,18 +91,23 @@ function PublicNavbarContent() {
           <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to="/booking">
             {copy.book}
           </Link>
-          <select
-            aria-label={copy.language}
-            className="h-11 max-w-28 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-admin-primary"
-            value={language}
-            onChange={event => {
-              const next = parseLanguage(event.target.value)
-              setLanguage(next)
-              if (localized) navigate(routeLanguagePath(localized.slug, next))
-            }}
-          >
-            {Object.entries(languages).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
-          </select>
+          <div className="relative shrink-0">
+            <select
+              aria-label={copy.language}
+              className="h-11 w-28 appearance-none rounded-lg border border-slate-200 bg-white bg-none pl-3 pr-9 text-sm font-semibold text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary"
+              value={language}
+              onChange={event => {
+                const next = parseLanguage(event.target.value)
+                setLanguage(next)
+                if (localized) navigate(routeLanguagePath(localized.slug, next))
+              }}
+            >
+              {Object.entries(languages).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+            </select>
+            <svg aria-hidden="true" data-language-chevron className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-primary" viewBox="0 0 16 16" fill="none">
+              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
           <button
             aria-controls="mobile-navigation"
             aria-expanded={menuOpen}

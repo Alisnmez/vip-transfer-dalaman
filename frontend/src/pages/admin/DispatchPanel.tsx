@@ -11,6 +11,7 @@ import {
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { adminBookingStatusLabel } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
+import { BookingPager } from './BookingPager'
 
 const views = {
   all: 'All transfers',
@@ -52,23 +53,35 @@ const tones: Record<string, string> = {
 function StatusTag({ label, tone }: { label: string; tone: string }) {
   return <span className={'inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ' + (tones[tone] || tones.archived)}>{label}</span>
 }
-function TransferSummary({ row }: { row: DispatchRow }) {
+function TransferSummary({ row, compact = false }: { row: DispatchRow; compact?: boolean }) {
   const status = adminBookingStatusLabel(row.status)
   const statusTone = row.status === 'PENDING' ? 'new' : row.status === 'CONFIRMED' ? 'confirmed' : row.status === 'CANCELLED' ? 'critical' : 'archived'
+  const badgeList = (
+    <div className="flex flex-wrap gap-1.5">
+      <StatusTag label={status} tone={statusTone} />
+      {row.priority < 5 && <StatusTag label={row.stage === 'Unassigned' ? 'Driver required' : row.stage === 'In progress' ? 'In progress' : 'Driver assigned'} tone={row.stage === 'Unassigned' ? 'unassigned' : row.stage === 'In progress' ? 'active' : 'confirmed'} />}
+      {row.priority <= 2 && <StatusTag label={priorities[row.priority]} tone={['critical', 'urgent', 'unread'][row.priority]} />}
+      {row.last_request && <StatusTag label="Customer request" tone="unread" />}
+    </div>
+  )
+  const leg = row.leg === 'return' ? 'Return' : 'Outbound'
+  const pickup = row.local_pickup.slice(0, 16).replace('T', ' · ')
+  if (compact) return (
+    <div className="grid min-w-0 items-start gap-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.45fr)_minmax(0,1fr)] xl:gap-4">
+      <div className="min-w-0"><strong className="block break-words text-admin-primary">{row.customer_name}</strong><p className="text-xs text-slate-600">#{row.id} · {leg}</p></div>
+      <div className="min-w-0 text-sm"><p className="font-semibold tabular-nums text-slate-800">{pickup}</p><p className="break-words text-slate-600">{row.origin} → {row.destination}</p></div>
+      <div>{badgeList}{row.driver && <p className="mt-1 break-words text-xs text-slate-600">Driver: {row.driver}</p>}</div>
+    </div>
+  )
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="text-base text-admin-primary">{row.customer_name}</strong>
-        <span className="text-xs text-slate-500">#{row.id} · {row.leg === 'return' ? 'Return' : 'Outbound'}</span>
+        <span className="text-xs text-slate-500">#{row.id} · {leg}</span>
       </div>
-      <p className="font-semibold tabular-nums text-slate-800">{row.local_pickup.slice(0, 16).replace('T', ' · ')}</p>
+      <p className="font-semibold tabular-nums text-slate-800">{pickup}</p>
       <p className="text-sm text-slate-600">{row.origin} → {row.destination}</p>
-      <div className="flex flex-wrap gap-1.5">
-        <StatusTag label={status} tone={statusTone} />
-        {row.priority < 5 && <StatusTag label={row.stage === 'Unassigned' ? 'Driver required' : row.stage === 'In progress' ? 'In progress' : 'Driver assigned'} tone={row.stage === 'Unassigned' ? 'unassigned' : row.stage === 'In progress' ? 'active' : 'confirmed'} />}
-        {row.priority <= 2 && <StatusTag label={priorities[row.priority]} tone={['critical', 'urgent', 'unread'][row.priority]} />}
-        {row.last_request && <StatusTag label="Customer request" tone="unread" />}
-      </div>
+      {badgeList}
       {row.driver && <p className="text-xs text-slate-600">Driver: {row.driver}</p>}
     </div>
   )
@@ -235,7 +248,11 @@ function QueueResults({
   const [loader] = useState(() => () => dispatchQueue(query))
   const { data, error } = useDispatchData(loader)
   const params = new URLSearchParams(query)
-  const page = Number(params.get('page') || 0)
+  const requestedPage = Number(params.get('page') || 0)
+  const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0
+  const pageSize = 25
+  const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
+  const results = useRef<HTMLDivElement>(null)
   const filterLabels: Record<string, string> = {
     status: 'Status', assignment: 'Assignment', reviewed: 'Review', direction: 'Direction',
     trip: 'Journey', vehicle: 'Vehicle', need: 'Special needs', requestType: 'Customer request',
@@ -244,7 +261,9 @@ function QueueResults({
   }
   const activeFilters = [...params.entries()].filter(([key, value]) => key in filterLabels && value)
   function paginate(page: number) {
+    if (!params.has('view')) params.set('view', 'all')
     params.set('page', String(page))
+    results.current?.scrollIntoView({ block: 'start' })
     apply(params)
   }
   const [open, setOpen] = useState(false)
@@ -273,7 +292,7 @@ function QueueResults({
     )
   }
   return (
-    <section className="min-w-0 space-y-4 overflow-y-auto p-4 sm:p-6">
+    <section className="min-w-0 space-y-4 p-4 sm:p-6">
       <h1 className="text-2xl font-bold">Booking operations</h1>
       <div className="flex flex-wrap gap-2">
         <button
@@ -283,9 +302,6 @@ function QueueResults({
         >
           {open ? 'Hide advanced filters' : 'Advanced filters'}
         </button>
-        <Link className={action} to="/admin/bookings?sort=newest">
-          All bookings · newest first
-        </Link>
         <Link className={action} to="/admin/management-requests">
           Customer requests
         </Link>
@@ -432,37 +448,25 @@ function QueueResults({
       {error && <p role="alert">{error}</p>}
       {data ? (
         <>
-          <p className="text-sm text-slate-600">{data.total} transfer legs · Operational priority order, not booking arrival order.</p>
+          <div ref={results} className="flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-admin-primary">{data.rows.length ? `${page * pageSize + 1}–${page * pageSize + data.rows.length} of ${data.total} transfer legs` : '0 transfer legs shown'}<span className="mt-0.5 block text-xs font-normal text-slate-600">Sorted by operational priority</span></p>
+            {totalPages > 1 && <BookingPager label="Transfer" top page={page} totalPages={totalPages} onPage={paginate} />}
+          </div>
           {data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">No transfers match these filters. Try clearing filters or choosing another view.</p>}
-          <ul className="grid gap-3 xl:grid-cols-2">
+          {data.rows.length > 0 && <ul aria-label="Transfer results" className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white">
             {data.rows.map((row) => (
               <li key={row.id + row.leg}>
                 <Link
                   state={{ dispatchQuery: query, readNoticeLeg: params.get('view') === 'unread' ? row.leg : undefined }}
-                  className={'block rounded-xl border border-l-4 bg-white p-4 hover:shadow-sm ' + (['border-l-red-500', 'border-l-orange-500', 'border-l-violet-500', 'border-l-amber-500', 'border-l-green-500', 'border-l-slate-300'][row.priority] || '')}
+                  className={'block border-l-4 px-3 py-3 hover:bg-slate-50 focus-visible:outline focus-visible:outline-admin-primary sm:px-4 ' + (['border-l-red-500', 'border-l-orange-500', 'border-l-violet-500', 'border-l-amber-500', 'border-l-green-500', 'border-l-slate-300'][row.priority] || 'border-l-transparent')}
                   to={`/admin/bookings/${row.id}`}
                 >
-                  <TransferSummary row={row} />
+                  <TransferSummary row={row} compact />
                 </Link>
               </li>
             ))}
-          </ul>
-          <div className="flex gap-3">
-            <button
-              className={action}
-              disabled={page < 1}
-              onClick={() => paginate(page - 1)}
-            >
-              Previous
-            </button>
-            <button
-              className={action}
-              disabled={(page + 1) * 25 >= data.total}
-              onClick={() => paginate(page + 1)}
-            >
-              Next
-            </button>
-          </div>
+          </ul>}
+          <div className="flex justify-end"><BookingPager label="Transfer" page={page} totalPages={totalPages} onPage={paginate} /></div>
         </>
       ) : (
         !error && <p>Loading transfers…</p>

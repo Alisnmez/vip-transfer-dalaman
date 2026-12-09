@@ -41,6 +41,34 @@ test('localized route URLs select their language and keep the destination on boo
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
+for (const width of [320, 390, 1440]) {
+  test(`language selector keeps its arrow clear of all three labels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('http://127.0.0.1:4173/')
+    const select = page.locator('header').getByRole('combobox')
+    await expect(select).toHaveCSS('appearance', 'none')
+    await expect(select).toHaveCSS('background-image', 'none')
+    const arrow = page.locator('[data-language-chevron]')
+    await expect(arrow).toHaveCSS('pointer-events', 'none')
+    for (const language of ['en', 'de', 'ru']) {
+      await select.selectOption(language)
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+      const box = await select.boundingBox()
+      const icon = await arrow.boundingBox()
+      const textEnd = await select.evaluate(field => {
+        const style = getComputedStyle(field)
+        const context = document.createElement('canvas').getContext('2d')
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        return field.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + context.measureText(field.selectedOptions[0].label).width
+      })
+      expect(icon.x).toBeGreaterThan(textEnd + 2)
+      expect(icon.x + icon.width).toBeLessThan(box.x + box.width)
+      expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThan(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    }
+  })
+}
+
 async function dragHeadingText(page, heading) {
   await heading.scrollIntoViewIfNeeded()
   const bounds = await heading.evaluate(element => {
@@ -99,7 +127,7 @@ test('copy restrictions spare contact, policy, booking inputs and route prices',
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0 } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid' } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -107,7 +135,7 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
   const yesterday = turkeyDate.format(new Date(Date.now() - 86_400_000))
   const booking = { id: 901, customerName: 'Menu test passenger', passengerCount: 2,
     pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: `${day}T15:30:00`,
-    price: 50, status: 'CONFIRMED', phoneNumber: '+447700900123', email: 'test@example.invalid',
+    price: 50, status: 'CONFIRMED', phoneNumber: '+447700900123', email: customerEmail,
     transferAddress: 'Test hotel', vehicleId: 'mercedes-vito', tripType: 'one-way' }
   const dashboardBooking = { ...booking, transferDateTime: `${tomorrow}T15:30:00` }
   const later = { ...dashboardBooking, id: 899, customerName: 'Later pickup', transferDateTime: `${tomorrow}T18:30:00` }
@@ -136,7 +164,8 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
     const url = new URL(req.url())
     const path = url.pathname
     if (path.startsWith('/bookings/dispatch') && !req.isNavigationRequest()) {
-      const payload = path.endsWith('/counts') ? {} : (path === '/bookings/dispatch' ? { rows: longTransfers, total: scrollRows ? scrollRows + 25 : 0 } : [])
+      const page = Number(url.searchParams.get('page') || 0)
+      const payload = path.endsWith('/counts') ? {} : (path === '/bookings/dispatch' ? { rows: longTransfers.slice(page * 25, (page + 1) * 25), total: scrollRows } : [])
       return route.fulfill({json:payload})
     }
     if (path === '/admin/pricing-offers' && req.method() === 'GET' && !req.isNavigationRequest()) return route.fulfill({ json: offers })
@@ -171,9 +200,12 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
     if (path === '/bookings/dashboard') return reply(extraDashboardBookings
       ? { total: 4, pending: 0, today: 0, upcoming: [later, dashboardBooking, earlier], started: [started] }
       : { total: 1, pending: 0, today: 0, upcoming: [dashboardBooking] })
-    if (path === '/bookings/page') return reply(scrollRows
-      ? { content: longBookings, totalElements: scrollRows * 2, totalPages: 2, number: Number(url.searchParams.get('page') || 0) }
-      : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
+    if (path === '/bookings/page') {
+      const page = Number(url.searchParams.get('page') || 0)
+      return reply(scrollRows
+        ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
+        : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
+    }
     if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [booking] : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
@@ -218,6 +250,45 @@ test('admin Dashboard renders API counts, refreshes and opens booking details', 
   await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH' && JSON.parse(r.body).status === 'COMPLETED')).toBe(true)
 })
 
+test('admin Email customer offers a draft and copies the address without sending', async ({ page }) => {
+  const customerEmail = 'qa+booking@example.invalid'
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async value => { window.__copiedCustomerEmail = value },
+  } }))
+  const { requests } = await adminFixture(page, { width: 390, customerEmail })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  const emailButton = page.getByRole('button', { name: 'Email customer', exact: true })
+  await expect(emailButton).toHaveAttribute('aria-expanded', 'false')
+  await emailButton.click()
+  await expect(emailButton).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByLabel('Customer email address')).toHaveValue(customerEmail)
+  const gmail = page.getByRole('link', { name: 'Open Gmail draft (new tab)' })
+  const url = new URL(await gmail.getAttribute('href'))
+  expect(url.origin).toBe('https://mail.google.com')
+  expect(url.searchParams.get('to')).toBe(customerEmail)
+  expect(url.searchParams.get('su')).toBe('DalamanWay booking #901')
+  expect(url.searchParams.get('view')).toBe('cm')
+  await expect(gmail).toHaveAttribute('target', '_blank')
+  await page.context().route('https://mail.google.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Draft fixture</title>' }))
+  const [draftTab] = await Promise.all([page.waitForEvent('popup'), gmail.click()])
+  await expect(draftTab).toHaveURL(url.href)
+  await draftTab.close()
+  await expect(page.getByRole('link', { name: 'Use default mail app' })).toHaveAttribute('href', /^mailto:qa%2Bbooking@example\.invalid\?subject=/)
+  await page.getByRole('button', { name: 'Copy email address' }).click()
+  await expect(page.getByText('Email address copied.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.__copiedCustomerEmail)).toBe(customerEmail)
+  expect(requests.filter(r => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method) && r.path !== '/admin/session/login')).toEqual([])
+  await emailButton.click()
+  await expect(gmail).toBeHidden()
+})
+
+test('admin booking with no email does not offer a draft', async ({ page }) => {
+  await adminFixture(page, { customerEmail: '' })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await expect(page.getByText('No customer email on file.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Email customer', exact: true })).toHaveCount(0)
+})
+
 test('admin Dashboard puts the nearest pickup first on mobile and separates past pickups', async ({ page }) => {
   await adminFixture(page, { width: 390, extraDashboardBookings: true })
   const upcoming = page.getByRole('region', { name: 'Upcoming pickups' })
@@ -236,10 +307,12 @@ test('admin Dashboard puts the nearest pickup first on mobile and separates past
 test('admin Bookings combines search, status and date filters and clears them', async ({ page }) => {
   const { requests } = await adminFixture(page)
   await page.getByRole('link', { name: 'Bookings', exact: true }).click()
-  await page.getByRole('link', { name: 'All bookings · newest first' }).click()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Booking management' })).toBeVisible()
   await page.getByLabel('Search all bookings').fill('Menu test')
   await page.getByLabel('Status', { exact: true }).selectOption('COMPLETED')
+  await expect(page.getByLabel('Transfer date from (Turkey)')).toBeHidden()
+  await page.getByRole('button', { name: 'Date and sort', exact: true }).click()
   await page.getByLabel('Transfer date from (Turkey)').fill('2026-11-01')
   await page.getByLabel('Transfer date to (Turkey)').fill('2026-11-30')
   await expect.poll(() => requests.some(r => {
@@ -254,11 +327,11 @@ test('admin Bookings combines search, status and date filters and clears them', 
 
 for (const [width, height] of [[1280, 670], [820, 650], [390, 740]]) {
   test(`admin Bookings scrolls both views to the last row and paging at ${width}px`, async ({ page }) => {
-    await adminFixture(page, { width, height, scrollRows: 20 })
+    await adminFixture(page, { width, height, scrollRows: 60 })
     const navigation = width < 768 ? page.getByRole('navigation', { name: 'Mobile shortcuts' }) : page.locator('#admin-navigation')
     await navigation.getByRole('link', { name: 'Bookings', exact: true }).click()
     const tabs = page.getByRole('navigation', { name: 'Booking views' })
-    for (const [view, rowName] of [['Transfer operations', 'Transfer leg 20'], ['Booking records', 'Booking record 20']]) {
+    for (const [view, rowName] of [['Transfer operations', 'Transfer leg 25'], ['Booking records', 'Booking record 25']]) {
       await tabs.getByRole('link', { name: view }).click()
       if (view === 'Transfer operations') await page.getByRole('button', { name: 'Advanced filters' }).click()
       const row = page.getByText(rowName, { exact: true }).filter({ visible: true })
@@ -275,10 +348,25 @@ for (const [width, height] of [[1280, 670], [820, 650], [390, 740]]) {
       await expect(next).toBeInViewport()
       await next.click()
       if (view === 'Transfer operations') await expect(page).toHaveURL(/[?&]page=1/)
-      else await expect(page.getByRole('navigation', { name: 'Booking pages' })).toContainText('Page 2 of 2')
+      else await expect(page.getByRole('navigation', { name: 'Booking pages', exact: true })).toContainText('Page 2 of 3')
+      await expect(page.getByText(view === 'Transfer operations' ? 'Transfer leg 26' : 'Booking record 26', { exact: true }).filter({ visible: true })).toBeVisible()
     }
   })
 }
+
+test('admin with 120 results can move through both views from the top of the list', async ({ page }) => {
+  await adminFixture(page, { scrollRows: 120 })
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Bookings', exact: true }).click()
+  await expect(page.getByText('1–25 of 120 transfer legs', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Next transfer page', exact: true }).click()
+  await expect(page).toHaveURL(/[?&]view=all/)
+  await expect(page.getByText('26–50 of 120 transfer legs', { exact: false })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
+  await expect(page.getByText('1–25 of 120 bookings', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Next booking page', exact: true }).click()
+  await expect(page.getByText('26–50 of 120 bookings', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Booking pages (top)', exact: true })).toContainText('Page 2 of 5')
+})
 
 test('admin Calendar changes views and periods and filters booking status', async ({ page }) => {
   await adminFixture(page)
