@@ -57,7 +57,7 @@ jobs:
       - name: Run browser smoke
         env:
           PLAYWRIGHT_CHANNEL: chrome
-        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs e2e/partner-program.spec.mjs --reporter=line
+        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs e2e/partner-program.spec.mjs --reporter=line --output=test-results/fixture
       - name: Verify deployed staging endpoints
         if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
         run: |
@@ -70,7 +70,7 @@ jobs:
         env:
           PLAYWRIGHT_CHANNEL: chrome
           DW_REAL_STAGING: '1'
-        run: npx playwright test e2e/staging-price-readonly.spec.mjs --reporter=line --workers=1
+        run: npx playwright test e2e/staging-price-readonly.spec.mjs --reporter=line --workers=1 --output=test-results/staging
       - name: Audit production sitemap HTTP links
         if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
         run: |

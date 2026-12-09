@@ -1594,71 +1594,130 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
-test('home seasonal decoration follows the visible strip without restyling the hero or layout', async ({ page }, testInfo) => {
-  test.setTimeout(120000)
-  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.addInitScript(() => {
-    localStorage.setItem('dalamanway-language', new URLSearchParams(location.search).get('qaLanguage') || 'en')
-    localStorage.setItem('vip-analytics-consent', 'denied')
-  })
-  let offers = []
-  await page.route('**/campaigns', route => route.fulfill({ json: offers }))
-  const hero = page.locator('main > header')
-  const art = page.locator('[data-home-campaign-art]')
-  const strip = page.locator('.dw-campaign')
-  const readLayout = () => hero.evaluate(async el => {
-    await document.fonts.ready
-    const rect = el.getBoundingClientRect()
-    const children = [el, el.firstElementChild, el.querySelector('h1'), ...el.querySelectorAll('a')]
-    return children.map(node => {
-      const css = getComputedStyle(node)
-      const box = node.getBoundingClientRect()
-      return [css.backgroundColor, css.backgroundImage, css.color, css.fontFamily, css.fontSize,
-        box.x - rect.x, box.y - rect.y, box.width, box.height]
-    })
-  })
-  const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  for (const width of [320, 390, 1440]) {
+// Explicit product inventory: keep a missing or newly decorated base theme visible in review.
+const seasonalHomeThemes = [
+  'NEW_YEAR', 'VALENTINE', 'SPRING', 'EASTER', 'EARLY_SUMMER', 'MED_TRAVEL',
+  'PEAK_SUMMER', 'LUX_HOLIDAY', 'LATE_SUMMER', 'AUTUMN', 'HALLOWEEN', 'BLACK_FRIDAY',
+  'WINTER', 'XMAS_CLASSIC', 'XMAS_PREMIUM', 'EARLY_BOOKING', 'LAST_MINUTE',
+]
+const plainHomeThemes = ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN', 'CLEAN_TRAVEL',
+  'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION']
+const homeOffer = { ...decemberStrip, value: 12, bannerSpeed: 24 }
+
+for (const width of [320, 390, 1440]) {
+  test(`all 17 home decoration scenes preserve the strip and page at ${width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(180000)
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', new URLSearchParams(location.search).get('qaLanguage') || 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
+    let offers = []
+    await page.route('**/campaigns', route => route.fulfill({ json: offers }))
+    const hero = page.locator('main > header')
+    const art = page.locator('[data-home-campaign-art]')
+    const strip = page.locator('.dw-campaign')
+    const snapshot = () => hero.evaluate(el => {
+      const root = el.getBoundingClientRect()
+      const nodes = el.parentElement.querySelectorAll(':scope > *, header > div, header h1, header p, header a, article, article img, #routes h2')
+      return [...nodes].map(node => {
+        const css = getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        return [css.backgroundColor, css.backgroundImage, css.color, css.fontFamily, css.fontSize,
+          box.x - root.x, box.y - root.y, box.width, box.height, node.getAttribute('src'), node.getAttribute('href')]
+      })
+    })
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     for (const language of ['en', 'de', 'ru']) {
+      const signatures = new Set()
       offers = []
       await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
       await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(art).toHaveCount(0)
-      const baseline = await readLayout()
-      for (const [theme, background, rgb] of [
-        ['HALLOWEEN', '#6D3E83', 'rgb(109, 62, 131)'],
-        ['XMAS_CLASSIC', '#852B35', 'rgb(133, 43, 53)'],
-      ]) {
-        offers = [{ ...decemberStrip, bannerTemplate: theme, bannerBackground: background }]
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const baseline = await snapshot()
+      for (const theme of seasonalHomeThemes) {
+        offers = [{ ...homeOffer, bannerTemplate: theme,
+          ...(theme === 'HALLOWEEN' ? { bannerBackground: '#6D3E83' } : {}) }]
         await refresh()
         await expect(strip).toHaveClass(new RegExp('dw-campaign--' + theme))
-        await expect(strip).toHaveCSS('background-color', rgb)
         await expect(hero.locator('[data-home-campaign-art="' + theme + '"]')).toHaveCount(3)
         await expect(page.locator('#routes [data-home-campaign-art="' + theme + '"]')).toHaveCount(1)
-        await expect(page.locator('article [data-home-campaign-art="' + theme + '"]').first()).toBeVisible()
-        expect(await readLayout()).toEqual(baseline)
+        const cards = page.locator('article .dw-home-art--vehicle[data-home-campaign-art="' + theme + '"]')
+        await expect(cards.first()).toBeVisible()
+        const signature = (await hero.locator('[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('data-home-art-motif')))).join(',')
+        expect(signatures.has(signature), theme).toBe(false)
+        signatures.add(signature)
+        await expect(page.locator('[data-home-art-motif="sleigh"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
+        await expect(page.locator('[data-home-art-motif="deer"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 2 : 0)
+        await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
+        expect(await snapshot()).toEqual(baseline)
         expect(await art.evaluateAll(nodes => nodes.every(node =>
           node.getAttribute('aria-hidden') === 'true' && node.getAttribute('focusable') === 'false'
           && getComputedStyle(node).pointerEvents === 'none' && node.getAnimations().length === 0))).toBe(true)
+        expect(await art.evaluateAll(nodes => {
+          const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+          return nodes.flatMap(node => {
+            const nearby = node.matches('.dw-home-art--vehicle')
+              ? node.parentElement.querySelectorAll('img, h3, a')
+              : node.matches('.dw-home-art--routes')
+                ? node.parentElement.querySelectorAll('h2')
+                : node.parentElement.querySelectorAll('h1, p, a')
+            return [...nearby].filter(item => intersects(node.getBoundingClientRect(), item.getBoundingClientRect()))
+              .map(item => [node.getAttribute('class'), item.tagName, item.textContent?.trim().slice(0, 60)])
+          })
+        }), `${theme} ${language}`).toEqual([])
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        const stripBottom = await strip.first().evaluate(node => node.getBoundingClientRect().bottom)
+        for (const side of ['left', 'right']) {
+          const corner = await hero.locator('.dw-home-art--' + side).boundingBox()
+          expect(corner.y, `${theme} ${side} is below the campaign strip`).toBeGreaterThan(stripBottom)
+        }
+        if (language === 'en' && theme === 'HALLOWEEN') {
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+          const before = await hero.locator('.dw-home-art--left').evaluate(node => getComputedStyle(node).color)
+          offers[0].bannerBackground = '#A14A23'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(161, 74, 35)')
+          await expect(hero.locator('.dw-home-art--left')).not.toHaveCSS('color', before)
+          offers[0].bannerBackground = '#6D3E83'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+        }
         if (language === 'en' && width !== 320) {
-          await page.screenshot({ path: testInfo.outputPath('home-decor-' + theme + '-' + width + '.png'), fullPage: true })
+          const prefix = 'home-decor-' + theme + '-' + width
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+          const box = await hero.boundingBox()
+          await page.screenshot({ path: testInfo.outputPath(prefix + '-hero.png'),
+            clip: { x: 0, y: 0, width, height: Math.ceil(box.y + box.height) } })
+          if (theme === 'HALLOWEEN' || theme === 'XMAS_CLASSIC') {
+            await cards.first().locator('xpath=..').screenshot({ path: testInfo.outputPath(prefix + '-card.png') })
+            await page.locator('#routes').locator('h2').scrollIntoViewIfNeeded()
+            await page.locator('#routes .dw-home-art--routes').screenshot({ path: testInfo.outputPath(prefix + '-divider.png') })
+          }
         }
       }
-      offers = [{ ...decemberStrip, bannerTemplate: 'MINIMAL', bannerBackground: '#D5EEEA' }]
-      await refresh()
-      await expect(strip).toHaveClass(/dw-campaign--MINIMAL/)
-      await expect(art).toHaveCount(0)
-      expect(await readLayout()).toEqual(baseline)
+      if (language === 'en') {
+        for (const theme of plainHomeThemes) {
+          offers = [{ ...homeOffer, bannerTemplate: theme,
+            ...(theme === 'MINIMAL' ? { bannerBackground: '#D5EEEA' } : {}) },
+            { ...homeOffer, id: 2, bannerTemplate: 'XMAS_CLASSIC' }]
+          await refresh()
+          await expect(strip.first()).toHaveClass(new RegExp('dw-campaign--' + theme))
+          await expect(art).toHaveCount(0)
+          expect(await snapshot()).toEqual(baseline)
+        }
+      }
       offers = []
       await refresh()
       await expect(strip).toHaveCount(0)
       await expect(art).toHaveCount(0)
     }
-  }
-})
+  })
+}
 
 const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
 const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
