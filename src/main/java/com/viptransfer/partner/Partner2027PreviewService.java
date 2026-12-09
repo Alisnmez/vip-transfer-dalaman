@@ -3,6 +3,7 @@ package com.viptransfer.partner;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 
 import javax.sql.DataSource;
 
@@ -82,10 +83,21 @@ final class Partner2027PreviewService {
         }
     }
 
-    PartnerWeeklyReport2027.Output readPreviousUkWeek(long partnerId) {
+    /** Candidate identity only. No delivery recipient, persistent deduplication, or queue. */
+    record UkWeekKey(long partnerId, LocalDate londonMonday) {}
+
+    record PreparedUkWeek(UkWeekKey key, PartnerWeeklyReport2027.Output report) {
+        PartnerWeeklyReport2027.Output forPartner(long selectedPartnerId) {
+            if (key.partnerId() != selectedPartnerId) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            return report;
+        }
+    }
+
+    PreparedUkWeek preparePreviousUkWeek(long partnerId) {
         Instant now = clock.instant();
         var week = PartnerReportCalendar2027.previousCompletedWeek(now);
-        return read(partnerId, week.start(), week.end(), now);
+        var report = read(partnerId, week.start(), week.end(), now);
+        return new PreparedUkWeek(new UkWeekKey(partnerId, week.londonMonday()), report);
     }
 
     PartnerWeeklyReport2027.Output read(long partnerId, Instant start, Instant end) {

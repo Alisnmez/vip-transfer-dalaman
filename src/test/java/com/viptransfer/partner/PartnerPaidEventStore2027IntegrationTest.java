@@ -992,6 +992,44 @@ class PartnerPaidEventStore2027IntegrationTest {
     }
 
     @Test
+    void repeatedConcurrentPreparationHasOnePartnerWeekIdentityAndNeverCreatesDeliveryWork() throws Exception {
+        long a = partner();
+        long b = partner();
+        assigned(a, 5_000, "ZA7LH64");
+        assigned(b, 7_500, "ZB8NS75");
+        var gate = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<Partner2027PreviewService.PreparedUkWeek> prepare = () -> {
+                if (!gate.await(10, TimeUnit.SECONDS)) throw new IllegalStateException("Start signal not received");
+                return reportPreview.preparePreviousUkWeek(a);
+            };
+            var one = pool.submit(prepare);
+            var two = pool.submit(prepare);
+            gate.countDown();
+            var first = one.get(20, TimeUnit.SECONDS);
+            var repeat = two.get(20, TimeUnit.SECONDS);
+            var other = reportPreview.preparePreviousUkWeek(b);
+            assertEquals(new Partner2027PreviewService.UkWeekKey(a, LocalDate.parse("2027-06-21")), first.key());
+            assertEquals(first, repeat);
+            assertNotEquals(first.key(), other.key());
+            assertEquals(first.key().londonMonday(), other.key().londonMonday());
+            assertRow(first.forPartner(a), "Referred cash not yet confirmed at close (GBP)", "£50.00");
+            assertRow(other.forPartner(b), "Referred cash not yet confirmed at close (GBP)", "£75.00");
+            assertTrue(first.forPartner(a).csv().contains("***LH64"));
+            assertFalse(first.forPartner(a).csv().contains("***NS75"));
+            assertTrue(other.forPartner(b).csv().contains("***NS75"));
+            assertThrows(ResponseStatusException.class, () -> first.forPartner(b));
+            assertThrows(ResponseStatusException.class, () -> other.forPartner(a));
+            assertEquals(2, java.util.stream.Stream.of(first, repeat, other).map(Partner2027PreviewService.PreparedUkWeek::key)
+                    .distinct().count());
+        }
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id IN (?, ?)",
+                Integer.class, a, b));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_payout_group_2027 WHERE partner_id IN (?, ?)",
+                Integer.class, a, b));
+    }
+
+    @Test
     void reportPreviewRejectsUnknownPartnerMalformedAndFutureCutoffs() throws Exception {
         long partner = partner();
         mvc.perform(previewRequest(Long.MAX_VALUE).with(user("qa-admin").roles("ADMIN"))).andExpect(status().isNotFound());

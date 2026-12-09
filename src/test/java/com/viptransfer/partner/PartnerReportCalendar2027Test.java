@@ -27,6 +27,10 @@ class PartnerReportCalendar2027Test {
         assertEquals(Instant.parse("2027-03-22T00:00:00Z"), spring.start());
         assertEquals(Instant.parse("2027-03-28T23:00:00Z"), spring.end());
         assertEquals(Duration.ofHours(167), Duration.between(spring.start(), spring.end()));
+        assertEquals(LocalDate.parse("2027-03-22"), spring.londonMonday());
+        assertEquals(spring, PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-04-04T22:59:59Z")));
+        assertEquals(LocalDate.parse("2027-03-29"),
+                PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-04-04T23:00:00Z")).londonMonday());
         var autumn = PartnerReportCalendar2027.previousCompletedWeek(Instant.parse("2027-11-01T00:00:00Z"));
         assertEquals(Instant.parse("2027-10-24T23:00:00Z"), autumn.start());
         assertEquals(Instant.parse("2027-11-01T00:00:00Z"), autumn.end());

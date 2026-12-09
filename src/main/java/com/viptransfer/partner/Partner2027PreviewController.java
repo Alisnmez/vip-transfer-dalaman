@@ -33,7 +33,8 @@ final class Partner2027PreviewController {
             if (!"previous-uk-week".equals(period) || from != null || to != null) {
                 throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose one reporting period");
             }
-            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.readPreviousUkWeek(partner));
+            var draft = service.preparePreviousUkWeek(partner);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(draft.forPartner(partner));
         }
         if (from == null || to == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use explicit ISO reporting boundaries");
