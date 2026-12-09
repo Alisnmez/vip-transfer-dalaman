@@ -257,6 +257,65 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
   return { requests, booking, prices, reviews }
 }
 
+test('2027 partner report is read-only, scoped to the selected partner and hidden without TEST capability', async ({ page }) => {
+  await adminFixture(page)
+  const partners = [41, 42, 43].map((id, index) => ({
+    id, name: ['Fixture Alpha', 'Fixture Beta', 'Legacy only'][index], active: true, archived: false, version: 0,
+  }))
+  const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
+    bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
+  const requests = []
+  await page.route(/\/admin\/(partners|partner-program)(?:\/|\?|$)/, async route => {
+    const req = route.request()
+    if (req.isNavigationRequest()) return route.fallback()
+    const url = new URL(req.url())
+    requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to') })
+    if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
+    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: totals })
+    if (url.pathname.endsWith('/weekly-preview')) {
+      const earned = url.pathname.includes('/41/') ? '£4.00' : '£20.00'
+      const item = 'New earnings recorded (GBP)'
+      return route.fulfill({ json: { preview: [{ item, value: earned }],
+        csv: `"Item","Value"\r\n"${item}","${earned}"\r\n`,
+        draft: { subject: 'DalamanWay weekly partner report', body: `DalamanWay weekly partner report\n\n${item}: ${earned}\n` } } })
+    }
+    return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
+      ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
+  })
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Partners', exact: true }).click()
+  const select = name => page.getByRole('row', { name: new RegExp(name) }).getByRole('button', { name: 'Commissions' })
+  const panel = page.getByRole('region', { name: '2027 partner report preview' })
+  const run = async () => {
+    await panel.getByLabel('Start date (UTC, inclusive)').fill('2027-06-26')
+    await panel.getByLabel('End date (UTC, exclusive)').fill('2027-07-03')
+    await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
+  }
+  await select('Fixture Alpha').click()
+  await run()
+  await expect(panel.getByText('£4.00', { exact: true })).toBeVisible()
+  for (const [label, expected] of [['Download preview CSV', '"New earnings recorded (GBP)","£4.00"'],
+    ['Download report draft', 'New earnings recorded (GBP): £4.00']]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
+    const stream = await download.createReadStream()
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    expect(Buffer.concat(chunks).toString('utf8')).toContain(expected)
+  }
+  await select('Fixture Beta').click()
+  await expect(panel.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await expect(panel.getByLabel('Start date (UTC, inclusive)')).toHaveValue('')
+  await run()
+  await expect(panel.getByText('£20.00', { exact: true })).toBeVisible()
+  await select('Legacy only').click()
+  await expect(page.getByRole('heading', { name: 'Partner accounting · Legacy only' })).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  expect(requests.every(row => row.method === 'GET')).toBe(true)
+  expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 42].map(id => ({
+    path: `/admin/partner-program/${id}/programme-2027/weekly-preview`, method: 'GET',
+    from: '2027-06-26T00:00:00Z', to: '2027-07-03T00:00:00Z',
+  })))
+})
+
 test('admin Dashboard renders API counts, refreshes and opens booking details', async ({ page }) => {
   const { requests } = await adminFixture(page)
   await expect(page.getByText('Total bookings', { exact: true })).toBeVisible()

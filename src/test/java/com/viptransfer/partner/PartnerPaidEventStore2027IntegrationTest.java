@@ -6,11 +6,17 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.AuthorityUtils;
@@ -38,8 +44,15 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Callable;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "app.email.enabled=false")
+@SpringBootTest(properties = {"app.email.enabled=false", "app.partner.preview-2027.enabled=true"})
+@AutoConfigureMockMvc
+@Import(PartnerPaidEventStore2027IntegrationTest.PreviewClockConfig.class)
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class PartnerPaidEventStore2027IntegrationTest {
     private static final Instant BOOKED = Instant.parse("2027-06-01T10:00:00Z");
@@ -49,7 +62,14 @@ class PartnerPaidEventStore2027IntegrationTest {
     private static final PartnerPaidEventStore2027.Receipt FULL =
             new PartnerPaidEventStore2027.Receipt(5_000, "GBP", RECEIVED);
 
+    @TestConfiguration(proxyBeanMethods = false)
+    static class PreviewClockConfig {
+        @Bean("partner2027PreviewClock")
+        Clock previewClock() { return Clock.fixed(RECORDED.plusSeconds(86_400), ZoneOffset.UTC); }
+    }
+
     @Autowired DataSource dataSource;
+    @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     private PartnerPaidEventStore2027 store;
@@ -550,6 +570,75 @@ class PartnerPaidEventStore2027IntegrationTest {
                 new PartnerWeeklyReport2027.Settlement(partner + 1, end, 100, 0, false)));
         assertThrows(IllegalArgumentException.class, () -> PartnerWeeklyReport2027.render(period, end,
                 new PartnerWeeklyReport2027.Settlement(partner, RECORDED, 100, 0, false)));
+    }
+
+    @Test
+    void reportPreviewRequiresAdminAndDoesNotExposeAMutationRoute() throws Exception {
+        long partner = partner();
+        mvc.perform(previewRequest(partner)).andExpect(status().isUnauthorized());
+        mvc.perform(previewRequest(partner).with(user("qa-partner").roles("PARTNER"))).andExpect(status().isForbidden());
+        mvc.perform(previewRequest(partner).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"));
+        mvc.perform(post(previewPath(partner)).with(user("qa-admin").roles("ADMIN")).with(csrf()))
+                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(get("/admin/partner-program/{partner}", partner).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.programme2027Preview").value(true));
+    }
+
+    @Test
+    void reportPreviewHttpOutputIsScopedToSelectedPartnerAndNeverWritesToTheLedger() throws Exception {
+        long a = partner();
+        long b = partner();
+        long paid = assigned(a, 5_000);
+        long foreign = assigned(b, 25_000);
+        jdbc.update("UPDATE booking SET customer_name = ?, email = ?, phone_number = ? WHERE id = ?",
+                "Secret Test Person", "private-test@example.invalid", "+44 7000 777777", paid);
+        login("internal-preview-actor", "ROLE_ADMIN");
+        accrual.confirmAndAccrue(paid, a, FULL, TEST_ALLOWANCE);
+        accrual.confirmAndAccrue(foreign, b, new PartnerPaidEventStore2027.Receipt(25_000, "GBP", RECEIVED),
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(3_000), RoundingMode.HALF_UP));
+        clearIdentity();
+        var result = mvc.perform(previewRequest(a).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.preview").isArray())
+                .andExpect(jsonPath("$.csv").isString()).andExpect(jsonPath("$.draft.body").isString()).andReturn();
+        var aOutput = result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        for (String token : List.of("£4.00", "£50.00", "To be confirmed")) assertTrue(aOutput.contains(token));
+        for (String token : List.of("£20.00", "£250.00", "£30.00", "Secret Test Person",
+                "private-test@example.invalid", "7000 777777", "internal-preview-actor")) assertFalse(aOutput.contains(token));
+        var bOutput = mvc.perform(previewRequest(b).with(user("qa-admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(bOutput.contains("£20.00"));
+        assertFalse(bOutput.contains("£4.00"));
+        assertEquals(1, eventCount(paid));
+        assertEquals(1, earnedCount(paid));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_monthly_payments WHERE partner_id = ?",
+                Integer.class, a));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_weekly_reports WHERE partner_id = ?",
+                Integer.class, a));
+    }
+
+    @Test
+    void reportPreviewRejectsUnknownPartnerMalformedAndFutureCutoffs() throws Exception {
+        long partner = partner();
+        mvc.perform(previewRequest(Long.MAX_VALUE).with(user("qa-admin").roles("ADMIN"))).andExpect(status().isNotFound());
+        mvc.perform(get(previewPath(partner)).param("from", "2027-07-01").param("to", RECORDED.toString())
+                .with(user("qa-admin").roles("ADMIN"))).andExpect(status().isBadRequest());
+        mvc.perform(get(previewPath(partner)).param("from", BOOKED.toString()).param("to", RECORDED.plusSeconds(172_800).toString())
+                .with(user("qa-admin").roles("ADMIN"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void previewDatabaseGuardRejectsProductionAndNonDisposableConnections() {
+        assertTrue(Partner2027PreviewService.disposableDatabase("jdbc:postgresql://localhost:5432/vip_flyway_test", "vip_test"));
+        assertFalse(Partner2027PreviewService.disposableDatabase("jdbc:postgresql://db.internal:5432/vip_flyway_test", "vip_test"));
+        assertFalse(Partner2027PreviewService.disposableDatabase("jdbc:postgresql://localhost:5432/vip_transfer_dalaman", "ali"));
+        assertFalse(Partner2027PreviewService.disposableDatabase("jdbc:postgresql://localhost:5432/vip_restore_test", "vip_test"));
+    }
+
+    private static String previewPath(long id) { return "/admin/partner-program/" + id + "/programme-2027/weekly-preview"; }
+
+    private static MockHttpServletRequestBuilder previewRequest(long partner) {
+        return get(previewPath(partner)).param("from", BOOKED.toString()).param("to", RECORDED.plusSeconds(1).toString());
     }
 
     private long assigned(long partner, long farePence) {

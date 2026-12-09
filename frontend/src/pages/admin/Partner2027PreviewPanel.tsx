@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { request } from '../../features/booking/api'
+
+type Report = {
+  preview: { item: string; value: string }[]
+  csv: string
+  draft: { subject: string; body: string }
+}
+
+const field = 'mt-1 block w-full min-w-0 rounded-lg border border-outline-variant bg-white px-3 py-2'
+
+function download(text: string, type: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  // Keep the object URL valid until the browser has started the local download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [report, setReport] = useState<Report | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  async function load(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (loading) return
+    setReport(null)
+    setError('')
+    if (!from || !to || from >= to) {
+      setError('Choose an end date after the start date.')
+      return
+    }
+    const bounds = new URLSearchParams({ from: `${from}T00:00:00Z`, to: `${to}T00:00:00Z` })
+    setLoading(true)
+    try {
+      setReport(await request<Report>(`${previewUrl}?${bounds}`, { cache: 'no-store' }, true))
+    } catch {
+      setError('Could not load this preview. Check the completed date range and try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <section aria-label="2027 partner report preview" className="min-w-0 space-y-3 rounded-xl border border-outline-variant bg-slate-50 p-4">
+    <h3 className="text-lg font-bold">2027 partner report preview</h3>
+    <p className="text-sm">Isolated TEST preview. Select the dates explicitly. No report is sent and no payout is scheduled.</p>
+    <form onSubmit={event => { void load(event) }} className="grid gap-3 sm:grid-cols-3">
+      <label className="min-w-0 text-sm font-semibold">Start date (UTC, inclusive)<input required type="date" disabled={loading} value={from} className={field}
+        onChange={event => { setFrom(event.target.value); setReport(null); setError('') }} /></label>
+      <label className="min-w-0 text-sm font-semibold">End date (UTC, exclusive)<input required type="date" disabled={loading} value={to} className={field}
+        onChange={event => { setTo(event.target.value); setReport(null); setError('') }} /></label>
+      <button type="submit" disabled={loading} className="self-end rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">
+        {loading ? 'Loading preview…' : 'Preview 2027 report'}
+      </button>
+    </form>
+    {error && <p role="alert" className="text-error">{error}</p>}
+    {report && <>
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Report figures">
+        {report.preview.map(row => <div key={row.item} className="min-w-0 break-words rounded-lg bg-white p-2 text-sm"><dt>{row.item}</dt><dd className="font-semibold">{row.value}</dd></div>)}
+      </dl>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded-lg border px-3 py-2" onClick={() => download(report.csv, 'text/csv;charset=utf-8', 'dalamanway-partner-preview.csv')}>Download preview CSV</button>
+        <button type="button" className="rounded-lg border px-3 py-2" onClick={() => download(report.draft.body, 'text/plain;charset=utf-8', 'dalamanway-partner-draft.txt')}>Download report draft</button>
+      </div>
+    </>}
+  </section>
+}

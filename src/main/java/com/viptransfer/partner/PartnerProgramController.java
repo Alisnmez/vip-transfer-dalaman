@@ -1,13 +1,24 @@
 package com.viptransfer.partner;
 import java.util.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.web.bind.annotation.*;
 import com.viptransfer.partner.PartnerProgramService.*;
 @RestController @RequestMapping("/admin/partner-program")
 public class PartnerProgramController {
  private final PartnerProgramService service;
- public PartnerProgramController(PartnerProgramService service){this.service=service;}
+ private final ObjectProvider<Partner2027PreviewService> stagedPreview;
+ public PartnerProgramController(PartnerProgramService service,ObjectProvider<Partner2027PreviewService> stagedPreview){
+  this.service=service;this.stagedPreview=stagedPreview;
+ }
  @GetMapping("/summary")public Map<String,Object> summary(){return service.dashboard(null);}
- @GetMapping("/{partner}")public Map<String,Object> dashboard(@PathVariable long partner){return service.dashboard(partner);}
+ @GetMapping("/{partner}")public Map<String,Object> dashboard(@PathVariable long partner){
+  var dashboard=service.dashboard(partner);
+  var preview=stagedPreview.getIfAvailable();
+  if(preview==null||!preview.available())return dashboard;
+  var withPreview=new LinkedHashMap<>(dashboard);
+  withPreview.put("programme2027Preview",true);
+  return withPreview;
+ }
  @PostMapping("/{partner}/bookings/{booking}")public void evidence(@PathVariable long partner,@PathVariable long booking,@RequestBody Evidence e){service.evidence(partner,booking,e);}
  @PostMapping("/{partner}/payments")public void pay(@PathVariable long partner,@RequestBody Payment p){service.pay(partner,p);}
  @GetMapping("/campaigns")public List<Map<String,Object>> campaigns(){return service.campaigns();}

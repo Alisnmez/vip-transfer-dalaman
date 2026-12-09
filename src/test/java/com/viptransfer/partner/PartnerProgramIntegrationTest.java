@@ -41,6 +41,14 @@ class PartnerProgramIntegrationTest {
  void evidence(long p,Booking b,String received,String refund,String review){long version=((Number)repo.account(b.getId()).get("revision")).longValue();service.evidence(p,b.getId(),new PartnerProgramService.Evidence(money(received),money(refund),review,null,version));}
  BigDecimal total(long p,String key){return (BigDecimal)repo.totals(p).get(key);}
  void amount(String expected,BigDecimal actual){assertEquals(0,money(expected).compareTo(actual));}
+ @Test void stagedPreviewIsUnmappedAndAbsentFromLegacyDashboardByDefault() throws Exception {
+  long partner=partner();
+  mvc.perform(get("/admin/partner-program/{partner}",partner).with(user("qa-admin").roles("ADMIN")))
+    .andExpect(status().isOk()).andExpect(jsonPath("$.programme2027Preview").doesNotExist());
+  mvc.perform(get("/admin/partner-program/{partner}/programme-2027/weekly-preview",partner)
+    .param("from","2026-12-01T00:00:00Z").param("to","2026-12-08T00:00:00Z").with(user("qa-admin").roles("ADMIN")))
+    .andExpect(status().isNotFound());
+ }
  @Test void finalDiscountedFareBoundaryIsExact(){amount("1.50",PartnerProgramService.commission(money("70.00")));amount("2",PartnerProgramService.commission(money("70.01")));assertThrows(IllegalArgumentException.class,()->PartnerProgramService.commission(money("1.001")));}
  @Test void returnReservationEarnsOnceOnlyAfterCompletionAndFullReceipt(){long p=partner();Booking b=booking(p,"80","CONFIRMED");evidence(p,b,"40","0","NONE");amount("0",total(p,"earned"));b.setStatus("COMPLETED");service.statusChanged(b);amount("0",total(p,"earned"));evidence(p,b,"80","0","NONE");amount("2",total(p,"earned"));service.statusChanged(b);amount("2",total(p,"earned"));}
  @Test void elapsedDateAloneNeverEarns(){long p=partner();Booking b=booking(p,"70","CONFIRMED");b.setTransferDateTime(LocalDateTime.of(2020,1,1,0,0));b.setReturnDateTime(LocalDateTime.of(2020,1,2,0,0));evidence(p,b,"70","0","NONE");amount("0",total(p,"earned"));}

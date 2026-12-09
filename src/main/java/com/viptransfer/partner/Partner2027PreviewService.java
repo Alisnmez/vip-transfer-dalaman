@@ -1,0 +1,68 @@
+package com.viptransfer.partner;
+
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+
+import javax.sql.DataSource;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
+
+/** Isolated preview only. Never installs the staged schema or writes accounting records. */
+@Service
+@ConditionalOnProperty(name = "app.partner.preview-2027.enabled", havingValue = "true")
+final class Partner2027PreviewService {
+    private final DataSource dataSource;
+    private final JdbcTemplate jdbc;
+    private final PartnerBalanceSnapshot2027 snapshots;
+    private final Clock clock;
+
+    Partner2027PreviewService(DataSource dataSource, JdbcTemplate jdbc,
+            @Qualifier("partner2027PreviewClock") ObjectProvider<Clock> suppliedClock) {
+        this.dataSource = dataSource;
+        this.jdbc = jdbc;
+        this.snapshots = new PartnerBalanceSnapshot2027(jdbc);
+        this.clock = suppliedClock.getIfAvailable(Clock::systemUTC);
+    }
+
+    static boolean disposableDatabase(String url, String user) {
+        return "vip_test".equals(user) && url != null && url.matches(
+                "jdbc:postgresql://localhost:5432/(vip_integration_test|vip_flyway_test|vip_transfer_dalaman)");
+    }
+
+    boolean available() {
+        try (var connection = dataSource.getConnection()) {
+            var metadata = connection.getMetaData();
+            if (!disposableDatabase(metadata.getURL(), metadata.getUserName())) return false;
+            try (var statement = connection.prepareStatement("""
+                    SELECT to_regclass('partner_policy_snapshot_2027') IS NOT NULL
+                       AND to_regclass('partner_paid_event_2027') IS NOT NULL
+                       AND to_regclass('partner_accrual_2027') IS NOT NULL
+                    """); var rows = statement.executeQuery()) {
+                return rows.next() && rows.getBoolean(1);
+            }
+        } catch (SQLException ex) {
+            return false;
+        }
+    }
+
+    PartnerWeeklyReport2027.Output read(long partnerId, Instant start, Instant end) {
+        if (!available() || partnerId <= 0 || !Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM partners WHERE id = ?)", Boolean.class, partnerId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        try {
+            Instant now = clock.instant();
+            if (!start.isBefore(end) || end.isAfter(now)) throw new IllegalArgumentException("Invalid period");
+            return PartnerWeeklyReport2027.render(snapshots.readPeriod(partnerId, start, end), now);
+        } catch (IllegalArgumentException ex) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a valid elapsed reporting period", ex);
+        }
+    }
+}

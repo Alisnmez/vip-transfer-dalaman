@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { request } from '../../features/booking/api'
 import { createRetryKeyStore } from '../../features/booking/retryKeys'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
+import { Partner2027PreviewPanel } from './Partner2027PreviewPanel'
 import type { Partner } from '../../features/booking/partnerAdminApi'
 
 type Totals = { outstanding: number; credit: number; bookings: number; eligible_bookings: number; earned: number; pending: number; bonus: number; paid: number; balance: number; net_revenue: number; contribution: number | null; unknown_costs: number }
@@ -10,7 +11,7 @@ type Payment = { id: number; amount: number; payment_month: string; paid_at: str
 type Bonus = { campaign_id: number; name: string; threshold: number; amount: number; reversed_at: string | null }
 type Audit = { id: number; event_type: string; details: string; created_at: string }
 type Report = { id: string; week_start: string; status: string }
-type Dashboard = { totals: Totals; bookings: Booking[]; payments: Payment[]; bonuses: Bonus[]; events: Audit[]; reports: Report[]; legacy: { id: number; reference: string; commission_per_leg: number | null }[] }
+type Dashboard = { programme2027Preview?: boolean; totals: Totals; bookings: Booking[]; payments: Payment[]; bonuses: Bonus[]; events: Audit[]; reports: Report[]; legacy: { id: number; reference: string; commission_per_leg: number | null }[] }
 export const programUrl = `${import.meta.env.VITE_API_BASE_URL || ''}/admin/partner-program`
 const gbp = (n: number) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(n)
 let storage: Storage | null = null
@@ -52,6 +53,7 @@ export function PartnerProgramPanel({ partner, onChange }: { partner: Partner; o
   }
   return <section className="space-y-5 rounded-xl border border-outline-variant p-4 sm:p-6">
     <h2 className="text-xl font-bold">Partner accounting · {partner.name}</h2>
+    {data?.programme2027Preview && <Partner2027PreviewPanel key={partner.id} previewUrl={`${programUrl}/${partner.id}/programme-2027/weekly-preview`} />}
     <p className="text-sm">One commission per reservation: £1.50 up to £70, otherwise £2, using the saved final fare. Both transfers of a return booking must be completed and the full customer payment received.</p>
     {error && <p role="alert" className="text-error">{error}</p>}{notice && <p role="status">{notice}</p>}
     <button disabled={processing} onClick={() => { void run(async () => { try { setData(await request<Dashboard>(`${programUrl}/${partner.id}`, {}, true)); setError('') } catch { setError('Unable to refresh accounting.') } }) }}>Refresh accounting</button>
@@ -60,7 +62,7 @@ export function PartnerProgramPanel({ partner, onChange }: { partner: Partner; o
       <p className="text-xs">Contribution excludes overheads and taxes. Missing supplier costs are never treated as zero.</p>
       <h3 className="font-bold">Booking evidence and refund review</h3>
       <div className="grid gap-4 lg:grid-cols-2">{data.bookings.map(b => <BookingEvidence key={`${b.booking_id}:${b.revision}`} booking={b} disabled={processing} save={values => change(`bookings/${b.booking_id}`, values)} />)}</div>
-      {!data.bookings.length && <p>No reservations under the new partner policy yet.</p>}
+      {!data.bookings.length && <p>No reservations under the existing reservation accounting policy yet.</p>}
       {!!data.legacy.length && <details><summary>Historical bookings — original terms retained ({data.legacy.length})</summary><p>These are not silently repriced under the new policy. Existing historical commission snapshots remain unchanged.</p><ul>{data.legacy.map(b => <li key={b.id}>{b.reference} · original commission per leg: {b.commission_per_leg === null ? 'not recorded' : gbp(b.commission_per_leg)}</li>)}</ul></details>}
       <h3 className="font-bold">Seasonal bonuses</h3><p className="text-sm">Each milestone is added once per campaign: 25 → £5; 50 → £15; 100 → £40; 250 → £125; 500 → £300; 1,000 → £750. Only earned reservations count, grouped by their saved booking-date campaign.</p>
       <ul>{data.bonuses.map(b => <li key={`${b.campaign_id}:${b.threshold}`}>{b.name} · {b.threshold} bookings · {gbp(b.amount)} · {b.reversed_at ? 'Reversed / held' : 'Earned'}</li>)}</ul>
