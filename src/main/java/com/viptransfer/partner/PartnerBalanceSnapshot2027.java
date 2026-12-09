@@ -77,13 +77,14 @@ final class PartnerBalanceSnapshot2027 {
     }
 
     record PendingTransfer(String maskedReference, LocalDateTime scheduledAt, long farePence,
-                           String cashStatus, Long observedPence) {}
+                           String cashStatus, Long observedPence, Instant bookedAt, Instant observedAt, Instant recordedAt) {}
 
     /** Detail of the same closing balance: includes earlier referrals still unconfirmed at close. */
     List<PendingTransfer> readPendingTransfers(Period period) {
         return jdbc.query("""
                 WITH cutoff AS (SELECT ?::timestamptz AS boundary)
-                SELECT s.masked_reference, s.scheduled_service_at, s.fare_pence, o.cash_status, o.observed_pence
+                SELECT s.masked_reference, s.scheduled_service_at, s.fare_pence, o.cash_status, o.observed_pence,
+                       s.booked_at, o.observed_at, o.recorded_at
                 FROM cutoff c
                 JOIN partner_policy_snapshot_2027 s ON s.partner_id = ? AND s.booked_at < c.boundary
                 LEFT JOIN partner_paid_event_2027 p ON p.booking_id = s.booking_id AND p.partner_id = s.partner_id
@@ -92,8 +93,15 @@ final class PartnerBalanceSnapshot2027 {
                 WHERE p.booking_id IS NULL ORDER BY s.booked_at, s.booking_id LIMIT ?
                 """.formatted(CASH_OBSERVATION_AT_CUTOFF), (rs, row) -> new PendingTransfer(
                 rs.getString("masked_reference"), rs.getObject("scheduled_service_at", LocalDateTime.class),
-                rs.getLong("fare_pence"), rs.getString("cash_status"), rs.getObject("observed_pence", Long.class)),
+                rs.getLong("fare_pence"), rs.getString("cash_status"), rs.getObject("observed_pence", Long.class),
+                rs.getObject("booked_at", OffsetDateTime.class).toInstant(),
+                instantOrNull(rs.getObject("observed_at", OffsetDateTime.class)),
+                instantOrNull(rs.getObject("recorded_at", OffsetDateTime.class))),
                 exactCutoff(period.closing().before()), period.partnerId(), DETAIL_LIMIT);
+    }
+
+    private static Instant instantOrNull(OffsetDateTime value) {
+        return value == null ? null : value.toInstant();
     }
 
     record Preview(Facts facts, PartnerAccrualPolicy2027.PayoutCandidate candidate, OptionalLong availablePence) {}

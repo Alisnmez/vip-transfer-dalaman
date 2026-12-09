@@ -126,7 +126,10 @@ final class PartnerWeeklyReport2027 {
                 String date = transfer.scheduledAt() == null ? "Not recorded" : UK_SERVICE_DATE.format(transfer.scheduledAt());
                 rows.add(new Row("Pending booking reference " + Objects.requireNonNullElse(transfer.maskedReference(), "Not recorded"),
                         "Originally scheduled " + date + " · Expected fare " + money(transfer.farePence()) + " · "
-                        + pendingCash(transfer) + " · No commission earned yet"));
+                        + pendingCash(transfer) + " · No commission earned yet"
+                        + " · Booked at " + UK_UTC.format(transfer.bookedAt())
+                        + (transfer.observedAt() == null ? "" : " · Cash observed at " + UK_UTC.format(transfer.observedAt())
+                        + " · Observation recorded at " + UK_UTC.format(transfer.recordedAt()))));
             }
             long total = delta(end.referrals(), end.customerPaidBookings());
             if (total > pending.size()) {

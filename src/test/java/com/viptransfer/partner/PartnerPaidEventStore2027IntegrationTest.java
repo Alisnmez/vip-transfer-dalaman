@@ -835,7 +835,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         long unknown = assigned(partner, 5_000, "QR8KU34");
         long foreign = assigned(partner(), 5_000, "TF8WX93");
         long confirmed = assigned(partner, 5_000, "HG8ZA52");
-        observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED);
+        observe(partner, driver, 5_000, "WITH_DRIVER", 5_000, RECEIVED, RECEIVED.plusSeconds(10));
         observe(partner, partial, 5_000, "PARTIAL", 2_500, RECEIVED, RECEIVED);
         observe(partner, noCash, 5_000, "NOT_COLLECTED", 0, RECEIVED, RECEIVED);
         login("report-test-admin", "ROLE_ADMIN");
@@ -844,14 +844,20 @@ class PartnerPaidEventStore2027IntegrationTest {
         var end = RECORDED.plusSeconds(1);
         var closed = reportPreview.read(partner, BOOKED, end);
         String label = "Pending booking reference ***DY24";
-        String row = "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Cash with driver £50.00 · No commission earned yet";
+        String booked = " · Booked at 1 Jun 2027 10:00:00 UTC";
+        String observed = " · Cash observed at 1 Jul 2027 11:15:00 UTC";
+        String recorded = " · Observation recorded at 1 Jul 2027 11:15:00 UTC";
+        String row = "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Cash with driver £50.00 · No commission earned yet"
+                + booked + observed + " · Observation recorded at 1 Jul 2027 11:15:10 UTC";
         assertRow(closed, label, row);
         assertRow(closed, "Pending booking reference ***VQ72",
-                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Partial cash reported £25.00 · No commission earned yet");
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Partial cash reported £25.00 · No commission earned yet"
+                + booked + observed + recorded);
         assertRow(closed, "Pending booking reference ***EZ62",
-                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet");
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet"
+                + booked + observed + recorded);
         assertRow(closed, "Pending booking reference ***KU34",
-                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash observation recorded · No commission earned yet");
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash observation recorded · No commission earned yet" + booked);
         assertRow(closed, "New commission recorded (GBP)", "£4.00");
         assertEquals(4, closed.preview().stream().filter(r -> r.item().startsWith("Pending booking reference")).count());
         for (String output : List.of(closed.csv(), closed.draft().body(), closed.draft().html())) {
@@ -867,7 +873,8 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(closed, reportPreview.read(partner, BOOKED, end));
         var later = reportPreview.read(partner, end, end.plusSeconds(1));
         assertRow(later, "Pending booking reference ***KU34",
-                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet");
+                "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet"
+                + booked + " · Cash observed at 1 Jul 2027 11:15:01 UTC · Observation recorded at 2 Jul 2027 09:30:01 UTC");
         assertRow(later, label, row);
         assertEquals(0, eventCount(driver));
         assertEquals(0, eventCount(partial));
