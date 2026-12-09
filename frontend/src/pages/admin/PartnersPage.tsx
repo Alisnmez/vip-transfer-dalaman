@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { request } from '../../features/booking/api'
 import { listPartners, savePartner, archivePartner } from '../../features/booking/partnerAdminApi'
 import type { Partner } from '../../features/booking/partnerAdminApi'
@@ -29,6 +29,13 @@ export function PartnersPage() {
   }
   useEffect(() => { refreshSummary() }, [])
   const [selectedPartner, setSelectedPartner] = useState<Partner | null>(null)
+  const partnerButtons = useRef(new Map<number, HTMLButtonElement>())
+  const returnTo = useRef<number | null>(null)
+  useEffect(() => {
+    if (selectedPartner || returnTo.current === null) return
+    partnerButtons.current.get(returnTo.current)?.focus()
+    returnTo.current = null
+  }, [selectedPartner])
   const [partners, setPartners] = useState<Partner[]>([])
   const [editing, setEditing] = useState<Partner | null>(null)
   const [name, setName] = useState('')
@@ -66,6 +73,11 @@ export function PartnersPage() {
   const overview = new Map<number, PartnerOverview>(summary?.partner_overview?.map(row => [row.partner_id, row]))
   const reportSchedule = summary?.report_schedule
   const visible = partners.filter(p => p.name.toLowerCase().includes(search.trim().toLowerCase()))
+  if (selectedPartner) return <PartnerProgramPanel key={selectedPartner.id} partner={selectedPartner}
+    figures={overview.get(selectedPartner.id)} onChange={refreshSummary} onBack={() => {
+      returnTo.current = selectedPartner.id
+      setSelectedPartner(null)
+    }} />
   return <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
     <div><p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">Partner management</p><h1 className="font-title-lg text-title-lg text-on-surface">Partners</h1><p className="mt-2 text-sm text-on-surface-variant">See the bookings each partner brings and what you have paid them.</p></div>
     <div className="grid gap-4 sm:grid-cols-2"><div className="glass-card rounded-xl p-5">Total partners<p className="mt-2 text-3xl font-bold text-admin-primary">{partners.length}</p></div><div className="glass-card rounded-xl p-5">Active partners<p className="mt-2 text-3xl font-bold text-admin-primary">{partners.filter(p => p.active && !p.archived).length}</p></div></div>
@@ -97,7 +109,10 @@ export function PartnersPage() {
                     <p>{ukSendDate.format(new Date(reportSchedule.sendAt))} at 10:00 UK time</p>
                   </div>}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => setSelectedPartner(p)} className="rounded-lg bg-admin-primary px-3 py-2 text-sm text-white">View partner</button>
+                  <button type="button" ref={element => {
+                    if (element) partnerButtons.current.set(p.id, element)
+                    else partnerButtons.current.delete(p.id)
+                  }} onClick={() => setSelectedPartner(p)} className="rounded-lg bg-admin-primary px-3 py-2 text-sm text-white">View partner</button>
                   <button type="button" disabled={processing || p.archived} onClick={() => { setEditing(p); setName(p.name); setActive(p.active) }} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Edit</button>
                   <button type="button" disabled={processing || p.archived} onClick={() => archive(p)} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-40">Archive</button>
                 </div>
@@ -126,7 +141,6 @@ export function PartnersPage() {
       {!loading && visible.length === 0 && <p>No partners found.</p>}
       <p className="text-xs text-on-surface-variant">Commission waiting for cash is not earned or due. If cash records are missing, the figures show “Not recorded”.</p>
     </div>
-    {selectedPartner && <PartnerProgramPanel key={selectedPartner.id} partner={selectedPartner} onChange={refreshSummary} />}
     <form onSubmit={submit} className="glass-card space-y-4 rounded-xl p-4 sm:p-6">
       <h2 className="font-bold">{editing ? 'Edit partner' : 'Add partner'}</h2>
       <label className="block space-y-2 text-sm font-semibold">Partner name<input required maxLength={255} value={name} onChange={e => setName(e.target.value)} disabled={processing} className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" /></label>

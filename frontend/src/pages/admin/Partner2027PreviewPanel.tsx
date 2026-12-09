@@ -32,11 +32,13 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
     if (loading) return
     setReport(null)
     setError('')
-    if (!from || !to || from >= to) {
-      setError('Choose an end date after the start date.')
+    const lastDay = Date.parse(to + 'T00:00:00Z')
+    if (!from || !Number.isFinite(lastDay) || from > to) {
+      setError('The last day must be on or after the first day.')
       return
     }
-    const bounds = new URLSearchParams({ from: `${from}T00:00:00Z`, to: `${to}T00:00:00Z` })
+    // The form includes both selected UTC dates. The server still uses its exclusive end boundary.
+    const bounds = new URLSearchParams({ from: from + 'T00:00:00Z', to: new Date(lastDay + 86_400_000).toISOString().replace('.000Z', 'Z') })
     setLoading(true)
     try {
       setReport(await request<Report>(`${previewUrl}?${bounds}`, { cache: 'no-store' }, true))
@@ -50,11 +52,11 @@ export function Partner2027PreviewPanel({ previewUrl }: { previewUrl: string }) 
   const emailHtml = report?.draft.html
   return <section aria-label="2027 partner report preview" className="min-w-0 space-y-3 rounded-xl border border-outline-variant bg-slate-50 p-4">
     <h3 className="text-lg font-bold">2027 partner report preview</h3>
-    <p className="text-sm">Choose a finished date range. This TEST preview does not send an email or plan a payment.</p>
+    <p className="text-sm">Choose the first and last day you want in the report. Both days are included. This TEST preview uses UTC and does not send email or plan a payment.</p>
     <form onSubmit={event => { void load(event) }} className="grid gap-3 sm:grid-cols-3">
-      <label className="min-w-0 text-sm font-semibold">Start date (UTC, inclusive)<input required type="date" disabled={loading} value={from} className={field}
+      <label className="min-w-0 text-sm font-semibold">First day in the report<input required type="date" disabled={loading} value={from} className={field}
         onChange={event => { setFrom(event.target.value); setReport(null); setError('') }} /></label>
-      <label className="min-w-0 text-sm font-semibold">End date (UTC, exclusive)<input required type="date" disabled={loading} value={to} className={field}
+      <label className="min-w-0 text-sm font-semibold">Last day in the report<input required type="date" disabled={loading} value={to} className={field}
         onChange={event => { setTo(event.target.value); setReport(null); setError('') }} /></label>
       <button type="submit" disabled={loading} className="self-end rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">
         {loading ? 'Loading preview…' : 'Preview 2027 report'}

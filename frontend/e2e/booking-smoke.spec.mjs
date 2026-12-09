@@ -318,7 +318,7 @@ test('Bookings confirms DalamanWay cash once and reads it back without changing 
   expect(requests.some(r => r.method === 'PATCH' && r.path === '/bookings/901/status')).toBe(false)
 })
 
-test('2027 partner report is read-only, scoped to the selected partner and hidden without TEST capability', async ({ page }) => {
+test('2027 partner report is read-only, scoped to the selected partner and hidden without TEST capability', async ({ page }, testInfo) => {
   await adminFixture(page)
   const partners = [41, 42, 43].map((id, index) => ({
     id, name: ['Fixture Alpha', 'Fixture Beta', 'Legacy only'][index], active: true, archived: false, version: 0,
@@ -399,7 +399,12 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
           body: preview.map(row => `${row.item}: ${row.value}`).join('\n'),
           html: `<!doctype html><h1>Your weekly partner report</h1><p>Commission you earned: ${earned}</p>` } } })
     }
-    return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
+    const alpha = url.pathname.endsWith('/41')
+    const booking = { booking_id: 401, reference: 'DW-QA-41', status: 'COMPLETED', trip_type: 'one-way',
+      fare: 50, discount: 0, commission: 4, received: 25, refunded: 0, refund_review: 'NONE',
+      supplier_cost: null, revision: 1, earned_at: null, reversed_at: null }
+    return route.fulfill({ json: { totals: alpha ? { ...totals, bookings: 3, earned: 4, outstanding: 4 } : totals,
+      bookings: alpha ? [booking] : [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
       ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
   })
   await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Partners', exact: true }).click()
@@ -421,11 +426,40 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(partnerCard('Fixture Alpha').getByText('Report due today', { exact: true })).toBeVisible()
   const panel = page.getByRole('region', { name: '2027 partner report preview' })
   const run = async () => {
-    await panel.getByLabel('Start date (UTC, inclusive)').fill('2027-06-26')
-    await panel.getByLabel('End date (UTC, exclusive)').fill('2027-07-03')
+    await panel.getByLabel('First day in the report').fill('2027-06-26')
+    await panel.getByLabel('Last day in the report').fill('2027-07-02')
     await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
   }
+  const tabs = page.getByRole('tablist', { name: 'Partner sections' })
+  const chooseTab = name => tabs.getByRole('tab', { name, exact: true })
+  const back = page.getByRole('button', { name: 'Back to partners' })
   await select('Fixture Alpha').click()
+  await expect(page.getByRole('heading', { name: 'At a glance' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('partner-overview-desktop.png'), fullPage: true })
+  await page.setViewportSize({ width: 390, height: 900 })
+  await expect(page.getByRole('heading', { name: 'Fixture Alpha', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'At a glance' })).toBeVisible()
+  await expect(page.getByText('Bookings brought in', { exact: true })).toBeVisible()
+  await expect(panel).not.toBeVisible()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
+  await chooseTab('Overview').press('ArrowRight')
+  await expect(chooseTab('Bookings & cash')).toBeFocused()
+  await expect(chooseTab('Bookings & cash')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Cash we received (GBP)')).not.toBeVisible()
+  await page.getByText('DW-QA-41', { exact: true }).click()
+  await expect(page.getByLabel('Cash we received (GBP)')).toHaveValue('25')
+  await expect(page.getByLabel('Supplier cost (GBP, optional)')).toHaveAccessibleDescription(/Leave blank if unknown/)
+  await page.screenshot({ path: testInfo.outputPath('partner-booking-fields-mobile.png'), fullPage: true })
+  await chooseTab('Partner payments').click()
+  await expect(page.getByLabel('Cash we received (GBP)')).not.toBeVisible()
+  await page.getByText('Record a payment already made', { exact: true }).click()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).toHaveAccessibleDescription(/already paid the partner/)
+  await expect(page.getByText('Saving here does not send money.', { exact: false })).toBeVisible()
+  const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
+  expect(widths[0]).toBeLessThanOrEqual(widths[1])
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await chooseTab('Weekly reports').click()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
   await run()
   const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
   const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
@@ -463,9 +497,12 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   holdAlpha = true
   await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
   await expect.poll(() => typeof releaseAlpha).toBe('function')
+  await back.click()
+  await expect(select('Fixture Alpha')).toBeFocused()
   await select('Fixture Beta').click()
+  await chooseTab('Weekly reports').click()
   await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
-  await expect(panel.getByLabel('Start date (UTC, inclusive)')).toHaveValue('')
+  await expect(panel.getByLabel('First day in the report')).toHaveValue('')
   releaseAlpha()
   await run()
   await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
@@ -490,8 +527,11 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   }
   await expect(panel.getByRole('button', { name: /schedule payout|record payment|send/i })).toHaveCount(0)
   await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await back.click()
   await select('Legacy only').click()
-  await expect(page.getByRole('heading', { name: 'Partner details · Legacy only' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Legacy only', exact: true })).toBeVisible()
+  await chooseTab('Weekly reports').click()
+  await expect(page.getByRole('heading', { name: 'Current report settings' })).toBeVisible()
   await expect(panel).toHaveCount(0)
   expect(requests.every(row => row.method === 'GET')).toBe(true)
   expect(requests.filter(row => row.path.endsWith('/weekly-preview'))).toEqual([41, 41, 42].map(id => ({
