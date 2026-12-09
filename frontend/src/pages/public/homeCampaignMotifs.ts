@@ -2,6 +2,7 @@ import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
 
 // Small hand-drawn vectors on a common 64 × 64 grid, shared across the four decorative zones.
 export const motifs = {
+  diamond: 'M6 22 17 10h30l11 12-26 32L6 22Zm0 0h52M17 10l5 12 10 32 10-32 5-12M22 22l10-12 10 12',
   spark: 'M32 5q2 24 27 27-25 2-27 27Q30 34 5 32 30 29 32 5ZM49 7v12m-6-6h12M13 44v12m-6-6h12',
   fireworks: 'M31 28V4m3 25 14-18M37 33l20-8m-19 12 21 5M35 41l11 15m-15-13v16m-4-18L15 56m9-19-20 5m21-9L5 24m22 5L14 12M48 4l3 2M8 11l2 3m46 38 3 2M31 33v4',
   champagne: 'M15 8h29l-2 17c-1 9-5 14-12 14s-11-5-12-14L15 8Zm3 14q12 4 24 0M30 39v16m-10 0h20M50 11l9-5m-6 14h7m-6 6 6 4',
@@ -72,3 +73,10 @@ export const homeCampaignScenes = {
   EARLY_BOOKING: { left: [['calendar', 3, 1, .91], ['pin', 63, 13, .43]], right: [['pin', 112, 11, .82], ['calendar', 169, 5, .75], ['spark', 88, 17, .33]], corner: 'calendar', divider: 'pin', edge: 'trail' },
   LAST_MINUTE: { left: [['clock', 3, 1, .86], ['lightning', 59, 9, .44]], right: [['plane', 141, 0, 1.10], ['clock', 90, 14, .54]], corner: 'clock', divider: 'plane', edge: 'trail' },
 } as const satisfies Partial<Record<BannerTemplate, Scene>>
+
+// The currently active neutral TEST strip gets its own subtle gold line treatment.
+export const goldLineTestScene = {
+  left: [['diamond', 5, 6, .8], ['spark', 62, 12, .39]],
+  right: [['diamond', 121, 5, .86], ['spark', 177, 2, .5], ['spark', 101, 28, .27]],
+  corner: 'diamond', divider: 'diamond', edge: 'trail',
+} as const satisfies Scene

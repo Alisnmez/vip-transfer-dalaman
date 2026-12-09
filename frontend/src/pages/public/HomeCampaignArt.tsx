@@ -1,5 +1,6 @@
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
-import { homeCampaignScenes, motifs } from './homeCampaignMotifs'
+import { isCampaignThemeTestHost } from '../../components/testCampaignTheme'
+import { goldLineTestScene, homeCampaignScenes, motifs } from './homeCampaignMotifs'
 import './homeCampaignArt.css'
 
 type Slot = 'hero' | 'vehicle' | 'routes'
@@ -13,7 +14,8 @@ function isSeasonal(template: VisibleCampaignTheme['template']): template is Sea
 function palette({ template, background, text }: VisibleCampaignTheme) {
   // Default gold-lettered themes use their existing gold ink. A custom strip background
   // otherwise drives the drawing so another Halloween colour, for example, stays distinct.
-  const gilt = (template === 'XMAS_PREMIUM' && background.toUpperCase() === '#153D38')
+  const gilt = (template === 'GOLD_LINE' && background.toUpperCase() === '#202C35')
+    || (template === 'XMAS_PREMIUM' && background.toUpperCase() === '#153D38')
     || (template === 'BLACK_FRIDAY' && background.toUpperCase() === '#1C1C20')
     || (template === 'LUX_HOLIDAY' && background.toUpperCase() === '#25383D')
   const ink = gilt ? text : background
@@ -38,8 +40,12 @@ const edgePaths = {
 }
 
 export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme | null; slot: Slot }) {
-  if (!theme || !isSeasonal(theme.template)) return null
-  const scene = homeCampaignScenes[theme.template]
+  if (!theme) return null
+  const isTestGoldLine = theme.template === 'GOLD_LINE' && typeof window !== 'undefined'
+    && isCampaignThemeTestHost(window.location.hostname)
+  const scene = isSeasonal(theme.template) ? homeCampaignScenes[theme.template]
+    : isTestGoldLine ? goldLineTestScene : null
+  if (!scene) return null
   const ink = palette(theme)
   const classic = theme.template === 'XMAS_CLASSIC'
   const svg = {

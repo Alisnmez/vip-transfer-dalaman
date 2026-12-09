@@ -83,6 +83,7 @@ async function loadBanner(harness = false) {
   let source = bannerSource
     .replace("import { request } from '../features/booking/api'", harness ? 'const request = globalThis.__campaignHarness.request' : 'const request = async () => []')
     .replace("import { campaignPricingChangeEvent } from '../features/booking/useTransferPrices'", "const campaignPricingChangeEvent = 'dw:campaign-pricing-change'")
+    .replace("from './testCampaignTheme'", `from '${new URL('../src/components/testCampaignTheme.ts', import.meta.url).href}'`)
     .replace("from '../features/booking/londonTime'", `from '${new URL('../src/features/booking/londonTime.ts', import.meta.url).href}'`)
     .replace("from '../features/booking/formatters'", `from '${new URL('../src/features/booking/formatters.ts', import.meta.url).href}'`)
     .replace("from '../shared/localization/language'", `from '${new URL('../src/shared/localization/language.ts', import.meta.url).href}'`)

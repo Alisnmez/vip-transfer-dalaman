@@ -49,7 +49,7 @@ test('production sitemap includes public routes and excludes private booking/adm
   assert.doesNotMatch(sitemap, /\/(?:admin|booking\/(?:passenger|confirmation))|token|reference/i)
 })
 
-test('live SEO audit verifies all public pages and reciprocal language links', { timeout: 540000 }, () => {
+test('live SEO audit verifies all public pages and reciprocal language links', { timeout: 540000, skip: process.env.DW_RUN_LIVE_SEO_AUDIT !== '1' }, () => {
   const result = spawnSync(process.execPath, [resolve('scripts/audit-live-seo.mjs')], {
     encoding: 'utf8',
     timeout: 520000,

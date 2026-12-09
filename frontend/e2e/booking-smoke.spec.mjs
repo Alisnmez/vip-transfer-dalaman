@@ -1719,6 +1719,46 @@ for (const width of [320, 390, 1440]) {
   })
 }
 
+test('the active Gold Line is visible on TEST and the preview never changes the offer or live home', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/*', route => route.abort())
+  const fixture = { ...decemberStrip, bannerTemplate: 'GOLD_LINE', bannerSpeed: 0 }
+  let hasOffer = true
+  const site = 'https://vip-transfer-dalaman-test.onrender.com'
+  await page.route(/https:\/\/(vip-transfer-dalaman-test\.onrender\.com|not-test\.invalid)\//, async route => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET') return route.abort()
+    if (url.pathname === '/campaigns') return route.fulfill({ json: hasOffer ? [fixture] : [] })
+    if (!['document', 'script', 'stylesheet'].includes(route.request().resourceType())) return route.abort()
+    const response = await route.fetch({ url: 'http://127.0.0.1:4173' + url.pathname + url.search })
+    await route.fulfill({ response })
+  })
+  const strip = page.locator('.dw-campaign')
+  const home = page.locator('main > header')
+  const decoration = home.locator('[data-home-campaign-art]')
+  await page.goto(site + '/')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(home.locator('[data-home-campaign-art="GOLD_LINE"]')).toHaveCount(3)
+  const normalHeadline = await strip.locator('.dw-campaign-headline').textContent()
+  const normalHeading = await home.getByRole('heading', { level: 1 }).textContent()
+
+  await page.goto(site + '/?theme-preview=XMAS_CLASSIC')
+  await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText(normalHeadline)
+  await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
+  await expect(home.locator('[data-home-art-motif="deer"]')).toHaveCount(2)
+
+  await page.goto('https://not-test.invalid/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(decoration).toHaveCount(0)
+
+  hasOffer = false
+  await page.goto(site + '/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveCount(0)
+  await expect(decoration).toHaveCount(0)
+})
+
 const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
 const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
 for (const width of [390, 1440, 2048]) {

@@ -10,6 +10,7 @@ import { parseLanguage, useLanguage } from '../shared/localization/language'
 import type { Language } from '../shared/localization/language'
 import { formatCurrency } from '../features/booking/formatters'
 import { campaignPricingChangeEvent } from '../features/booking/useTransferPrices'
+import { testCampaignTheme } from './testCampaignTheme'
 
 export type BannerCampaign = CampaignBannerSettings & {
   id: number; name?: string; type: 'PERCENTAGE' | 'FIXED'; value: number;
@@ -253,7 +254,8 @@ export function CampaignBanner(props: {
   onThemeChange?: (theme: VisibleCampaignTheme | null) => void
 } = {}) {
   const { language: globalLanguage, setLanguage } = useLanguage()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const previewTheme = testCampaignTheme(typeof window === 'undefined' ? '' : (window.location?.hostname || ''), pathname, search)
   const fareHref = /^\/booking(?:\/|$)/i.test(pathname) ? null : '/booking'
   const language = props.language ? parseLanguage(props.language) : globalLanguage
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
@@ -296,7 +298,12 @@ export function CampaignBanner(props: {
     }, delay)
     return () => window.clearTimeout(expiryTimer)
   }, [campaigns, now])
-  const active = campaigns.filter(campaign => campaignBannerActive(campaign, now))
+  const current = campaigns.filter(campaign => campaignBannerActive(campaign, now))
+  // Preview only the top strip's appearance. Price, dates and active campaign state are unchanged.
+  const active = previewTheme && current.length ? [
+    { ...current[0], bannerTemplate: previewTheme, bannerBackground: null, bannerTextColor: null },
+    ...current.slice(1),
+  ] : current
   // Match the topmost visible strip. Decoration cannot change the rendered strip or its ordering.
   const primary = active[0] ? campaignBannerAppearance(active[0]) : null
   const { onThemeChange } = props
