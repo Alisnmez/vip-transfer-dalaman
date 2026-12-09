@@ -3,7 +3,7 @@ import { isCampaignThemeTestHost } from '../../components/testCampaignTheme'
 import { goldLineTestScene, homeCampaignScenes, motifs } from './homeCampaignMotifs'
 import './homeCampaignArt.css'
 
-type Slot = 'hero' | 'vehicle' | 'routes'
+type Slot = 'hero' | 'card' | 'routes'
 type SeasonalTemplate = keyof typeof homeCampaignScenes
 type Motif = keyof typeof motifs
 
@@ -25,12 +25,18 @@ function palette({ template, background, text }: VisibleCampaignTheme) {
   }
 }
 
-function Drawing({ motif, x, y, scale, angle = 0 }: {
-  motif: Motif; x: number; y: number; scale: number; angle?: number
+function Drawing({ motif, x, y, scale, angle = 0, detail = false }: {
+  motif: Motif; x: number; y: number; scale: number; angle?: number; detail?: boolean
 }) {
   return <g transform={`translate(${x} ${y}) scale(${scale}) rotate(${angle} 32 32)`} data-home-art-motif={motif}>
-    <path d={motifs[motif]} />
+    <path d={motifs[motif]} vectorEffect={detail ? 'non-scaling-stroke' : undefined} strokeWidth={detail ? 1.4 : undefined} />
   </g>
+}
+
+const cardFlourishes = {
+  trail: 'M4 13h48m-31 4h39m-8-4 9-4h14m-21 8 8-3',
+  coast: 'M4 14q8-5 16 0t16 0 16 0 16 0m-48 4q8-5 16 0t16 0 16 0',
+  garland: 'M4 16q17 2 28-4t35-5M20 17q2-5 10-5m6 1q8 2 12-4m-2 2q2-5 11-5',
 }
 
 const edgePaths = {
@@ -53,11 +59,22 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
     fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const,
   }
 
-  if (slot === 'vehicle') return <svg {...svg} className="dw-home-art dw-home-art--vehicle" style={{ color: classic ? '#7199b6' : ink.detail }} viewBox="0 0 64 64">
-    {classic
-      ? <path data-home-art-motif="frost" d="M63 63V2m0 45L39 26m24 7-6-13m6 34L22 30m41 8-15-13M63 63H2m47 0L28 38m8 25-9-14m27 14L30 24m8 39L25 48" strokeWidth="2.4" />
-      : <><Drawing motif={scene.corner} x={8} y={7} scale={.85} /><path d="M1 63h30m32 0V33" /></>}
-  </svg>
+  if (slot === 'card') {
+    const cardInk = classic ? '#4f789b' : theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
+      ? `color-mix(in srgb, ${theme.text} 52%, #523810)` : ink.detail
+    return <svg {...svg} className="dw-home-art dw-home-art--card" style={{ color: cardInk }} viewBox="0 0 128 22">
+      {classic ? <>
+        <path data-home-art-motif="frost" strokeWidth="1.25"
+          d="M126 20H7m119 0V2m-5 18-9-13m4 13-9-7m0 7-10-10m4 10-10-4m4 4L82 7m7 13-10-6m0 6-10-10m3 10-8-5m0 5-10-8m3 8-10-5m0 5-9-5m-2 5-7-3" />
+        <Drawing motif="snow" x={103} y={0} scale={.31} detail />
+        <Drawing motif="snow" x={66} y={1} scale={.21} detail />
+      </> : <>
+        <path d={cardFlourishes[scene.edge]} strokeWidth="1.1" opacity=".77" />
+        <Drawing motif={scene.divider} x={76} y={4} scale={.22} detail />
+        <Drawing motif={scene.corner} x={101} y={0} scale={.33} detail />
+      </>}
+    </svg>
+  }
 
   if (slot === 'routes') return <svg {...svg} className="dw-home-art dw-home-art--routes" style={{ color: ink.detail }} viewBox="0 0 180 34">
     <path d="M1 17h60m58 0h60" opacity=".56" strokeWidth="1.25" />

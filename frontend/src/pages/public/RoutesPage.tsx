@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useLanguage } from '../../shared/localization/language'
@@ -127,6 +129,7 @@ const routesCopy = {
 }
 
 export function RoutesPage() {
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   const { language } = useLanguage()
   const copy = routesCopy[language]
   const { prices: transferPrices, loading, error, refresh } = useTransferPrices()
@@ -195,7 +198,8 @@ export function RoutesPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {loading && featuredDestinations.map(({ slug }) => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-2xl border border-outline-variant bg-slate-100" data-testid="popular-destination-placeholder" key={slug} />)}
             {featuredRoutes.map((route, index) => (
-              <article className="group flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
+              <article className="group relative flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
+                <HomeCampaignArt theme={campaignTheme} slot="card" />
                 <div className="flex items-start justify-between gap-4">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-admin-primary/5 text-admin-primary">
                     <span translate="no" aria-hidden="true" className="material-symbols-outlined">{index % 2 === 0 ? 'location_on' : 'explore'}</span>
@@ -248,7 +252,8 @@ export function RoutesPage() {
               <p aria-live="polite" className="mt-5 text-sm text-on-surface-variant">{routes.length} {copy.found}</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {routes.map((route) => (
-                  <article className="flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
+                  <article className="dw-compact-theme-card relative flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
+                    <HomeCampaignArt theme={campaignTheme} slot="card" />
                     <div>
                       <p className="text-xs text-on-surface-variant">{copy.airport} ↔</p>
                       <h3 className="mt-1 font-semibold text-admin-primary">{route.destination}</h3>

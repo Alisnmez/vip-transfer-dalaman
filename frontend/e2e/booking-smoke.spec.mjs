@@ -1632,6 +1632,7 @@ for (const width of [320, 390, 1440]) {
     const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     for (const language of ['en', 'de', 'ru']) {
       const signatures = new Set()
+      const cardSignatures = new Set()
       offers = []
       await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
       await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
@@ -1645,12 +1646,20 @@ for (const width of [320, 390, 1440]) {
         await expect(strip).toHaveClass(new RegExp('dw-campaign--' + theme))
         await expect(hero.locator('[data-home-campaign-art="' + theme + '"]')).toHaveCount(3)
         await expect(page.locator('#routes [data-home-campaign-art="' + theme + '"]')).toHaveCount(1)
-        const cards = page.locator('article .dw-home-art--vehicle[data-home-campaign-art="' + theme + '"]')
+        const cards = page.locator('article .dw-home-art--card[data-home-campaign-art="' + theme + '"]')
         await expect(cards.first()).toBeVisible()
         const signature = (await hero.locator('[data-home-art-motif]').evaluateAll(nodes =>
           nodes.map(node => node.getAttribute('data-home-art-motif')))).join(',')
         expect(signatures.has(signature), theme).toBe(false)
         signatures.add(signature)
+        const cardSignature = await cards.first().evaluate(node => {
+          const box = node.getBoundingClientRect()
+          if (box.width < 100 || box.height < 18 || Number(getComputedStyle(node).opacity) < .8) return ''
+          return [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(',')
+        })
+        expect(cardSignature, theme).not.toBe('')
+        expect(cardSignatures.has(cardSignature), theme).toBe(false)
+        cardSignatures.add(cardSignature)
         await expect(page.locator('[data-home-art-motif="sleigh"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
         await expect(page.locator('[data-home-art-motif="deer"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 2 : 0)
         await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
@@ -1661,8 +1670,8 @@ for (const width of [320, 390, 1440]) {
         expect(await art.evaluateAll(nodes => {
           const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
           return nodes.flatMap(node => {
-            const nearby = node.matches('.dw-home-art--vehicle')
-              ? node.parentElement.querySelectorAll('img, h3, a')
+            const nearby = node.matches('.dw-home-art--card')
+              ? node.parentElement.querySelectorAll('img, h3, a, button')
               : node.matches('.dw-home-art--routes')
                 ? node.parentElement.querySelectorAll('h2')
                 : node.parentElement.querySelectorAll('h1, p, a')
@@ -1721,6 +1730,7 @@ for (const width of [320, 390, 1440]) {
 
 test('the active Gold Line is visible on TEST and the preview never changes the offer or live home', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+  await page.setViewportSize({ width: 1640, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.route('**/*', route => route.abort())
   const fixture = { ...decemberStrip, bannerTemplate: 'GOLD_LINE', bannerSpeed: 0 }
@@ -1730,6 +1740,7 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
     const url = new URL(route.request().url())
     if (route.request().method() !== 'GET') return route.abort()
     if (url.pathname === '/campaigns') return route.fulfill({ json: hasOffer ? [fixture] : [] })
+    if (url.pathname === '/route-prices') return route.fulfill({ json: catalogue })
     if (!['document', 'script', 'stylesheet'].includes(route.request().resourceType())) return route.abort()
     const response = await route.fetch({ url: 'http://127.0.0.1:4173' + url.pathname + url.search })
     await route.fulfill({ response })
@@ -1748,6 +1759,34 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await expect(strip.locator('.dw-campaign-headline')).toHaveText(normalHeadline)
   await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
   await expect(home.locator('[data-home-art-motif="deer"]')).toHaveCount(2)
+  const cardArt = page.locator('article .dw-home-art--card')
+  await expect(cardArt).toHaveCount(7)
+  const checkCardPadding = async () => {
+    await expect(cardArt.first()).toBeVisible()
+    expect(await cardArt.evaluateAll(nodes => nodes.every(node => {
+      const area = node.getBoundingClientRect()
+      const protectedElements = node.parentElement.querySelectorAll('img, h2, h3, a, button')
+      return [...protectedElements].every(element => {
+        const part = element.getBoundingClientRect()
+        return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
+      })
+    }))).toBe(true)
+  }
+  await checkCardPadding()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Vehicles', exact: true }).click()
+  await expect(page).toHaveURL(/vehicles\?theme-preview=XMAS_CLASSIC$/)
+  await expect(cardArt.locator('[data-home-art-motif="frost"]')).toHaveCount(7)
+  await checkCardPadding()
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Routes', exact: true }).click()
+  await expect(page).toHaveURL(/routes\?theme-preview=XMAS_CLASSIC$/)
+  await expect(page.locator('#all-routes .dw-home-art--card').first()).toBeVisible()
+  await checkCardPadding()
+
+  await page.goto(site + '/vehicles?theme-preview=VALENTINE')
+  await expect(cardArt.locator('[data-home-art-motif="heart"]')).toHaveCount(7)
+  await page.goto(site + '/routes?theme-preview=HALLOWEEN')
+  await expect(cardArt.locator('[data-home-art-motif="web"]').first()).toBeVisible()
 
   await page.goto('https://not-test.invalid/?theme-preview=HALLOWEEN')
   await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)

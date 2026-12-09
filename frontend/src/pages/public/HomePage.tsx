@@ -1,8 +1,9 @@
 import { supportEmail } from '../../features/booking/support'
 import { useEffect } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { HomeCampaignArt } from './HomeCampaignArt'
+import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
@@ -168,6 +169,8 @@ export function HomePage() {
   const { language } = useLanguage()
   const copy = homeCopy[language]
   const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
+  const { pathname, search } = useLocation()
+  const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   useEffect(() => {
     const previousTitle = document.title
     const existingMeta = document.querySelector('meta[name="description"]')
@@ -212,7 +215,7 @@ export function HomePage() {
             </Link>
             <Link
               className="bg-white/10 border border-white/30 text-white px-10 py-4 rounded-lg font-bold text-lg hover:bg-white/15 transition-colors"
-              to="/routes"
+              to={campaignThemePreviewHref('/routes', preview)}
             >
               {copy.routes}
             </Link>
@@ -284,7 +287,7 @@ export function HomePage() {
                 {copy.vehiclesIntro}
               </p>
             </div>
-            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to="/vehicles">
+            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to={campaignThemePreviewHref('/vehicles', preview)}>
               {copy.allVehicles}
               <span translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
                 arrow_forward
@@ -294,7 +297,7 @@ export function HomePage() {
           <div className="grid grid-cols-1 gap-stack-lg sm:grid-cols-2 lg:grid-cols-4">
             {fleetCatalogue.map((vehicle) => (
               <article key={vehicle.bookingVehicleId} className="professional-card accent-border-left relative flex min-w-0 flex-col rounded-xl p-6">
-                <HomeCampaignArt theme={campaignTheme} slot="vehicle" />
+                <HomeCampaignArt theme={campaignTheme} slot="card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
                 <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label="Vehicle comfort features">
@@ -469,8 +472,8 @@ export function HomePage() {
             <nav aria-label={copy.explore} className="md:col-span-3">
               <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-white">{copy.explore}</h2>
               <ul className="space-y-3 text-sm text-white/75">
-                <li><Link className="hover:text-white focus-visible:underline" to="/routes">{copy.routesLabel}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/vehicles">{copy.fleet}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref('/routes', preview)}>{copy.routesLabel}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref('/vehicles', preview)}>{copy.fleet}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to="/services">{copy.services}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to="/guides">{copy.guidesLabel}</Link></li>
               </ul>
