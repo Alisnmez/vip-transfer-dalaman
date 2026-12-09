@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { isCampaignThemeTestHost } from '../../components/testCampaignTheme'
 import { goldLineTestScene, homeCampaignScenes, motifs } from './homeCampaignMotifs'
@@ -33,12 +34,25 @@ function Drawing({ motif, x, y, scale, angle = 0, detail = false }: {
   </g>
 }
 
-const cardFlourishes = {
-  trail: 'M4 13h48m-31 4h39m-8-4 9-4h14m-21 8 8-3',
-  coast: 'M4 14q8-5 16 0t16 0 16 0 16 0m-48 4q8-5 16 0t16 0 16 0',
-  garland: 'M4 16q17 2 28-4t35-5M20 17q2-5 10-5m6 1q8 2 12-4m-2 2q2-5 11-5',
-}
+// The Halloween reference sets the anchor positions. Theme data supplies shapes only.
+const heroAnchors = {
+  left: [[0, 0, 1.08], [72, 0, .23]],
+  right: [[85, 0, .57], [130, 9, .65], [174, 13, .70]],
+} as const
 
+// Fine, forked fronds grow inward from the bottom-right, as in the Christmas reference.
+const iceFronds = [
+  'M150 140Q126 127 111 99T83 74M124 121l-1-26m-3 19-17-4m15-3-7-17m-3 6-14-2m24 13 3-10m-9 4-2-9m-18-8-7-1',
+  'M150 140Q135 125 134 99T120 61M139 119l7-21m-9 11-11-8m9-1 6-15m-8 9-7-9m5 3 2-17m-7 6-9-6m10 11 1-10',
+  'M150 140Q117 139 93 124T51 112M125 135l-17-19m8 18-21-1m11-6-7-14m2 14-13 1m5-4-10-12m4 8-11-1m6-4-5-7m0 9-12 1',
+  'M148 140Q142 118 149 101T146 78M146 117l-5-12m7 4 2-11m-2-1-7-8M151 140Q133 138 122 131m15 6-6-10m1 8-11 0',
+  'M147 139q-15-4-24-9t-17-5m25 8-8-10m4 8-13 2m4-5-7-6M144 137q-7-16-11-20m7 9-2-12m1 10-10-5',
+]
+const cornerFlourishes = {
+  trail: 'M150 128Q117 137 97 120T48 109m102-1q-33 10-53-5T55 92m95 27q-31 13-57-2T76 93',
+  coast: 'M150 127q-19-4-31 4t-31-3-42-9m104-7q-17-5-32 4t-27-4-34-6m93 14q-23-9-37 1t-34-6',
+  garland: 'M149 133q-24 0-46-11T61 92m84 47q-15-20-19-38l-8-20m11 26q-14 3-25-6m8 12q-19 6-27-2m8 5-11-13',
+}
 const edgePaths = {
   trail: 'M0 16c128-10 220 9 340 9s204-14 315-14 218 10 345 1',
   coast: 'M0 18c194-11 294 7 490 7s319-24 510-9',
@@ -60,18 +74,21 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
   }
 
   if (slot === 'card') {
-    const cardInk = classic ? '#4f789b' : theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
-      ? `color-mix(in srgb, ${theme.text} 52%, #523810)` : ink.detail
-    return <svg {...svg} className="dw-home-art dw-home-art--card" style={{ color: cardInk }} viewBox="0 0 128 22">
-      {classic ? <>
-        <path data-home-art-motif="frost" strokeWidth="1.25"
-          d="M126 20H7m119 0V2m-5 18-9-13m4 13-9-7m0 7-10-10m4 10-10-4m4 4L82 7m7 13-10-6m0 6-10-10m3 10-8-5m0 5-10-8m3 8-10-5m0 5-9-5m-2 5-7-3" />
-        <Drawing motif="snow" x={103} y={0} scale={.31} detail />
-        <Drawing motif="snow" x={66} y={1} scale={.21} detail />
-      </> : <>
-        <path d={cardFlourishes[scene.edge]} strokeWidth="1.1" opacity=".77" />
-        <Drawing motif={scene.divider} x={76} y={4} scale={.22} detail />
-        <Drawing motif={scene.corner} x={101} y={0} scale={.33} detail />
+    const cardTone = classic ? '#34689a' : theme.template === 'GOLD_LINE' && theme.background.toUpperCase() === '#202C35'
+      ? `color-mix(in srgb, ${theme.text} 70%, #77511c)` : ink.detail
+    const style = { '--dw-corner-tone': cardTone, color: classic ? '#f5fbff' : cardTone } as CSSProperties
+    return <svg {...svg} className={`dw-home-art dw-home-art--card${classic ? ' dw-home-art--frost' : ''}`}
+      style={style} viewBox="0 0 150 140">
+      {classic ? <g data-home-art-motif="frost" strokeWidth="1.18">
+        {iceFronds.map(d => <path key={d} d={d} />)}
+        <Drawing motif="snow" x={121} y={65} scale={.22} />
+        <Drawing motif="snow" x={107} y={87} scale={.13} />
+        <Drawing motif="snow" x={69} y={103} scale={.12} />
+      </g> : <>
+        <path d={cornerFlourishes[scene.edge]} strokeWidth="1.15" opacity=".58" />
+        <Drawing motif={scene.divider} x={73} y={97} scale={.43} detail />
+        <Drawing motif={scene.corner} x={113} y={105} scale={.53} angle={scene.corner === 'web' ? 180 : 0} detail />
+        <Drawing motif={scene.divider} x={124} y={44} scale={.31} detail />
       </>}
     </svg>
   }
@@ -79,16 +96,16 @@ export function HomeCampaignArt({ theme, slot }: { theme: VisibleCampaignTheme |
   if (slot === 'routes') return <svg {...svg} className="dw-home-art dw-home-art--routes" style={{ color: ink.detail }} viewBox="0 0 180 34">
     <path d="M1 17h60m58 0h60" opacity=".56" strokeWidth="1.25" />
     <Drawing motif={scene.divider} x={77} y={4} scale={.41} />
-    {classic && <Drawing motif="hoof" x={61} y={13} scale={.25} />}
+    <Drawing motif={classic ? "hoof" : scene.corner} x={61} y={13} scale={.25} />
   </svg>
 
   return <>
     <svg {...svg} className="dw-home-art dw-home-art--left" style={{ color: ink.hero }} viewBox="0 0 96 76">
-      {scene.left.map(([motif, x, y, scale, angle]) => <Drawing key={x} {...{ motif, x, y, scale, angle }} />)}
+      {heroAnchors.left.map(([x, y, scale], index) => <Drawing key={x} motif={scene.left[index]} {...{ x, y, scale }} />)}
     </svg>
     <svg {...svg} className="dw-home-art dw-home-art--right" style={{ color: ink.hero }} viewBox="0 0 228 80">
-      {scene.right.map(([motif, x, y, scale, angle]) => <Drawing key={x} {...{ motif, x, y, scale, angle }} />)}
-      {classic && <path d="M78 34l22-1m43-7 11-3m46 1 18-9" opacity=".72" strokeDasharray="2 3.5" />}
+      {heroAnchors.right.map(([x, y, scale], index) => <Drawing key={x} motif={scene.right[index]} {...{ x, y, scale }} />)}
+      {classic && <path d="M118 22l13-1m37 5 10 2m38 0 9-5" opacity=".72" strokeDasharray="2 3.5" />}
     </svg>
     <svg {...svg} className="dw-home-art dw-home-art--edge" style={{ color: ink.hero }} viewBox="0 0 1000 32" preserveAspectRatio="none">
       <path d={edgePaths[scene.edge]} strokeWidth="1.1" vectorEffect="non-scaling-stroke" />

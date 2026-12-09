@@ -44,10 +44,9 @@ export const motifs = {
 } as const
 
 type Motif = keyof typeof motifs
-type Placement = readonly [motif: Motif, x: number, y: number, scale: number, angle?: number]
 type Scene = {
-  left: readonly Placement[]
-  right: readonly Placement[]
+  left: readonly [Motif, Motif]
+  right: readonly [Motif, Motif, Motif]
   corner: Motif
   divider: Motif
   edge: 'trail' | 'coast' | 'garland'
@@ -55,28 +54,28 @@ type Scene = {
 
 // 17 existing calendar/travel themes, not the four base and five non-seasonal patterned presets.
 export const homeCampaignScenes = {
-  NEW_YEAR: { left: [['fireworks', 2, 2, .88], ['spark', 68, 0, .30]], right: [['champagne', 120, 8, .76], ['fireworks', 49, 5, .82], ['spark', 179, 2, .42]], corner: 'spark', divider: 'fireworks', edge: 'trail' },
-  VALENTINE: { left: [['ribbon', 2, 5, .72], ['heart', 60, 4, .45, 16]], right: [['heart', 102, 3, 1, -8], ['heart', 172, 20, .58, 15], ['spark', 83, 12, .23]], corner: 'heart', divider: 'ribbon', edge: 'garland' },
-  SPRING: { left: [['sprig', 2, 5, 1], ['blossom', 61, 2, .47]], right: [['blossom', 111, 6, .69], ['sprig', 151, 0, 1], ['blossom', 191, 8, .42]], corner: 'sprig', divider: 'blossom', edge: 'garland' },
-  EASTER: { left: [['egg', 1, 7, .82], ['egg', 55, 17, .50, -12]], right: [['hare', 120, 4, 1], ['egg', 184, 20, .48], ['blossom', 99, 22, .30]], corner: 'egg', divider: 'hare', edge: 'garland' },
-  EARLY_SUMMER: { left: [['swallow', 1, 5, .82], ['swallow', 61, 18, .42]], right: [['sun', 125, 3, .92], ['swallow', 188, 16, .43]], corner: 'swallow', divider: 'sun', edge: 'trail' },
-  MED_TRAVEL: { left: [['sail', 2, 4, .90], ['wave', 61, 25, .48]], right: [['coast', 66, 3, 1.26], ['sail', 162, 5, .78]], corner: 'coast', divider: 'sail', edge: 'coast' },
-  PEAK_SUMMER: { left: [['parasol', 2, 3, 1.04]], right: [['sun', 104, 0, .93], ['parasol', 164, 10, .82]], corner: 'sun', divider: 'parasol', edge: 'coast' },
-  LUX_HOLIDAY: { left: [['compass', 5, 2, .88], ['spark', 62, 15, .30]], right: [['palm', 100, 4, .87], ['compass', 158, 1, .84], ['spark', 70, 18, .34]], corner: 'spark', divider: 'compass', edge: 'trail' },
-  LATE_SUMMER: { left: [['shell', 4, 5, .78], ['wave', 57, 14, .51]], right: [['sunset', 101, 2, 1.05], ['shell', 173, 21, .56]], corner: 'shell', divider: 'sunset', edge: 'coast' },
-  AUTUMN: { left: [['maple', 2, 2, .87, -13], ['maple', 62, 11, .38, 17]], right: [['acorn', 96, 7, .64, -12], ['maple', 145, 3, .96, 15]], corner: 'maple', divider: 'acorn', edge: 'garland' },
-  HALLOWEEN: { left: [['web', 0, 0, 1.08], ['spark', 72, 0, .23]], right: [['bat', 85, 0, .57], ['bat', 130, 9, .65], ['pumpkin', 174, 13, .70]], corner: 'web', divider: 'pumpkin', edge: 'garland' },
-  BLACK_FRIDAY: { left: [['tag', 3, 6, .90], ['spark', 63, 2, .33]], right: [['lightning', 98, 0, .87], ['tag', 155, 11, .84]], corner: 'lightning', divider: 'tag', edge: 'trail' },
-  WINTER: { left: [['snow', 2, 0, .78], ['snow', 62, 16, .39]], right: [['mountain', 86, 2, 1.35], ['snow', 178, 1, .57]], corner: 'snow', divider: 'mountain', edge: 'coast' },
-  XMAS_CLASSIC: { left: [['pine', 0, 1, 1.12], ['bauble', 56, 20, .58], ['spark', 37, 8, .36]], right: [['sleigh', 30, 11, .99], ['deer', 96, 11, .82], ['deer', 147, 6, .82], ['spark', 200, 1, .36]], corner: 'snow', divider: 'bauble', edge: 'garland' },
-  XMAS_PREMIUM: { left: [['pine', 0, 1, 1.08], ['spark', 62, 9, .35]], right: [['pine', 107, 3, 1.05], ['bauble', 180, 9, .65], ['spark', 88, 12, .34]], corner: 'pine', divider: 'gift', edge: 'garland' },
-  EARLY_BOOKING: { left: [['calendar', 3, 1, .91], ['pin', 63, 13, .43]], right: [['pin', 112, 11, .82], ['calendar', 169, 5, .75], ['spark', 88, 17, .33]], corner: 'calendar', divider: 'pin', edge: 'trail' },
-  LAST_MINUTE: { left: [['clock', 3, 1, .86], ['lightning', 59, 9, .44]], right: [['plane', 141, 0, 1.10], ['clock', 90, 14, .54]], corner: 'clock', divider: 'plane', edge: 'trail' },
+  NEW_YEAR: { left: ['fireworks', 'spark'], right: ['champagne', 'fireworks', 'spark'], corner: 'spark', divider: 'fireworks', edge: 'trail' },
+  VALENTINE: { left: ['ribbon', 'heart'], right: ['heart', 'heart', 'spark'], corner: 'heart', divider: 'ribbon', edge: 'garland' },
+  SPRING: { left: ['sprig', 'blossom'], right: ['blossom', 'sprig', 'blossom'], corner: 'sprig', divider: 'blossom', edge: 'garland' },
+  EASTER: { left: ['egg', 'egg'], right: ['hare', 'egg', 'blossom'], corner: 'egg', divider: 'hare', edge: 'garland' },
+  EARLY_SUMMER: { left: ['swallow', 'swallow'], right: ['spark', 'swallow', 'sun'], corner: 'swallow', divider: 'sun', edge: 'trail' },
+  MED_TRAVEL: { left: ['sail', 'wave'], right: ['wave', 'coast', 'sail'], corner: 'coast', divider: 'sail', edge: 'coast' },
+  PEAK_SUMMER: { left: ['parasol', 'spark'], right: ['wave', 'sun', 'parasol'], corner: 'sun', divider: 'parasol', edge: 'coast' },
+  LUX_HOLIDAY: { left: ['compass', 'spark'], right: ['palm', 'compass', 'spark'], corner: 'spark', divider: 'compass', edge: 'trail' },
+  LATE_SUMMER: { left: ['shell', 'wave'], right: ['wave', 'shell', 'sunset'], corner: 'shell', divider: 'sunset', edge: 'coast' },
+  AUTUMN: { left: ['maple', 'maple'], right: ['spark', 'acorn', 'maple'], corner: 'maple', divider: 'acorn', edge: 'garland' },
+  HALLOWEEN: { left: ['web', 'spark'], right: ['bat', 'bat', 'pumpkin'], corner: 'web', divider: 'pumpkin', edge: 'garland' },
+  BLACK_FRIDAY: { left: ['tag', 'spark'], right: ['spark', 'lightning', 'tag'], corner: 'lightning', divider: 'tag', edge: 'trail' },
+  WINTER: { left: ['snow', 'snow'], right: ['snow', 'mountain', 'snow'], corner: 'snow', divider: 'mountain', edge: 'coast' },
+  XMAS_CLASSIC: { left: ['pine', 'bauble'], right: ['sleigh', 'deer', 'deer'], corner: 'snow', divider: 'bauble', edge: 'garland' },
+  XMAS_PREMIUM: { left: ['pine', 'spark'], right: ['pine', 'bauble', 'spark'], corner: 'pine', divider: 'gift', edge: 'garland' },
+  EARLY_BOOKING: { left: ['calendar', 'pin'], right: ['pin', 'calendar', 'spark'], corner: 'calendar', divider: 'pin', edge: 'trail' },
+  LAST_MINUTE: { left: ['clock', 'lightning'], right: ['lightning', 'clock', 'plane'], corner: 'clock', divider: 'plane', edge: 'trail' },
 } as const satisfies Partial<Record<BannerTemplate, Scene>>
 
 // The currently active neutral TEST strip gets its own subtle gold line treatment.
 export const goldLineTestScene = {
-  left: [['diamond', 5, 6, .8], ['spark', 62, 12, .39]],
-  right: [['diamond', 121, 5, .86], ['spark', 177, 2, .5], ['spark', 101, 28, .27]],
+  left: ['diamond', 'spark'],
+  right: ['spark', 'spark', 'diamond'],
   corner: 'diamond', divider: 'diamond', edge: 'trail',
 } as const satisfies Scene

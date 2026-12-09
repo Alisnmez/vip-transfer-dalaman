@@ -1642,6 +1642,7 @@ for (const width of [320, 390, 1440]) {
     for (const language of ['en', 'de', 'ru']) {
       const signatures = new Set()
       const cardSignatures = new Set()
+      let anchors, cardBox
       offers = []
       await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
       await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
@@ -1661,14 +1662,25 @@ for (const width of [320, 390, 1440]) {
           nodes.map(node => node.getAttribute('data-home-art-motif')))).join(',')
         expect(signatures.has(signature), theme).toBe(false)
         signatures.add(signature)
+        const themeAnchors = await hero.locator('g[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('transform')))
+        anchors ??= themeAnchors
+        expect(themeAnchors).toEqual(anchors)
         const cardSignature = await cards.first().evaluate(node => {
           const box = node.getBoundingClientRect()
-          if (box.width < 100 || box.height < 18 || Number(getComputedStyle(node).opacity) < .8) return ''
-          return [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(',')
+          const card = node.parentElement.getBoundingClientRect()
+          if (box.width < 95 || box.height < 88 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
+              || getComputedStyle(node).zIndex !== '-1' || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
+          return {
+            anchor: [box.width, box.height, box.right - card.right, box.bottom - card.bottom],
+            motifs: [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(','),
+          }
         })
-        expect(cardSignature, theme).not.toBe('')
-        expect(cardSignatures.has(cardSignature), theme).toBe(false)
-        cardSignatures.add(cardSignature)
+        expect(cardSignature, theme).not.toBeNull()
+        cardBox ??= cardSignature.anchor
+        expect(cardSignature.anchor).toEqual(cardBox)
+        expect(cardSignatures.has(cardSignature.motifs), theme).toBe(false)
+        cardSignatures.add(cardSignature.motifs)
         await expect(page.locator('[data-home-art-motif="sleigh"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
         await expect(page.locator('[data-home-art-motif="deer"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 2 : 0)
         await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
@@ -1680,7 +1692,7 @@ for (const width of [320, 390, 1440]) {
           const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
           return nodes.flatMap(node => {
             const nearby = node.matches('.dw-home-art--card')
-              ? node.parentElement.querySelectorAll('img, h3, a, button')
+              ? node.parentElement.querySelectorAll('img')
               : node.matches('.dw-home-art--routes')
                 ? node.parentElement.querySelectorAll('h2')
                 : node.parentElement.querySelectorAll('h1, p, a')
@@ -1711,8 +1723,8 @@ for (const width of [320, 390, 1440]) {
           const box = await hero.boundingBox()
           await page.screenshot({ path: testInfo.outputPath(prefix + '-hero.png'),
             clip: { x: 0, y: 0, width, height: Math.ceil(box.y + box.height) } })
+          await cards.first().locator('xpath=..').screenshot({ path: testInfo.outputPath(prefix + '-card.png') })
           if (theme === 'HALLOWEEN' || theme === 'XMAS_CLASSIC') {
-            await cards.first().locator('xpath=..').screenshot({ path: testInfo.outputPath(prefix + '-card.png') })
             await page.locator('#routes').locator('h2').scrollIntoViewIfNeeded()
             await page.locator('#routes .dw-home-art--routes').screenshot({ path: testInfo.outputPath(prefix + '-divider.png') })
           }
@@ -1774,7 +1786,9 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
     await expect(cardArt.first()).toBeVisible()
     expect(await cardArt.evaluateAll(nodes => nodes.every(node => {
       const area = node.getBoundingClientRect()
-      const protectedElements = node.parentElement.querySelectorAll('img, h2, h3, a, button')
+      const styles = getComputedStyle(node)
+      if (styles.zIndex !== '-1' || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
+      const protectedElements = node.parentElement.querySelectorAll('img')
       return [...protectedElements].every(element => {
         const part = element.getBoundingClientRect()
         return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
