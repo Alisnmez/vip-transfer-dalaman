@@ -53,6 +53,10 @@ class PartnerPaidEventStore2027IntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     private PartnerPaidEventStore2027 store;
+    private PartnerPaidAccrualStore2027 accrual;
+    private boolean accrualSchemaInstalled;
+    private static final PartnerPaidAccrualStore2027.Evaluation TEST_ALLOWANCE =
+            new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(500), RoundingMode.HALF_UP);
     private final List<Long> bookings = new ArrayList<>();
     private final List<Long> partners = new ArrayList<>();
     private boolean schemaInstalled;
@@ -66,7 +70,13 @@ class PartnerPaidEventStore2027IntegrationTest {
         }
         new ResourceDatabasePopulator(new ClassPathResource("partner-program-2027/paid-event.sql")).execute(dataSource);
         schemaInstalled = true;
-        store = new PartnerPaidEventStore2027(jdbc, transactions, Clock.fixed(RECORDED, ZoneOffset.UTC));
+        var allocationSchema = new ResourceDatabasePopulator(new ClassPathResource("partner-program-2027/paid-accrual.sql"));
+        allocationSchema.setSeparator(";;");
+        new TransactionTemplate(transactions).executeWithoutResult(tx -> allocationSchema.execute(dataSource));
+        accrualSchemaInstalled = true;
+        var clock = Clock.fixed(RECORDED, ZoneOffset.UTC);
+        store = new PartnerPaidEventStore2027(jdbc, transactions, clock);
+        accrual = new PartnerPaidAccrualStore2027(jdbc, transactions, clock);
     }
 
     @AfterEach
@@ -77,6 +87,13 @@ class PartnerPaidEventStore2027IntegrationTest {
     @AfterAll
     void removeFixtures() {
         if (!schemaInstalled) return;
+        if (accrualSchemaInstalled) {
+            jdbc.execute("DROP TRIGGER fence_legacy_account_2027 ON partner_booking_accounts");
+            jdbc.execute("DROP TRIGGER fence_legacy_leg_2027 ON partner_commission_legs");
+            jdbc.execute("DROP TRIGGER fence_legacy_snapshot_2027 ON booking");
+            jdbc.execute("DROP TABLE partner_accrual_2027, partner_policy_snapshot_2027");
+            jdbc.execute("DROP FUNCTION fence_partner_policy_snapshot_2027(), fence_partner_legacy_allocation_2027(), fence_partner_legacy_snapshot_2027()");
+        }
         jdbc.execute("DROP TABLE partner_paid_event_2027");
         bookings.forEach(id -> jdbc.update("DELETE FROM booking WHERE id = ?", id));
         partners.forEach(id -> jdbc.update("DELETE FROM partners WHERE id = ?", id));
@@ -253,6 +270,157 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(2, preview.waitingForCustomerCashUnits());
         assertEquals(400, balance.availablePence().orElseThrow());
         assertEquals(0, balance.monthlyGroupCandidatePence());
+    }
+
+    @Test
+    void firstVerifiedBookingCreatesOneEarnedEntryAndTwoWaitingBookingsCreateNone() {
+        long partner = partner();
+        long one = assigned(partner, 5_000);
+        long withDriver = assigned(partner, 5_000);
+        long notCollected = assigned(partner, 5_000);
+        assertEquals(0, earnedCount(one));
+        login("admin", "ROLE_ADMIN");
+        var result = accrual.confirmAndAccrue(one, partner, FULL, TEST_ALLOWANCE);
+        assertEquals(400, result.earnedPence().orElseThrow());
+        assertEquals(result, accrual.confirmAndAccrue(one, partner, FULL,
+                new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.DOWN)));
+        assertEquals(1, eventCount(one));
+        assertEquals(1, earnedCount(one));
+        assertEquals(0, earnedCount(withDriver));
+        assertEquals(0, earnedCount(notCollected));
+        assertEquals(400, jdbc.queryForObject("""
+                SELECT sum(earned_pence) FROM partner_accrual_2027 WHERE partner_id = ?
+                """, Long.class, partner));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE partner_accrual_2027 SET earned_pence = NULL WHERE booking_id = ?", one));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM partner_accrual_2027 WHERE booking_id = ?", one));
+    }
+
+    @Test
+    void unknownOrInsufficientCapLeavesVerifiedCashAndAReviewWithoutDebt() {
+        long partner = partner();
+        long unknown = assigned(partner, 5_000);
+        long low = assigned(partner, 5_000);
+        login("admin", "ROLE_ADMIN");
+        var missing = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.empty(), RoundingMode.HALF_UP);
+        var insufficient = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(350), RoundingMode.HALF_UP);
+        var result = accrual.confirmAndAccrue(unknown, partner, FULL, missing);
+        assertTrue(result.earnedPence().isEmpty());
+        assertTrue(accrual.confirmAndAccrue(low, partner, FULL, insufficient).earnedPence().isEmpty());
+        assertEquals(result, accrual.confirmAndAccrue(unknown, partner, FULL, TEST_ALLOWANCE));
+        assertEquals(1, eventCount(unknown));
+        assertEquals(1, eventCount(low));
+        assertEquals(0, earnedCount(unknown));
+        assertEquals(0, earnedCount(low));
+    }
+
+    @Test
+    void activeLegacyRecordPrevents2027AssignmentAndSnapshotFencesAllLegacyWriters() {
+        long partner = partner();
+        long legacy = booking(partner, "CONFIRMED", "one-way");
+        try {
+            legacyReservationAccount(legacy, partner);
+            assertThrows(DataAccessException.class, () -> accrual.assignQualifiedBooking(legacy, partner, 5_000));
+            assertEquals(new BigDecimal("1.50"), jdbc.queryForObject(
+                    "SELECT commission FROM partner_booking_accounts WHERE booking_id = ?", BigDecimal.class, legacy));
+        } finally {
+            jdbc.update("DELETE FROM partner_booking_accounts WHERE booking_id = ?", legacy);
+        }
+        long current = assigned(partner, 5_000);
+        assertThrows(DataAccessException.class, () -> legacyReservationAccount(current, partner));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "INSERT INTO partner_commission_legs(booking_id, leg, amount) VALUES (?, 'outbound', 2.00)", current));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE booking SET commission_per_leg = 1.50 WHERE id = ?", current));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE partner_policy_snapshot_2027 SET fare_pence = 4_000 WHERE booking_id = ?", current));
+    }
+
+    @Test
+    void missingOrChangedPolicySnapshotRollsBackCashEventToo() {
+        long partner = partner();
+        long noAssignment = booking(partner, "COMPLETED", "one-way");
+        long changed = assigned(partner, 5_000);
+        jdbc.update("UPDATE booking SET price = 60.00 WHERE id = ?", changed);
+        login("admin", "ROLE_ADMIN");
+        rejects(HttpStatus.CONFLICT, () -> accrual.confirmAndAccrue(noAssignment, partner, FULL, TEST_ALLOWANCE));
+        var afterChange = new PartnerPaidEventStore2027.Receipt(6_000, "GBP", RECEIVED);
+        rejects(HttpStatus.CONFLICT, () -> accrual.confirmAndAccrue(changed, partner, afterChange, TEST_ALLOWANCE));
+        assertEquals(0, eventCount(noAssignment));
+        assertEquals(0, eventCount(changed));
+        assertEquals(5_000, jdbc.queryForObject(
+                "SELECT fare_pence FROM partner_policy_snapshot_2027 WHERE booking_id = ?", Long.class, changed));
+    }
+
+    @Test
+    void exceptionCalculatingAccrualRollsBackPreviouslyInsertedCashEvent() {
+        long partner = partner();
+        long booking = assigned(partner, 5_001);
+        login("admin", "ROLE_ADMIN");
+        var receipt = new PartnerPaidEventStore2027.Receipt(5_001, "GBP", RECEIVED);
+        var exactOnly = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(500), RoundingMode.UNNECESSARY);
+        assertThrows(ArithmeticException.class, () -> accrual.confirmAndAccrue(booking, partner, receipt, exactOnly));
+        assertEquals(0, eventCount(booking));
+        assertEquals(400, accrual.confirmAndAccrue(booking, partner, receipt, TEST_ALLOWANCE).earnedPence().orElseThrow());
+    }
+
+    @Test
+    void twoAdminsCannotCreateTwoCashOrEarnedRecords() throws Exception {
+        long partner = partner();
+        long booking = assigned(partner, 5_000);
+        var start = new CountDownLatch(1);
+        Callable<PartnerPaidAccrualStore2027.Result> confirmation = () -> {
+            login(Thread.currentThread().getName(), "ROLE_ADMIN");
+            try {
+                assertTrue(start.await(10, TimeUnit.SECONDS));
+                return accrual.confirmAndAccrue(booking, partner, FULL, TEST_ALLOWANCE);
+            } finally {
+                clearIdentity();
+            }
+        };
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(confirmation);
+            var b = pool.submit(confirmation);
+            start.countDown();
+            assertEquals(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
+        }
+        assertEquals(1, eventCount(booking));
+        assertEquals(1, earnedCount(booking));
+    }
+
+    @Test
+    void twentyPoundsCanBeRecordedOnFirstBookingWithoutPlanningOrPaying() {
+        long partner = partner();
+        long booking = assigned(partner, 25_000);
+        login("admin", "ROLE_ADMIN");
+        var receipt = new PartnerPaidEventStore2027.Receipt(25_000, "GBP", RECEIVED);
+        var allowance = new PartnerPaidAccrualStore2027.Evaluation(OptionalLong.of(2_500), RoundingMode.HALF_UP);
+        assertEquals(2_000, accrual.confirmAndAccrue(booking, partner, receipt, allowance).earnedPence().orElseThrow());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_monthly_payments WHERE partner_id = ?",
+                Integer.class, partner));
+    }
+
+    private long assigned(long partner, long farePence) {
+        return new TransactionTemplate(transactions).execute(tx -> {
+            long id = booking(partner, "CONFIRMED", "one-way");
+            jdbc.update("UPDATE booking SET price = ? WHERE id = ?", BigDecimal.valueOf(farePence, 2), id);
+            accrual.assignQualifiedBooking(id, partner, farePence);
+            jdbc.update("UPDATE booking SET status = 'COMPLETED' WHERE id = ?", id);
+            return id;
+        });
+    }
+
+    private void legacyReservationAccount(long id, long partner) {
+        jdbc.update("""
+                INSERT INTO partner_booking_accounts(booking_id, partner_id, booked_at, fare, discount, commission)
+                VALUES (?, ?, ?, 50, 0, 1.50)
+                """, id, partner, BOOKED.atOffset(ZoneOffset.UTC));
+    }
+
+    private int earnedCount(long booking) {
+        return jdbc.queryForObject(
+                "SELECT count(earned_pence) FROM partner_accrual_2027 WHERE booking_id = ?", Integer.class, booking);
     }
 
     private static PartnerAccrualPolicy2027.Transfer transfer(long id, PartnerAccrualPolicy2027.CustomerCash cash, long fare) {

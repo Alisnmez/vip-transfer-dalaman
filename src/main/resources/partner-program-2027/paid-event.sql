@@ -10,6 +10,7 @@ CREATE TABLE partner_paid_event_2027 (
     received_at timestamptz NOT NULL,
     recorded_at timestamptz NOT NULL,
     recorded_by varchar(255) NOT NULL CHECK (length(trim(recorded_by)) > 0),
+    UNIQUE (booking_id, partner_id),
     CHECK (booked_at <= received_at AND received_at <= recorded_at)
 );
 CREATE TRIGGER immutable_partner_paid_event_2027
