@@ -346,7 +346,7 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
       const alpha = url.pathname.includes('/41/')
       if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
       const earned = alpha ? '£4.00' : '£24.00'
-      const item = 'New earnings recorded (GBP)'
+      const item = 'New commission recorded (GBP)'
       const cashRows = [
         { item: 'New referred bookings', value: alpha ? '3' : '2' },
         { item: 'Customer cash confirmed (GBP)', value: alpha ? '£50.00' : '£300.00' },
@@ -356,6 +356,8 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
       const earningsRows = [
         { item: 'New eligible paid transfers (one-way TEST scope)', value: alpha ? '1' : '2' },
         { item, value: earned },
+        { item: '2027 bonus for this period', value: 'Not included in this preview' },
+        { item: 'Next 2027 bonus milestone', value: 'Not calculated in this preview' },
       ]
       const exceptionRows = [
         { item: 'Bookings with a reported cash difference at close', value: alpha ? '1' : '0' },
@@ -495,7 +497,9 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
   await expect(earningsSection.getByText('New eligible paid transfers (one-way TEST scope)', { exact: true })).toBeVisible()
   await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
   await expect(exceptionSection.getByText('Reported only — no financial adjustment applied', { exact: true })).toBeVisible()
-  await expect(panel.getByRole('region', { name: 'Partner earnings' }).getByText('£4.00', { exact: true })).toBeVisible()
+  await expect(field(earningsSection, 'New commission recorded (GBP)')).toHaveText('£4.00')
+  await expect(field(earningsSection, '2027 bonus for this period')).toHaveText('Not included in this preview')
+  await expect(field(earningsSection, 'Next 2027 bonus milestone')).toHaveText('Not calculated in this preview')
   await expect(payoutField('Payout status')).toHaveText('Below £20 minimum — carried forward')
   await expect(payoutField('New payout group candidate (GBP)')).toHaveText('£0.00')
   await expect(payoutField('Most recent actual payout at close')).toHaveText('Not recorded')

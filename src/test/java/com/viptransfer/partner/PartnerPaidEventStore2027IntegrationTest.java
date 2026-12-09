@@ -370,6 +370,24 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(1, eventCount(low));
         assertEquals(0, earnedCount(unknown));
         assertEquals(0, earnedCount(low));
+
+        long recorded = assigned(partner, 5_000);
+        assertEquals(400, accrual.confirmAndAccrue(recorded, partner, FULL, TEST_ALLOWANCE).earnedPence().orElseThrow());
+        var cutoff = RECORDED.plusSeconds(1);
+        insertPayoutCutoff(partner, UUID.randomUUID(), cutoff);
+        var report = reportPreview.read(partner, BOOKED, cutoff);
+        assertRow(report, "Customer cash confirmed (GBP)", "£150.00");
+        assertRow(report, "New commission recorded (GBP)", "£4.00");
+        assertRow(report, "Cash confirmed, commission under review at close", "2");
+        assertRow(report, "2027 bonus for this period", "Not included in this preview");
+        assertRow(report, "Next 2027 bonus milestone", "Not calculated in this preview");
+        assertRow(report, "Available balance (GBP)", "Under review");
+        assertRow(report, "Payout status", "Under review");
+        for (String view : List.of(report.csv(), report.draft().body(), report.draft().html())) {
+            assertTrue(view.contains("2027 bonus for this period") && view.contains("Not included in this preview"));
+            assertTrue(view.contains("Customer cash is confirmed, but the commission limit checks are not complete."));
+            for (String secret : List.of("£3.50", "cap_allowance", "internal costs")) assertFalse(view.contains(secret));
+        }
     }
 
     @Test
@@ -563,10 +581,10 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertTrue(output.preview().subList(cash.fromInclusive(), cash.toExclusive())
                 .contains(new PartnerWeeklyReport2027.Row("Referred cash not yet confirmed at close (GBP)", "£100.00")));
         assertTrue(output.preview().subList(earnings.fromInclusive(), earnings.toExclusive())
-                .contains(new PartnerWeeklyReport2027.Row("New earnings recorded (GBP)", "£4.00")));
+                .contains(new PartnerWeeklyReport2027.Row("New commission recorded (GBP)", "£4.00")));
         assertEquals(output.preview(), output.sections().stream()
                 .flatMap(section -> output.preview().subList(section.fromInclusive(), section.toExclusive()).stream()).toList());
-        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New earnings recorded (GBP)", "£4.00")));
+        assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("New commission recorded (GBP)", "£4.00")));
         assertTrue(output.preview().contains(new PartnerWeeklyReport2027.Row("Payout reconciliation", "Not included")));
         for (var row : output.preview()) {
             assertTrue(output.csv().contains("\"" + row.item() + "\",\"" + row.value() + "\"\r\n"));
@@ -750,7 +768,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         var earnedRecord = jdbc.queryForMap("SELECT * FROM partner_accrual_2027 WHERE booking_id = ?", booked);
         var before = campaignReport(partner, opened, recorded.plusSeconds(1));
         assertRow(before, "New referred fares (GBP)", "£42.50");
-        assertRow(before, "New earnings recorded (GBP)", "£3.40");
+        assertRow(before, "New commission recorded (GBP)", "£3.40");
         assertRow(before, "Payout reconciliation", "Not included");
         assertTrue(before.draft().html().contains("Commission earned £3.40"));
 
@@ -833,7 +851,7 @@ class PartnerPaidEventStore2027IntegrationTest {
                 "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet");
         assertRow(closed, "Pending booking reference ***KU34",
                 "Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash observation recorded · No commission earned yet");
-        assertRow(closed, "New earnings recorded (GBP)", "£4.00");
+        assertRow(closed, "New commission recorded (GBP)", "£4.00");
         assertEquals(4, closed.preview().stream().filter(r -> r.item().startsWith("Pending booking reference")).count());
         for (String output : List.of(closed.csv(), closed.draft().body(), closed.draft().html())) {
             assertTrue(output.contains(label) && output.contains(row));
@@ -874,7 +892,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         var closed = reportPreview.read(partner, BOOKED, end);
         assertRow(closed, "Bookings with customer cash confirmed", "101");
         assertRow(closed, "Customer cash confirmed (GBP)", "£5050.00");
-        assertRow(closed, "New earnings recorded (GBP)", "£404.00");
+        assertRow(closed, "New commission recorded (GBP)", "£404.00");
         assertRow(closed, "Details shown", "100 of 101 confirmed bookings. Totals include all.");
         assertEquals(100, closed.preview().stream().filter(row -> row.item().startsWith("Booking reference ")).count());
         for (String output : List.of(closed.csv(), closed.draft().body(), closed.draft().html())) {
@@ -891,7 +909,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertEquals(closed, reportPreview.read(partner, BOOKED, end));
         var next = reportPreview.read(partner, end, end.plusSeconds(1));
         assertRow(next, "Bookings with customer cash confirmed", "1");
-        assertRow(next, "New earnings recorded (GBP)", "£4.00");
+        assertRow(next, "New commission recorded (GBP)", "£4.00");
         assertTrue(next.csv().contains("***8A2X"));
         assertFalse(next.csv().contains("Pending booking reference ***8A2X"));
         assertFalse(next.csv().contains("***0000"));
@@ -908,7 +926,7 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(report, "New referred bookings", "0");
         assertRow(report, "Referred cash not yet confirmed at close (GBP)", "£5050.00");
         assertRow(report, "No cash observation recorded at close", "101");
-        assertRow(report, "New earnings recorded (GBP)", "£0.00");
+        assertRow(report, "New commission recorded (GBP)", "£0.00");
         assertRow(report, "Pending details shown", "100 of 101 unconfirmed bookings. Totals include all.");
         assertEquals(100L, report.preview().stream().filter(r -> r.item().startsWith("Pending booking reference")).count());
         for (String output : List.of(report.csv(), report.draft().body(), report.draft().html())) {
@@ -1126,7 +1144,7 @@ class PartnerPaidEventStore2027IntegrationTest {
                 "No cash observation recorded at close")) assertTrue(output.contains(label));
         var rendered = PartnerWeeklyReport2027.render(period, RECORDED.plusSeconds(1));
         for (String line : List.of("New referred bookings: 3", "New eligible paid transfers (one-way TEST scope): 1",
-                "Cash with driver — recorded at close (GBP): £50.00", "New earnings recorded (GBP): £4.00")) {
+                "Cash with driver — recorded at close (GBP): £50.00", "New commission recorded (GBP): £4.00")) {
             assertTrue(rendered.draft().body().contains(line));
         }
         assertTrue(rendered.csv().contains("\"Referred cash not yet confirmed at close (GBP)\",\"£100.00\""));
@@ -1265,6 +1283,9 @@ class PartnerPaidEventStore2027IntegrationTest {
             var scoped = settlementReport(partner, BOOKED, cutoff);
             assertRow(scoped, "Unpaid earned balance before reservations (GBP)", available[i]);
             assertRow(scoped, "Available balance (GBP)", available[i]);
+            assertRow(scoped, "New commission recorded (GBP)", available[i]);
+            assertRow(scoped, "2027 bonus for this period", "Not included in this preview");
+            assertRow(scoped, "Next 2027 bonus milestone", "Not calculated in this preview");
             assertRow(scoped, "New payout group candidate (GBP)", candidates[i]);
             assertRow(scoped, "Recorded payouts (GBP)", "£0.00");
             assertRow(scoped, "Scheduled payment date", "To be confirmed");
@@ -1287,8 +1308,8 @@ class PartnerPaidEventStore2027IntegrationTest {
         assertRow(earlier, "Available balance (GBP)", "£16.00");
         assertRow(earlier, "New payout group candidate (GBP)", "£0.00");
         var later = settlementReport(partner, earlierClose, laterClose);
-        assertRow(later, "Opening recorded earnings before payouts (GBP)", "£16.00");
-        assertRow(later, "New earnings recorded (GBP)", "£4.00");
+        assertRow(later, "Opening recorded commission before payouts (GBP)", "£16.00");
+        assertRow(later, "New commission recorded (GBP)", "£4.00");
         assertRow(later, "New payout group candidate (GBP)", "£20.00");
         assertRow(later, "Payout group for the supplied cycle", "Not recorded");
         assertRow(later, "Opening available balance (GBP)", "£16.00");

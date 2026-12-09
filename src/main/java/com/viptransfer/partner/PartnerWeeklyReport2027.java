@@ -26,6 +26,10 @@ final class PartnerWeeklyReport2027 {
     private static final DateTimeFormatter UK_SERVICE_DATE = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.UK);
     private static final String CONFIRMED_TRANSFERS = "Customer cash confirmed in this period";
     private static final String PENDING_TRANSFERS = "Customer cash not yet confirmed at close";
+    private static final String COMMISSION = "New commission recorded (GBP)";
+    private static final String BONUS = "2027 bonus for this period";
+    private static final String BONUS_MILESTONE = "Next 2027 bonus milestone";
+    private static final String COMMISSION_REVIEW = "Why some commission is still under review";
 
     record Row(String item, String value) {}
     record Draft(String subject, String body, String html) {}
@@ -137,11 +141,18 @@ final class PartnerWeeklyReport2027 {
         rows.addAll(List.of(
                 new Row("New eligible paid transfers (one-way TEST scope)",
                         count(end.eligibleOneWayTransfers(), before.eligibleOneWayTransfers())),
-                new Row("Bookings with new earnings recorded", count(end.earnedBookings(), before.earnedBookings())),
-                new Row("Opening recorded earnings before payouts (GBP)", money(before.earnedPence())),
-                new Row("New earnings recorded (GBP)", money(delta(end.earnedPence(), before.earnedPence()))),
-                new Row("Closing recorded earnings before payouts (GBP)", money(end.earnedPence())),
-                new Row("Cash confirmed, earnings under review at close", Long.toString(end.reviewBookings()))));
+                // The staged ledger records booking commission only. Do not derive bonus from the cash counter.
+                new Row("Bookings with new commission recorded", count(end.earnedBookings(), before.earnedBookings())),
+                new Row("Opening recorded commission before payouts (GBP)", money(before.earnedPence())),
+                new Row(COMMISSION, money(delta(end.earnedPence(), before.earnedPence()))),
+                new Row("Closing recorded commission before payouts (GBP)", money(end.earnedPence())),
+                new Row("Cash confirmed, commission under review at close", Long.toString(end.reviewBookings())),
+                new Row(BONUS, "Not included in this preview"),
+                new Row(BONUS_MILESTONE, "Not calculated in this preview")));
+        if (end.reviewBookings() > 0) {
+            rows.add(new Row(COMMISSION_REVIEW,
+                    "Customer cash is confirmed, but the commission limit checks are not complete."));
+        }
         sections.add(new Section("Partner earnings", earningStart, rows.size()));
         int payoutStart = rows.size();
         if (settlement == null) {
@@ -206,14 +217,19 @@ final class PartnerWeeklyReport2027 {
         Map<String, String> values = new LinkedHashMap<>();
         for (Row row : rows) values.put(row.item(), row.value());
         String stillToPay = values.getOrDefault("Unpaid earned balance before reservations (GBP)", "Not recorded");
-        var metrics = List.of(
+        var metrics = new ArrayList<>(List.of(
                 new Row("Bookings you brought", values.get("New referred bookings")),
                 new Row("Customer cash we confirmed in this period", values.get("Customer cash confirmed (GBP)")),
                 new Row("Customer cash we were still waiting for at the end", values.get("Referred cash not yet confirmed at close (GBP)")),
-                new Row("Commission you earned in this period", values.get("New earnings recorded (GBP)")),
+                new Row("Commission you earned in this period", values.get(COMMISSION)),
+                new Row(BONUS, values.get(BONUS)),
+                new Row(BONUS_MILESTONE, values.get(BONUS_MILESTONE)),
                 new Row("Payments to you recorded in this period", "Under review".equals(stillToPay) ? "Under review"
                         : values.getOrDefault("Payouts recorded in the reporting period (GBP)", "Not recorded")),
-                new Row("Still to pay at the end", stillToPay));
+                new Row("Still to pay at the end", stillToPay)));
+        if (values.containsKey(COMMISSION_REVIEW)) {
+            metrics.add(new Row(COMMISSION_REVIEW, values.get(COMMISSION_REVIEW)));
+        }
         var lines = htmlRows(metrics);
         var details = new StringBuilder();
         sections.stream().filter(section -> CONFIRMED_TRANSFERS.equals(section.heading())
