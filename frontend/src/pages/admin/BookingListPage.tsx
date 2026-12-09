@@ -1,5 +1,6 @@
 import { DispatchQueue } from './DispatchPanel'
 import { BookingPager } from './BookingPager'
+import { BookingUnreadBadge } from '../../features/booking/components/BookingUnreadBadge'
 import { isOperationsView, updateRecordFilter } from '../../features/booking/adminBookingView'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -134,7 +135,7 @@ function BookingRecords() {
         {!loading && !error && visibleBookings.length > 0 && (
           <><div className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white lg:hidden">{visibleBookings.map(booking => (
             <article key={booking.id} className="min-w-0 px-3 py-3 sm:px-4">
-              <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h2 className="break-words font-bold text-admin-primary">{booking.customerName}</h2><p className="text-xs text-on-surface-variant">#{booking.id} · {booking.passengerCount} passengers</p></div><BookingStatusIndicators status={booking.status} transferDateTime={booking.displayedTime} nowMs={nowMs} /></div>
+              <div className="flex items-start justify-between gap-2"><div className="min-w-0"><h2 className="break-words font-bold text-admin-primary">{booking.customerName}</h2><p className="text-xs text-on-surface-variant">#{booking.id} · {booking.passengerCount} passengers</p></div><div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row-reverse sm:items-center"><BookingUnreadBadge id={booking.id} /><BookingStatusIndicators status={booking.status} transferDateTime={booking.displayedTime} nowMs={nowMs} /></div></div>
               <p className="mt-2 break-words text-sm">{booking.route}</p>
               <p className="mt-1 text-sm font-medium text-on-surface-variant">{formatTransferDateTime(booking.displayedTime)}</p>
               {booking.createdAt && <p className="mt-1 text-xs text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)}</p>}
@@ -144,7 +145,7 @@ function BookingRecords() {
             <thead>
               <tr className="border-b border-outline-variant bg-surface-container-low">
                 {['Booking', 'Route', 'Pickup (Turkey)', 'Status', 'Fare (GBP)'].map(header =>
-                  <th key={header} scope="col" className="px-3 py-2 text-sm font-semibold text-admin-primary">{header}</th>,
+                  <th key={header} scope="col" className={`px-3 py-2 text-sm font-semibold text-admin-primary${header === 'Fare (GBP)' ? ' text-right' : ''}`}>{header}</th>,
                 )}
               </tr>
             </thead>
@@ -159,7 +160,8 @@ function BookingRecords() {
                   <td className="break-words px-3 py-3 text-sm">{booking.route}</td>
                   <td className="px-3 py-3 text-sm font-medium tabular-nums">{formatTransferDateTime(booking.displayedTime)}</td>
                   <td className="px-3 py-3"><BookingStatusIndicators status={booking.status} transferDateTime={booking.displayedTime} nowMs={nowMs} /></td>
-                  <td className="whitespace-nowrap px-3 py-2">
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <BookingUnreadBadge id={booking.id} />
                     <strong className="block tabular-nums">£{Number(booking.price).toFixed(2)}</strong>
                     <Link className="inline-flex min-h-8 items-center text-sm font-semibold text-admin-primary underline underline-offset-2" state={{ dispatchQuery:params.toString() }} to={`/admin/bookings/${booking.id}`}>View details</Link>
                   </td>

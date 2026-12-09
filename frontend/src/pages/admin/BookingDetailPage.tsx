@@ -6,6 +6,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { ProcessingButton } from '../../components/ProcessingButton'
 
 import { getBooking, getBookingEmailStatuses, updateBooking, updateBookingStatus } from '../../features/booking/api'
+import { markBookingViewed } from '../../features/booking/bookingReadState'
 import type { BookingEmailStatus } from '../../features/booking/api'
 import { adminBookingStatusLabel, bookingStatus, formatBookingReceivedAt, formatTransferDateTime } from '../../features/booking/formatters'
 import { bookingEmailHistoryErrorMessage, bookingErrorMessage } from '../../features/booking/api/errors'
@@ -47,7 +48,11 @@ export function BookingDetailPage() {
     if (!Number.isSafeInteger(id) || id < 1) return
     let active = true
     getBooking(id)
-      .then(value => { if (active) setBooking(value) })
+      .then(value => {
+        if (!active) return
+        setBooking(value)
+        if (value.id === id) markBookingViewed(id)
+      })
       .catch((err: Error) => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }

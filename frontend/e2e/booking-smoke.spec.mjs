@@ -127,7 +127,7 @@ test('copy restrictions spare contact, policy, booking inputs and route prices',
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid' } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -146,6 +146,10 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
   const longTransfers = longBookings.map((row, i) => ({ id: row.id, leg: 'outbound', customer_name: `Transfer leg ${i + 1}`,
     local_pickup: row.transferDateTime, origin: row.pickUpLocation, destination: row.dropOffLocation,
     status: row.status, stage: 'Scheduled', priority: 4 }))
+  const transferRows = unreadTransfers ? ['outbound', 'return'].map(leg => ({
+    id: booking.id, leg, customer_name: booking.customerName, local_pickup: booking.transferDateTime,
+    origin: booking.pickUpLocation, destination: booking.dropOffLocation, status: booking.status, stage: 'Scheduled', priority: 3,
+  })) : longTransfers
   const reviews = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, customerName: `Review passenger ${i + 1}`,
     rating: 5, comment: 'A punctual and comfortable transfer.', createdAt: '2026-11-18T09:00:00Z', status: 'PENDING' }))
   const requests = []
@@ -164,8 +168,9 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
     const url = new URL(req.url())
     const path = url.pathname
     if (path.startsWith('/bookings/dispatch') && !req.isNavigationRequest()) {
+      requests.push({ path, search: url.search, method: req.method(), body: req.postData() })
       const page = Number(url.searchParams.get('page') || 0)
-      const payload = path.endsWith('/counts') ? {} : (path === '/bookings/dispatch' ? { rows: longTransfers.slice(page * 25, (page + 1) * 25), total: scrollRows } : [])
+      const payload = path.endsWith('/counts') ? (unreadTransfers ? { unread: 2 } : {}) : (path === '/bookings/dispatch' ? { rows: transferRows.slice(page * 25, (page + 1) * 25), total: transferRows.length } : [])
       return route.fulfill({json:payload})
     }
     if (path === '/admin/pricing-offers' && req.method() === 'GET' && !req.isNavigationRequest()) return route.fulfill({ json: offers })
@@ -248,6 +253,76 @@ test('admin Dashboard renders API counts, refreshes and opens booking details', 
   await page.getByLabel('Booking status', { exact: true }).selectOption('COMPLETED')
   await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
   await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH' && JSON.parse(r.body).status === 'COMPLETED')).toBe(true)
+})
+
+const sidebarOrder = ['Dashboard', 'Bookings', 'Calendar', 'Manage Booking Requests', 'Route Prices', 'Campaigns & Coupons', 'Partners', 'Customer Reviews']
+
+for (const width of [320, 1280]) {
+  test(`admin marks only the opened booking read across lists at ${width}px`, async ({ page }) => {
+    const { requests } = await adminFixture(page, { width, unreadTransfers: true, extraDashboardBookings: true })
+    const sidebar = page.getByRole('navigation', { name: 'Admin navigation' })
+    const nav = width === 320 ? page.getByRole('navigation', { name: 'Mobile shortcuts' }) : sidebar
+    if (width === 320) await page.getByRole('button', { name: 'Open navigation' }).click()
+    const items = sidebar.getByRole('link')
+    await expect(items).toHaveCount(sidebarOrder.length)
+    for (const [index, label] of sidebarOrder.entries()) await expect(items.nth(index)).toHaveAccessibleName(label)
+    if (width === 320) await items.first().click()
+
+    const dashboard = page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ })
+    const badge = dashboard.getByText('Unread', { exact: true })
+    await expect(badge).toBeVisible()
+    const [badgeBox, cardBox] = await Promise.all([badge.boundingBox(), dashboard.boundingBox()])
+    expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThan(20)
+    expect(badgeBox.y - cardBox.y).toBeLessThan(20)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+
+    await nav.getByRole('link', { name: 'Bookings', exact: true }).click()
+    const transfers = page.getByRole('list', { name: 'Transfer results' })
+    await expect(transfers.getByText('Unread', { exact: true })).toHaveCount(2)
+    const recordsTab = page.getByRole('link', { name: 'Booking records', exact: true })
+    await recordsTab.click()
+    const records = page.getByRole('region', { name: 'Booking results' })
+    await expect(records.getByText('Unread', { exact: true }).filter({ visible: true })).toBeVisible()
+    await records.getByRole('link', { name: 'View details' }).click()
+    await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to bookings' }).click()
+    await expect(records.getByText('Menu test passenger', { exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(records.getByText('Unread', { exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Transfer operations', exact: true }).click()
+    await expect(transfers.getByRole('link', { name: /#901/ })).toHaveCount(2)
+    await expect(transfers.getByText('Unread', { exact: true })).toHaveCount(0)
+    await nav.getByRole('link', { name: width === 320 ? 'Home' : 'Dashboard', exact: true }).click()
+    await expect(dashboard).toBeVisible()
+    await expect(badge).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Upcoming pickups' }).getByRole('link', { name: /Nearest pickup.*Unread/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Unread transfer notices: 2', exact: true })).toBeVisible()
+    expect(requests.filter(r => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method) && r.path !== '/admin/session/login')).toEqual([])
+
+    await page.reload()
+    await page.getByLabel('Username', { exact: true }).fill('fixture-admin')
+    await page.getByLabel('Password', { exact: true }).fill('fixture-only')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(dashboard).toBeVisible()
+    await expect(badge).toHaveCount(0)
+  })
+}
+
+test('admin unread booking survives failed detail loads and syncs from another tab', async ({ context, page }) => {
+  await adminFixture(page)
+  const detail = page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ })
+  await page.route('**/bookings/901', route => route.request().isNavigationRequest() ? route.fallback() : route.fulfill({ status: 503, json: { message: 'Fixture detail unavailable' } }))
+  await detail.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Fixture detail unavailable' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+  const unread = detail.getByText('Unread', { exact: true })
+  await expect(unread).toBeVisible()
+
+  const other = await context.newPage()
+  await adminFixture(other)
+  await other.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await expect(other.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  await expect(unread).toHaveCount(0)
+  await other.close()
 })
 
 test('admin Email customer offers a draft and copies the address without sending', async ({ page }) => {

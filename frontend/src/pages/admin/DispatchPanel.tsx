@@ -12,6 +12,7 @@ import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { adminBookingStatusLabel } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 import { BookingPager } from './BookingPager'
+import { BookingUnreadBadge } from '../../features/booking/components/BookingUnreadBadge'
 
 const views = {
   all: 'All transfers',
@@ -67,17 +68,18 @@ function TransferSummary({ row, compact = false }: { row: DispatchRow; compact?:
   const leg = row.leg === 'return' ? 'Return' : 'Outbound'
   const pickup = row.local_pickup.slice(0, 16).replace('T', ' · ')
   if (compact) return (
-    <div className="grid min-w-0 items-start gap-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.45fr)_minmax(0,1fr)] xl:gap-4">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.45fr)_minmax(0,1fr)_auto] xl:gap-x-4">
       <div className="min-w-0"><strong className="block break-words text-admin-primary">{row.customer_name}</strong><p className="text-xs text-slate-600">#{row.id} · {leg}</p></div>
-      <div className="min-w-0 text-sm"><p className="font-semibold tabular-nums text-slate-800">{pickup}</p><p className="break-words text-slate-600">{row.origin} → {row.destination}</p></div>
-      <div>{badgeList}{row.driver && <p className="mt-1 break-words text-xs text-slate-600">Driver: {row.driver}</p>}</div>
+      <div className="col-span-2 min-w-0 text-sm xl:col-span-1"><p className="font-semibold tabular-nums text-slate-800">{pickup}</p><p className="break-words text-slate-600">{row.origin} → {row.destination}</p></div>
+      <div className="col-span-2 xl:col-span-1">{badgeList}{row.driver && <p className="mt-1 break-words text-xs text-slate-600">Driver: {row.driver}</p>}</div>
+      <div className="col-start-2 row-start-1 justify-self-end xl:col-start-4"><BookingUnreadBadge id={row.id} /></div>
     </div>
   )
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className="text-base text-admin-primary">{row.customer_name}</strong>
-        <span className="text-xs text-slate-500">#{row.id} · {leg}</span>
+      <div className="flex items-start justify-between gap-2">
+        <strong className="min-w-0 break-words text-base text-admin-primary">{row.customer_name}</strong>
+        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center"><BookingUnreadBadge id={row.id} /><span className="text-xs text-slate-500">#{row.id} · {leg}</span></div>
       </div>
       <p className="font-semibold tabular-nums text-slate-800">{pickup}</p>
       <p className="text-sm text-slate-600">{row.origin} → {row.destination}</p>
