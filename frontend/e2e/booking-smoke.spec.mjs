@@ -1231,6 +1231,252 @@ const decemberStrip = {
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
   bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
 }
+const seasonalHomeThemes = [
+  'NEW_YEAR', 'VALENTINE', 'SPRING', 'EASTER', 'EARLY_SUMMER', 'MED_TRAVEL',
+  'PEAK_SUMMER', 'LUX_HOLIDAY', 'LATE_SUMMER', 'AUTUMN', 'HALLOWEEN', 'BLACK_FRIDAY',
+  'WINTER', 'XMAS_CLASSIC', 'XMAS_PREMIUM', 'EARLY_BOOKING', 'LAST_MINUTE',
+]
+const plainHomeThemes = ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN', 'CLEAN_TRAVEL',
+  'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION']
+const homeOffer = { ...decemberStrip, value: 12, bannerSpeed: 24 }
+
+for (const width of [320, 390, 1440]) {
+  test(`all 17 home decoration scenes preserve the strip and page at ${width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(180000)
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', new URLSearchParams(location.search).get('qaLanguage') || 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
+    let offers = []
+    await page.route('**/campaigns', route => route.fulfill({ json: offers }))
+    const hero = page.locator('main > header')
+    const art = page.locator('[data-home-campaign-art]')
+    const strip = page.locator('.dw-campaign')
+    const snapshot = () => hero.evaluate(el => {
+      const root = el.getBoundingClientRect()
+      const nodes = el.parentElement.querySelectorAll(':scope > *, header > div, header h1, header p, header a, article, article img, #routes h2')
+      return [...nodes].map(node => {
+        const css = getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        return [css.backgroundColor, css.backgroundImage, css.color, css.fontFamily, css.fontSize,
+          box.x - root.x, box.y - root.y, box.width, box.height, node.getAttribute('src'), node.getAttribute('href')]
+      })
+    })
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    for (const language of ['en', 'de', 'ru']) {
+      const signatures = new Set()
+      const cardSignatures = new Set()
+      let anchors, cardBox
+      offers = []
+      await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
+      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(art).toHaveCount(0)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const baseline = await snapshot()
+      for (const theme of seasonalHomeThemes) {
+        offers = [{ ...homeOffer, bannerTemplate: theme,
+          ...(theme === 'HALLOWEEN' ? { bannerBackground: '#6D3E83' } : {}) }]
+        await refresh()
+        await expect(strip).toHaveClass(new RegExp('dw-campaign--' + theme))
+        await expect(hero.locator('[data-home-campaign-art="' + theme + '"]')).toHaveCount(3)
+        await expect(page.locator('#routes [data-home-campaign-art="' + theme + '"]')).toHaveCount(1)
+        const cards = page.locator('article .dw-home-art--card[data-home-campaign-art="' + theme + '"]')
+        await expect(cards.first()).toBeVisible()
+        const signature = (await hero.locator('[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('data-home-art-motif')))).join(',')
+        expect(signatures.has(signature), theme).toBe(false)
+        signatures.add(signature)
+        const themeAnchors = await hero.locator('g[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('transform')))
+        anchors ??= themeAnchors
+        expect(themeAnchors).toEqual(anchors)
+        const cardSignature = await cards.first().evaluate(node => {
+          const box = node.getBoundingClientRect()
+          const card = node.parentElement.getBoundingClientRect()
+          if (box.width < 65 || box.height < 62 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
+              || getComputedStyle(node).zIndex !== (node.matches('.dw-home-art--frost') ? '-1' : '0')
+              || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
+          return {
+            anchor: [box.width, box.height, box.right - card.right, box.bottom - card.bottom],
+            motifs: [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(','),
+          }
+        })
+        expect(cardSignature, theme).not.toBeNull()
+        const pendants = page.locator('article > .dw-card-bauble')
+        if (theme === 'XMAS_CLASSIC') {
+          await expect(pendants).toHaveCount(await cards.count())
+          expect(await cards.evaluateAll(nodes => nodes.every(node => {
+            const frame = node.parentElement.getBoundingClientRect()
+            const frost = node.getBoundingClientRect()
+            const pendant = node.parentElement.querySelector('.dw-card-bauble').getBoundingClientRect()
+            return Math.abs(frost.bottom - frame.bottom) <= 2 && Math.abs(frost.right - frame.right) <= 2
+              && Math.abs(pendant.top - frame.top) <= 2 && pendant.bottom < frost.top
+          }))).toBe(true)
+        } else {
+          await expect(pendants).toHaveCount(0)
+          cardBox ??= cardSignature.anchor
+          expect(cardSignature.anchor).toEqual(cardBox)
+        }
+        expect(cardSignatures.has(cardSignature.motifs), theme).toBe(false)
+        cardSignatures.add(cardSignature.motifs)
+        const drawing = hero.locator('.dw-home-art--right path[fill="currentColor"]')
+        await expect(drawing).toHaveCount(1)
+        await expect(drawing).toHaveAttribute('data-home-art-motif', theme === 'XMAS_CLASSIC' ? 'sleigh-team' : theme)
+        expect(await drawing.evaluate(el => el.getTotalLength())).toBeGreaterThan(50)
+        await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
+        expect(await snapshot()).toEqual(baseline)
+        expect(await art.evaluateAll(nodes => nodes.every(node =>
+          node.getAttribute('aria-hidden') === 'true' && node.getAttribute('focusable') === 'false'
+          && getComputedStyle(node).pointerEvents === 'none' && node.getAnimations().length === 0))).toBe(true)
+        expect(await art.evaluateAll(nodes => {
+          const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+          return nodes.flatMap(node => {
+            const nearby = node.matches('.dw-home-art--frost')
+              ? node.parentElement.querySelectorAll('img')
+              : node.matches('.dw-home-art--card,.dw-card-bauble')
+              ? node.parentElement.querySelectorAll('a,button')
+              : node.matches('.dw-home-art--routes')
+                ? node.parentElement.querySelectorAll('h2')
+                : node.parentElement.querySelectorAll('h1, p, a')
+            return [...nearby].filter(item => intersects(node.getBoundingClientRect(), item.getBoundingClientRect()))
+              .map(item => [node.getAttribute('class'), item.tagName, item.textContent?.trim().slice(0, 60)])
+          })
+        }), `${theme} ${language}`).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        const stripBottom = await strip.first().evaluate(node => node.getBoundingClientRect().bottom)
+        for (const side of ['left', 'right']) {
+          const corner = await hero.locator('.dw-home-art--' + side).boundingBox()
+          expect(corner.y, `${theme} ${side} is below the campaign strip`).toBeGreaterThan(stripBottom)
+        }
+        if (language === 'en' && theme === 'HALLOWEEN') {
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+          const before = await hero.locator('.dw-home-art--left').evaluate(node => getComputedStyle(node).color)
+          offers[0].bannerBackground = '#A14A23'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(161, 74, 35)')
+          await expect(hero.locator('.dw-home-art--left')).not.toHaveCSS('color', before)
+          offers[0].bannerBackground = '#6D3E83'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+        }
+        if (language === 'en' && width !== 320) {
+          const prefix = 'home-decor-' + theme + '-' + width
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+          const box = await hero.boundingBox()
+          await page.screenshot({ path: testInfo.outputPath(prefix + '-hero.png'),
+            clip: { x: 0, y: 0, width, height: Math.ceil(box.y + box.height) } })
+          await cards.first().locator('xpath=..').screenshot({ path: testInfo.outputPath(prefix + '-card.png') })
+          if (theme === 'HALLOWEEN' || theme === 'XMAS_CLASSIC') {
+            await page.locator('#routes').locator('h2').scrollIntoViewIfNeeded()
+            await page.locator('#routes .dw-home-art--routes').screenshot({ path: testInfo.outputPath(prefix + '-divider.png') })
+          }
+        }
+      }
+      if (language === 'en') {
+        for (const theme of plainHomeThemes) {
+          offers = [{ ...homeOffer, bannerTemplate: theme,
+            ...(theme === 'MINIMAL' ? { bannerBackground: '#D5EEEA' } : {}) },
+            { ...homeOffer, id: 2, bannerTemplate: 'XMAS_CLASSIC' }]
+          await refresh()
+          await expect(strip.first()).toHaveClass(new RegExp('dw-campaign--' + theme))
+          await expect(art).toHaveCount(0)
+          expect(await snapshot()).toEqual(baseline)
+        }
+      }
+      offers = []
+      await refresh()
+      await expect(strip).toHaveCount(0)
+      await expect(art).toHaveCount(0)
+    }
+  })
+}
+
+test('the active Gold Line is visible on TEST and the preview never changes the offer or live home', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+  await page.setViewportSize({ width: 1640, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/*', route => route.abort())
+  const fixture = { ...decemberStrip, bannerTemplate: 'GOLD_LINE', bannerSpeed: 0 }
+  let hasOffer = true
+  const site = 'https://vip-transfer-dalaman-test.onrender.com'
+  await page.route(/https:\/\/(vip-transfer-dalaman-test\.onrender\.com|not-test\.invalid)\//, async route => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET') return route.abort()
+    if (url.pathname === '/campaigns') return route.fulfill({ json: hasOffer ? [fixture] : [] })
+    if (url.pathname === '/route-prices') return route.fulfill({ json: catalogue })
+    if (!['document', 'script', 'stylesheet'].includes(route.request().resourceType())) return route.abort()
+    const response = await route.fetch({ url: 'http://127.0.0.1:4173' + url.pathname + url.search })
+    await route.fulfill({ response })
+  })
+  const strip = page.locator('.dw-campaign')
+  const home = page.locator('main > header')
+  const decoration = home.locator('[data-home-campaign-art]')
+  await page.goto(site + '/')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(home.locator('[data-home-campaign-art="GOLD_LINE"]')).toHaveCount(3)
+  const normalHeadline = await strip.locator('.dw-campaign-headline').textContent()
+  const normalHeading = await home.getByRole('heading', { level: 1 }).textContent()
+
+  await page.goto(site + '/?theme-preview=XMAS_CLASSIC')
+  await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText(normalHeadline)
+  await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
+  await expect(home.locator('[data-home-art-motif="sleigh-team"]')).toHaveCount(1)
+  const cardArt = page.locator('article .dw-home-art--card')
+  await expect(cardArt).toHaveCount(7)
+  const checkCardPadding = async () => {
+    await expect(cardArt.first()).toBeVisible()
+    expect(await cardArt.evaluateAll(nodes => nodes.every(node => {
+      const area = node.getBoundingClientRect()
+      const styles = getComputedStyle(node)
+      const vehicle = node.parentElement.matches('.dw-home-vehicle-card,.dw-fleet-vehicle-card')
+      const frame = node.parentElement.getBoundingClientRect()
+      if (styles.zIndex !== '-1' || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
+      if (Math.abs(frame.right - area.right) > 2 || Math.abs(frame.bottom - area.bottom) > 2) return false
+      const pendant = node.parentElement.querySelector('.dw-card-bauble')
+      if (Boolean(pendant) !== vehicle || (pendant && Math.abs(pendant.getBoundingClientRect().top - frame.top) > 2)) return false
+      const protectedElements = node.parentElement.querySelectorAll('img')
+      return [...protectedElements].every(element => {
+        const part = element.getBoundingClientRect()
+        return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
+      })
+    }))).toBe(true)
+    const action = cardArt.first().locator('xpath=..').locator('a').first()
+    await action.scrollIntoViewIfNeeded()
+    expect(await action.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.right - 8, box.bottom - 8))
+    })).toBe(true)
+  }
+  await checkCardPadding()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Vehicles', exact: true }).click()
+  await expect(page).toHaveURL(/vehicles\?theme-preview=XMAS_CLASSIC$/)
+  await expect(cardArt.locator('[data-home-art-motif="frost"]')).toHaveCount(7)
+  await checkCardPadding()
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Routes', exact: true }).click()
+  await expect(page).toHaveURL(/routes\?theme-preview=XMAS_CLASSIC$/)
+  await expect(page.locator('#all-routes .dw-home-art--card').first()).toBeVisible()
+  await checkCardPadding()
+
+  await page.goto(site + '/vehicles?theme-preview=VALENTINE')
+  await expect(cardArt.locator('[data-home-art-motif="VALENTINE"]')).toHaveCount(7)
+  await page.goto(site + '/routes?theme-preview=HALLOWEEN')
+  await expect(cardArt.locator('[data-home-art-motif="HALLOWEEN"]').first()).toBeVisible()
+
+  await page.goto('https://not-test.invalid/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(decoration).toHaveCount(0)
+
+  hasOffer = false
+  await page.goto(site + '/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveCount(0)
+  await expect(decoration).toHaveCount(0)
+})
+
 const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
 const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
 for (const width of [390, 1440, 2048]) {

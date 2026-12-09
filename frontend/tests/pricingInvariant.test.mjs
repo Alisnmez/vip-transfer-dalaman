@@ -253,7 +253,8 @@ test('public price minima retain comparison metadata from the same winning backe
     '../../components/PriceDisplay': { PriceDisplay },
     '../../shared/localization/language': { useLanguage: () => ({ language: 'en', setLanguage: () => {} }) },
     './PublicNavbar': { PublicNavbar: () => null },
-    'react-router-dom': { Link: 'a', useSearchParams: () => [new URLSearchParams()], useParams: () => ({ slug: 'marmaris' }), useLocation: () => ({ pathname: '/routes/marmaris' }) },
+    './HomeCampaignArt': { HomeCampaignArt: () => null },
+    'react-router-dom': { Link: 'a', useOutletContext: () => null, useSearchParams: () => [new URLSearchParams()], useParams: () => ({ slug: 'marmaris' }), useLocation: () => ({ pathname: '/routes/marmaris' }) },
     '../../shared/localization/route-locales': { routeLanguagePath: slug => `/routes/${slug}`, matchLocalizedRoute: () => null, routeLanguageLabels: { en: { vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage' } } },
   }
   function displays(element) {

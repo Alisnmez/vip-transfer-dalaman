@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
 import { languages, parseLanguage, useLanguage } from '../../shared/localization/language'
 import { publicNavItems } from './publicNavigation'
@@ -18,7 +19,8 @@ export function PublicNavbar() {
 
 function PublicNavbarContent() {
   const { language, setLanguage } = useLanguage()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   const navigate = useNavigate()
   const localized = matchLocalizedRoute(pathname)
   const copy = navigationCopy[language]
@@ -48,7 +50,7 @@ function PublicNavbarContent() {
   return (
     <header className="fixed left-0 top-0 z-50 h-20 w-full border-b border-outline-variant bg-white shadow-sm">
       <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter">
-        <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to="/">
+        <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to={campaignThemePreviewHref('/', preview)}>
           <img src="/dalamanway-logo.svg" alt="DalamanWay — Private Airport Transfers" className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px]" />
         </Link>
 
@@ -64,7 +66,7 @@ function PublicNavbarContent() {
               }
               end={item.to === '/'}
               key={item.to}
-              to={item.to}
+              to={campaignThemePreviewHref(item.to, preview)}
             >
               {item.translations[language]}
             </NavLink>
@@ -77,7 +79,7 @@ function PublicNavbarContent() {
             {exploreOpen && (
               <div id="explore-navigation" className="absolute left-0 top-full mt-4 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
                 {exploreItems.map(item => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setExploreOpen(false)} className={({ isActive }) => 'block rounded-md px-3 py-2 text-sm font-semibold ' + (isActive ? 'bg-slate-100 text-admin-primary' : 'text-slate-700 hover:bg-slate-50')}>
+                  <NavLink key={item.to} to={campaignThemePreviewHref(item.to, preview)} onClick={() => setExploreOpen(false)} className={({ isActive }) => 'block rounded-md px-3 py-2 text-sm font-semibold ' + (isActive ? 'bg-slate-100 text-admin-primary' : 'text-slate-700 hover:bg-slate-50')}>
                     {item.translations[language]}
                   </NavLink>
                 ))}
@@ -130,7 +132,7 @@ function PublicNavbarContent() {
                 end={item.to === '/'}
                 key={item.to}
                 onClick={() => setMenuOpen(false)}
-                to={item.to}
+                to={campaignThemePreviewHref(item.to, preview)}
               >
                 {item.translations[language]}
               </NavLink>
