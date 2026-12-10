@@ -37,6 +37,9 @@ async function render(siteUrl) {
 test('production prerendered route has crawlable title, description, canonical and content', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
+  for (const path of ['services', 'faq', 'reviews', 'partners', 'booking-policy']) {
+    assert.ok(pages.get('').includes(`<a href="/${path}">`), `Missing homepage link to /${path}`)
+  }
   const titles = new Set()
   for (const [path, html] of pages) {
     const canonical = origin + '/' + path
