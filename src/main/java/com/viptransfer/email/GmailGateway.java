@@ -43,7 +43,25 @@ public class GmailGateway implements EmailGateway {
     }
     GmailGateway(JavaMailSender sender, ObjectMapper json) { this.sender = sender; this.json = json; }
 
+    static boolean rejectedMailbox(Throwable error, String recipient) {
+        if (error instanceof org.springframework.mail.MailSendException failure) {
+            for (Exception cause : failure.getMessageExceptions()) {
+                if (cause instanceof jakarta.mail.SendFailedException rejected && rejected.getInvalidAddresses() != null) {
+                    boolean matches = java.util.Arrays.stream(rejected.getInvalidAddresses()).anyMatch(address ->
+                            address instanceof jakarta.mail.internet.InternetAddress internet && recipient.equals(internet.getAddress()));
+                    if (!matches) continue;
+                    for (Exception nested = rejected; nested instanceof MessagingException mail; nested = mail.getNextException()) {
+                        if (mail.getMessage() != null && mail.getMessage().matches("(?s).*\\b550[ -]+5\\.1\\.1\\b.*")) return true;
+                        if (mail.getNextException() == mail) break;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     public String send(String eventId, String payload) {
+        String recipient = "";
         try {
             Map<?, ?> data = json.readValue(payload, Map.class);
             var message = sender.createMimeMessage();
@@ -55,7 +73,8 @@ public class GmailGateway implements EmailGateway {
             // Enforce authenticated identity rather than accepting an arbitrary From from old queue entries.
             helper.setFrom(ACCOUNT, "DalamanWay");
             var recipients = (java.util.List<?>) data.get("to");
-            helper.setTo((String) recipients.getFirst());
+            recipient = (String) recipients.getFirst();
+            helper.setTo(recipient);
             helper.setReplyTo((String) data.get("reply_to"));
             helper.setSubject((String) data.get("subject"));
             String html = (String) data.get("html");
@@ -80,6 +99,7 @@ public class GmailGateway implements EmailGateway {
         } catch (MailAuthenticationException error) {
             throw new DeliveryFailure("SMTP_AUTH", false);
         } catch (MailException error) {
+            if (rejectedMailbox(error, recipient)) throw new DeliveryFailure("MAILBOX_5_1_1", false);
             // SMTP has no provider idempotency API. An uncertain send must be reviewed, never blindly resent.
             throw new DeliveryFailure("SMTP_UNKNOWN", false);
         } catch (java.io.IOException | MessagingException | IllegalStateException | IllegalArgumentException error) {

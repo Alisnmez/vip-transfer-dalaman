@@ -117,4 +117,12 @@ class GmailGatewayTest {
         }
         return null;
     }
+    @org.junit.jupiter.api.Test void onlySuppressAnExplicitPermanentFailureForTheActualRecipient() throws Exception {
+        var address = new jakarta.mail.internet.InternetAddress("customer@example.com");
+        var rejection = new jakarta.mail.SendFailedException("Send failed", new jakarta.mail.MessagingException("550 5.1.1 Unknown mailbox"),
+                null, null, new jakarta.mail.Address[]{address});
+        var error = new org.springframework.mail.MailSendException("Failure", null, java.util.Map.of("message", rejection));
+        org.junit.jupiter.api.Assertions.assertTrue(GmailGateway.rejectedMailbox(error,address.getAddress()));
+        org.junit.jupiter.api.Assertions.assertFalse(GmailGateway.rejectedMailbox(error,"other@example.com"));
+    }
 }

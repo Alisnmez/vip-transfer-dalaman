@@ -27,12 +27,8 @@ public class MailDomain {
     private Result resolve(String domain) {
         if (!domain.matches("(?i)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{1,59})") ||
                 domain.matches("(?i)(.*\\.)?(invalid|test|localhost|example|example\\.(com|net|org))")) return Result.INVALID;
-        var env = new Hashtable<String,String>();
-        env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
-        env.put("com.sun.jndi.dns.timeout.initial", "1500");
-        env.put("com.sun.jndi.dns.timeout.retries", "1");
         try {
-            var ctx = new InitialDirContext(env);
+            var ctx = context();
             try {
                 var attrs = ctx.getAttributes(domain + ".", new String[]{"MX"});
                 var mx = attrs.get("MX");
@@ -46,5 +42,13 @@ public class MailDomain {
             } finally { ctx.close(); }
         } catch (NameNotFoundException e) { return Result.INVALID; }
         catch (NamingException e) { return Result.TEMPORARY; }
+    }
+
+    javax.naming.directory.DirContext context() throws NamingException {
+        var env = new Hashtable<String,String>();
+        env.put("java.naming.factory.initial", "com.sun.jndi.dns.DnsContextFactory");
+        env.put("com.sun.jndi.dns.timeout.initial", "1500");
+        env.put("com.sun.jndi.dns.timeout.retries", "1");
+        return new InitialDirContext(env);
     }
 }

@@ -82,6 +82,10 @@ public class BookingEmailProof {
                 gateway.send(UUID.randomUUID().toString(),json.writeValueAsString(payload));
             } catch (com.fasterxml.jackson.core.JsonProcessingException | EmailGateway.DeliveryFailure e) {
                 db.update("UPDATE booking_email_challenge SET code_hash='!' WHERE request_key=? AND code_hash=?",key,hash(key+secret));
+                if (e instanceof EmailGateway.DeliveryFailure && "MAILBOX_5_1_1".equals(e.getMessage())) {
+                    db.update("INSERT INTO booking_email_suppression(address_hash) VALUES(?) ON CONFLICT DO NOTHING",digest);
+                    throw error(HttpStatus.UNPROCESSABLE_ENTITY);
+                }
                 throw error(HttpStatus.SERVICE_UNAVAILABLE);
             }
         }

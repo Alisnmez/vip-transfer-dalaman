@@ -58,6 +58,10 @@ public class EmailDispatcher {
                 jdbc.update("UPDATE booking_email_outbox SET status='ACCEPTED', provider_message_id=?, last_error=null WHERE id=?", providerId, pending.id());
                 log.info("Booking email event {} accepted by email provider", pending.id());
             } catch (EmailGateway.DeliveryFailure failure) {
+                if (verificationEnabled && "MAILBOX_5_1_1".equals(failure.getMessage())) {
+                    jdbc.update("INSERT INTO booking_email_suppression(address_hash) VALUES(?) ON CONFLICT DO NOTHING",
+                            BookingEmailProof.addressHash(pending.recipient()));
+                }
                 int attempt = pending.attempts() + 1;
                 if (!failure.retryable || attempt >= 6) fail(pending, failure.getMessage());
                 else {
