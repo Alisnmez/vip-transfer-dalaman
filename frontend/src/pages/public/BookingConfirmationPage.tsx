@@ -140,9 +140,7 @@ export function BookingConfirmationPage() {
   const schedule = transfer.pickUpDate && transfer.pickUpTime ? transfer.pickUpDate + ' ' + transfer.pickUpTime : t("Not provided")
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
-  const [emailCode, setEmailCode] = useState('')
-  const [awaitingEmail, setAwaitingEmail] = useState(false)
-  function handleConfirm(resend = false) {
+  function handleConfirm() {
     if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null || !quote || quoteLoading || quoteError || couponPending) return
     void run(async () => {
     setError('')
@@ -203,7 +201,7 @@ export function BookingConfirmationPage() {
         tripType: transferData.tripType,
         expectedPrice: quote.total,
         ...(coupon ? { couponCode: coupon } : {}),
-      }, resend ? undefined : emailCode.trim() || undefined)
+      })
       if (typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
         setSubmissionUncertain(true)
         setError('Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.')
@@ -231,17 +229,7 @@ export function BookingConfirmationPage() {
       }
     } catch (err) {
       setSubmissionUncertain(err instanceof BookingApiError && err.uncertain)
-      if (err instanceof BookingApiError && (err.status === 428 || err.status === 412)) {
-        setAwaitingEmail(true)
-        setError(err.status === 412 ? 'Check your code or request a new one after ten minutes.' : '')
-      } else if (err instanceof BookingApiError && err.status === 503 && err.message === 'Booking email verification required.') {
-        setSubmissionUncertain(false)
-        setError('Email verification is temporarily unavailable. Please try again later.')
-      } else if (err instanceof BookingApiError && err.status === 422 && err.message === 'Booking email verification required.') {
-        setError('Check your email address in passenger details.')
-      } else {
-        setError(bookingErrorMessage(err, 'create'))
-      }
+      setError(bookingErrorMessage(err, 'create'))
     }
     })
   }
@@ -284,7 +272,6 @@ export function BookingConfirmationPage() {
                 to="/booking/lookup">{t("Manage or Cancel Booking")}</Link>
             </div>
             <p className="mb-5 text-sm text-on-surface-variant">{t("Changes and cancellations are requests only. Your booking remains unchanged until the operator confirms.")}</p>
-
             {error && <p role="alert" className="mb-4 text-sm text-error">{t(error)}</p>}
             <div className="rounded-xl bg-slate-100 p-5 text-left space-y-2">
               <p><strong>{t("Passenger:")}</strong> {display(receipt.customerName)}</p>
@@ -454,15 +441,6 @@ export function BookingConfirmationPage() {
                 {t("I confirm that all information provided is correct.")}
               </span>
             </label>
-            {(awaitingEmail || error === 'Check your email address in passenger details.') && <Link className="underline" to="/booking/passenger">{t('Check your email address in passenger details.')}</Link>}
-            {awaitingEmail && <div>
-              <label className="block font-semibold" htmlFor="booking-email-code">{t('Email verification code')}</label>
-              <p>{t('Check your inbox and spam folder. The code is valid for ten minutes.')}</p>
-              <input id="booking-email-code" className="rounded border px-3 py-2" autoComplete="one-time-code" maxLength={16}
-                value={emailCode} onChange={event => setEmailCode(event.target.value)} />
-              <button type="button" className="block underline" disabled={processing || !detailsAccepted} onClick={() => { setEmailCode(''); handleConfirm(true) }}>{t('Request code again after ten minutes')}</button>
-
-            </div>}
             {error && <p role="alert" className="text-error">{t(error)}</p>}
             {submissionUncertain && <p role="status" className="max-w-lg text-sm text-on-surface-variant">{t("The request may have reached us. Keep this page open. You can retry using the same button; the booking reference key is reused for this request. If you remain unsure, contact support before starting a new booking.")}</p>}
             <ProcessingButton
@@ -470,7 +448,7 @@ export function BookingConfirmationPage() {
               processingLabel={t("PROCESSING...")}
               className="w-full md:w-auto px-12 py-5 bg-admin-primary text-on-primary font-title-md text-title-md rounded-full shadow-lg hover:shadow-xl transition-standard active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
               disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null || !quote || quoteLoading || !!quoteError || couponPending}
-              onClick={() => handleConfirm()}
+              onClick={handleConfirm}
               type="button"
             >
               {t("CONFIRM BOOKING")}

@@ -24,28 +24,10 @@ public class BookingEmailDiagnosticsController {
         this.jdbc = jdbc;
     }
 
-    @org.springframework.beans.factory.annotation.Value("${app.email.verify-bookings:false}")
-    private boolean verificationEnabled;
-
-    @org.springframework.web.bind.annotation.PostMapping("/{bookingId:[0-9]+}/email-status/{eventId}/permanent-bounce")
-    @org.springframework.transaction.annotation.Transactional
-    public void recordBounce(@PathVariable long bookingId, @PathVariable UUID eventId) {
-        if (!verificationEnabled) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        var recipients = jdbc.queryForList("""
-                SELECT payload::jsonb -> 'to' ->> 0 FROM booking_email_outbox
-                WHERE id=? AND booking_id=? AND status='ACCEPTED'
-                AND payload::jsonb ->> 'subject' LIKE 'DalamanWay | %' FOR UPDATE
-                """,String.class,eventId,bookingId);
-        if (recipients.size()!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
-        jdbc.update("INSERT INTO booking_email_suppression(address_hash) VALUES(?) ON CONFLICT DO NOTHING",
-                BookingEmailProof.addressHash(recipients.getFirst()));
-        jdbc.update("UPDATE booking_email_outbox SET status='FAILED', last_error='MAILBOX_5_1_1' WHERE id=?",eventId);
-    }
-
     public record EmailStatus(UUID id, long bookingId, String eventType,
                               String status, String recipientRole, int attempts, OffsetDateTime createdAt,
                               OffsetDateTime nextAttemptAt, OffsetDateTime expiresAt,
-                              String lastError, boolean providerAccepted, boolean canRecordBounce) {}
+                              String lastError, boolean providerAccepted) {}
 
     @GetMapping("/{bookingId:[0-9]+}/email-status")
     public List<EmailStatus> forBooking(@PathVariable long bookingId) {
@@ -78,7 +60,7 @@ public class BookingEmailDiagnosticsController {
                 rs.getObject("next_attempt_at", OffsetDateTime.class),
                 rs.getObject("expires_at", OffsetDateTime.class),
                 rs.getString("last_error"),
-                rs.getBoolean("provider_accepted"), verificationEnabled && "ACCEPTED".equals(rs.getString("status")) && "CUSTOMER".equals(rs.getString("recipient_role"))
+                rs.getBoolean("provider_accepted")
         ), bookingId);
     }
 }

@@ -24,10 +24,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class BookingService {
 
     private final com.viptransfer.email.BookingEmails bookingEmails;
-    @org.springframework.beans.factory.annotation.Value("${app.email.verify-bookings:false}")
-    private boolean verifyBookingEmail;
-    @org.springframework.beans.factory.annotation.Autowired
-    private com.viptransfer.email.BookingEmailProof emailProof;
     private final BookingRepository bookingRepository;
     private final TransferPricingService transferPricingService;
     private final ObjectMapper objectMapper;
@@ -75,10 +71,6 @@ public class BookingService {
     private static final int MAX_REFERENCE_INSERT_ATTEMPTS = 10;
 
     public Booking createBooking(BookingRequestDto dto, String key) {
-        return createBooking(dto, key, null);
-    }
-
-    public Booking createBooking(BookingRequestDto dto, String key, String code) {
         if (key != null && !key.matches("[A-Za-z0-9_-]{16,64}")) {
             throw new IllegalArgumentException("Invalid Idempotency-Key.");
         }
@@ -88,24 +80,11 @@ public class BookingService {
             if (existing.isPresent()) return verifySameRequest(existing.get(), fingerprint);
         }
 
-        if (verifyBookingEmail) emailProof.challenge(dto.getEmail(), key, code);
-
         // Each retry runs in a fresh transaction. A PostgreSQL unique violation aborts
         // the current transaction, so retrying saveAndFlush inside it would never work.
         for (int attempt = 0; attempt < MAX_REFERENCE_INSERT_ATTEMPTS; attempt++) {
             try {
-                return transactionTemplate.execute(status -> {
-                    if (verifyBookingEmail) {
-                        try {
-                            emailProof.consume(dto.getEmail(), key, code);
-                        } catch (ResponseStatusException e) {
-                            var replay = bookingRepository.findByIdempotencyKey(key);
-                            if (replay.isPresent()) return verifySameRequest(replay.get(), fingerprint);
-                            throw e;
-                        }
-                    }
-                    return createNewBooking(dto, key, fingerprint);
-                });
+                return transactionTemplate.execute(status -> createNewBooking(dto, key, fingerprint));
             } catch (DataIntegrityViolationException collision) {
                 // A concurrent request with the same idempotency key must return its
                 // existing booking, not create a second one with a new reference.

@@ -24,8 +24,6 @@ public class EmailDispatcher {
     private final TransactionTemplate transactions;
     private final int batchSize;
     private final long maxRunNanos;
-    @Value("${app.email.verify-bookings:false}")
-    private boolean verificationEnabled;
 
     public EmailDispatcher(JdbcTemplate jdbc, EmailGateway gateway, PlatformTransactionManager manager,
                            @Value("${app.email.batch-size:5}") int batchSize,
@@ -48,20 +46,10 @@ public class EmailDispatcher {
             if (pending == null) break;
             if (!pending.expires().isAfter(Instant.now())) { fail(pending, "EXPIRED"); continue; }
             try {
-                if (verificationEnabled && Boolean.TRUE.equals(jdbc.queryForObject(
-                        "SELECT EXISTS(SELECT 1 FROM booking_email_suppression WHERE address_hash=?)",
-                        Boolean.class, BookingEmailProof.addressHash(pending.recipient())))) {
-                    fail(pending, "MAILBOX_5_1_1");
-                    continue;
-                }
                 String providerId = gateway.send(pending.id().toString(), pending.payload());
                 jdbc.update("UPDATE booking_email_outbox SET status='ACCEPTED', provider_message_id=?, last_error=null WHERE id=?", providerId, pending.id());
                 log.info("Booking email event {} accepted by email provider", pending.id());
             } catch (EmailGateway.DeliveryFailure failure) {
-                if (verificationEnabled && "MAILBOX_5_1_1".equals(failure.getMessage())) {
-                    jdbc.update("INSERT INTO booking_email_suppression(address_hash) VALUES(?) ON CONFLICT DO NOTHING",
-                            BookingEmailProof.addressHash(pending.recipient()));
-                }
                 int attempt = pending.attempts() + 1;
                 if (!failure.retryable || attempt >= 6) fail(pending, failure.getMessage());
                 else {
@@ -79,11 +67,11 @@ public class EmailDispatcher {
 
     private Pending claimOne() {
         var rows = jdbc.query("""
-                SELECT id, payload, attempts, expires_at, payload::jsonb -> 'to' ->> 0 AS recipient FROM booking_email_outbox
+                SELECT id, payload, attempts, expires_at FROM booking_email_outbox
                 WHERE status = 'PENDING' AND next_attempt_at <= now()
                 ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """, (rs, row) -> new Pending(rs.getObject("id", UUID.class), rs.getString("payload"),
-                rs.getInt("attempts"), rs.getTimestamp("expires_at").toInstant(),rs.getString("recipient")));
+                rs.getInt("attempts"), rs.getTimestamp("expires_at").toInstant()));
         if (rows.isEmpty()) return null;
         Pending pending = rows.getFirst();
         jdbc.update("UPDATE booking_email_outbox SET status='SENDING', attempts=attempts+1 WHERE id=?", pending.id());
@@ -93,5 +81,5 @@ public class EmailDispatcher {
         jdbc.update("UPDATE booking_email_outbox SET status='FAILED', last_error=? WHERE id=?", code, pending.id());
         log.error("Booking email event {} requires operator review ({})", pending.id(), code);
     }
-    private record Pending(UUID id, String payload, int attempts, Instant expires,String recipient) { }
+    private record Pending(UUID id, String payload, int attempts, Instant expires) { }
 }

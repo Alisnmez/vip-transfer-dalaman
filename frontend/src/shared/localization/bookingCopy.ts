@@ -2,13 +2,6 @@ import { useLanguage, type Language } from './language'
 
 const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
   de: new Map([
-    ["Email verification is temporarily unavailable. Please try again later.","Die E-Mail-Bestätigung ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."],
-    ["Did you mean","Meinten Sie"],
-    ["Request code again after ten minutes","Nach zehn Minuten erneut einen Code anfordern"],
-    ["Email verification code", "E-Mail-Bestätigungscode"],
-    ["Check your inbox and spam folder. The code is valid for ten minutes.", "Prüfen Sie Ihren Posteingang und Spamordner. Der Code ist zehn Minuten gültig."],
-    ["Check your code or request a new one after ten minutes.", "Prüfen Sie den Code oder fordern Sie nach zehn Minuten einen neuen an."],
-    ["Check your email address in passenger details.", "Prüfen Sie Ihre E-Mail-Adresse in den Fahrgastdaten."],
     ["Coupon code","Gutscheincode"],
     ["Apply coupon","Gutschein anwenden"],
     ["Remove coupon","Gutschein entfernen"],
@@ -236,13 +229,6 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
-    ["Email verification is temporarily unavailable. Please try again later.","Подтверждение почты временно недоступно. Попробуйте позже."],
-    ["Did you mean","Вы имели в виду"],
-    ["Request code again after ten minutes","Запросить код повторно через десять минут"],
-    ["Email verification code", "Код подтверждения почты"],
-    ["Check your inbox and spam folder. The code is valid for ten minutes.", "Проверьте входящие и папку со спамом. Код действует десять минут."],
-    ["Check your code or request a new one after ten minutes.", "Проверьте код или запросите новый через десять минут."],
-    ["Check your email address in passenger details.", "Проверьте адрес электронной почты в данных пассажира."],
     ["Coupon code","Промокод"],
     ["Apply coupon","Применить промокод"],
     ["Remove coupon","Удалить промокод"],

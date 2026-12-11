@@ -36,9 +36,8 @@ public class BookingController {
 
     @PostMapping
     public Booking createBooking(@Valid @RequestBody BookingRequestDto dto,
-                                 @RequestHeader(value = "Idempotency-Key", required = false) String key,
-                                 @RequestHeader(value = "X-Booking-Email-Code", required = false) String emailCode) {
-        return bookingService.createBooking(dto, key, emailCode);
+                                 @RequestHeader(value = "Idempotency-Key", required = false) String key) {
+        return bookingService.createBooking(dto, key);
     }
 
     @GetMapping
