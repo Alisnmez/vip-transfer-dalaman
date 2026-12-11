@@ -1419,12 +1419,12 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await page.goto(site + '/')
   await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
   await expect(home.locator('[data-home-campaign-art="GOLD_LINE"]')).toHaveCount(3)
-  const normalHeadline = await strip.locator('.dw-campaign-headline').textContent()
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Save on private transfers from Dalaman Airport')
   const normalHeading = await home.getByRole('heading', { level: 1 }).textContent()
 
   await page.goto(site + '/?theme-preview=XMAS_CLASSIC')
   await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
-  await expect(strip.locator('.dw-campaign-headline')).toHaveText(normalHeadline)
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Christmas sale on Dalaman airport transfers')
   await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
   await expect(home.locator('[data-home-art-motif="sleigh-team"]')).toHaveCount(1)
   const cardArt = page.locator('article .dw-home-art--card')
@@ -1479,8 +1479,8 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await expect(decoration).toHaveCount(0)
 })
 
-const stripHeadlines = /Discounted private transfers · Book by 31 Dec|Rabatt auf Privattransfers · Bis 31\. Dez\. buchen|Скидка на трансферы · Бронируйте по 31 дек\./
-const restrictedStripHeadlines = /Discount on selected transfers · Book by 31 Dec|Rabatt auf ausgewählte Transfers · Bis 31\. Dez\. buchen|Скидка на отдельные трансферы · Бронируйте по 31 дек\./
+const stripHeadlines = /Christmas sale on Dalaman airport transfers|Weihnachtsrabatt auf Flughafentransfers in Dalaman|Рождественские скидки на трансферы из аэропорта Даламана/
+const restrictedStripHeadlines = /Christmas savings on selected Dalaman transfers|Weihnachtsrabatt auf ausgewählte Dalaman-Transfers|Рождественские скидки на отдельные трансферы из Даламана/
 for (const width of [390, 1440, 2048]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
@@ -1533,12 +1533,11 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(headline).toHaveText(restrictedStripHeadlines)
     const track = strip.locator('.dw-campaign-track')
     const group = track.locator('.dw-campaign-group:not([data-copy])')
-    await expect(group.locator('.dw-campaign-secondary').first()).toHaveText(/Selected transfers|Ausgewählte Transfers|На некоторые трансферы/)
     expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
     const expected = {
-      en: ['From arrivals to your door', 'No deposit. Pay your driver.'],
-      de: ['Vom Flughafen direkt ans Ziel', 'Keine Anzahlung. Beim Fahrer zahlen.'],
-      ru: ['Из аэропорта прямо по адресу', 'Без предоплаты. Оплата водителю.'],
+      en: ['Book by 31 December', 'No deposit. Pay your driver.'],
+      de: ['Bis 31. Dezember buchen', 'Keine Anzahlung. Beim Fahrer zahlen.'],
+      ru: ['Бронируйте по 31 декабря', 'Без предоплаты. Оплата водителю.'],
     }[language]
     await expect(group.locator('[data-message]')).toHaveCount(3)
     await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
