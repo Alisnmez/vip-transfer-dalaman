@@ -29,6 +29,7 @@ class BookingEmailProofTest {
     @MockitoBean ResendGateway gateway;
 
     @Test void verificationAndConfirmedBounceProtectTheSameRecipient() throws Exception {
+        db.update("DELETE FROM booking_email_outbox"); // disposable integration database only
         String key=UUID.randomUUID().toString();
         String email=key+"@customer.example";
         BookingRequestDto dto=new BookingRequestDto();

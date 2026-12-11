@@ -81,6 +81,7 @@ public class BookingEmailProof {
                         "subject","DalamanWay | Verify your email address","text","Your DalamanWay booking verification code is "+secret+". It expires in 10 minutes. If you did not request a transfer, you can ignore this email.");
                 gateway.send(UUID.randomUUID().toString(),json.writeValueAsString(payload));
             } catch (com.fasterxml.jackson.core.JsonProcessingException | EmailGateway.DeliveryFailure e) {
+                db.update("UPDATE booking_email_challenge SET code_hash='!' WHERE request_key=? AND code_hash=?",key,hash(key+secret));
                 throw error(HttpStatus.SERVICE_UNAVAILABLE);
             }
         }
@@ -88,7 +89,9 @@ public class BookingEmailProof {
     }
 
     private boolean active(String key,String digest) {
-        return Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS(SELECT 1 FROM booking_email_challenge WHERE request_key=? AND address_hash=? AND issued_at > now()-interval '10 minutes')",Boolean.class,key,digest));
+        var rows = db.queryForList("SELECT trim(code_hash) FROM booking_email_challenge WHERE request_key=? AND address_hash=? AND issued_at > now()-interval '10 minutes'",String.class,key,digest);
+        if (rows.contains("!")) throw error(HttpStatus.SERVICE_UNAVAILABLE);
+        return !rows.isEmpty();
     }
 
     // Consume inside the transaction that creates the booking; rollback also restores the proof.

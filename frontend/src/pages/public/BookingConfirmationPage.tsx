@@ -234,6 +234,9 @@ export function BookingConfirmationPage() {
       if (err instanceof BookingApiError && (err.status === 428 || err.status === 412)) {
         setAwaitingEmail(true)
         setError(err.status === 412 ? 'Check your code or request a new one after ten minutes.' : '')
+      } else if (err instanceof BookingApiError && err.status === 503 && err.message === 'Booking email verification required.') {
+        setSubmissionUncertain(false)
+        setError('Email verification is temporarily unavailable. Please try again later.')
       } else if (err instanceof BookingApiError && err.status === 422 && err.message === 'Booking email verification required.') {
         setError('Check your email address in passenger details.')
       } else {

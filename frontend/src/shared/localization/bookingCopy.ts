@@ -2,6 +2,7 @@ import { useLanguage, type Language } from './language'
 
 const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
   de: new Map([
+    ["Email verification is temporarily unavailable. Please try again later.","Die E-Mail-Bestätigung ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut."],
     ["Did you mean","Meinten Sie"],
     ["Request code again after ten minutes","Nach zehn Minuten erneut einen Code anfordern"],
     ["Email verification code", "E-Mail-Bestätigungscode"],
@@ -235,6 +236,7 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
+    ["Email verification is temporarily unavailable. Please try again later.","Подтверждение почты временно недоступно. Попробуйте позже."],
     ["Did you mean","Вы имели в виду"],
     ["Request code again after ten minutes","Запросить код повторно через десять минут"],
     ["Email verification code", "Код подтверждения почты"],
