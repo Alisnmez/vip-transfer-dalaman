@@ -88,87 +88,83 @@ export function campaignBannerDiscount(campaign: BannerCampaign, language: Langu
     ? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)}%`
     : formatCurrency(value, 'GBP', language)
 }
-const themeTitles: Partial<Record<BannerTemplate, Record<Language, string>>> = {
-  NEW_YEAR: { en: 'New Year getaways', de: 'Reisen zum Jahreswechsel', ru: 'Новогодние поездки' },
-  VALENTINE: { en: 'Valentine’s escapes', de: 'Reisen zum Valentinstag', ru: 'Поездки ко Дню влюблённых' },
-  SPRING: { en: 'Spring arrivals', de: 'Ankommen im Frühling', ru: 'Весенние поездки' },
-  EASTER: { en: 'Easter breaks', de: 'Osterferien', ru: 'Пасхальные каникулы' },
-  EARLY_SUMMER: { en: 'Start of summer', de: 'Zum Sommeranfang', ru: 'Начало лета' },
-  MED_TRAVEL: { en: 'Discover the Turkish coast', de: 'Die türkische Küste entdecken', ru: 'Откройте для себя турецкое побережье' },
-  PEAK_SUMMER: { en: 'Summer holidays', de: 'Sommerferien', ru: 'Летние каникулы' },
-  LUX_HOLIDAY: { en: 'A leisurely arrival', de: 'Entspannt ankommen', ru: 'Отдых с первых минут' },
-  LATE_SUMMER: { en: 'Late summer escapes', de: 'Spätsommerreisen', ru: 'Отдых в конце лета' },
-  AUTUMN: { en: 'Autumn on the coast', de: 'Herbst an der Küste', ru: 'Осень на побережье' },
-  HALLOWEEN: { en: 'Halloween getaways', de: 'Reisen zu Halloween', ru: 'Поездки на Хэллоуин' },
-  BLACK_FRIDAY: { en: 'Black Friday transfers', de: 'Transfers zum Black Friday', ru: 'Трансферы в Чёрную пятницу' },
-  WINTER: { en: 'Winter breaks', de: 'Winterurlaub', ru: 'Зимний отдых' },
-  XMAS_CLASSIC: { en: 'Christmas getaways', de: 'Weihnachtsreisen', ru: 'Рождественские поездки' },
-  XMAS_PREMIUM: { en: 'Festive arrivals', de: 'Ankommen zum Fest', ru: 'Праздничные встречи' },
-  EARLY_BOOKING: { en: 'Plan your transfer ahead', de: 'Transfer frühzeitig planen', ru: 'Планируйте трансфер заранее' },
-  LAST_MINUTE: { en: 'Last-minute escapes', de: 'Kurzentschlossen verreisen', ru: 'Поездки в последний момент' },
-  CLEAN_TRAVEL: { en: 'Your Dalaman transfer', de: 'Ihr Dalaman-Transfer', ru: 'Ваш трансфер в Даламане' },
-  GOLD_LINE: { en: 'Arrive in style', de: 'Stilvoll ankommen', ru: 'Приезжайте с комфортом' },
-  MED_BREEZE: { en: 'Head for the coast', de: 'Auf ans Meer', ru: 'К морю' },
-  SOFT_NEUTRAL: { en: 'A relaxed start', de: 'Ein entspannter Start', ru: 'Спокойное начало отдыха' },
-  AIRPORT_MOTION: { en: 'From runway to resort', de: 'Vom Flughafen zum Urlaubsort', ru: 'Из аэропорта на курорт' },
+const themeHeadlines: Record<BannerTemplate, Record<Language, string>> = {
+  MINIMAL: { en: "Dalaman airport transfer sale", de: "Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки на трансферы из аэропорта Даламана" },
+  LUXURY: { en: "Private transfers to your resort for less", de: "Private Transfers zum Urlaubsort zum Sparpreis", ru: "Частный трансфер до курорта со скидкой" },
+  SEASONAL: { en: "This season’s Dalaman transfer offers", de: "Saisonangebote für Dalaman-Transfers", ru: "Сезонные предложения на трансферы из Даламана" },
+  MODERN: { en: "Your Dalaman transfer, now for less", de: "Ihr Dalaman-Transfer jetzt günstiger", ru: "Ваш трансфер из Даламана теперь дешевле" },
+  NEW_YEAR: { en: "New Year sale on Dalaman airport transfers", de: "Neujahrsrabatt auf Flughafentransfers in Dalaman", ru: "Новогодние скидки на трансферы из аэропорта Даламана" },
+  VALENTINE: { en: "A getaway for two? Save on your airport transfer", de: "Urlaub zu zweit? Sparen Sie beim Flughafentransfer", ru: "Поездка вдвоём? Сэкономьте на трансфере из аэропорта" },
+  SPRING: { en: "Spring savings on Dalaman airport transfers", de: "Frühlingsrabatt auf Flughafentransfers in Dalaman", ru: "Весенние скидки на трансферы из аэропорта Даламана" },
+  EASTER: { en: "Planning an Easter break? Save on your transfer", de: "Osterurlaub geplant? Sparen Sie beim Transfer", ru: "Планируете отдых на Пасху? Сэкономьте на трансфере" },
+  EARLY_SUMMER: { en: "Early summer deals on Dalaman transfers", de: "Zum Sommerstart beim Dalaman-Transfer sparen", ru: "Скидки на трансферы из Даламана к началу лета" },
+  MED_TRAVEL: { en: "Heading to the Turkish coast? Save on your transfer", de: "An die türkische Küste? Sparen Sie beim Transfer", ru: "На побережье Турции? Сэкономьте на трансфере" },
+  PEAK_SUMMER: { en: "Summer sale on Dalaman airport transfers", de: "Sommerrabatt auf Flughafentransfers in Dalaman", ru: "Летние скидки на трансферы из аэропорта Даламана" },
+  LUX_HOLIDAY: { en: "Save on a private transfer to your hotel or villa", de: "Sparen Sie beim Privattransfer zum Hotel oder zur Villa", ru: "Скидка на частный трансфер до отеля или виллы" },
+  LATE_SUMMER: { en: "Late summer escape? Save on your Dalaman transfer", de: "Urlaub im Spätsommer? Sparen Sie beim Dalaman-Transfer", ru: "Отдых в конце лета? Сэкономьте на трансфере из Даламана" },
+  AUTUMN: { en: "Autumn transfer offers from Dalaman Airport", de: "Herbstangebote für Transfers ab Flughafen Dalaman", ru: "Осенние предложения на трансферы из аэропорта Даламана" },
+  HALLOWEEN: { en: "Halloween sale on Dalaman airport transfers", de: "Halloween-Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки к Хэллоуину на трансферы из аэропорта Даламана" },
+  BLACK_FRIDAY: { en: "Black Friday deals on Dalaman airport transfers", de: "Black-Friday-Angebote für Flughafentransfers in Dalaman", ru: "Чёрная пятница: скидки на трансферы из аэропорта Даламана" },
+  WINTER: { en: "Winter transfer savings from Dalaman Airport", de: "Winterrabatt auf Transfers ab Flughafen Dalaman", ru: "Зимние скидки на трансферы из аэропорта Даламана" },
+  XMAS_CLASSIC: { en: "Christmas sale on Dalaman airport transfers", de: "Weihnachtsrabatt auf Flughafentransfers in Dalaman", ru: "Рождественские скидки на трансферы из аэропорта Даламана" },
+  XMAS_PREMIUM: { en: "Christmas sale on Dalaman airport transfers", de: "Weihnachtsrabatt auf Flughafentransfers in Dalaman", ru: "Рождественские скидки на трансферы из аэропорта Даламана" },
+  EARLY_BOOKING: { en: "Book ahead and save on your Dalaman transfer", de: "Dalaman-Transfer früh buchen und sparen", ru: "Бронируйте трансфер из Даламана заранее и экономьте" },
+  LAST_MINUTE: { en: "Last-minute plans? Check our transfer offers", de: "Kurzfristige Reise? Entdecken Sie unsere Transferangebote", ru: "Поездка в последний момент? Посмотрите предложения на трансферы" },
+  CLEAN_TRAVEL: { en: "Private airport transfers at discounted fares", de: "Private Flughafentransfers zum Sparpreis", ru: "Частные трансферы из аэропорта со скидкой" },
+  GOLD_LINE: { en: "Save on private transfers from Dalaman Airport", de: "Sparen Sie bei Privattransfers ab Flughafen Dalaman", ru: "Скидки на частные трансферы из аэропорта Даламана" },
+  MED_BREEZE: { en: "From Dalaman to the coast for less", de: "Von Dalaman günstiger an die Küste", ru: "Из Даламана на побережье со скидкой" },
+  SOFT_NEUTRAL: { en: "Save on the ride to your hotel or villa", de: "Sparen Sie bei der Fahrt zum Hotel oder zur Villa", ru: "Поездка до отеля или виллы со скидкой" },
+  AIRPORT_MOTION: { en: "Landing at Dalaman? Save on your onward transfer", de: "Landung in Dalaman? Sparen Sie beim Transfer", ru: "Прилетаете в Даламан? Сэкономьте на трансфере" },
 }
 
-// Calendar month selects the low-discount wording, not the campaign's active window.
-const monthlyTitles: Record<Language, readonly string[]> = {
-  en: ['New Year transfer discount', 'February transfer discount', 'Spring transfer discount', 'April transfer discount', 'May transfer discount', 'Early summer transfer discount', 'Summer transfer discount', 'August transfer discount', 'September transfer discount', 'Autumn transfer discount', 'November transfer discount', 'December transfer discount'],
-  de: ['Neujahrsrabatt auf Transfers', 'Februar-Rabatt auf Transfers', 'Frühlingsrabatt auf Transfers', 'April-Rabatt auf Transfers', 'Mai-Rabatt auf Transfers', 'Transferrabatt zum Sommerstart', 'Sommerrabatt auf Dalaman-Transfers', 'August-Rabatt auf Transfers', 'September-Rabatt auf Transfers', 'Herbstrabatt auf Transfers', 'November-Rabatt auf Transfers', 'Dezember-Rabatt auf Transfers'],
-  ru: ['Новогодние скидки на трансферы', 'Февральские скидки на трансферы', 'Весенние скидки на трансферы', 'Апрельские скидки на трансферы', 'Майские скидки на трансферы', 'Скидки на трансферы к началу лета', 'Летние скидки на трансферы', 'Августовские скидки на трансферы', 'Сентябрьские скидки на трансферы', 'Осенние скидки на трансферы', 'Ноябрьские скидки на трансферы', 'Декабрьские скидки на трансферы'],
-}
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', bookBy: 'Book by', ukTime: 'UK time', scope: 'From arrivals to your door', payment: 'No deposit. Pay your driver.', restricted: 'Selected transfers', fare: 'Check your fare', pause: 'Pause offer animation', resume: 'Resume offer animation', dateLead: 'Discounted private transfers · Book by ', restrictedDateLead: 'Discount on selected transfers · Book by ', dateTail: '' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', bookBy: 'Buchen bis', ukTime: 'UK-Zeit', scope: 'Vom Flughafen direkt ans Ziel', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', restricted: 'Ausgewählte Transfers', fare: 'Preis ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen', dateLead: 'Rabatt auf Privattransfers · Bis ', restrictedDateLead: 'Rabatt auf ausgewählte Transfers · Bis ', dateTail: ' buchen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', bookBy: 'Бронируйте по', ukTime: 'время Великобритании', scope: 'Из аэропорта прямо по адресу', payment: 'Без предоплаты. Оплата водителю.', restricted: 'На некоторые трансферы', fare: 'Узнать цену', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения', dateLead: 'Скидка на трансферы · Бронируйте по ', restrictedDateLead: 'Скидка на отдельные трансферы · Бронируйте по ', dateTail: '' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver.', fare: 'Check your fare', routeFares: 'See fares for your route', pause: 'Pause offer animation', resume: 'Resume offer animation' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', fare: 'Preis ansehen', routeFares: 'Preise für Ihre Strecke ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю.', fare: 'Узнать цену', routeFares: 'Посмотрите цены для вашего маршрута', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
 }
-const ukMonth = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric' })
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
 const ukTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
-function bannerContent(campaign: BannerCampaign, language: Language, now: number) {
+export function campaignBannerContent(campaign: BannerCampaign, language: Language, now = Date.now()) {
   const labels = copy[language]
   const discount = campaignBannerDiscount(campaign, language)
-  const name = campaign.name?.trim() || labels.offer
+  const template = campaignBannerAppearance(campaign).template
   const fullDate = londonCampaignEndDate(campaign.endsAt, language)
-  const expiry = campaign.endsAt ? Date.parse(campaign.endsAt) : NaN
-  const start = campaign.startsAt ? Date.parse(campaign.startsAt) : NaN
-  const current = Number.isFinite(start) && start > now ? start : now
-  const month = Number(ukMonth.format(current))
+  const expiry = Date.parse(campaign.endsAt ?? '')
   const locale = language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : 'en-GB'
-  const date = fullDate && ukYear.format(expiry - 1) === ukYear.format(current)
+  const date = fullDate && ukYear.format(expiry - 1) === ukYear.format(now)
     ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/London', day: 'numeric', month: 'long' }).format(expiry - 1)
     : fullDate
-  const values: Record<string, string> = { name, discount, endDate: fullDate }
-  const custom = campaign.bannerMessage?.[language]?.trim()?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
-  const theme = themeTitles[campaignBannerAppearance(campaign).template]?.[language] || name
+  const time = date ? ukTime.format(expiry) : ''
+  const deadline = date ? {
+    en: `Book by ${date}${time !== '00:00' ? ` · ${time} UK time` : ''}`,
+    de: `Bis ${date}${time !== '00:00' ? `, ${time} Uhr (UK-Zeit)` : ''} buchen`,
+    ru: `Бронируйте по ${date}${time !== '00:00' ? ` до ${time} по времени Великобритании` : ''}`,
+  }[language] : ''
+  const values: Record<string, string> = { name: campaign.name?.trim() || labels.offer, discount, endDate: fullDate }
+  const override = campaign.bannerMessage?.[language]?.trim()
+  const custom = override?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
   const small = campaign.type === 'PERCENTAGE' && campaign.value === 5
   const exact = {
     en: `${discount} off ${campaign.restricted ? 'selected transfers' : 'transfers'}`,
     de: `${discount} Rabatt auf ${campaign.restricted ? 'ausgewählte Transfers' : 'Transfers'}`,
     ru: `Скидка ${discount} на ${campaign.restricted ? 'некоторые трансферы' : 'трансферы'}`,
   }[language]
-  const dateLead = small && month === 12 && !!date && !custom
-  const compactDate = dateLead && ukYear.format(expiry - 1) === ukYear.format(current)
-    ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/London', day: 'numeric', month: 'short' }).format(expiry - 1)
-    : date
-  const headline = small ? custom || monthlyTitles[language][month - 1] : exact
-  const scope = campaign.restricted ? labels.restricted : labels.scope
-  const time = fullDate ? ukTime.format(expiry) : ''
-  const timeLabel = time && time !== '00:00' ? `${time} ${labels.ukTime}` : ''
-  const included = campaign.priceIncludesDiscount ? labels.included : ''
-  const actualDeadline = fullDate ? [`${labels.bookBy} ${fullDate}`, timeLabel].filter(Boolean).join(' · ') : ''
-  const datePrefix = campaign.restricted ? labels.restrictedDateLead : labels.dateLead
-  return { title: custom || theme, custom, headline, dateLead, datePrefix, date, compactDate, timeLabel, included, actualDeadline, small, scope }
-}
-
-export function campaignBannerMessage(campaign: BannerCampaign, language: Language, now = Date.now()) {
-  const { title, headline, dateLead, datePrefix, compactDate, included, actualDeadline, scope } = bannerContent(campaign, language, now)
-  const labels = copy[language]
-  const main = dateLead ? datePrefix + compactDate + labels.dateTail : headline
-  return [...new Set([title, main, scope, included, actualDeadline].filter(Boolean))].join(' · ')
+  const christmas = template === 'XMAS_CLASSIC' || template === 'XMAS_PREMIUM'
+  const restrictedScope = {
+    en: 'Selected transfers only',
+    de: 'Nur ausgewählte Transfers',
+    ru: 'Только на отдельные трансферы',
+  }[language]
+  const themedHeadline = christmas && campaign.restricted && small ? {
+    en: 'Christmas savings on selected Dalaman transfers',
+    de: 'Weihnachtsrabatt auf ausgewählte Dalaman-Transfers',
+    ru: 'Рождественские скидки на отдельные трансферы из Даламана',
+  }[language] : themeHeadlines[template][language]
+  const showExact = !small && (!override?.includes('{discount}') || campaign.restricted)
+  const showScope = small && campaign.restricted && (!christmas || !!custom)
+  const headline = [custom || themedHeadline, showExact ? exact : showScope ? restrictedScope : ''].filter(Boolean).join(' · ')
+  return { headline, deadline, routeFares: labels.routeFares, payment: labels.payment, included: campaign.priceIncludesDiscount ? labels.included : '' }
 }
 
 const bannerCss = `
@@ -213,35 +209,28 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
   const descriptionId = useId()
   const [previewNow] = useState(Date.now)
   const labels = copy[language]
-  const { custom, headline, dateLead, datePrefix, date, compactDate, timeLabel, included, small, scope } = bannerContent(campaign, language, now ?? previewNow)
+  const { headline, deadline, routeFares, payment, included } = campaignBannerContent(campaign, language, now ?? previewNow)
   const appearance = campaignBannerAppearance(campaign)
   const pattern = bannerPattern(appearance.template) ?? bannerPattern('CLEAN_TRAVEL')
   const moving = campaign.bannerSpeed !== 0
   const style = { '--banner-pattern': pattern, '--banner-bg': appearance.background, '--banner-text': appearance.text, '--banner-speed': `${appearance.speed}s` } as CSSProperties
-  const firstText = dateLead ? datePrefix + compactDate + labels.dateTail : headline
-  const lead = dateLead ? <>{datePrefix}<span className="dw-campaign-date">{compactDate}</span>{labels.dateTail}</> : headline
-  const messages = [lead, labels.scope, labels.payment]
-  const detail = [
-    custom && !small ? custom : '',
-    campaign.restricted ? scope : '',
-    date && !dateLead ? `${labels.bookBy} ${date}` : '',
-    timeLabel,
-    included,
-  ].filter(Boolean).join(' · ')
+  const hasFareAction = fareHref !== null
+  const fareInSecondMessage = !deadline && hasFareAction
+  const messages = [headline, deadline || (fareInSecondMessage ? routeFares + ' →' : routeFares), payment]
   const content = <span className="dw-campaign-track" aria-hidden="true">
     {Array.from({ length: moving ? 10 : 1 }, (_, group) =>
       <span className="dw-campaign-group" key={group} data-copy={group > 0 || undefined}>
         <span className="dw-campaign-art" />
         {messages.map((message, index) => <span className="dw-campaign-item" data-message={index} key={index}>
-          <strong className={index === 0 && group === 0 ? 'dw-campaign-headline dw-campaign-slide-text' : 'dw-campaign-slide-text'}>{message}</strong>
+          <strong className={index === 0 && group === 0 ? 'dw-campaign-headline dw-campaign-slide-text' : index === 1 && fareInSecondMessage ? 'dw-campaign-slide-text dw-campaign-cta' : 'dw-campaign-slide-text'}>{message}</strong>
+          {index === 0 && included && <span className="dw-campaign-secondary">{included}</span>}
         </span>)}
-        {detail && <span className="dw-campaign-item dw-campaign-secondary">{detail}</span>}
-        {fareHref !== null && <span className="dw-campaign-item dw-campaign-secondary dw-campaign-cta">{labels.fare} →</span>}
+        {deadline && hasFareAction && <span className="dw-campaign-item dw-campaign-secondary dw-campaign-cta">{labels.fare} →</span>}
       </span>)}
   </span>
   return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} data-paused={paused} aria-label={labels.region}>
     <style>{bannerCss}</style>
-    <span className="sr-only" id={descriptionId}>{[firstText, labels.scope, labels.payment, detail].filter(Boolean).join(' · ')}</span>
+    <span className="sr-only" id={descriptionId}>{[headline, included, deadline || routeFares, payment].filter(Boolean).join(' · ')}</span>
     {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} aria-describedby={descriptionId} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
   </section>
 }
