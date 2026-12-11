@@ -46,6 +46,7 @@ public class SecurityConfig {
             }
             return new AntPathRequestMatcher("/bookings/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/bookings/dispatch/*/*", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/bookings/*/email-status/*/permanent-bounce", "POST").matches(request)
                     || new AntPathRequestMatcher("/bookings/*/status", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/bookings/management-requests/*", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/bookings/management-requests/*/cancel-booking", "POST").matches(request)
@@ -122,7 +123,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOrigins(List.of(frontendOrigin));
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-CSRF-TOKEN", "X-Admin-Request"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Booking-Email-Code", "X-CSRF-TOKEN", "X-Admin-Request"));
         config.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/bookings/**", config);

@@ -6,7 +6,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { ProcessingButton } from '../../components/ProcessingButton'
 
-import { getBooking, getBookingEmailStatuses, updateBooking, updateBookingStatus } from '../../features/booking/api'
+import { getBooking, recordPermanentBounce, getBookingEmailStatuses, updateBooking, updateBookingStatus } from '../../features/booking/api'
 import { markBookingViewed } from '../../features/booking/bookingReadState'
 import type { BookingEmailStatus } from '../../features/booking/api'
 import { adminBookingStatusLabel, bookingStatus, formatBookingReceivedAt, formatTransferDateTime } from '../../features/booking/formatters'
@@ -275,6 +275,13 @@ export function BookingDetailPage() {
             <div className="flex flex-wrap justify-between gap-2"><strong>{item.recipientRole === 'CUSTOMER' ? 'Customer' : 'Operator / other'} · {item.eventType}</strong><strong>{item.status}</strong></div>
             <p>Attempts: {item.attempts} · Created: {new Date(item.createdAt).toLocaleString()}</p>
             <p>Accepted by provider: {item.providerAccepted ? 'Yes (not delivery confirmation)' : 'No / unknown'}</p>
+            {item.canRecordBounce && <button type="button" className="underline" disabled={saving} onClick={() => {
+              if (!window.confirm('Have you matched a permanent 550 5.1.1 failure to this exact message? Further messages to its recipient will be blocked.')) return
+              void runSaving(async () => {
+                try { await recordPermanentBounce(id, item.id); await refreshEmailStatuses() }
+                catch { setEmailError('Could not record this delivery failure. Refresh the history and try again.') }
+              })
+            }}>Record confirmed mailbox failure</button>}
             {item.lastError && <p className="text-error">Last error: {item.lastError}</p>}
             {item.status === 'FAILED' && <p className="font-semibold text-amber-800">Requires manual review. Do not resend without checking the mailbox first.</p>}
           </article>)}

@@ -194,7 +194,7 @@ export function getBooking(id: number) {
   return request<Booking>(`${BOOKING_URL}/${id}`, undefined, true)
 }
 
-export async function createBooking(data: BookingRequest) {
+export async function createBooking(data: BookingRequest, emailCode?: string) {
   const payload = JSON.stringify(data)
   const storageKey = await retryStorageKey(payload)
   return runBookingOnce(storageKey, async () => {
@@ -202,7 +202,7 @@ export async function createBooking(data: BookingRequest) {
 
     const booking = await request<Booking>(BOOKING_URL, {
       method: 'POST',
-      headers: { 'Idempotency-Key': key },
+      headers: { 'Idempotency-Key': key, ...(emailCode ? { 'X-Booking-Email-Code': emailCode } : {}) },
       body: payload,
     })
     if (!booking || !Number.isSafeInteger(booking.id) || booking.id < 1) {
@@ -239,7 +239,12 @@ export type BookingEmailStatus = {
   nextAttemptAt: string | null
   expiresAt: string | null
   lastError: string | null
+  canRecordBounce?: boolean
   providerAccepted: boolean
+}
+
+export function recordPermanentBounce(id: number, eventId: string) {
+  return request<void>(`${BOOKING_URL}/${id}/email-status/${eventId}/permanent-bounce`, { method: 'POST' }, true)
 }
 
 export function getBookingEmailStatuses(id: number) {

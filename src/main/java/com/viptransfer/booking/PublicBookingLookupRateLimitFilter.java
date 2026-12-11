@@ -17,8 +17,12 @@ public class PublicBookingLookupRateLimitFilter extends OncePerRequestFilter {
     private final ConcurrentHashMap<String, Window> attempts = new ConcurrentHashMap<>();
     private record Window(long start, AtomicInteger count) {}
 
+    @org.springframework.beans.factory.annotation.Value("${app.email.verify-bookings:false}")
+    private boolean verificationEnabled;
+
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if (verificationEnabled && "/bookings".equals(request.getServletPath())) return !"POST".equals(request.getMethod());
         return !"POST".equals(request.getMethod()) || !java.util.Set.of("/bookings/public-lookup", "/partner-applications").contains(request.getServletPath());
     }
 

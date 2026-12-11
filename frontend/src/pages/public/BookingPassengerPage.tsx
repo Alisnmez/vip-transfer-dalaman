@@ -87,6 +87,9 @@ export function BookingPassengerPage() {
   const [hotelName, setHotelName] = useState(draft.hotelName ?? '')
   const [specialRequests, setSpecialRequests] = useState(draft.specialRequests ?? '')
   const [error, setError] = useState('')
+  const emailDomain = email.trim().split('@')[1]?.toLowerCase()
+  const domainCorrections: Record<string, string> = { 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'outlok.com': 'outlook.com', 'hotmial.com': 'hotmail.com' }
+  const suggestedDomain = domainCorrections[emailDomain ?? '']
   const [emailError, setEmailError] = useState('')
   const [phoneError, setPhoneError] = useState('')
 
@@ -267,6 +270,9 @@ export function BookingPassengerPage() {
                     type="email"
                     value={email}
                   />
+                  {typeof suggestedDomain === 'string' && <button type="button" className="text-sm underline" onClick={() => setEmail(email.trim().split('@')[0] + '@' + suggestedDomain)}>
+                    {t('Did you mean')} {suggestedDomain}?
+                  </button>}
                   {emailError && <p role="alert" className="text-sm text-error">{t(emailError)}</p>}
                 </div>
 
