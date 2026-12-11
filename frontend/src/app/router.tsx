@@ -69,6 +69,7 @@ export const router = createBrowserRouter([
       ...translatedRoutes,
       { path: 'vehicles', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).VehiclesPage }) },
       { path: 'services', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ServicesPage }) },
+      { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
       { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
       { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
       { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },

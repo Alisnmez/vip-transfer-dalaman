@@ -8,13 +8,13 @@ import { BookingApiError } from '../features/booking/api/errors'
 import { ProcessingButton } from '../components/ProcessingButton'
 
 const navItems = [
-  { to: '/admin/partners', label: 'Partners', icon: 'handshake' },
-  { to: '/admin/campaigns', label: 'Campaigns & Coupons', icon: 'local_offer' },
   { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
-  { to: '/admin/calendar', label: 'Calendar', icon: 'calendar_month' },
   { to: '/admin/bookings', label: 'Bookings', icon: 'list_alt' },
+  { to: '/admin/calendar', label: 'Calendar', icon: 'calendar_month' },
   { to: '/admin/management-requests', label: 'Manage Booking Requests', icon: 'manage_search' },
   { to: '/admin/route-prices', label: 'Route Prices', icon: 'payments' },
+  { to: '/admin/campaigns', label: 'Campaigns & Coupons', icon: 'local_offer' },
+  { to: '/admin/partners', label: 'Partners', icon: 'handshake' },
   { to: '/admin/reviews', label: 'Customer Reviews', icon: 'rate_review' }
 ]
 
@@ -99,6 +99,8 @@ export function AdminLayout() {
   const usesCustomPageChrome = ['/admin/bookings', '/admin/calendar'].includes(
     location.pathname,
   )
+  // Only the calendar needs a viewport-sized canvas. Bookings must scroll as a page.
+  const usesFixedDesktopViewport = location.pathname === '/admin/calendar'
 
   return (
     <div className="min-h-screen min-w-0 bg-admin-background text-admin-on-surface">
@@ -119,7 +121,7 @@ export function AdminLayout() {
           </p>
         </div>
 
-        <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+        <nav aria-label="Admin navigation" className="min-h-0 flex-1 space-y-1 overflow-y-auto">
           {navItems.map((item) => (
             <NavLink
               key={`${item.to}-${item.label}`}
@@ -136,7 +138,7 @@ export function AdminLayout() {
               }
             >
               <span aria-hidden="true" className="material-symbols-outlined inline-flex w-6 shrink-0 items-center justify-center text-2xl leading-none">{item.icon}</span>
-              <span className="min-w-0 flex-1 whitespace-nowrap text-body-md">{item.label}</span>
+              <span className="min-w-0 flex-1 text-body-md leading-tight">{item.label}</span>
             </NavLink>
           ))}
         </nav>
@@ -148,7 +150,7 @@ export function AdminLayout() {
 
       <main
         className={
-          usesCustomPageChrome
+          usesFixedDesktopViewport
             ? 'min-w-0 md:ml-64 flex min-h-[calc(100dvh-4rem)] flex-col md:h-screen md:min-h-0 md:overflow-hidden'
             : 'min-w-0 md:ml-64 min-h-[calc(100dvh-4rem)] md:min-h-screen flex flex-col'
         }

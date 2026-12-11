@@ -20,6 +20,7 @@ export type SeoPage = {
 }
 
 export const seoPages: Record<string, SeoPage> = {
+  '/partners': { title: 'DalamanWay Partner Programme | Villa, Hotel & Travel Partners', description: 'Refer guests for private Dalaman airport transfers. Partner discount codes, reservation commissions, campaign bonuses and weekly performance reports.' },
   '/': {
     title: 'Dalaman Airport Transfers | Private Airport Taxi & Transfers',
     description: 'Book private Dalaman Airport transfers to Marmaris, Fethiye, Oludeniz and more. Explore vehicles, routes and transparent GBP prices.',

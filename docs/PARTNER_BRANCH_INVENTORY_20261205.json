@@ -1,0 +1,342 @@
+[
+  {
+    "branch": "chore/vehicle-alt-and-route-prices-20261123",
+    "sha": "1b88fc192d043ae5331cc16d67dd453303ec40b0",
+    "date": "2026-11-23T12:45:30+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 24,
+    "patch_equivalent_commits": 2,
+    "non_equivalent_commits": 19
+  },
+  {
+    "branch": "codex/form-validation-review-presentation",
+    "sha": "c3064846e374ad44b8201f74b2234846cf0f7387",
+    "date": "2026-11-21T02:14:55+02:00",
+    "merge_base": "e1b3b38d704dcfb7fb094fee8180906e221e6ca6",
+    "behind_test": 379,
+    "ahead_test": 4,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 4
+  },
+  {
+    "branch": "codex/input-review-current-20261120",
+    "sha": "2456599399ac94eda6a26e28da1d6262ebbd03ff",
+    "date": "2026-11-21T02:20:01+02:00",
+    "merge_base": "7e626eb4767a21fa619f903f435f5d1db0e60a50",
+    "behind_test": 362,
+    "ahead_test": 4,
+    "patch_equivalent_commits": 1,
+    "non_equivalent_commits": 3
+  },
+  {
+    "branch": "codex/review-db-transfer-20261120",
+    "sha": "961d9a1e1a6e57076aae1f1dfdadb4709fb00e21",
+    "date": "2026-11-21T02:15:18+02:00",
+    "merge_base": "238157ffdd8774e1f93a83e92d5bee42def91271",
+    "behind_test": 360,
+    "ahead_test": 4,
+    "patch_equivalent_commits": 1,
+    "non_equivalent_commits": 3
+  },
+  {
+    "branch": "codex/staging-pr62-candidate-20261121",
+    "sha": "e4427b80e60287212ab9b4674ea14cf7770bb82f",
+    "date": "2026-11-21T13:03:54Z",
+    "merge_base": "8e3b61218b8cd62c15cae6f7d545639743d26058",
+    "behind_test": 328,
+    "ahead_test": 12,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 11
+  },
+  {
+    "branch": "codex/staging-pr62-candidate-2d08eea",
+    "sha": "b5eac43223b372d52942a25fcf0c3193548c729a",
+    "date": "2026-11-21T13:12:29Z",
+    "merge_base": "8e3b61218b8cd62c15cae6f7d545639743d26058",
+    "behind_test": 328,
+    "ahead_test": 13,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 12
+  },
+  {
+    "branch": "codex/vehicle-amenities-test-20261121",
+    "sha": "7db32c5dc7ae77862c38850fe6967d07e9c83cfc",
+    "date": "2026-11-21T18:52:35+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 24,
+    "patch_equivalent_commits": 2,
+    "non_equivalent_commits": 19
+  },
+  {
+    "branch": "diagnostics/production-readonly-capacity-20261118",
+    "sha": "69c1c81317a0c2c94fbc80160d625cf6454d78c9",
+    "date": "2026-11-18T17:08:47+02:00",
+    "merge_base": "640e26d73a70aa9861b3de3c304260aeff2d3560",
+    "behind_test": 495,
+    "ahead_test": 1,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 1
+  },
+  {
+    "branch": "docs/branch-inventory-20261119",
+    "sha": "5e7b3ba2bb9dabfd8cc76d2584b4d434ca5acfba",
+    "date": "2026-11-21T02:12:29+02:00",
+    "merge_base": "58c47f2445dd86fec54f56eaf14dc9544174730f",
+    "behind_test": 406,
+    "ahead_test": 4,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 4
+  },
+  {
+    "branch": "docs/project-documentation-hub-20261121",
+    "sha": "c1e448d25bb3a1d80b97b5d44ad1ea073d2027d2",
+    "date": "2026-11-21T01:59:18+02:00",
+    "merge_base": "8b4b5dc7bfffb6ab10319aecf6bdddd434b91054",
+    "behind_test": 352,
+    "ahead_test": 1,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 1
+  },
+  {
+    "branch": "docs/seo-plan-2026-11-24",
+    "sha": "cf336a45166ae10f0f79e8c124c64df451f10055",
+    "date": "2026-11-26T12:34:35+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 28,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 25
+  },
+  {
+    "branch": "docs/seo-technical-baseline-20261126",
+    "sha": "2444ba0b6218215d9c8a3cf73f52749d0b030a87",
+    "date": "2026-11-26T13:41:42+02:00",
+    "merge_base": "0e3d7518c5750724af859094c931c23fa5f0a2d8",
+    "behind_test": 199,
+    "ahead_test": 1,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 1
+  },
+  {
+    "branch": "docs/uk-competitor-deep-research-20261120",
+    "sha": "9598590d455c6813dfa6f8387029e66026161fe6",
+    "date": "2026-11-21T02:03:17+02:00",
+    "merge_base": "f06ac1c10cdb54a1e44a8e60535607bc72fad2d0",
+    "behind_test": 392,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  },
+  {
+    "branch": "feature/admin-session-refresh-20261121",
+    "sha": "2d08eea338c3c2c15e3d3dc7da2c97afd4599475",
+    "date": "2026-11-21T15:12:24+02:00",
+    "merge_base": "11f2953db35de8cb79cc3d25db91783de78e33c5",
+    "behind_test": 338,
+    "ahead_test": 12,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 12
+  },
+  {
+    "branch": "feature/booking-integration",
+    "sha": "434b29b96e2c7b578461223f589448f35598f064",
+    "date": "2026-12-05T13:22:05+02:00",
+    "merge_base": "24431bf25e6ac72c8e25f4e07ee1fe2951737dd4",
+    "behind_test": 54,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 1
+  },
+  {
+    "branch": "feature/fleet-pricing-overhaul",
+    "sha": "c2ebf043f8f7304384d2f87669b9a4eba46b0955",
+    "date": "2026-11-25T18:30:13+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 68,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 65
+  },
+  {
+    "branch": "feature/partner-campaign-pricing",
+    "sha": "8da370e1f1b386accd0cecbb9d8c0c65aa37809a",
+    "date": "2026-12-04T17:00:09+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 60,
+    "patch_equivalent_commits": 13,
+    "non_equivalent_commits": 44
+  },
+  {
+    "branch": "feature/seo-phase2-20261202",
+    "sha": "b4b3f3678cc8af681d04ab30185f19835acada59",
+    "date": "2026-12-05T13:20:46+02:00",
+    "merge_base": "b4b3f3678cc8af681d04ab30185f19835acada59",
+    "behind_test": 0,
+    "ahead_test": 0,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 0
+  },
+  {
+    "branch": "feature/whatsapp-business-integration",
+    "sha": "d49020ed64b736307ec8319133d0c9b9e01bfab3",
+    "date": "2026-11-28T14:08:18+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 34,
+    "patch_equivalent_commits": 1,
+    "non_equivalent_commits": 30
+  },
+  {
+    "branch": "fix/admin-safari-mutations-20261121",
+    "sha": "4c435ab46f0be73bfbe362ef2a58857825969cb6",
+    "date": "2026-11-21T22:46:20+02:00",
+    "merge_base": "169e8e8e857ce3489b3b107e4996290e45616926",
+    "behind_test": 320,
+    "ahead_test": 4,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 4
+  },
+  {
+    "branch": "fix/admin-session-ui-photo-credit-20261121",
+    "sha": "a0fadbfb73bf5073588186a3b5dc38b044e2a75c",
+    "date": "2026-11-21T21:38:55+02:00",
+    "merge_base": "5ac58046b9dfbcc34530b3638dc3cd51fbf205f5",
+    "behind_test": 321,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  },
+  {
+    "branch": "fix/booking-session-privacy-20261119",
+    "sha": "713b68dd2bad092c9ed70ca3f3f2ae1e88f21266",
+    "date": "2026-11-21T02:04:03+02:00",
+    "merge_base": "ad5dc0a483e3d70b0f525b105884f6e634566f57",
+    "behind_test": 415,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  },
+  {
+    "branch": "fix/google-search-favicon",
+    "sha": "cafcca41f3bcd03029076e9697512da5e4233178",
+    "date": "2026-11-25T22:46:51+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 23,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 20
+  },
+  {
+    "branch": "fix/search-favicon-png-96",
+    "sha": "e26bed99230b41f2a4946f28d071c1d949ab8c83",
+    "date": "2026-11-26T11:58:37+02:00",
+    "merge_base": "b7ee3b11a86d6fa06dea0b0f6e5e714357b02497",
+    "behind_test": 221,
+    "ahead_test": 1,
+    "patch_equivalent_commits": 1,
+    "non_equivalent_commits": 0
+  },
+  {
+    "branch": "fix/seo-asset-integrity",
+    "sha": "80ffff54c2583369e38598eb1c6bd60a522955ef",
+    "date": "2026-11-28T03:25:27+02:00",
+    "merge_base": "5536088b2180715a3578b5408dfa53ca0d5a2bae",
+    "behind_test": 127,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  },
+  {
+    "branch": "integration/seo-partner-staging",
+    "sha": "4521c1bf45389aeb2bbd3a30145d64b61dac2139",
+    "date": "2026-12-04T17:08:33+02:00",
+    "merge_base": "4521c1bf45389aeb2bbd3a30145d64b61dac2139",
+    "behind_test": 31,
+    "ahead_test": 0,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 0
+  },
+  {
+    "branch": "main",
+    "sha": "7cfec8738e3c9fb211212cb48d350a35dcd4131d",
+    "date": "2026-11-20T23:54:50+02:00",
+    "merge_base": "c8c53b8a46ed1886c308b7c467aa47d8c161f9c6",
+    "behind_test": 358,
+    "ahead_test": 22,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 19
+  },
+  {
+    "branch": "perf/email-dispatch-20261118",
+    "sha": "8c1323a05ecc2663ed94399ee4b638d033169565",
+    "date": "2026-11-18T15:35:45+02:00",
+    "merge_base": "f82c03792da94aad3f07b4a0bcbeb643cb53b611",
+    "behind_test": 504,
+    "ahead_test": 6,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 6
+  },
+  {
+    "branch": "refactor/shared-booking-storage",
+    "sha": "eacbac79a8a987ce029cf8feab7a9c4f50058763",
+    "date": "2026-11-15T12:27:08+02:00",
+    "merge_base": "52912a9de8518a7dad7effd1588bfa0a62f59318",
+    "behind_test": 1515,
+    "ahead_test": 7,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 7
+  },
+  {
+    "branch": "test/admin-menu-verification-20261118",
+    "sha": "d01662ac59ba9feb9503142f5ffe987b1c8601d8",
+    "date": "2026-11-18T16:59:08+02:00",
+    "merge_base": "e1190e6bdb8a70b3e34a63c71f380390c07fba41",
+    "behind_test": 496,
+    "ahead_test": 6,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 6
+  },
+  {
+    "branch": "test/airport-waiting-browser",
+    "sha": "154646f18cd7e71e1257273ddf2ec4934167652f",
+    "date": "2026-11-26T15:09:38+02:00",
+    "merge_base": "9ba4bcac92be5e03cf549d282fdcc812c2bb46e1",
+    "behind_test": 189,
+    "ahead_test": 3,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 3
+  },
+  {
+    "branch": "test/automated-build-20261115",
+    "sha": "3762a56dfa8b0c078cbc0414b081c540fdc9542c",
+    "date": "2026-11-15T13:33:51+02:00",
+    "merge_base": "784cdd7d00aed87f693f6c28f936b75d02e30f48",
+    "behind_test": 1526,
+    "ahead_test": 1,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 1
+  },
+  {
+    "branch": "test/isolated-booking-capacity-20261118",
+    "sha": "62c9a176e7da0cbf5f56d6a4cd4bee2a23a258f6",
+    "date": "2026-11-18T15:22:55+02:00",
+    "merge_base": "f82c03792da94aad3f07b4a0bcbeb643cb53b611",
+    "behind_test": 504,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  },
+  {
+    "branch": "test/production-capacity-20261118",
+    "sha": "3caf77ab253d162956d195a27556755a2c6a30e4",
+    "date": "2026-11-18T15:11:41+02:00",
+    "merge_base": "f82c03792da94aad3f07b4a0bcbeb643cb53b611",
+    "behind_test": 504,
+    "ahead_test": 2,
+    "patch_equivalent_commits": 0,
+    "non_equivalent_commits": 2
+  }
+]

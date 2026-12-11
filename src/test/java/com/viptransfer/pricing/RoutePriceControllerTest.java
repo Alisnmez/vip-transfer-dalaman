@@ -65,6 +65,33 @@ class RoutePriceControllerTest {
             }
         }
         verify(repository, never()).saveAndFlush(any());
+
+        var campaign = new PricingOffer(); campaign.id = 1L; campaign.name = "QA public campaign";
+        campaign.active = true; campaign.discountType = DiscountCalculator.Type.PERCENTAGE; campaign.discountValue = new BigDecimal("10");
+        var offerRepository = mock(PricingOfferRepository.class);
+        when(offerRepository.findByPartnerIdIsNullAndActiveTrue()).thenReturn(List.of(campaign));
+        var pricing = new TransferPricingService(mapper, repository);
+        var quotes = new OfferQuoteService(pricing, offerRepository, mock(PartnerRepository.class));
+        var publicMvc = MockMvcBuilders.standaloneSetup(new RoutePriceController(pricing, repository, quotes, offerRepository)).build();
+        var discounted = mapper.readTree(publicMvc.perform(get("/route-prices")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(531, discounted.size());
+        for (var entry : discounted) {
+            if (!DESTINATION.equals(entry.get("destination").asText()) || !VEHICLE.equals(entry.get("vehicleId").asText())) continue;
+            assertEquals(0, new BigDecimal("54.50").compareTo(entry.get("oneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("108.50").compareTo(entry.get("roundTrip").decimalValue()));
+            assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("tariffOneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("120.50").compareTo(entry.get("tariffRoundTrip").decimalValue()));
+            assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("originalOneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("5.75").compareTo(entry.get("savingOneWay").decimalValue()));
+        }
+        verify(offerRepository, times(1)).findByPartnerIdIsNullAndActiveTrue();
+        campaign.priceIncludesDiscount = true;
+        var included = mapper.readTree(publicMvc.perform(get("/route-prices")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (var entry : included) {
+            assertTrue(entry.get("originalOneWay").isNull()); assertTrue(entry.get("savingOneWay").isNull());
+            assertEquals(0, entry.get("tariffOneWay").decimalValue().compareTo(entry.get("oneWay").decimalValue()));
+        }
+        verify(repository, never()).saveAndFlush(any());
     }
 
     @Test

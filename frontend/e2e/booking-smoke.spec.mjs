@@ -1,11 +1,23 @@
 import { test, expect } from '@playwright/test'
+import { destinationRoutes } from '../scripts/destination-routes.mjs'
+import { travelGuides } from '../src/content/guides/index.ts'
+import { localizedRouteCopy, routeLanguagePath } from '../src/shared/localization/route-locales.ts'
 import { readFileSync } from 'node:fs'
 
 const catalogue = JSON.parse(readFileSync(new URL('../../src/main/resources/transfer-prices.json', import.meta.url), 'utf8')).map(item => ({ ...item, version: -1 }))
-const marmarisFares = [["Standard Vito","£42.50"],["VIP Vito","£52.00"],["VIP Maybach","£61.50"],["Standard Sprinter 1–9","£66.50"],["Standard Sprinter 1–15","£78.50"],["VIP Sprinter 1–9","£78.50"],["VIP Sprinter 1–15","£95.00"]]
+const marmarisFares = [["Standard Vito","£44.50"],["VIP Vito","£54.50"],["VIP Maybach","£64.50"],["Standard Sprinter 1–9","£70.00"],["Standard Sprinter 1–15","£82.50"],["VIP Sprinter 1–9","£82.50"],["VIP Sprinter 1–15","£100.00"]]
 const fleetNames = marmarisFares.map(([name]) => name)
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = catalogue.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
   await page.route('**/route-prices', route => route.request().method() === 'GET' && !route.request().isNavigationRequest()
     ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogue) })
     : route.continue())
@@ -29,35 +41,158 @@ test('localized route URLs select their language and keep the destination on boo
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
+for (const width of [320, 390, 1440]) {
+  test(`language selector keeps its arrow clear of all three labels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('http://127.0.0.1:4173/')
+    const select = page.locator('header').getByRole('combobox')
+    await expect(select).toHaveCSS('appearance', 'none')
+    await expect(select).toHaveCSS('background-image', 'none')
+    const arrow = page.locator('[data-language-chevron]')
+    await expect(arrow).toHaveCSS('pointer-events', 'none')
+    for (const language of ['en', 'de', 'ru']) {
+      await select.selectOption(language)
+      await expect(page.locator('html')).toHaveAttribute('lang', language)
+      const box = await select.boundingBox()
+      const icon = await arrow.boundingBox()
+      const textEnd = await select.evaluate(field => {
+        const style = getComputedStyle(field)
+        const context = document.createElement('canvas').getContext('2d')
+        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+        return field.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft) + context.measureText(field.selectedOptions[0].label).width
+      })
+      expect(icon.x).toBeGreaterThan(textEnd + 2)
+      expect(icon.x + icon.width).toBeLessThan(box.x + box.width)
+      expect(Math.abs(icon.y + icon.height / 2 - (box.y + box.height / 2))).toBeLessThan(1)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `Document bounds in ${language}`).toBe(width)
+      if (width === 320 && language === 'ru') {
+        const main = page.getByRole('main')
+        for (const heading of [
+          main.getByRole('heading', { name: 'Профессиональные трансферы из аэропорта Даламан', exact: true }),
+          main.getByRole('heading', { name: 'Готовы к комфортной поездке?', exact: true }),
+        ]) {
+          await expect(heading).toBeVisible()
+          const fit = await heading.evaluate(element => {
+            const container = element.getBoundingClientRect()
+            const text = document.createRange()
+            text.selectNodeContents(element)
+            return [...text.getClientRects()].every(rect => rect.left >= container.left - 1 && rect.right <= container.right + 1)
+          })
+          expect(fit).toBe(true)
+        }
+        await page.locator('header').getByRole('link').first().focus()
+        await page.keyboard.press('Tab')
+        await expect(select).toBeFocused()
+      }
+    }
+  })
+}
+
+async function dragHeadingText(page, heading) {
+  await heading.scrollIntoViewIfNeeded()
+  const bounds = await heading.evaluate(element => {
+    window.getSelection()?.removeAllRanges()
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const rect = Array.from(range.getClientRects()).find(box => box.width > 30 && box.height > 8)
+    if (!rect) throw new Error('Heading text has no measurable line')
+    return { x: rect.x, y: rect.y + rect.height / 2, width: rect.width }
+  })
+  await page.mouse.move(bounds.x + 2, bounds.y)
+  await page.mouse.down()
+  await page.mouse.move(bounds.x + bounds.width - 3, bounds.y, { steps: 10 })
+  await page.mouse.up()
+  return page.evaluate(() => window.getSelection()?.toString().trim() ?? '')
+}
+
+for (const width of [390, 1440]) {
+  test(`marketing copy resists drag selection without blocking the booking flow at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    await page.goto('http://127.0.0.1:4173/')
+    const heading = page.locator('main h1')
+    await expect(heading).toHaveCSS('user-select', 'none')
+    expect(await dragHeadingText(page, heading)).toBe('')
+    await page.locator('main').getByRole('link', { name: 'Book Now', exact: true }).first().click()
+    await expect(page).toHaveURL(/\/booking$/)
+    await expect(page.locator('.marketing-copy')).toHaveCount(0)
+    await expect(page.locator('main h1')).not.toHaveCSS('user-select', 'none')
+  })
+}
+
+test('copy restrictions spare contact, policy, booking inputs and route prices', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.goto('http://127.0.0.1:4173/contact')
+  const heading = page.locator('main h1')
+  expect((await dragHeadingText(page, heading)).length).toBeGreaterThan(0)
+  await expect(page.locator('main a[href^="mailto:"]')).not.toHaveCSS('user-select', 'none')
+  await page.goto('http://127.0.0.1:4173/booking-policy')
+  await expect(page.locator('main h1')).not.toHaveCSS('user-select', 'none')
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const reference = page.getByRole('region', { name: 'View booking' }).locator('input[type="text"]')
+  await reference.fill('QA12345')
+  await reference.press('ControlOrMeta+a')
+  expect(await reference.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('QA12345')
+  await page.goto('http://127.0.0.1:4173/routes')
+  const routeSearch = page.getByPlaceholder('Search destinations', { exact: true })
+  await routeSearch.fill('Marmaris')
+  await routeSearch.press('ControlOrMeta+a')
+  expect(await routeSearch.evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd))).toBe('Marmaris')
+  await page.goto('http://127.0.0.1:4173/de/routes/marmaris')
+  await expect(page.locator('main h1')).toHaveCSS('user-select', 'none')
+  await expect(page.locator('#route-starting-fare')).not.toHaveCSS('user-select', 'none')
+  await expect(page.locator('#route-payment-terms')).not.toHaveCSS('user-select', 'none')
+})
+
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, extraDashboardBookings = false } = {}) {
-  await page.setViewportSize({ width, height: 900 })
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false } = {}) {
+  await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
   const tomorrow = turkeyDate.format(new Date(Date.now() + 86_400_000))
   const yesterday = turkeyDate.format(new Date(Date.now() - 86_400_000))
   const booking = { id: 901, customerName: 'Menu test passenger', passengerCount: 2,
     pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: `${day}T15:30:00`,
-    price: 50, status: 'CONFIRMED', phoneNumber: '+447700900123', email: 'test@example.invalid',
+    price: 50, status: 'CONFIRMED', phoneNumber: '+447700900123', email: customerEmail,
     transferAddress: 'Test hotel', vehicleId: 'mercedes-vito', tripType: 'one-way' }
   const dashboardBooking = { ...booking, transferDateTime: `${tomorrow}T15:30:00` }
   const later = { ...dashboardBooking, id: 899, customerName: 'Later pickup', transferDateTime: `${tomorrow}T18:30:00` }
   const earlier = { ...dashboardBooking, id: 904, customerName: 'Nearest pickup', transferDateTime: `${tomorrow}T09:00:00`,
     vehicleId: 'vip-minivan', luggageCount: 3, flightNumber: 'LS123', price: 52.5 }
   const started = { ...booking, id: 905, customerName: 'Past scheduled pickup', status: 'CONFIRMED', transferDateTime: `${yesterday}T09:00:00` }
+  const longBookings = Array.from({ length: scrollRows }, (_, i) => ({ ...booking, id: 1001 + i, customerName: `Booking record ${i + 1}` }))
+  const longTransfers = longBookings.map((row, i) => ({ id: row.id, leg: 'outbound', customer_name: `Transfer leg ${i + 1}`,
+    local_pickup: row.transferDateTime, origin: row.pickUpLocation, destination: row.dropOffLocation,
+    status: row.status, stage: 'Scheduled', priority: 4 }))
+  const transferRows = unreadTransfers ? ['outbound', 'return'].map(leg => ({
+    id: booking.id, leg, customer_name: booking.customerName, local_pickup: booking.transferDateTime,
+    origin: booking.pickUpLocation, destination: booking.dropOffLocation, status: booking.status, stage: 'Scheduled', priority: 3,
+  })) : longTransfers
   const reviews = Array.from({ length: 11 }, (_, i) => ({ id: i + 1, customerName: `Review passenger ${i + 1}`,
     rating: 5, comment: 'A punctual and comfortable transfer.', createdAt: '2026-11-18T09:00:00Z', status: 'PENDING' }))
   const requests = []
   const prices = catalogue.map(item => ({ ...item }))
+  const offers = [{ id: 17, name: 'Fixture general offer', active: true, startsAt: null, endsAt: null, partnerId: null }, { id: 18, name: 'Disabled fixture offer', active: false, startsAt: null, endsAt: null, partnerId: null }]
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = prices.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
   await page.route('**/*', async route => {
     const req = route.request()
     const url = new URL(req.url())
     const path = url.pathname
     if (path.startsWith('/bookings/dispatch') && !req.isNavigationRequest()) {
-      const payload = path.endsWith('/counts') ? {} : (path === '/bookings/dispatch' ? {rows:[],total:0} : [])
+      requests.push({ path, search: url.search, method: req.method(), body: req.postData() })
+      const page = Number(url.searchParams.get('page') || 0)
+      const payload = path.endsWith('/counts') ? (unreadTransfers ? { unread: 2 } : {}) : (path === '/bookings/dispatch' ? { rows: transferRows.slice(page * 25, (page + 1) * 25), total: transferRows.length } : [])
       return route.fulfill({json:payload})
     }
+    if (path === '/admin/pricing-offers' && req.method() === 'GET' && !req.isNavigationRequest()) return route.fulfill({ json: offers })
     if (!['/route-prices', '/admin/auth-check', '/admin/session/login', '/admin/session/csrf', '/admin/session/logout', '/bookings/dashboard', '/bookings/page', '/bookings/calendar', '/bookings/901', '/bookings/901/status', '/bookings/901/email-status', '/reviews/moderation'].includes(path) && !/^\/reviews\/\d+\/moderation$/.test(path)) return route.continue()
     if (req.isNavigationRequest()) return route.continue()
     requests.push({ path, search: url.search, method: req.method(), body: req.postData() })
@@ -89,7 +224,12 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
     if (path === '/bookings/dashboard') return reply(extraDashboardBookings
       ? { total: 4, pending: 0, today: 0, upcoming: [later, dashboardBooking, earlier], started: [started] }
       : { total: 1, pending: 0, today: 0, upcoming: [dashboardBooking] })
-    if (path === '/bookings/page') return reply({ content: [booking], totalElements: 1, totalPages: 1, number: 0 })
+    if (path === '/bookings/page') {
+      const page = Number(url.searchParams.get('page') || 0)
+      return reply(scrollRows
+        ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
+        : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
+    }
     if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [booking] : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
@@ -117,6 +257,336 @@ async function adminFixture(page, { width = 1280, extraDashboardBookings = false
   return { requests, booking, prices, reviews }
 }
 
+test('Bookings confirms DalamanWay cash once and reads it back without changing service status', async ({ page }) => {
+  const { booking, requests } = await adminFixture(page)
+  let confirmation = null
+  let available = true
+  const actions = []
+  await page.route(/\/bookings\/901$/, route => route.request().isNavigationRequest()
+    ? route.fallback()
+    : route.fulfill({ json: { ...booking, status: 'COMPLETED' } }))
+  await page.route(/\/bookings\/901\/programme-2027\/cash(?:\/confirm)?$/, async route => {
+    const req = route.request()
+    if (req.method() === 'GET') {
+      return available ? route.fulfill({ json: { expectedPence: 5000, currency: 'GBP', confirmation,
+        observation: confirmation ? null : {state: 'WITH_DRIVER', observedPence: 5000,
+          observedAt: '2027-07-01T10:00:00Z', recordedAt: '2027-07-01T10:15:00Z'} } })
+        : route.fulfill({ status: 204 })
+    }
+    const evidence = req.postDataJSON()
+    actions.push({ method: req.method(), evidence, csrf: req.headers()['x-csrf-token'] })
+    confirmation = { bookingId: 901, serviceStatus: 'COMPLETED', customerCashStatus: 'DALAMANWAY_VERIFIED',
+      ...evidence, recordedAt: '2027-07-02T09:30:00Z', partnerEarningsStatus: 'EARNED', earnedPence: 400 }
+    return route.fulfill({ json: confirmation })
+  })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  const cash = page.getByRole('region', { name: '2027 DalamanWay cash confirmation' })
+  await expect(cash.getByText('Cash with driver — not verified by DalamanWay', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Observed amount', { exact: true })).toBeVisible()
+  await expect(cash.getByText('£50.00', { exact: true })).toHaveCount(2)
+  await expect(cash.getByText('No earnings recorded', { exact: true })).toBeVisible()
+  await cash.getByLabel('GBP cash received by DalamanWay').fill('25')
+  await cash.getByLabel('Actual cash receipt time (UTC)').fill('2027-07-01T11:15')
+  await cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' }).click()
+  await expect(cash.getByRole('alert')).toBeVisible()
+  expect(actions).toHaveLength(0)
+  await cash.getByLabel('GBP cash received by DalamanWay').fill('50')
+  await cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' }).click()
+  await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Earned £4.00', { exact: true })).toBeVisible()
+  await expect(cash.getByText('Cash with driver — not verified by DalamanWay', { exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
+  expect(actions).toEqual([{ method: 'POST', evidence: {
+    receivedPence: 5000, currency: 'GBP', receivedAt: '2027-07-01T11:15:00.000Z',
+  }, csrf: 'fixture-csrf-token' }])
+  // This fixture deliberately provides no persistent admin session. Reauthenticate after reload.
+  const reloadAsAdmin = async () => {
+    await page.reload()
+    await page.getByLabel('Username', { exact: true }).fill('fixture-admin')
+    await page.getByLabel('Password', { exact: true }).fill('fixture-only')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  }
+  await reloadAsAdmin()
+  await expect(cash.getByText('Paid — DalamanWay verified', { exact: true })).toBeVisible()
+  await expect(cash.getByRole('button', { name: 'Confirm DalamanWay cash (Paid)' })).toHaveCount(0)
+  await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
+  available = false
+  await reloadAsAdmin()
+  await expect(cash).toHaveCount(0)
+  expect(actions).toHaveLength(1)
+  expect(requests.some(r => r.method === 'PATCH' && r.path === '/bookings/901/status')).toBe(false)
+})
+
+test('2027 partner report is read-only, scoped to the selected partner and hidden without TEST capability', async ({ page }, testInfo) => {
+  await adminFixture(page)
+  const partners = [41, 42, 43].map((id, index) => ({
+    id, name: ['Fixture Alpha', 'Fixture Beta', 'Legacy only'][index], active: true, archived: false, version: 0,
+  }))
+  const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
+    bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
+  const requests = []
+  let reportDueToday = false
+  let holdAlpha = false
+  let releaseAlpha
+  await page.route(/\/admin\/(partners|partner-program)(?:\/|\?|$)/, async route => {
+    const req = route.request()
+    if (req.isNavigationRequest()) return route.fallback()
+    const url = new URL(req.url())
+    requests.push({ path: url.pathname, method: req.method(), from: url.searchParams.get('from'), to: url.searchParams.get('to'), period: url.searchParams.get('period') })
+    if (url.pathname === '/admin/partners') return route.fulfill({ json: partners })
+    if (url.pathname.endsWith('/summary')) return route.fulfill({ json: { ...totals,
+      report_schedule: { daysUntil: reportDueToday ? 0 : 1, sendAt: '2027-07-05T09:00:00Z' },
+      partner_overview: [
+      { partner_id: 41, bookings: 3, earned: 4, paid: 0, outstanding: 4, cash_waiting: 100, commission_waiting_for_cash: 8, reports_enabled: true },
+      { partner_id: 42, bookings: 2, earned: 24, paid: 10, outstanding: 14, cash_waiting: 0, commission_waiting_for_cash: 0 },
+      { partner_id: 43, bookings: 1, earned: 0, paid: 0, outstanding: 0, cash_waiting: null, commission_waiting_for_cash: null },
+    ] } })
+    if (url.pathname.endsWith('/weekly-preview')) {
+      const alpha = url.pathname.includes('/41/')
+      if (alpha && holdAlpha) await new Promise(resolve => { releaseAlpha = resolve })
+      const earned = alpha ? '£4.00' : '£24.00'
+      const item = 'New commission recorded (GBP)'
+      const cashRows = [
+        { item: 'New referred bookings', value: alpha ? '3' : '2' },
+        { item: 'Customer cash confirmed (GBP)', value: alpha ? '£50.00' : '£300.00' },
+        { item: 'Cash with driver — recorded at close (GBP)', value: alpha ? '£50.00' : '£0.00' },
+        { item: 'No cash collected — recorded at close', value: alpha ? '1' : '0' },
+      ]
+      const earningsRows = [
+        { item: 'New eligible paid transfers (one-way TEST scope)', value: alpha ? '1' : '2' },
+        { item, value: earned },
+        { item: '2027 bonus for this period', value: 'Not included in this preview' },
+        { item: 'Next 2027 bonus milestone', value: 'Not calculated in this preview' },
+      ]
+      const exceptionRows = [
+        { item: 'Bookings with a reported cash difference at close', value: alpha ? '1' : '0' },
+        { item: 'Bookings with a reported refund at close', value: '0' },
+        { item: 'Cash exception treatment', value: 'Reported only — no financial adjustment applied' },
+        ...(alpha ? [{ item: 'Cash exception for booking reference ***5M8W',
+          value: 'Cash difference reported · Observed at 1 Jul 2027 11:15:00 UTC · Recorded at 2 Jul 2027 09:31:00 UTC' }] : []),
+      ]
+      const payoutRows = [
+        { item: 'Unpaid earned balance before reservations (GBP)', value: alpha ? '£4.00' : '£14.00' },
+        { item: 'Recorded payouts (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Payouts recorded in the reporting period (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Most recent actual payout at close', value: alpha ? 'Not recorded' : '2 Jul 2027 09:30:20 UTC' },
+        { item: 'Payout group for the supplied cycle', value: alpha ? 'Not recorded' : 'Partly paid' },
+        { item: 'Reserved for payout (GBP)', value: alpha ? '£0.00' : '£10.00' },
+        { item: 'Available balance (GBP)', value: '£4.00' },
+        { item: 'Payout status', value: 'Below £20 minimum — carried forward' },
+        { item: 'New payout group candidate (GBP)', value: '£0.00' },
+        { item: 'Scheduled payment date', value: 'To be confirmed' },
+      ]
+      const detailRows = alpha ? [
+        { item: 'Booking reference ***7K8W', value: '1 Jul 2027 · Fare £50.00 · Customer cash confirmed · Commission earned £4.00 · Booked at 1 Jun 2027 10:00:00 UTC · Cash received at 1 Jul 2027 11:15:00 UTC · DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC' },
+      ] : [
+        { item: 'Booking reference ***9D2X', value: '1 Jul 2027 · Fare £100.00 · Customer cash confirmed · Commission earned £8.00' },
+        { item: 'Booking reference ***9D2X', value: '2 Jul 2027 · Fare £200.00 · Customer cash confirmed · Commission earned £16.00' },
+      ]
+      const detailEnd = cashRows.length + detailRows.length
+      const pendingRows = alpha ? [
+        { item: 'Pending booking reference ***5M8W', value: 'Originally scheduled 1 Jul 2027 · Expected fare £50.00 · Cash with driver £50.00 · No commission earned yet' },
+        { item: 'Pending booking reference ***7N8B', value: 'Originally scheduled 1 Jul 2027 · Expected fare £50.00 · No cash collected · No commission earned yet' },
+      ] : []
+      const pendingEnd = detailEnd + pendingRows.length
+      const earningsEnd = pendingEnd + exceptionRows.length + earningsRows.length
+      const movementRows = alpha ? [
+        { item: 'Balance movement', value: 'Not included — evidence at both cutoffs is required' },
+      ] : [
+        { item: 'Opening available balance (GBP)', value: '£0.00' },
+        { item: 'Earnings added in the period (GBP)', value: '£24.00' },
+        { item: 'Payouts deducted in the period (GBP)', value: '£10.00' },
+        { item: 'Net change in payout reservations (GBP)', value: '£10.00' },
+        { item: 'Closing available balance (GBP)', value: '£4.00' },
+      ]
+      const payoutEnd = earningsEnd + payoutRows.length
+      const preview = [...cashRows, ...detailRows, ...pendingRows, ...exceptionRows, ...earningsRows, ...payoutRows, ...movementRows]
+      return route.fulfill({ json: {
+        preview,
+        sections: [{ heading: 'Referrals and customer cash', fromInclusive: 0, toExclusive: cashRows.length },
+          { heading: 'Customer cash confirmed in this period', fromInclusive: cashRows.length, toExclusive: detailEnd },
+          ...(pendingRows.length ? [{ heading: 'Customer cash not yet confirmed at close', fromInclusive: detailEnd, toExclusive: pendingEnd }] : []),
+          { heading: 'Cash exceptions (reported only)', fromInclusive: pendingEnd, toExclusive: pendingEnd + exceptionRows.length },
+          { heading: 'Partner earnings', fromInclusive: pendingEnd + exceptionRows.length, toExclusive: earningsEnd },
+          { heading: 'Payout information', fromInclusive: earningsEnd, toExclusive: payoutEnd },
+          { heading: 'Available balance movement', fromInclusive: payoutEnd, toExclusive: preview.length }],
+        csv: ['"Item","Value"', ...preview.map(row => `"${row.item}","${row.value}"`)].join('\r\n') + '\r\n',
+        draft: { subject: 'DalamanWay weekly partner report',
+          body: preview.map(row => `${row.item}: ${row.value}`).join('\n'),
+          html: `<!doctype html><h1>Your weekly partner report</h1><p>Commission you earned: ${earned}</p>${alpha ? '<p>' + exceptionRows.at(-1).value + '</p>' : ''}` } } })
+    }
+    const alpha = url.pathname.endsWith('/41')
+    const booking = { booking_id: 401, reference: 'DW-QA-41', status: 'COMPLETED', trip_type: 'one-way',
+      fare: 50, discount: 0, commission: 4, received: 25, refunded: 0, refund_review: 'NONE',
+      supplier_cost: null, revision: 1, earned_at: null, reversed_at: null }
+    return route.fulfill({ json: { totals: alpha ? { ...totals, bookings: 3, earned: 4, outstanding: 4 } : totals,
+      bookings: alpha ? [booking] : [], payments: [], bonuses: [], events: [], reports: [], legacy: [],
+      ...(url.pathname.endsWith('/43') ? {} : { programme2027Preview: true }) } })
+  })
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Partners', exact: true }).click()
+  const partnerCard = name => page.getByRole('article', { name, exact: true })
+  const select = name => partnerCard(name).getByRole('button', { name: 'View partner' })
+  const figure = (name, label) => partnerCard(name).locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  for (const [label, expected] of [['Bookings', '3'], ['Earned', '£4.00'], ['Still to pay', '£4.00'],
+    ['Customer cash not yet received', '£100.00'], ['Commission waiting for cash', '£8.00']]) {
+    await expect(figure('Fixture Alpha', label)).toHaveText(expected)
+  }
+  await expect(figure('Fixture Beta', 'Paid to partner')).toHaveText('£10.00')
+  await expect(figure('Legacy only', 'Customer cash not yet received')).toHaveText('Not recorded')
+  await expect(partnerCard('Fixture Alpha').getByText('Report due in 1 day', { exact: true })).toBeVisible()
+  await expect(partnerCard('Fixture Beta').getByText(/Report due/)).toHaveCount(0)
+  reportDueToday = true
+  const nav = page.getByRole('navigation', { name: 'Admin navigation' })
+  await nav.getByRole('link', { name: 'Dashboard', exact: true }).click()
+  await nav.getByRole('link', { name: 'Partners', exact: true }).click()
+  await expect(partnerCard('Fixture Alpha').getByText('Report due today', { exact: true })).toBeVisible()
+  const panel = page.getByRole('region', { name: '2027 partner report preview' })
+  const run = async () => {
+    await panel.getByLabel('First day in the report').fill('2027-06-26')
+    await panel.getByLabel('Last day in the report').fill('2027-07-02')
+    await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
+  }
+  const tabs = page.getByRole('tablist', { name: 'Partner sections' })
+  const chooseTab = name => tabs.getByRole('tab', { name, exact: true })
+  const back = page.getByRole('button', { name: 'Back to partners' })
+  await select('Fixture Alpha').click()
+  await expect(page.getByRole('heading', { name: 'At a glance' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('partner-overview-desktop.png'), fullPage: true })
+  await page.setViewportSize({ width: 390, height: 900 })
+  await expect(page.getByRole('heading', { name: 'Fixture Alpha', exact: true })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'At a glance' })).toBeVisible()
+  await expect(page.getByText('Bookings brought in', { exact: true })).toBeVisible()
+  await expect(panel).not.toBeVisible()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
+  await chooseTab('Overview').press('ArrowRight')
+  await expect(chooseTab('Bookings & cash')).toBeFocused()
+  await expect(chooseTab('Bookings & cash')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByLabel('Cash we received (GBP)')).not.toBeVisible()
+  await page.getByText('DW-QA-41', { exact: true }).click()
+  await expect(page.getByLabel('Cash we received (GBP)')).toHaveValue('25')
+  await expect(page.getByLabel('Supplier cost (GBP, optional)')).toHaveAccessibleDescription(/Leave blank if unknown/)
+  await page.screenshot({ path: testInfo.outputPath('partner-booking-fields-mobile.png'), fullPage: true })
+  await chooseTab('Partner payments').click()
+  await expect(page.getByLabel('Cash we received (GBP)')).not.toBeVisible()
+  await page.getByText('Record a payment already made', { exact: true }).click()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).toHaveAccessibleDescription(/already paid the partner/)
+  await expect(page.getByText('Saving here does not send money.', { exact: false })).toBeVisible()
+  const widths = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
+  expect(widths[0]).toBeLessThanOrEqual(widths[1])
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await chooseTab('Weekly reports').click()
+  await expect(page.getByLabel('Amount paid (GBP)', { exact: true })).not.toBeVisible()
+  await panel.getByRole('button', { name: 'Preview previous UK week' }).click()
+  await expect(panel.getByRole('region', { name: 'Partner earnings' })).toBeVisible()
+  await run()
+  const cashSection = panel.getByRole('region', { name: 'Referrals and customer cash' })
+  const confirmedSection = panel.getByRole('region', { name: 'Customer cash confirmed in this period' })
+  await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toBeVisible()
+  await expect(confirmedSection.getByText(/Cash received at 1 Jul 2027 11:15:00 UTC/)).toBeVisible()
+  await expect(confirmedSection.getByText(/DalamanWay confirmed at 2 Jul 2027 09:30:00 UTC/)).toBeVisible()
+  const pendingSection = panel.getByRole('region', { name: 'Customer cash not yet confirmed at close' })
+  await expect(pendingSection.getByText('Pending booking reference ***5M8W', { exact: true })).toBeVisible()
+  await expect(pendingSection.getByText('Pending booking reference ***7N8B', { exact: true })).toBeVisible()
+  await expect(pendingSection.getByText(/No commission earned yet/)).toHaveCount(2)
+  await expect(confirmedSection.getByText('Pending booking reference ***5M8W', { exact: true })).toHaveCount(0)
+  const earningsSection = panel.getByRole('region', { name: 'Partner earnings' })
+  const exceptionSection = panel.getByRole('region', { name: 'Cash exceptions (reported only)' })
+  const payout = panel.getByRole('region', { name: 'Payout information' })
+  const movement = panel.getByRole('region', { name: 'Available balance movement' })
+  const field = (section, label) => section.locator('dl > div').filter({ has: page.getByText(label, { exact: true }) }).locator('dd')
+  const payoutField = label => field(payout, label)
+  await expect(cashSection.getByText('New referred bookings', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('3', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('Cash with driver — recorded at close (GBP)', { exact: true })).toBeVisible()
+  await expect(cashSection.getByText('£50.00', { exact: true })).toHaveCount(2)
+  await expect(earningsSection.getByText('New eligible paid transfers (one-way TEST scope)', { exact: true })).toBeVisible()
+  await expect(earningsSection.getByText('1', { exact: true })).toBeVisible()
+  await expect(exceptionSection.getByText('Reported only — no financial adjustment applied', { exact: true })).toBeVisible()
+  const notice = 'Cash exception for booking reference ***5M8W'
+  const noticeTimes = 'Cash difference reported · Observed at 1 Jul 2027 11:15:00 UTC · Recorded at 2 Jul 2027 09:31:00 UTC'
+  await expect(field(exceptionSection, notice)).toHaveText(noticeTimes)
+  await expect(field(earningsSection, 'New commission recorded (GBP)')).toHaveText('£4.00')
+  await expect(field(earningsSection, '2027 bonus for this period')).toHaveText('Not included in this preview')
+  await expect(field(earningsSection, 'Next 2027 bonus milestone')).toHaveText('Not calculated in this preview')
+  await expect(payoutField('Payout status')).toHaveText('Below £20 minimum — carried forward')
+  await expect(payoutField('New payout group candidate (GBP)')).toHaveText('£0.00')
+  await expect(payoutField('Most recent actual payout at close')).toHaveText('Not recorded')
+  await expect(field(movement, 'Balance movement')).toHaveText('Not included — evidence at both cutoffs is required')
+  await expect(field(movement, 'Opening available balance (GBP)')).toHaveCount(0)
+  await panel.getByText('View email draft', { exact: true }).click()
+  const draftFrame = panel.frameLocator('iframe[title="Weekly partner email draft"]')
+  await expect(draftFrame.getByText('Commission you earned: £4.00', { exact: true })).toBeVisible()
+  await expect(draftFrame.getByText(noticeTimes, { exact: true })).toBeVisible()
+  const [email] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: 'Download email draft' }).click()])
+  expect(email.suggestedFilename()).toBe('dalamanway-partner-email.html')
+  for (const [label, expected] of [['Download preview CSV', '"New eligible paid transfers (one-way TEST scope)","1"'],
+    ['Download report draft', 'Cash with driver — recorded at close (GBP): £50.00']]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
+    const stream = await download.createReadStream()
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    const contents = Buffer.concat(chunks).toString('utf8')
+    expect(contents).toContain(expected)
+    expect(contents).toContain(noticeTimes)
+  }
+  holdAlpha = true
+  await panel.getByRole('button', { name: 'Preview 2027 report' }).click()
+  await expect.poll(() => typeof releaseAlpha).toBe('function')
+  await back.click()
+  await expect(select('Fixture Alpha')).toBeFocused()
+  await select('Fixture Beta').click()
+  await chooseTab('Weekly reports').click()
+  await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await expect(panel.getByLabel('First day in the report')).toHaveValue('')
+  releaseAlpha()
+  await run()
+  await expect(earningsSection.getByText('£24.00', { exact: true })).toBeVisible()
+  await expect(confirmedSection.getByText('Booking reference ***9D2X', { exact: true })).toHaveCount(2)
+  await expect(pendingSection).toHaveCount(0)
+  await expect(exceptionSection.getByText(notice, { exact: true })).toHaveCount(0)
+  await expect(confirmedSection.getByText('Booking reference ***7K8W', { exact: true })).toHaveCount(0)
+  await expect(confirmedSection.getByText(/Fare £100\.00/)).toBeVisible()
+  await expect(confirmedSection.getByText(/Fare £200\.00/)).toBeVisible()
+  await expect(payoutField('Payout group for the supplied cycle')).toHaveText('Partly paid')
+  await expect(payoutField('Recorded payouts (GBP)')).toHaveText('£10.00')
+  await expect(payoutField('Reserved for payout (GBP)')).toHaveText('£10.00')
+  await expect(payoutField('Available balance (GBP)')).toHaveText('£4.00')
+  await expect(payoutField('Most recent actual payout at close')).toHaveText('2 Jul 2027 09:30:20 UTC')
+  await expect(payoutField('Scheduled payment date')).toHaveText('To be confirmed')
+  await expect(field(movement, 'Opening available balance (GBP)')).toHaveText('£0.00')
+  await expect(field(movement, 'Net change in payout reservations (GBP)')).toHaveText('£10.00')
+  await expect(field(movement, 'Closing available balance (GBP)')).toHaveText('£4.00')
+  for (const [label, expected] of [['Download preview CSV', ['"Recorded payouts (GBP)","£10.00"', '"Closing available balance (GBP)","£4.00"']],
+    ['Download report draft', ['Opening available balance (GBP): £0.00', 'Closing available balance (GBP): £4.00']]]) {
+    const [download] = await Promise.all([page.waitForEvent('download'), panel.getByRole('button', { name: label }).click()])
+    const stream = await download.createReadStream()
+    const chunks = []
+    for await (const chunk of stream) chunks.push(chunk)
+    const contents = Buffer.concat(chunks).toString('utf8')
+    for (const row of expected) expect(contents).toContain(row)
+    expect(contents).not.toContain('evidence at both cutoffs is required')
+  }
+  await expect(panel.getByRole('button', { name: /schedule payout|record payment|send/i })).toHaveCount(0)
+  await expect(earningsSection.getByText('£4.00', { exact: true })).toHaveCount(0)
+  await back.click()
+  await select('Legacy only').click()
+  await expect(page.getByRole('heading', { name: 'Legacy only', exact: true })).toBeVisible()
+  await chooseTab('Weekly reports').click()
+  await expect(page.getByRole('heading', { name: 'Current report settings' })).toBeVisible()
+  await expect(panel).toHaveCount(0)
+  expect(requests.every(row => row.method === 'GET')).toBe(true)
+  const previewRequests = requests.filter(row => row.path.endsWith('/weekly-preview'))
+  expect(previewRequests[0]).toEqual({
+    path: '/admin/partner-program/41/programme-2027/weekly-preview', method: 'GET',
+    from: null, to: null, period: 'previous-uk-week',
+  })
+  expect(previewRequests.slice(1)).toEqual([41, 41, 42].map(id => ({
+    path: `/admin/partner-program/${id}/programme-2027/weekly-preview`, method: 'GET',
+    from: '2027-06-26T00:00:00Z', to: '2027-07-03T00:00:00Z', period: null,
+  })))
+})
+
 test('admin Dashboard renders API counts, refreshes and opens booking details', async ({ page }) => {
   const { requests } = await adminFixture(page)
   await expect(page.getByText('Total bookings', { exact: true })).toBeVisible()
@@ -132,6 +602,115 @@ test('admin Dashboard renders API counts, refreshes and opens booking details', 
   await page.getByLabel('Booking status', { exact: true }).selectOption('COMPLETED')
   await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
   await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH' && JSON.parse(r.body).status === 'COMPLETED')).toBe(true)
+})
+
+const sidebarOrder = ['Dashboard', 'Bookings', 'Calendar', 'Manage Booking Requests', 'Route Prices', 'Campaigns & Coupons', 'Partners', 'Customer Reviews']
+
+for (const width of [320, 1280]) {
+  test(`admin marks only the opened booking read across lists at ${width}px`, async ({ page }) => {
+    const { requests } = await adminFixture(page, { width, unreadTransfers: true, extraDashboardBookings: true })
+    const sidebar = page.getByRole('navigation', { name: 'Admin navigation' })
+    const nav = width === 320 ? page.getByRole('navigation', { name: 'Mobile shortcuts' }) : sidebar
+    if (width === 320) await page.getByRole('button', { name: 'Open navigation' }).click()
+    const items = sidebar.getByRole('link')
+    await expect(items).toHaveCount(sidebarOrder.length)
+    for (const [index, label] of sidebarOrder.entries()) await expect(items.nth(index)).toHaveAccessibleName(label)
+    if (width === 320) await items.first().click()
+
+    const dashboard = page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ })
+    const badge = dashboard.getByText('Unread', { exact: true })
+    await expect(badge).toBeVisible()
+    const [badgeBox, cardBox] = await Promise.all([badge.boundingBox(), dashboard.boundingBox()])
+    expect(cardBox.x + cardBox.width - (badgeBox.x + badgeBox.width)).toBeLessThan(20)
+    expect(badgeBox.y - cardBox.y).toBeLessThan(20)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+
+    await nav.getByRole('link', { name: 'Bookings', exact: true }).click()
+    const transfers = page.getByRole('list', { name: 'Transfer results' })
+    await expect(transfers.getByText('Unread', { exact: true })).toHaveCount(2)
+    const recordsTab = page.getByRole('link', { name: 'Booking records', exact: true })
+    await recordsTab.click()
+    const records = page.getByRole('region', { name: 'Booking results' })
+    await expect(records.getByText('Unread', { exact: true }).filter({ visible: true })).toBeVisible()
+    await records.getByRole('link', { name: 'View details' }).click()
+    await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+    await page.getByRole('link', { name: 'Back to bookings' }).click()
+    await expect(records.getByText('Menu test passenger', { exact: true }).filter({ visible: true })).toBeVisible()
+    await expect(records.getByText('Unread', { exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Transfer operations', exact: true }).click()
+    await expect(transfers.getByRole('link', { name: /#901/ })).toHaveCount(2)
+    await expect(transfers.getByText('Unread', { exact: true })).toHaveCount(0)
+    await nav.getByRole('link', { name: width === 320 ? 'Home' : 'Dashboard', exact: true }).click()
+    await expect(dashboard).toBeVisible()
+    await expect(badge).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Upcoming pickups' }).getByRole('link', { name: /Nearest pickup.*Unread/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Unread transfer notices: 2', exact: true })).toBeVisible()
+    expect(requests.filter(r => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method) && r.path !== '/admin/session/login')).toEqual([])
+
+    await page.reload()
+    await page.getByLabel('Username', { exact: true }).fill('fixture-admin')
+    await page.getByLabel('Password', { exact: true }).fill('fixture-only')
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+    await expect(dashboard).toBeVisible()
+    await expect(badge).toHaveCount(0)
+  })
+}
+
+test('admin unread booking survives failed detail loads and syncs from another tab', async ({ context, page }) => {
+  await adminFixture(page)
+  const detail = page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ })
+  await page.route('**/bookings/901', route => route.request().isNavigationRequest() ? route.fallback() : route.fulfill({ status: 503, json: { message: 'Fixture detail unavailable' } }))
+  await detail.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Fixture detail unavailable' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Dashboard', exact: true }).click()
+  const unread = detail.getByText('Unread', { exact: true })
+  await expect(unread).toBeVisible()
+
+  const other = await context.newPage()
+  await adminFixture(other)
+  await other.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await expect(other.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  await expect(unread).toHaveCount(0)
+  await other.close()
+})
+
+test('admin Email customer offers a draft and copies the address without sending', async ({ page }) => {
+  const customerEmail = 'qa+booking@example.invalid'
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+    writeText: async value => { window.__copiedCustomerEmail = value },
+  } }))
+  const { requests } = await adminFixture(page, { width: 390, customerEmail })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  const emailButton = page.getByRole('button', { name: 'Email customer', exact: true })
+  await expect(emailButton).toHaveAttribute('aria-expanded', 'false')
+  await emailButton.click()
+  await expect(emailButton).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByLabel('Customer email address')).toHaveValue(customerEmail)
+  const gmail = page.getByRole('link', { name: 'Open Gmail draft (new tab)' })
+  const url = new URL(await gmail.getAttribute('href'))
+  expect(url.origin).toBe('https://mail.google.com')
+  expect(url.searchParams.get('to')).toBe(customerEmail)
+  expect(url.searchParams.get('su')).toBe('DalamanWay booking #901')
+  expect(url.searchParams.get('view')).toBe('cm')
+  await expect(gmail).toHaveAttribute('target', '_blank')
+  await page.context().route('https://mail.google.com/**', route => route.fulfill({ contentType: 'text/html', body: '<title>Draft fixture</title>' }))
+  const [draftTab] = await Promise.all([page.waitForEvent('popup'), gmail.click()])
+  await expect(draftTab).toHaveURL(url.href)
+  await draftTab.close()
+  await expect(page.getByRole('link', { name: 'Use default mail app' })).toHaveAttribute('href', /^mailto:qa%2Bbooking@example\.invalid\?subject=/)
+  await page.getByRole('button', { name: 'Copy email address' }).click()
+  await expect(page.getByText('Email address copied.', { exact: true })).toBeVisible()
+  expect(await page.evaluate(() => window.__copiedCustomerEmail)).toBe(customerEmail)
+  expect(requests.filter(r => ['POST', 'PUT', 'PATCH', 'DELETE'].includes(r.method) && r.path !== '/admin/session/login')).toEqual([])
+  await emailButton.click()
+  await expect(gmail).toBeHidden()
+})
+
+test('admin booking with no email does not offer a draft', async ({ page }) => {
+  await adminFixture(page, { customerEmail: '' })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  await expect(page.getByText('No customer email on file.', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Email customer', exact: true })).toHaveCount(0)
 })
 
 test('admin Dashboard puts the nearest pickup first on mobile and separates past pickups', async ({ page }) => {
@@ -152,20 +731,67 @@ test('admin Dashboard puts the nearest pickup first on mobile and separates past
 test('admin Bookings combines search, status and date filters and clears them', async ({ page }) => {
   const { requests } = await adminFixture(page)
   await page.getByRole('link', { name: 'Bookings', exact: true }).click()
-  await page.getByRole('link', { name: 'All bookings · newest first' }).click()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Booking management' })).toBeVisible()
   await page.getByLabel('Search all bookings').fill('Menu test')
   await page.getByLabel('Status', { exact: true }).selectOption('COMPLETED')
+  await expect(page.getByLabel('Transfer date from (Turkey)')).toBeHidden()
+  await page.getByRole('button', { name: 'Date and sort', exact: true }).click()
   await page.getByLabel('Transfer date from (Turkey)').fill('2026-11-01')
   await page.getByLabel('Transfer date to (Turkey)').fill('2026-11-30')
-  await expect.poll(() => requests.some(r => {
+  await expect.poll(() => requests.filter(r => r.path === '/bookings/page').map(r => {
     const p = new URLSearchParams(r.search)
-    return r.path === '/bookings/page' && p.get('search') === 'Menu test' && p.get('status') === 'COMPLETED' && p.get('from') === '2026-11-01' && p.get('to') === '2026-11-30'
-  })).toBe(true)
+    return { search: p.get('search'), status: p.get('status'), from: p.get('from'), to: p.get('to') }
+  })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-11-01', to: '2026-11-30' })
+  await expect(page.getByLabel('Transfer date from (Turkey)')).toHaveValue('2026-11-01')
+  await expect(page.getByLabel('Transfer date to (Turkey)')).toHaveValue('2026-11-30')
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('all')
   await expect(page.getByLabel('Transfer date from (Turkey)')).toHaveValue('')
+})
+
+for (const [width, height] of [[1280, 670], [820, 650], [390, 740]]) {
+  test(`admin Bookings scrolls both views to the last row and paging at ${width}px`, async ({ page }) => {
+    await adminFixture(page, { width, height, scrollRows: 60 })
+    const navigation = width < 768 ? page.getByRole('navigation', { name: 'Mobile shortcuts' }) : page.locator('#admin-navigation')
+    await navigation.getByRole('link', { name: 'Bookings', exact: true }).click()
+    const tabs = page.getByRole('navigation', { name: 'Booking views' })
+    for (const [view, rowName] of [['Transfer operations', 'Transfer leg 25'], ['Booking records', 'Booking record 25']]) {
+      await tabs.getByRole('link', { name: view }).click()
+      if (view === 'Transfer operations') await page.getByRole('button', { name: 'Advanced filters' }).click()
+      const row = page.getByText(rowName, { exact: true }).filter({ visible: true })
+      await expect(row).toBeVisible()
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await expect(row).not.toBeInViewport()
+      const area = await tabs.boundingBox()
+      await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+      await page.mouse.wheel(0, 420)
+      await expect.poll(() => page.evaluate(() => window.scrollY), { timeout: 2500 }).toBeGreaterThan(0)
+      await page.keyboard.press('End')
+      await expect(row).toBeInViewport()
+      const next = page.getByRole('button', { name: 'Next', exact: true })
+      await expect(next).toBeInViewport()
+      await next.click()
+      if (view === 'Transfer operations') await expect(page).toHaveURL(/[?&]page=1/)
+      else await expect(page.getByRole('navigation', { name: 'Booking pages', exact: true })).toContainText('Page 2 of 3')
+      await expect(page.getByText(view === 'Transfer operations' ? 'Transfer leg 26' : 'Booking record 26', { exact: true }).filter({ visible: true })).toBeVisible()
+    }
+  })
+}
+
+test('admin with 120 results can move through both views from the top of the list', async ({ page }) => {
+  await adminFixture(page, { scrollRows: 120 })
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Bookings', exact: true }).click()
+  await expect(page.getByText('1–25 of 120 transfer legs', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Next transfer page', exact: true }).click()
+  await expect(page).toHaveURL(/[?&]view=all/)
+  await expect(page.getByText('26–50 of 120 transfer legs', { exact: false })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
+  await expect(page.getByText('1–25 of 120 bookings', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Next booking page', exact: true }).click()
+  await expect(page.getByText('26–50 of 120 bookings', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Booking pages (top)', exact: true })).toContainText('Page 2 of 5')
 })
 
 test('admin Calendar changes views and periods and filters booking status', async ({ page }) => {
@@ -239,12 +865,21 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await expect(page.getByRole('table')).toHaveCount(0)
   const { requests } = await adminFixture(page)
   await page.getByRole('link', { name: 'Route Prices', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Route Prices', exact: true })).toBeVisible()
-  await expect(page.getByRole('row')).toHaveCount(26)
+  await expect(page.getByRole('heading', { name: 'Pricing Management', exact: true })).toBeVisible()
+  await expect(page.getByText('Active Campaigns', { exact: true }).locator('..')).toContainText('1')
+  await expect(page.getByRole('button', { name: /Marmaris\(Any Hotel\) — \d+ prices/ })).toBeVisible()
+  await expect(page.getByRole('table').locator('tbody td').filter({ hasText: /^Edit$/ })).toHaveCount(25)
   await expect(page.getByLabel('Vehicle', { exact: true }).locator('option')).toHaveText(['All vehicles', ...fleetNames])
-  await expect(page.getByText('413', { exact: true })).toBeVisible()
+  await expect(page.getByText('Matching prices:', { exact: false })).toContainText('413')
   const readsBeforeSearch = requests.filter(r => r.path === '/route-prices').length
   await page.getByLabel('Search route or vehicle').fill('marmaris')
+  await expect(page.getByRole('cell', { name: 'Marmaris(Any Hotel)', exact: true }).first()).toBeVisible()
+  const group = page.getByRole('button', { name: /Marmaris\(Any Hotel\) — \d+ prices/ })
+  await group.click()
+  await expect(group).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByRole('cell', { name: 'Marmaris(Any Hotel)', exact: true })).toHaveCount(0)
+  await group.click()
+  await expect(group).toHaveAttribute('aria-expanded', 'true')
   await expect(page.getByRole('cell', { name: 'Marmaris(Any Hotel)', exact: true }).first()).toBeVisible()
   expect(requests.filter(r => r.path === '/route-prices').length).toBe(readsBeforeSearch)
   await page.getByLabel('Search route or vehicle').fill('')
@@ -266,7 +901,202 @@ test('admin Route Prices requires sign-in, filters, saves and publishes edited f
   await page.goto('http://127.0.0.1:4173/routes')
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Marmaris(Any Hotel)')
-  await expect(page.getByText('£60.25', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £60.25', { exact: true })).toBeVisible()
+})
+
+test('price history requires explicit restore confirmation and keeps stale restores blocked', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  const original = { id: 17, createdAt: '2026-12-07T09:00:00Z', actor: 'fixture-admin', changeType: 'BULK_FIXED', amount: 5, restoredFrom: null, rowCount: 1 }
+  const change = { destination: 'Marmaris(Any Hotel)', vehicleId: 'vip-minivan', rowId: 8, version: 3, before: 44.5, after: 49.5, beforeRoundTrip: 89, afterRoundTrip: 99 }
+  const reversed = { ...change, before: change.after, after: change.before, beforeRoundTrip: change.afterRoundTrip, afterRoundTrip: change.beforeRoundTrip }
+  const entries = [original]
+  let reject = true
+  let restoreCalls = 0
+  await page.route('**/route-prices/history**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/route-prices/history') return route.fulfill({ json: { entries, page: 0, totalEntries: entries.length } })
+    if (path === '/route-prices/history/17') return route.fulfill({ json: { event: original, changes: [change] } })
+    if (path === '/route-prices/history/17/restore-preview') return route.fulfill({ json: { eventId: 17, revision: 'fixture-exact-revision', changes: [reversed] } })
+    if (path === '/route-prices/history/17/restore') {
+      expect(req.method()).toBe('PUT')
+      expect(req.postDataJSON()).toEqual({ revision: 'fixture-exact-revision' })
+      expect(req.headers()['x-admin-request']).toBe('1')
+      restoreCalls++
+      if (reject) return route.fulfill({ status: 409, json: { message: 'Stale revision' } })
+      const event = { ...original, id: 18, changeType: 'RESTORE', amount: null, restoredFrom: 17 }
+      entries.unshift(event)
+      return route.fulfill({ json: { event, changes: [{ ...reversed, version: 4 }] } })
+    }
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Route Prices', exact: true }).click()
+  await page.getByRole('button', { name: 'Price History', exact: true }).click()
+  await page.getByRole('button', { name: 'View price change 17' }).click()
+  await expect(page.getByText('One-way normal: £44.50 → £49.50', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await expect(page.getByRole('heading', { name: 'Confirm restore of 1 tariffs' })).toBeVisible()
+  expect(restoreCalls).toBe(0)
+  await page.getByRole('button', { name: 'Cancel restore' }).click()
+  expect(restoreCalls).toBe(0)
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await page.getByRole('button', { name: 'Confirm Restore' }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Restore was rejected' })).toBeVisible()
+  expect(restoreCalls).toBe(1)
+  reject = false
+  await page.getByRole('button', { name: 'Preview Restore' }).click()
+  await page.getByRole('button', { name: 'Confirm Restore' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Restored 1 normal tariffs' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'View price change 18' })).toBeVisible()
+  expect(restoreCalls).toBe(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('campaign management starts with saved cards, preserves failed switches and duplicates inactive', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  const initial = { id: 17, name: 'December test', active: true, startsAt: null, endsAt: null,
+    partnerId: null, code: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 5,
+    commissionType: null, commissionValue: null, usageLimit: 10, usedCount: 2, destinations: [], vehicles: [],
+    version: 3, bannerEnabled: false, bannerTemplate: 'MINIMAL', bannerSpeed: 24, bannerMessage: {}, priceIncludesDiscount: false }
+  const rows = [initial, { ...initial, id: 20, partnerId: 7, name: 'Villa welcome', code: 'VILLA5' }]
+  const writes = []
+  let reject = true
+  await page.route('**/admin/partners', route => route.fulfill({ json: [{ id: 7, name: 'Villa partner' }, { id: 9, name: 'Hotel partner' }] }))
+  await page.route('**/admin/partner-program/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/partner-program/applications', route => route.fulfill({ json: [] }))
+  await page.route('**/admin/pricing-offers**', async route => {
+    if (route.request().isNavigationRequest()) return route.continue()
+    const method = route.request().method()
+    if (method === 'GET') return route.fulfill({ json: rows })
+    const body = route.request().postDataJSON()
+    writes.push({ method, body })
+    if (method === 'PUT') {
+      expect(body.version).toBe(rows[0].version)
+      expect(body.discountValue).toBe(5)
+      if (reject) return route.fulfill({ status: 409, json: { message: 'Conflict' } })
+      rows[0] = { ...rows[0], ...body, version: rows[0].version + 1 }
+      return route.fulfill({ json: rows[0] })
+    }
+    expect(method).toBe('POST')
+    expect(body.active).toBe(false)
+    expect(body).not.toHaveProperty('id')
+    expect(body).not.toHaveProperty('usedCount')
+    expect(body).not.toHaveProperty('version')
+    const created = { ...body, id: 18, version: 0, usedCount: 0 }
+    rows.push(created)
+    return route.fulfill({ json: created })
+  })
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Campaigns & Coupons', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Campaign Management' })).toBeVisible()
+  await expect(page.locator('#offer-editor')).toHaveCount(0)
+  await expect(page.locator('#period-editor')).toHaveCount(0)
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'December test', exact: true }) })
+  const coupons = page.getByRole('region', { name: 'Partner coupons' })
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(coupons.getByRole('link', { name: 'Manage partners' })).toHaveAttribute('href', '/admin/partners')
+    await expect(coupons.getByRole('article')).toContainText('Villa partner')
+    await expect(coupons.getByRole('article')).toContainText('VILLA5')
+    await coupons.getByLabel('Filter by partner').selectOption('9')
+    await expect(coupons.getByText('No coupons for this partner.')).toBeVisible()
+    await expect(card).toBeVisible()
+    await coupons.getByLabel('Filter by partner').selectOption('7')
+    await expect(coupons.getByRole('article')).toHaveCount(1)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  const toggle = card.getByRole('switch')
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await toggle.click()
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to confirm campaign status' })).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  reject = false
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(card).toContainText('Inactive')
+  await card.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  const editor = page.locator('#offer-editor')
+  await expect(editor.getByLabel('Name', { exact: true })).toHaveValue('December test (copy)')
+  await expect(editor.getByLabel('Discount value', { exact: true })).toHaveValue('5')
+  await expect(editor.getByRole('switch', { name: 'Active', exact: true })).not.toBeChecked()
+  await expect(editor.getByRole('radio', { name: 'Luxury Gold Line', exact: true })).toBeChecked()
+  await expect(editor.getByLabel('Pick banner background colour')).toHaveValue('#202c35')
+  await expect(editor.locator('.dw-campaign--GOLD_LINE')).toHaveCount(1)
+  await editor.getByText('Seasonal', { exact: true }).click()
+  await editor.getByRole('radio', { name: 'Christmas Classic', exact: true }).check()
+  await editor.getByLabel('Animate banner messages and background').uncheck()
+  await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveAttribute('data-static', 'true')
+  await editor.getByRole('button', { name: 'Save offer', exact: true }).click()
+  expect(writes.at(-1).body).toMatchObject({ bannerTemplate: 'XMAS_CLASSIC', bannerSpeed: 0 })
+  const savedCopy = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'December test (copy)', exact: true }) })
+  await expect(savedCopy).toBeVisible()
+  await savedCopy.getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(editor.getByRole('radio', { name: 'Christmas Classic', exact: true })).toBeVisible()
+  await expect(editor.getByRole('radio', { name: 'Christmas Classic', exact: true })).toBeChecked()
+  await expect(editor.locator('.dw-campaign--XMAS_CLASSIC')).toHaveCount(1)
+  expect(writes.map(item => item.method)).toEqual(['PUT', 'PUT', 'POST'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
+test('admin scoped fixed adjustment previews on mobile and requires explicit confirmation', async ({ page }) => {
+  const { prices } = await adminFixture(page, { width: 390 })
+  const row = prices.find(item => item.destination === 'Marmaris(Any Hotel)' && item.vehicleId === 'vip-minivan')
+  const original = row.oneWay
+  const calls = []
+  const preview = { revision: 'fixture-preview', changes: [{ destination: row.destination, vehicleId: row.vehicleId,
+    before: original, after: original + 5, beforeRoundTrip: original * 2, afterRoundTrip: (original + 5) * 2,
+    beforeSaleOneWay: 42.5, afterSaleOneWay: 47.5, beforeSaleRoundTrip: 85, afterSaleRoundTrip: 94.5 }] }
+  await page.route('**/route-prices/bulk**', async route => {
+    const req = route.request()
+    const body = req.postDataJSON()
+    calls.push({ method: req.method(), body })
+    expect(body.fixedAmount).toBe(5)
+    expect(body.destinations).toEqual([row.destination])
+    expect(body.vehicleIds).toEqual([row.vehicleId])
+    if (req.method() === 'PUT') {
+      expect(body.revision).toBe(preview.revision)
+      Object.assign(row, { oneWay: original + 5, roundTrip: (original + 5) * 2, version: 1 })
+    }
+    await route.fulfill({ json: preview })
+  })
+  await page.getByRole('button', { name: 'Open navigation', exact: true }).click()
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Route Prices', exact: true }).click()
+  await page.getByRole('button', { name: 'Bulk Adjustment', exact: true }).click()
+  await page.getByLabel('Adjustment method').selectOption('fixedAmount')
+  await page.getByLabel('Amount (£)', { exact: true }).fill('5')
+  await expect(page.getByLabel('Adjustment scope')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Preview changes', exact: true })).toBeDisabled()
+  expect(calls).toHaveLength(0)
+  await page.getByLabel('Destination', { exact: true }).selectOption({ label: row.destination })
+  await page.getByLabel('Vehicle', { exact: true }).selectOption({ label: 'Standard Vito' })
+  await page.getByLabel('Adjustment scope').selectOption('all')
+  await expect(page.getByText('All 413 active vehicle tariffs are in scope, including those outside the list filters.')).toBeVisible()
+  await expect(page.getByText('413 tariffs in scope (before preview).', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Use list filters', exact: true }).click()
+  await expect(page.getByLabel('Adjustment scope')).toHaveValue('combinations')
+  await expect(page.getByRole('checkbox', { name: row.destination, exact: true })).toBeChecked()
+  await expect(page.getByRole('checkbox', { name: 'Standard Vito', exact: true })).toBeChecked()
+  await expect(page.getByText('1 tariffs in scope (before preview).', { exact: true })).toBeVisible()
+  await page.getByLabel('Search route or vehicle').fill('marmaris')
+  await expect(page.getByLabel('Adjustment scope')).toHaveValue('')
+  await expect(page.getByRole('button', { name: 'Preview changes', exact: true })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Use list filters', exact: true })).toHaveCount(0)
+  await page.getByLabel('Search route or vehicle').fill('')
+  await page.getByRole('button', { name: 'Use list filters', exact: true }).click()
+  await page.getByRole('button', { name: 'Preview changes', exact: true }).click()
+  await expect(page.getByText('1 tariffs will change.', { exact: false })).toBeVisible()
+  expect(row.oneWay).toBe(original)
+  expect(calls.map(call => call.method)).toEqual(['POST'])
+  await page.getByLabel('Amount (£)', { exact: true }).fill('6')
+  await expect(page.getByRole('button', { name: 'Confirm Changes', exact: true })).toHaveCount(0)
+  await page.getByLabel('Amount (£)', { exact: true }).fill('5')
+  await page.getByRole('button', { name: 'Preview changes', exact: true }).click()
+  await page.getByRole('button', { name: 'Confirm Changes', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Updated 1 normal tariffs.')
+  expect(row.oneWay).toBe(original + 5)
+  expect(calls.map(call => call.method)).toEqual(['POST', 'POST', 'PUT'])
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
 })
 
 test('admin stale price edit shows a useful conflict and reloads current prices', async ({ page }) => {
@@ -495,9 +1325,9 @@ test('expanded resorts show all vehicle fares and return prices before booking',
   await expect(page.getByLabel('Vehicle', { exact: true }).locator('option')).toHaveText([...fleetNames])
   await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
   await page.getByPlaceholder('Search destinations', { exact: true }).fill('Alanya')
-  await expect(page.getByText('£250.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £263.00', { exact: true })).toBeVisible()
   await page.getByLabel('Journey type', { exact: true }).selectOption('round-trip')
-  await expect(page.getByText('£500.00', { exact: true })).toBeVisible()
+  await expect(page.getByText('Current price: £526.00', { exact: true })).toBeVisible()
   await page.goto('http://127.0.0.1:4173/booking')
   const destination = page.getByRole('combobox', { name: 'Destination', exact: true })
   await expect(destination.locator('optgroup option')).toHaveCount(59)
@@ -521,7 +1351,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   for (const [name, amount] of marmarisFares) {
     await vehicleCard(name).click()
     await expect(vehicleCard(name)).toHaveAttribute('aria-pressed', 'true')
-    await expect(vehicleCard(name).getByText(amount, { exact: true })).toBeVisible()
+    await expect(vehicleCard(name).getByText('Current price: ' + amount, { exact: true })).toBeVisible()
   }
   await vehicleCard('VIP Maybach').click()
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Increase Passengers', exact: true }).click()
@@ -530,7 +1360,7 @@ test('booking uses the seven public fleet categories with their existing fares a
   await expect(page.getByRole('button', { name: 'Increase Luggages', exact: true })).toBeDisabled()
   await vehicleCard('Standard Sprinter 1–9').click()
   await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
-  await expect(vehicleCard('Standard Sprinter 1–9').getByText('£133.00', { exact: true })).toBeVisible()
+  await expect(vehicleCard('Standard Sprinter 1–9').getByText('Current price: £140.00', { exact: true })).toBeVisible()
 })
 
 
@@ -722,9 +1552,402 @@ for (const language of ['en', 'de', 'ru']) {
       expect(rows.length).toBeGreaterThan(0)
       const fare = Math.min(...rows.map(row => row.oneWay))
       await expect(card).toHaveCount(1)
-      await expect(card).toContainText(new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(fare))
+      await expect(card).toContainText(new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language], { style: 'currency', currency: 'GBP' }).format(fare))
       await expect(card).toContainText(minutes + (language === 'ru' ? ' мин' : ' min'))
       await expect(card.getByRole('link')).toHaveAttribute('href', (language === 'en' ? '' : '/' + language) + '/routes/' + slug)
     }
+  })
+}
+
+test('confirmation keeps campaign fare on rejected coupon and submits only the applied final price', async ({ page }) => {
+  await savedDraftFixture(page)
+  let submitted
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    expect(params.get('travelAt')).toMatch(/^\d{4}-\d{2}-\d{2}T15:30:00$/)
+    expect(params.get('destination')).toBe('Marmaris(Any Hotel)')
+    const code = params.get('coupon')
+    if (code === 'BAD_CODE') return route.fulfill({ status: 400, json: { message: 'Invalid coupon code.' } })
+    if (code === 'QA_VALID') return route.fulfill({ json: { original: 44.5, discount: 7, total: 37.5 } })
+    return route.fulfill({ json: { original: 44.5, discount: 2, total: 42.5 } })
+  })
+  await page.route('**/bookings', route => { submitted = route.request().postDataJSON(); return route.fulfill({ json: { id: 901, reference: 'QA12345', status: 'CONFIRMED' } }) })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  const price = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'Price Details' }) })
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await page.getByLabel('Coupon code').fill('BAD_CODE')
+  await page.getByRole('button', { name: 'Apply coupon' }).click()
+  await expect(price.getByRole('alert')).toHaveText('Invalid coupon code.')
+  await expect(price).toContainText('£42.50')
+  await page.getByRole('checkbox').check()
+  await expect(page.getByRole('button', { name: 'CONFIRM BOOKING' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Remove coupon' }).click()
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await page.getByLabel('Coupon code').fill('qa_valid')
+  await page.getByRole('button', { name: 'Apply coupon' }).click()
+  await expect(price).toContainText('Coupon applied')
+  await expect(price).toContainText('Coupon discount')
+  await expect(price).toContainText('£37.50')
+  await expect(page.getByText("EUR cash alternative:", { exact: false })).toBeVisible()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING' }).click()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  expect(submitted.expectedPrice).toBe(37.5)
+  expect(submitted.couponCode).toBe('QA_VALID')
+})
+
+const decemberStrip = {
+  id: 1, name: 'Seasonal transfer offer', type: 'PERCENTAGE', value: 5, restricted: false,
+  active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
+  bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
+}
+// Explicit product inventory: keep a missing or newly decorated base theme visible in review.
+const seasonalHomeThemes = [
+  'NEW_YEAR', 'VALENTINE', 'SPRING', 'EASTER', 'EARLY_SUMMER', 'MED_TRAVEL',
+  'PEAK_SUMMER', 'LUX_HOLIDAY', 'LATE_SUMMER', 'AUTUMN', 'HALLOWEEN', 'BLACK_FRIDAY',
+  'WINTER', 'XMAS_CLASSIC', 'XMAS_PREMIUM', 'EARLY_BOOKING', 'LAST_MINUTE',
+]
+const plainHomeThemes = ['MINIMAL', 'LUXURY', 'SEASONAL', 'MODERN', 'CLEAN_TRAVEL',
+  'GOLD_LINE', 'MED_BREEZE', 'SOFT_NEUTRAL', 'AIRPORT_MOTION']
+const homeOffer = { ...decemberStrip, value: 12, bannerSpeed: 24 }
+
+for (const width of [320, 390, 1440]) {
+  test(`all 17 home decoration scenes preserve the strip and page at ${width}px`, async ({ page }, testInfo) => {
+    test.setTimeout(180000)
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', new URLSearchParams(location.search).get('qaLanguage') || 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
+    let offers = []
+    await page.route('**/campaigns', route => route.fulfill({ json: offers }))
+    const hero = page.locator('main > header')
+    const art = page.locator('[data-home-campaign-art]')
+    const strip = page.locator('.dw-campaign')
+    const snapshot = () => hero.evaluate(el => {
+      const root = el.getBoundingClientRect()
+      const nodes = el.parentElement.querySelectorAll(':scope > *, header > div, header h1, header p, header a, article, article img, #routes h2')
+      return [...nodes].map(node => {
+        const css = getComputedStyle(node)
+        const box = node.getBoundingClientRect()
+        return [css.backgroundColor, css.backgroundImage, css.color, css.fontFamily, css.fontSize,
+          box.x - root.x, box.y - root.y, box.width, box.height, node.getAttribute('src'), node.getAttribute('href')]
+      })
+    })
+    const refresh = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    for (const language of ['en', 'de', 'ru']) {
+      const signatures = new Set()
+      const cardSignatures = new Set()
+      let anchors, cardBox
+      offers = []
+      await page.goto('http://127.0.0.1:4173/?qaLanguage=' + language)
+      await expect(hero.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(art).toHaveCount(0)
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      const baseline = await snapshot()
+      for (const theme of seasonalHomeThemes) {
+        offers = [{ ...homeOffer, bannerTemplate: theme,
+          ...(theme === 'HALLOWEEN' ? { bannerBackground: '#6D3E83' } : {}) }]
+        await refresh()
+        await expect(strip).toHaveClass(new RegExp('dw-campaign--' + theme))
+        await expect(hero.locator('[data-home-campaign-art="' + theme + '"]')).toHaveCount(3)
+        await expect(page.locator('#routes [data-home-campaign-art="' + theme + '"]')).toHaveCount(1)
+        const cards = page.locator('article .dw-home-art--card[data-home-campaign-art="' + theme + '"]')
+        await expect(cards.first()).toBeVisible()
+        const signature = (await hero.locator('[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('data-home-art-motif')))).join(',')
+        expect(signatures.has(signature), theme).toBe(false)
+        signatures.add(signature)
+        const themeAnchors = await hero.locator('g[data-home-art-motif]').evaluateAll(nodes =>
+          nodes.map(node => node.getAttribute('transform')))
+        anchors ??= themeAnchors
+        expect(themeAnchors).toEqual(anchors)
+        const cardSignature = await cards.first().evaluate(node => {
+          const box = node.getBoundingClientRect()
+          const card = node.parentElement.getBoundingClientRect()
+          if (box.width < 65 || box.height < 62 || !getComputedStyle(node).backgroundImage.startsWith('radial-gradient')
+              || getComputedStyle(node).zIndex !== (node.matches('.dw-home-art--frost') ? '-1' : '0')
+              || getComputedStyle(node.parentElement).isolation !== 'isolate') return null
+          return {
+            anchor: [box.width, box.height, box.right - card.right, box.bottom - card.bottom],
+            motifs: [...node.querySelectorAll('[data-home-art-motif]')].map(m => m.getAttribute('data-home-art-motif')).join(','),
+          }
+        })
+        expect(cardSignature, theme).not.toBeNull()
+        const pendants = page.locator('article > .dw-card-bauble')
+        if (theme === 'XMAS_CLASSIC') {
+          await expect(pendants).toHaveCount(await cards.count())
+          expect(await cards.evaluateAll(nodes => nodes.every(node => {
+            const frame = node.parentElement.getBoundingClientRect()
+            const frost = node.getBoundingClientRect()
+            const pendant = node.parentElement.querySelector('.dw-card-bauble').getBoundingClientRect()
+            return Math.abs(frost.bottom - frame.bottom) <= 2 && Math.abs(frost.right - frame.right) <= 2
+              && Math.abs(pendant.top - frame.top) <= 2 && pendant.bottom < frost.top
+          }))).toBe(true)
+        } else {
+          await expect(pendants).toHaveCount(0)
+          cardBox ??= cardSignature.anchor
+          expect(cardSignature.anchor).toEqual(cardBox)
+        }
+        expect(cardSignatures.has(cardSignature.motifs), theme).toBe(false)
+        cardSignatures.add(cardSignature.motifs)
+        const drawing = hero.locator('.dw-home-art--right path[fill="currentColor"]')
+        await expect(drawing).toHaveCount(1)
+        await expect(drawing).toHaveAttribute('data-home-art-motif', theme === 'XMAS_CLASSIC' ? 'sleigh-team' : theme)
+        expect(await drawing.evaluate(el => el.getTotalLength())).toBeGreaterThan(50)
+        await expect(page.locator('[data-home-art-motif="hoof"]')).toHaveCount(theme === 'XMAS_CLASSIC' ? 1 : 0)
+        expect(await snapshot()).toEqual(baseline)
+        expect(await art.evaluateAll(nodes => nodes.every(node =>
+          node.getAttribute('aria-hidden') === 'true' && node.getAttribute('focusable') === 'false'
+          && getComputedStyle(node).pointerEvents === 'none' && node.getAnimations().length === 0))).toBe(true)
+        expect(await art.evaluateAll(nodes => {
+          const intersects = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+          return nodes.flatMap(node => {
+            const nearby = node.matches('.dw-home-art--frost')
+              ? node.parentElement.querySelectorAll('img')
+              : node.matches('.dw-home-art--card,.dw-card-bauble')
+              ? node.parentElement.querySelectorAll('a,button')
+              : node.matches('.dw-home-art--routes')
+                ? node.parentElement.querySelectorAll('h2')
+                : node.parentElement.querySelectorAll('h1, p, a')
+            return [...nearby].filter(item => intersects(node.getBoundingClientRect(), item.getBoundingClientRect()))
+              .map(item => [node.getAttribute('class'), item.tagName, item.textContent?.trim().slice(0, 60)])
+          })
+        }), `${theme} ${language}`).toEqual([])
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        const stripBottom = await strip.first().evaluate(node => node.getBoundingClientRect().bottom)
+        for (const side of ['left', 'right']) {
+          const corner = await hero.locator('.dw-home-art--' + side).boundingBox()
+          expect(corner.y, `${theme} ${side} is below the campaign strip`).toBeGreaterThan(stripBottom)
+        }
+        if (language === 'en' && theme === 'HALLOWEEN') {
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+          const before = await hero.locator('.dw-home-art--left').evaluate(node => getComputedStyle(node).color)
+          offers[0].bannerBackground = '#A14A23'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(161, 74, 35)')
+          await expect(hero.locator('.dw-home-art--left')).not.toHaveCSS('color', before)
+          offers[0].bannerBackground = '#6D3E83'
+          await refresh()
+          await expect(strip).toHaveCSS('background-color', 'rgb(109, 62, 131)')
+        }
+        if (language === 'en' && width !== 320) {
+          const prefix = 'home-decor-' + theme + '-' + width
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+          const box = await hero.boundingBox()
+          await page.screenshot({ path: testInfo.outputPath(prefix + '-hero.png'),
+            clip: { x: 0, y: 0, width, height: Math.ceil(box.y + box.height) } })
+          await cards.first().locator('xpath=..').screenshot({ path: testInfo.outputPath(prefix + '-card.png') })
+          if (theme === 'HALLOWEEN' || theme === 'XMAS_CLASSIC') {
+            await page.locator('#routes').locator('h2').scrollIntoViewIfNeeded()
+            await page.locator('#routes .dw-home-art--routes').screenshot({ path: testInfo.outputPath(prefix + '-divider.png') })
+          }
+        }
+      }
+      if (language === 'en') {
+        for (const theme of plainHomeThemes) {
+          offers = [{ ...homeOffer, bannerTemplate: theme,
+            ...(theme === 'MINIMAL' ? { bannerBackground: '#D5EEEA' } : {}) },
+            { ...homeOffer, id: 2, bannerTemplate: 'XMAS_CLASSIC' }]
+          await refresh()
+          await expect(strip.first()).toHaveClass(new RegExp('dw-campaign--' + theme))
+          await expect(art).toHaveCount(0)
+          expect(await snapshot()).toEqual(baseline)
+        }
+      }
+      offers = []
+      await refresh()
+      await expect(strip).toHaveCount(0)
+      await expect(art).toHaveCount(0)
+    }
+  })
+}
+
+test('the active Gold Line is visible on TEST and the preview never changes the offer or live home', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+  await page.setViewportSize({ width: 1640, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.route('**/*', route => route.abort())
+  const fixture = { ...decemberStrip, bannerTemplate: 'GOLD_LINE', bannerSpeed: 0 }
+  let hasOffer = true
+  const site = 'https://vip-transfer-dalaman-test.onrender.com'
+  await page.route(/https:\/\/(vip-transfer-dalaman-test\.onrender\.com|not-test\.invalid)\//, async route => {
+    const url = new URL(route.request().url())
+    if (route.request().method() !== 'GET') return route.abort()
+    if (url.pathname === '/campaigns') return route.fulfill({ json: hasOffer ? [fixture] : [] })
+    if (url.pathname === '/route-prices') return route.fulfill({ json: catalogue })
+    if (!['document', 'script', 'stylesheet'].includes(route.request().resourceType())) return route.abort()
+    const response = await route.fetch({ url: 'http://127.0.0.1:4173' + url.pathname + url.search })
+    await route.fulfill({ response })
+  })
+  const strip = page.locator('.dw-campaign')
+  const home = page.locator('main > header')
+  const decoration = home.locator('[data-home-campaign-art]')
+  await page.goto(site + '/')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(home.locator('[data-home-campaign-art="GOLD_LINE"]')).toHaveCount(3)
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Save on private transfers from Dalaman Airport')
+  const normalHeading = await home.getByRole('heading', { level: 1 }).textContent()
+
+  await page.goto(site + '/?theme-preview=XMAS_CLASSIC')
+  await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Christmas sale on Dalaman airport transfers')
+  await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
+  await expect(home.locator('[data-home-art-motif="sleigh-team"]')).toHaveCount(1)
+  const cardArt = page.locator('article .dw-home-art--card')
+  await expect(cardArt).toHaveCount(7)
+  const checkCardPadding = async () => {
+    await expect(cardArt.first()).toBeVisible()
+    expect(await cardArt.evaluateAll(nodes => nodes.every(node => {
+      const area = node.getBoundingClientRect()
+      const styles = getComputedStyle(node)
+      const vehicle = node.parentElement.matches('.dw-home-vehicle-card,.dw-fleet-vehicle-card')
+      const frame = node.parentElement.getBoundingClientRect()
+      if (styles.zIndex !== '-1' || styles.pointerEvents !== 'none' || getComputedStyle(node.parentElement).isolation !== 'isolate') return false
+      if (Math.abs(frame.right - area.right) > 2 || Math.abs(frame.bottom - area.bottom) > 2) return false
+      const pendant = node.parentElement.querySelector('.dw-card-bauble')
+      if (Boolean(pendant) !== vehicle || (pendant && Math.abs(pendant.getBoundingClientRect().top - frame.top) > 2)) return false
+      const protectedElements = node.parentElement.querySelectorAll('img')
+      return [...protectedElements].every(element => {
+        const part = element.getBoundingClientRect()
+        return area.right <= part.left || area.left >= part.right || area.bottom <= part.top || area.top >= part.bottom
+      })
+    }))).toBe(true)
+    const action = cardArt.first().locator('xpath=..').locator('a').first()
+    await action.scrollIntoViewIfNeeded()
+    expect(await action.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(box.right - 8, box.bottom - 8))
+    })).toBe(true)
+  }
+  await checkCardPadding()
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Vehicles', exact: true }).click()
+  await expect(page).toHaveURL(/vehicles\?theme-preview=XMAS_CLASSIC$/)
+  await expect(cardArt.locator('[data-home-art-motif="frost"]')).toHaveCount(7)
+  await checkCardPadding()
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Routes', exact: true }).click()
+  await expect(page).toHaveURL(/routes\?theme-preview=XMAS_CLASSIC$/)
+  await expect(page.locator('#all-routes .dw-home-art--card').first()).toBeVisible()
+  await checkCardPadding()
+
+  await page.goto(site + '/vehicles?theme-preview=VALENTINE')
+  await expect(cardArt.locator('[data-home-art-motif="VALENTINE"]')).toHaveCount(7)
+  await page.goto(site + '/routes?theme-preview=HALLOWEEN')
+  await expect(cardArt.locator('[data-home-art-motif="HALLOWEEN"]').first()).toBeVisible()
+
+  await page.goto('https://not-test.invalid/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveClass(/dw-campaign--GOLD_LINE/)
+  await expect(decoration).toHaveCount(0)
+
+  hasOffer = false
+  await page.goto(site + '/?theme-preview=HALLOWEEN')
+  await expect(strip).toHaveCount(0)
+  await expect(decoration).toHaveCount(0)
+})
+
+const stripHeadlines = /Christmas sale on Dalaman airport transfers|Weihnachtsrabatt auf Flughafentransfers in Dalaman|Рождественские скидки на трансферы из аэропорта Даламана/
+const restrictedStripHeadlines = /Christmas savings on selected Dalaman transfers|Weihnachtsrabatt auf ausgewählte Dalaman-Transfers|Рождественские скидки на отдельные трансферы из Даламана/
+for (const width of [390, 1440, 2048]) {
+  test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.setViewportSize({ width, height: 900 })
+    await page.route('**/campaigns', route => route.fulfill({ json: [decemberStrip] }))
+    test.setTimeout(90000)
+    const routes = width === 2048 ? ['/'] : ['/', '/routes', '/guides', '/vehicles', '/services', '/partners', '/contact', '/faq', '/reviews',
+      '/booking-policy', '/booking/lookup', '/booking', '/booking/passenger', '/booking/confirmation',
+      ...destinationRoutes.map(({ slug }) => '/routes/' + slug),
+      ...travelGuides.map(({ path }) => path),
+      ...Object.keys(localizedRouteCopy).flatMap(slug => ['de', 'ru'].map(language => routeLanguagePath(slug, language))),
+    ]
+    for (const route of routes) {
+      await page.goto('http://127.0.0.1:4173' + route)
+      const strip = page.locator('.dw-campaign')
+      await expect(strip).toHaveCount(1)
+      const box = await strip.boundingBox()
+      const nav = await page.locator('header.fixed').boundingBox()
+      expect(box.y, route).toBe(nav.y + nav.height)
+      expect(box.width, route).toBe(nav.width)
+      expect(box.x, route).toBe(nav.x)
+      expect(box.x, route).toBe(0)
+      expect(box.height, route).toBe(width <= 640 ? 38 : 43)
+      await expect(strip.getByRole('button')).toHaveCount(0)
+      await expect(strip.locator('.dw-campaign-headline')).toHaveText(stripHeadlines)
+      expect(await strip.evaluate(el => el.scrollWidth <= el.clientWidth), route).toBe(true)
+      expect(await strip.evaluate(el => el.contains(document.elementFromPoint(innerWidth / 2, el.getBoundingClientRect().top + 20))), route).toBe(true)
+      if (/^\/booking(?:\/|$)/.test(route)) {
+        await expect(strip.getByRole('link')).toHaveCount(0)
+        const first = page.locator('main :is(h1,button,input,select)').first()
+        await expect(first).toBeVisible()
+        expect((await first.boundingBox()).y, route).toBeGreaterThanOrEqual(box.y + box.height)
+      }
+    }
+  })
+}
+for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'], ['ru', 'Узнать цену']]) {
+  test(`narrow offer in ${language} remains readable, links to fares, and respects motion preferences`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.setViewportSize({ width: 320, height: 900 })
+    // Keep an English preference when arriving from another site's localised route.
+    await page.addInitScript(() => {
+      localStorage.setItem('dalamanway-language', 'en')
+      localStorage.setItem('vip-analytics-consent', 'denied')
+    })
+    await page.route('**/campaigns', route => route.fulfill({ json: [{ ...decemberStrip, restricted: true }] }))
+    await page.goto('http://127.0.0.1:4173' + (language === 'en' ? '/' : `/${language}/routes/marmaris`))
+    const strip = page.locator('.dw-campaign')
+    const headline = strip.locator('.dw-campaign-headline')
+    await expect(headline).toHaveText(restrictedStripHeadlines)
+    const track = strip.locator('.dw-campaign-track')
+    const group = track.locator('.dw-campaign-group:not([data-copy])')
+    expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
+    const expected = {
+      en: ['Book by 31 December', 'No deposit. Pay your driver.'],
+      de: ['Bis 31. Dezember buchen', 'Keine Anzahlung. Beim Fahrer zahlen.'],
+      ru: ['Бронируйте по 31 декабря', 'Без предоплаты. Оплата водителю.'],
+    }[language]
+    await expect(group.locator('[data-message]')).toHaveCount(3)
+    await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
+    await expect(group.locator('[data-message="2"]')).toHaveText(expected[1])
+    await expect(track).toHaveCSS('animation-name', 'dw-offer-ticker')
+    await expect(track).toHaveCSS('animation-timing-function', 'linear')
+    await expect(strip.getByRole('button')).toHaveCount(0)
+    const button = page.locator('.dw-campaign-toggle')
+    const pause = await button.boundingBox()
+    expect(Math.min(pause.width, pause.height)).toBeGreaterThanOrEqual(24)
+    await button.click()
+    await expect(track).toHaveCSS('animation-play-state', 'paused')
+    const positions = await track.evaluate(el => {
+      const animation = el.getAnimations()[0]
+      const firstGroup = el.firstElementChild
+      const targets = firstGroup.querySelectorAll('[data-message], .dw-campaign-art, .dw-campaign-cta')
+      return [1000, 1300, 1600].map(time => {
+        animation.currentTime = time
+        return Array.from(targets, node => node.getBoundingClientRect().left)
+      })
+    })
+    for (let i = 0; i < positions[0].length; i++) {
+      const dx1 = positions[0][i] - positions[1][i]
+      const dx2 = positions[1][i] - positions[2][i]
+      expect(dx1).toBeGreaterThan(1)
+      expect(dx2).toBeCloseTo(dx1, 0)
+      expect(dx1).toBeCloseTo(positions[0][0] - positions[1][0], 0)
+    }
+    await button.click()
+    await expect(track).toHaveCSS('animation-play-state', 'running')
+    const link = strip.getByRole('link', { name: new RegExp(cta) })
+    await expect(link).toHaveAttribute('href', '/booking')
+    await link.click()
+    await expect(page).toHaveURL(/\/booking$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', language)
+    await expect(strip.getByRole('link')).toHaveCount(0)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(button).toBeHidden()
+    await expect(track).toHaveCSS('animation-name', 'none')
+    await expect(track.locator('.dw-campaign-group[data-copy]').first()).toBeHidden()
   })
 }

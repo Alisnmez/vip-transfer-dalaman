@@ -45,7 +45,8 @@ test('all pre-submit booking steps use the shared total-only cash summary and ke
   }
   const passenger = source('pages/public/BookingPassengerPage.tsx')
   assert.match(passenger, /useTransferPrices/)
-  assert.match(passenger, /findPrice\(destination, transfer\.vehicleId, tripType\)/)
+  assert.match(passenger, /findPriceDisplay\(destination, transfer\.vehicleId, tripType\)/)
+  assert.match(passenger, /<PriceDisplay/)
 })
 
 test('homepage shows a concise payment summary and links to full payment policy', () => {

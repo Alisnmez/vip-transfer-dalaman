@@ -28,6 +28,10 @@ public class BookingService {
     private final TransferPricingService transferPricingService;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.viptransfer.pricing.OfferQuoteService offerQuotes;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.viptransfer.partner.PartnerProgramService partnerProgram;
 
     public BookingService(BookingRepository bookingRepository, TransferPricingService transferPricingService,
                           ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
@@ -147,7 +151,22 @@ public class BookingService {
         booking.setBabySeatCount(dto.getBabySeatCount());
         booking.setVehicleId(dto.getVehicleId());
         booking.setTripType(dto.getTripType());
-        booking.setPrice(transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(), dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount()));
+        if (dto.getExpectedPrice() == null) {
+            if (dto.getCouponCode() != null && !dto.getCouponCode().isBlank()) {
+                throw new IllegalArgumentException("Confirm the quoted fare before using a coupon.");
+            }
+            booking.setPrice(transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(), dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount()));
+        } else {
+            var quote = offerQuotes.reserve(dto.getPickUpLocation(), dto.getDropOffLocation(),
+                    dto.getVehicleId(), dto.getTripType(), dto.getPassengerCount(), java.time.Instant.now(),
+                    dto.getTransferDateTime().atZone(java.time.ZoneId.of("Europe/Istanbul")).toInstant(),
+                    dto.getCouponCode());
+            if (quote.total().compareTo(dto.getExpectedPrice()) != 0) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Fare has changed. Please confirm a new quote.");
+            }
+            booking.setPrice(quote.total());
+            if (quote.offerId() != null) booking.snapshotOffer(quote.original(), quote.discount(), quote.offerId(), quote.partnerId(), null);
+        }
 
         for (int attempt = 0; attempt < 30; attempt++) {
             String candidate = BookingReference.generate();
@@ -158,6 +177,7 @@ public class BookingService {
         }
         if (booking.getReference() == null) throw new IllegalStateException("Could not allocate a unique booking reference.");
         Booking saved = bookingRepository.saveAndFlush(booking);
+        if (partnerProgram != null) partnerProgram.register(saved);
         bookingEmails.queue(saved, "CONFIRMED");
         return saved;
     }
@@ -284,7 +304,7 @@ public class BookingService {
 
     @Transactional
     public Booking updateBooking(Long id, BookingRequestDto dto) {
-        Booking existingBooking = bookingRepository.findById(id)
+        Booking existingBooking = bookingRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new BookingNotFoundException(id));
 
         boolean fareChanged = !Objects.equals(existingBooking.getPickUpLocation(), dto.getPickUpLocation())
@@ -304,6 +324,9 @@ public class BookingService {
         }
         // Validate before mutating the managed entity. A failed request must not leave partial changes.
         transferPricingService.validateLuggageCapacity(dto.getVehicleId(), dto.getLuggageCount());
+        if (fareChanged && existingBooking.getPricingOfferId() != null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Discounted booking fare changes require a new confirmed quote.");
+        }
         BigDecimal updatedFare = null;
         if (fareChanged) {
             updatedFare = transferPricingService.calculatePrice(dto.getPickUpLocation(), dto.getDropOffLocation(),
@@ -382,6 +405,7 @@ public class BookingService {
         }
         booking.setStatus(status);
         Booking saved = bookingRepository.save(booking);
+        if (partnerProgram != null) partnerProgram.statusChanged(saved);
         // Creation already queues confirmation. Status retries/reopening and separate driver
         // assignment must not send another confirmation; notify only for completion/cancellation.
         if ("COMPLETED".equals(status) || "CANCELLED".equals(status)) {

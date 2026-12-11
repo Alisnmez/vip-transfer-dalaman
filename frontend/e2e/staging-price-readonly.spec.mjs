@@ -1,0 +1,92 @@
+import { test, expect } from '@playwright/test'
+
+const site = 'https://vip-transfer-dalaman-test.onrender.com'
+const api = 'https://vip-transfer-dalaman-api-test.onrender.com'
+const destination = 'Marmaris(Any Hotel)'
+const fleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'minibus-long', 'vip-minibus', 'vip-minibus-long']
+const money = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
+
+test.skip(process.env.DW_REAL_STAGING !== '1', 'Explicit TEST-only deployed read-only check')
+for (const width of [1280, 390]) {
+  test('real TEST fares, review quote and admin access boundary at ' + width, async ({ page, request }, info) => {
+    test.setTimeout(120000)
+    await page.setViewportSize({ width, height: 900 })
+    // No fixture responses, no admin writes, no real reservation submission.
+    const catalogue = await request.get(api + '/route-prices', { timeout: 60000 })
+    expect(catalogue.ok()).toBeTruthy()
+    const rows = await catalogue.json()
+    expect(rows).toHaveLength(531)
+    const selected = rows.find(row => row.destination === destination && row.vehicleId === 'vip-minivan')
+    expect(selected).toBeTruthy()
+    expect(selected.tariffRoundTrip).toBeCloseTo(selected.tariffOneWay * 2, 2)
+    const minimum = Math.min(...rows.filter(row => row.destination === destination && fleetIds.includes(row.vehicleId)).map(row => row.oneWay))
+    const errors = []
+    page.on('pageerror', err => errors.push(err.message))
+    await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+    const shot = async name => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+      await page.screenshot({ path: info.outputPath(name + '-' + width + '.png'), fullPage: true })
+    }
+    await page.goto(site + '/')
+    const reject = page.getByRole('button', { name: 'Reject', exact: true })
+    if (await reject.isVisible()) await reject.click()
+    await shot('home')
+    await page.goto(site + '/routes/marmaris')
+    await expect(page.locator('#route-starting-fare')).toContainText(money(minimum), { timeout: 30000 })
+    await shot('marmaris')
+    await page.goto(site + '/routes')
+    await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
+    await page.getByPlaceholder('Search destinations', { exact: true }).fill('Marmaris(Any Hotel)')
+    await expect(page.getByText('Current price: ' + money(selected.oneWay), { exact: true }).last()).toBeVisible({ timeout: 30000 })
+    await page.getByLabel('Journey type', { exact: true }).selectOption('round-trip')
+    await expect(page.getByText('Current price: ' + money(selected.roundTrip), { exact: true }).last()).toBeVisible()
+    await shot('route-prices')
+    await page.goto(site + '/booking')
+    await page.getByLabel('Destination', { exact: true }).selectOption(destination)
+    const card = page.getByRole('button').filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })
+    await card.click()
+    await expect(card.getByText('Current price: ' + money(selected.oneWay), { exact: true })).toBeVisible({ timeout: 30000 })
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 86400000))
+    await page.getByLabel(/Pickup Date/).fill(tomorrow)
+    await page.getByLabel(/Pickup Time/).fill('15:30')
+    await shot('booking')
+    await page.getByRole('link', { name: 'Next: Passenger Details' }).click()
+    await page.getByLabel(/First Name/).fill('Test')
+    await page.getByLabel(/Last Name/).fill('Passenger')
+    await page.getByLabel('Country dialing code').selectOption('+44')
+    await page.getByPlaceholder('Phone number', { exact: true }).fill('7700900123')
+    await page.getByLabel(/Email Address/).fill('qa@example.invalid')
+    await page.getByLabel(/Country of Residence/).selectOption('United Kingdom')
+    await page.getByPlaceholder('e.g. Green Nature Diamond Hotel, Siteler, Marmaris', { exact: true }).fill('Example Hotel, Marmaris')
+    const quotePromise = page.waitForResponse(res => res.url().startsWith(api + '/campaigns/quote?') && res.ok(), { timeout: 30000 })
+    await page.getByRole('button', { name: 'Continue to Confirmation' }).click()
+    await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
+    const quote = await (await quotePromise).json()
+    expect(quote.total).toBeGreaterThan(0)
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await expect(page.getByText('Total to pay', { exact: true })).toBeVisible()
+    await shot('review-before-submit')
+    // Use a deliberately nonexistent QA code; this is a GET-only check and never consumes coupons.
+    await page.getByLabel('Coupon code').fill('DW_QA_NONEXISTENT_7F91C6E2')
+    const rejectedQuote = page.waitForResponse(res => res.url().startsWith(api + '/campaigns/quote?') && new URL(res.url()).searchParams.get('coupon') === 'DW_QA_NONEXISTENT_7F91C6E2', { timeout: 30000 })
+    await page.getByRole('button', { name: 'Apply coupon' }).click()
+    expect((await rejectedQuote).status()).toBe(400)
+    await expect(page.getByRole('alert').filter({ hasText: 'Invalid coupon code.' })).toBeVisible()
+    await expect(page.getByText('Current fare without coupon', { exact: true })).toBeVisible()
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await page.getByRole('checkbox').check()
+    await expect(page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true })).toBeDisabled()
+    await shot('invalid-coupon')
+    await page.getByRole('button', { name: 'Remove coupon' }).click()
+    await expect(page.getByText('Total to pay', { exact: true })).toBeVisible()
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await shot('coupon-removed')
+    await page.goto(site + '/admin/route-prices')
+    await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible({ timeout: 30000 })
+    for (const endpoint of ['/route-prices/history', '/admin/pricing-offers']) {
+      const denied = await request.get(api + endpoint)
+      expect([401, 403]).toContain(denied.status())
+    }
+    expect(errors).toEqual([])
+  })
+}

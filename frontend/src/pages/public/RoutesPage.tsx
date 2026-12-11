@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useLanguage } from '../../shared/localization/language'
 import { routeLanguagePath } from '../../shared/localization/route-locales'
 import { PublicNavbar } from './PublicNavbar'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import type { TransferPrice } from '../../features/booking/useTransferPrices'
+import { PriceDisplay } from '../../components/PriceDisplay'
 import { routeJourneyContent } from '../../features/route-price/routeJourney'
 
 const featuredDestinations = [
@@ -18,9 +22,6 @@ const featuredDestinations = [
   { name: 'Sarigerme', slug: 'sarigerme' },
   { name: 'Kalkan', slug: 'kalkan' },
 ]
-function priceLabel(price: number) {
-  return new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', minimumFractionDigits: 2 }).format(price)
-}
 
 const routesCopy = {
   en: {
@@ -128,12 +129,17 @@ const routesCopy = {
 }
 
 export function RoutesPage() {
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   const { language } = useLanguage()
   const copy = routesCopy[language]
   const { prices: transferPrices, loading, error, refresh } = useTransferPrices()
   const featuredRoutes = useMemo(() => {
-    const minimums = new Map<string, number>()
-    for (const price of transferPrices.filter(row => bookingVehicles.some(vehicle => vehicle.id === row.vehicleId))) minimums.set(price.destination, Math.min(minimums.get(price.destination) ?? Infinity, price.oneWay))
+    const minimums = new Map<string, TransferPrice>()
+    for (const price of transferPrices.filter(row => bookingVehicles.some(vehicle => vehicle.id === row.vehicleId))) {
+      if (!Number.isFinite(price.oneWay) || price.oneWay <= 0) continue
+      const current = minimums.get(price.destination)
+      if (!current || price.oneWay < current.oneWay) minimums.set(price.destination, price)
+    }
     return featuredDestinations.map(({ name, slug }) => {
       const from = minimums.get(name)
       const journey = routeJourneyContent(slug, language)
@@ -192,7 +198,8 @@ export function RoutesPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {loading && featuredDestinations.map(({ slug }) => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-2xl border border-outline-variant bg-slate-100" data-testid="popular-destination-placeholder" key={slug} />)}
             {featuredRoutes.map((route, index) => (
-              <article className="group flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
+              <article className="group relative flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
+                <HomeCampaignArt theme={campaignTheme} slot="card" />
                 <div className="flex items-start justify-between gap-4">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-admin-primary/5 text-admin-primary">
                     <span translate="no" aria-hidden="true" className="material-symbols-outlined">{index % 2 === 0 ? 'location_on' : 'explore'}</span>
@@ -202,7 +209,8 @@ export function RoutesPage() {
                 <div className="mt-8 flex items-end justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold text-admin-primary">{route.destination}</h3>
-                    <p className="mt-1 text-xs text-on-surface-variant">{copy.airport} · {copy.from} {priceLabel(route.from)}</p>
+                    <p className="mt-1 text-xs text-on-surface-variant">{copy.airport}</p>
+                    <div className="mt-3 flex items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
                     <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : 'min'}</p>
                   </div>
                   <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline-variant text-admin-primary transition-colors hover:bg-surface-container-low" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${route.destination}`}>
@@ -244,7 +252,8 @@ export function RoutesPage() {
               <p aria-live="polite" className="mt-5 text-sm text-on-surface-variant">{routes.length} {copy.found}</p>
               <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {routes.map((route) => (
-                  <article className="flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
+                  <article className="dw-compact-theme-card relative flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
+                    <HomeCampaignArt theme={campaignTheme} slot="card" />
                     <div>
                       <p className="text-xs text-on-surface-variant">{copy.airport} ↔</p>
                       <h3 className="mt-1 font-semibold text-admin-primary">{route.destination}</h3>
@@ -252,7 +261,7 @@ export function RoutesPage() {
                     <div className="flex items-center justify-between gap-3 border-t border-outline-variant pt-4">
                       <div>
                         <p className="text-xs text-on-surface-variant">{tripType === 'one-way' ? copy.oneWay : copy.roundTrip}</p>
-                        <p className="text-xl font-bold tabular-nums text-admin-primary">{priceLabel(tripType === 'one-way' ? route.oneWay : route.roundTrip)}</p>
+                        <PriceDisplay amount={tripType === 'one-way' ? route.oneWay : route.roundTrip} original={tripType === 'one-way' ? route.originalOneWay : route.originalRoundTrip} saving={tripType === 'one-way' ? route.savingOneWay : route.savingRoundTrip} compact />
                       </div>
                       <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90" to={`/booking?${new URLSearchParams({ destination: route.destination, vehicle: selectedVehicle, tripType })}`}>{copy.bookNow}</Link>
                     </div>

@@ -1,6 +1,9 @@
 import { supportEmail } from '../../features/booking/support'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
+import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
@@ -165,6 +168,9 @@ const homeCopy = {
 export function HomePage() {
   const { language } = useLanguage()
   const copy = homeCopy[language]
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
+  const { pathname, search } = useLocation()
+  const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   useEffect(() => {
     const previousTitle = document.title
     const existingMeta = document.querySelector('meta[name="description"]')
@@ -191,8 +197,9 @@ export function HomePage() {
       <main>
       <header className="relative min-h-[700px] flex items-center justify-center overflow-hidden bg-primary">
         <div className="absolute inset-0 bg-gradient-to-b from-primary/60 to-primary" />
+        <HomeCampaignArt theme={campaignTheme} slot="hero" />
         <div className="relative z-10 w-full min-w-0 max-w-container-max mx-auto px-gutter text-center">
-          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto">
+          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.hero}
           </h1>
           <p className="font-body-lg text-body-lg text-white/80 mb-stack-lg max-w-2xl mx-auto">
@@ -208,7 +215,7 @@ export function HomePage() {
             </Link>
             <Link
               className="bg-white/10 border border-white/30 text-white px-10 py-4 rounded-lg font-bold text-lg hover:bg-white/15 transition-colors"
-              to="/routes"
+              to={campaignThemePreviewHref('/routes', preview)}
             >
               {copy.routes}
             </Link>
@@ -280,7 +287,7 @@ export function HomePage() {
                 {copy.vehiclesIntro}
               </p>
             </div>
-            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to="/vehicles">
+            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to={campaignThemePreviewHref('/vehicles', preview)}>
               {copy.allVehicles}
               <span translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
                 arrow_forward
@@ -289,7 +296,8 @@ export function HomePage() {
           </div>
           <div className="grid grid-cols-1 gap-stack-lg sm:grid-cols-2 lg:grid-cols-4">
             {fleetCatalogue.map((vehicle) => (
-              <article key={vehicle.bookingVehicleId} className="professional-card accent-border-left flex min-w-0 flex-col rounded-xl p-6">
+              <article key={vehicle.bookingVehicleId} className="dw-home-vehicle-card professional-card accent-border-left relative flex min-w-0 flex-col rounded-xl p-6">
+                <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
                 <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label="Vehicle comfort features">
@@ -320,7 +328,8 @@ export function HomePage() {
 
       <GuestPhotos />
 
-      <section className="py-24 bg-white border-y border-outline" id="routes">
+      <section className="relative py-24 bg-white border-y border-outline" id="routes">
+        <HomeCampaignArt theme={campaignTheme} slot="routes" />
         <div className="max-w-container-max mx-auto px-gutter">
           <h2 className="font-headline-lg text-headline-lg text-on-surface mb-stack-lg">
             {copy.popular}
@@ -429,7 +438,7 @@ export function HomePage() {
 
       <section className="py-24 relative bg-background">
         <div className="max-w-container-max mx-auto px-gutter text-center relative z-10">
-          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md">
+          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.cta}
           </h2>
           <p className="font-body-lg text-body-lg text-on-surface-variant mb-stack-lg max-w-xl mx-auto">
@@ -463,8 +472,8 @@ export function HomePage() {
             <nav aria-label={copy.explore} className="md:col-span-3">
               <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-white">{copy.explore}</h2>
               <ul className="space-y-3 text-sm text-white/75">
-                <li><Link className="hover:text-white focus-visible:underline" to="/routes">{copy.routesLabel}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/vehicles">{copy.fleet}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref('/routes', preview)}>{copy.routesLabel}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref('/vehicles', preview)}>{copy.fleet}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to="/services">{copy.services}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to="/guides">{copy.guidesLabel}</Link></li>
               </ul>

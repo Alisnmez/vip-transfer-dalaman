@@ -1,3 +1,4 @@
+import { Booking2027CashPanel } from './Booking2027CashPanel'
 import { DispatchDetails } from './DispatchPanel'
 import { bookingVehicles, vehicleLabel } from '../../features/booking/bookingVehicles'
 import { useEffect, useState } from 'react'
@@ -6,9 +7,10 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { ProcessingButton } from '../../components/ProcessingButton'
 
 import { getBooking, getBookingEmailStatuses, updateBooking, updateBookingStatus } from '../../features/booking/api'
+import { markBookingViewed } from '../../features/booking/bookingReadState'
 import type { BookingEmailStatus } from '../../features/booking/api'
 import { adminBookingStatusLabel, bookingStatus, formatBookingReceivedAt, formatTransferDateTime } from '../../features/booking/formatters'
-import { bookingErrorMessage } from '../../features/booking/api/errors'
+import { bookingEmailHistoryErrorMessage, bookingErrorMessage } from '../../features/booking/api/errors'
 import type { Booking, BookingRequest } from '../../features/booking/types'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -38,6 +40,8 @@ export function BookingDetailPage() {
   const [notice, setNotice] = useState('')
   const { processing: saving, run: runSaving } = useAsyncAction()
   const [editing, setEditing] = useState(false)
+  const [emailOpenFor, setEmailOpenFor] = useState<number | null>(null)
+  const [emailCopyMessage, setEmailCopyMessage] = useState('')
   const [draft, setDraft] = useState<BookingRequest | null>(null)
   const [loading, setLoading] = useState(Number.isSafeInteger(id) && id > 0)
 
@@ -45,7 +49,11 @@ export function BookingDetailPage() {
     if (!Number.isSafeInteger(id) || id < 1) return
     let active = true
     getBooking(id)
-      .then(value => { if (active) setBooking(value) })
+      .then(value => {
+        if (!active) return
+        setBooking(value)
+        if (value.id === id) markBookingViewed(id)
+      })
       .catch((err: Error) => { if (active) setError(err.message) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -55,7 +63,7 @@ export function BookingDetailPage() {
     if (!Number.isSafeInteger(id) || id < 1) return
     setEmailLoading(true); setEmailError('')
     try { setEmailStatuses(await getBookingEmailStatuses(id)) }
-    catch (error) { setEmailError(error instanceof Error ? error.message : 'Could not load email history.') }
+    catch (error) { setEmailError(bookingEmailHistoryErrorMessage(error)) }
     finally { setEmailLoading(false) }
   }
 
@@ -99,6 +107,18 @@ export function BookingDetailPage() {
   const previewFare = selectedPrice && draft && capacityValid
     ? (draft.tripType === 'round-trip' ? selectedPrice.roundTrip : selectedPrice.oneWay)
     : null
+
+  const customerEmail = booking?.email?.trim() || ''
+  const canDraftEmail = /^[^\s@,;<>]+@[^\s@,;<>]+$/.test(customerEmail)
+  const emailOpen = emailOpenFor === booking?.id
+  const emailSubject = `DalamanWay booking ${booking?.reference || `#${id}`}`
+  const gmailDraft = new URLSearchParams({ view: 'cm', fs: '1', to: customerEmail, su: emailSubject })
+
+  async function copyEmailAddress() {
+    setEmailCopyMessage('')
+    try { await navigator.clipboard.writeText(customerEmail); setEmailCopyMessage('Email address copied.') }
+    catch { setEmailCopyMessage('Copy is unavailable. Select the address above to copy it manually.') }
+  }
 
   async function saveDetails(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -147,14 +167,32 @@ export function BookingDetailPage() {
           </select>
         </label>
         {booking.phoneNumber && <a className="rounded-lg border p-3" href={`tel:${booking.phoneNumber}`}>Call customer</a>}
-        {booking.email && <a className="rounded-lg border p-3" href={`mailto:${booking.email}`}>Email customer</a>}
+        {customerEmail ? <button type="button" className="rounded-lg border p-3" aria-expanded={emailOpen} aria-controls="customer-email-options" onClick={() => {
+          setEmailOpenFor(emailOpen ? null : booking.id)
+          setEmailCopyMessage('')
+        }}>Email customer</button> : <p className="self-center text-sm text-on-surface-variant">No customer email on file.</p>}
         <button type="button" className="rounded-lg border p-3" onClick={async () => {
           try { await navigator.clipboard.writeText([booking.reference, booking.customerName, booking.pickUpLocation+' → '+booking.dropOffLocation, formatTransferDateTime(booking.transferDateTime), booking.returnDateTime && 'Return '+formatTransferDateTime(booking.returnDateTime), booking.passengerCount+' passengers'].filter(Boolean).join('\n')); setNotice('Trip details copied.') }
           catch { setNotice('Clipboard unavailable in this browser.') }
         }}>Copy trip details</button>
         <button type="button" disabled={saving} onClick={editing ? () => setEditing(false) : beginEdit} className="rounded-lg border border-outline-variant bg-white px-4 py-3 font-semibold text-gray-900">{editing ? 'Cancel editing' : 'Edit booking details'}</button>
+        <div id="customer-email-options" hidden={!emailOpen || !customerEmail} className="w-full rounded-lg border border-outline-variant bg-surface-container-low p-4">
+          <label className="block text-sm font-semibold">Customer email address
+            <input readOnly value={customerEmail} className="mt-1 block w-full max-w-md select-text rounded-lg border border-outline-variant bg-white px-3 py-2 font-normal" />
+          </label>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {canDraftEmail && <>
+              <a className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-3 text-sm font-semibold text-white" href={`https://mail.google.com/mail/?${gmailDraft}`} target="_blank" rel="noopener noreferrer">Open Gmail draft (new tab)</a>
+              <a className="inline-flex min-h-11 items-center rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold" href={`mailto:${encodeURIComponent(customerEmail).replace('%40', '@')}?subject=${encodeURIComponent(emailSubject)}`}>Use default mail app</a>
+            </>}
+            <button type="button" className="min-h-11 rounded-lg border border-outline-variant bg-white px-3 text-sm font-semibold" onClick={() => { void copyEmailAddress() }}>Copy email address</button>
+          </div>
+          <p className="mt-2 text-xs text-on-surface-variant">{canDraftEmail ? 'Opens a draft. Review and send it from your email account.' : 'The saved address is not in a valid format. Update the booking email before opening a draft.'}</p>
+          <p className="mt-1 text-sm text-on-surface-variant" role="status">{emailCopyMessage}</p>
+        </div>
         <p className="w-full text-sm text-on-surface-variant">New bookings are confirmed when successfully saved. Crew dispatch and driver assignment are separate operations below. Check email history for notification status; confirmation does not prove email delivery.</p>
       </div>}
+      {booking?.id === id && bookingStatus(booking.status) === 'COMPLETED' && <Booking2027CashPanel key={id} id={id} />}
       {booking && <DispatchDetails key={booking.id} id={booking.id} readNoticeLeg={location.state?.readNoticeLeg} />}
       {editing && draft && <form onSubmit={event => { void saveDetails(event) }} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-outline-variant bg-white p-4 sm:grid-cols-2 sm:p-6">
         {([

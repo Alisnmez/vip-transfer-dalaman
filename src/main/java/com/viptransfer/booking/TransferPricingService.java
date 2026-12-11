@@ -44,7 +44,12 @@ public class TransferPricingService {
     }
 
     public List<PublishedPrice> publishedPrices() {
-        Map<String, RoutePrice> overrides = repository == null ? Map.of() : repository.findByOrigin("Dalaman Airport").stream()
+        return publishedPrices(repository == null ? List.of() : repository.findByOrigin("Dalaman Airport"));
+    }
+
+    /** Use the same authoritative catalogue with an already loaded (or locked) tariff snapshot. */
+    public List<PublishedPrice> publishedPrices(List<RoutePrice> rows) {
+        Map<String, RoutePrice> overrides = rows.stream()
             .collect(Collectors.toMap(row -> row.destination + "\u0000" + row.vehicleType, row -> row));
         List<PublishedPrice> result = new ArrayList<>();
         for (JsonNode entry : prices) {

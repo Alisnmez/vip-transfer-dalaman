@@ -1,4 +1,5 @@
 export const publicNavItems = [
+  { label: 'Partners', translations: { en: 'Partners', de: 'Partner', ru: 'Партнёрам' }, to: '/partners' },
   { label: 'Home', translations: { en: 'Home', de: 'Startseite', ru: 'Главная' }, to: '/' },
   { label: 'Routes', translations: { en: 'Routes', de: 'Strecken', ru: 'Маршруты' }, to: '/routes' },
   { label: 'Vehicles', translations: { en: 'Vehicles', de: 'Fahrzeuge', ru: 'Автомобили' }, to: '/vehicles' },

@@ -2,23 +2,41 @@ import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { Link } from 'react-router-dom'
-import { useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
-import { createBooking } from '../../features/booking/api'
+import { PriceDisplay } from '../../components/PriceDisplay'
+import { createBooking, request } from '../../features/booking/api'
 import { bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
-import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
 import type { TransferDetails, PassengerDetails } from '../../features/booking/validateBookingDetails'
 import { readReceiptFromStorages, saveReceiptToStorages } from '../../features/booking/receipt'
 import type { BookingReceipt, ReceiptStorage } from '../../features/booking/receipt'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+
+type FareQuote = { original: number; discount: number; total: number }
+
+function validFareQuote(value: FareQuote): boolean {
+  return !!value && [value.original, value.discount, value.total].every(Number.isFinite)
+    && value.total > 0 && value.discount >= 0
+    && Math.abs(value.original - value.discount - value.total) < 0.001
+}
+
+function couponQuoteError(error: unknown): string {
+  if (error instanceof BookingApiError && (error.status === 400 || error.status === 422)) {
+    if (error.message === 'Invalid coupon code.') return 'Invalid coupon code.'
+    if (error.message === 'Coupon is unavailable for this transfer.' || error.message === 'Coupon is unavailable for this fare.' || error.message === 'Discount must leave a positive fare.') return 'Coupon is unavailable for this transfer.'
+    return 'Could not apply this coupon. Check the code or remove it.'
+  }
+  return 'Could not apply this coupon. Please retry or remove it.'
+}
 
 function availableReceiptStorages(): ReceiptStorage[] {
   const storages: ReceiptStorage[] = []
@@ -59,12 +77,71 @@ export function BookingConfirmationPage() {
   const display = (v: unknown) => v == null || v === '' ? t('Not provided') : String(v)
   const routeDestination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
   const catalogPrice = routeDestination && transfer.vehicleId && transfer.tripType ? findTransferPrice(routeDestination, transfer.vehicleId, transfer.tripType) : null
-  const price = catalogPrice === null ? t("Price to be confirmed") : `£${catalogPrice.toFixed(2)}`
+  const [coupon, setCoupon] = useState(() => (new URLSearchParams(window.location.search).get('coupon') || '').trim().toUpperCase())
+  const [couponDraft, setCouponDraft] = useState(coupon)
+  const [quote, setQuote] = useState<FareQuote | null>(null)
+  const [baseQuote, setBaseQuote] = useState<FareQuote | null>(null)
+  const missingQuoteDetails = !transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime
+  const [quoteError, setQuoteError] = useState(missingQuoteDetails ? 'Required booking information is missing. Please return to the previous steps.' : '')
+  const [quoteLoading, setQuoteLoading] = useState(!missingQuoteDetails)
+  const [revision, setRevision] = useState(0)
+  const couponPending = couponDraft !== coupon
+  function refreshQuote(nextCoupon = coupon) {
+    if (missingQuoteDetails) return
+    setCoupon(nextCoupon)
+    setQuote(null)
+    setQuoteError('')
+    setQuoteLoading(true)
+    setDetailsAccepted(false)
+    setRevision(value => value + 1)
+  }
+  useEffect(() => {
+    if (receipt) return
+    if (!transfer.pickUpLocation || !transfer.dropOffLocation || !transfer.vehicleId || !transfer.tripType || !transfer.passengerCount || !transfer.pickUpDate || !transfer.pickUpTime) return
+    let live = true
+    const params = new URLSearchParams({ pickup: transfer.pickUpLocation, destination: transfer.dropOffLocation, vehicle: transfer.vehicleId, trip: transfer.tripType, passengers: String(transfer.passengerCount), travelAt: transfer.pickUpDate + 'T' + transfer.pickUpTime + ':00' })
+    const fetchQuote = async (code: string) => {
+      params.set('coupon', code)
+      const value = await request<FareQuote>(`${import.meta.env.VITE_API_BASE_URL || ''}/campaigns/quote?${params}`)
+      if (!validFareQuote(value)) throw new Error('Invalid fare response.')
+      return value
+    }
+    void (async () => {
+      try {
+        const base = await fetchQuote('')
+        if (!live) return
+        setBaseQuote(base)
+        if (!coupon) { setQuote(base); return }
+        try {
+          const discounted = await fetchQuote(coupon)
+          if (!live) return
+          if (Math.abs(discounted.original - base.original) > 0.001 || discounted.total > base.total + 0.001) throw new Error('Fare changed during quote.')
+          setQuote(discounted)
+        } catch (err) {
+          if (live) setQuoteError(couponQuoteError(err))
+        }
+      } catch (err) {
+        if (live) { setBaseQuote(null); setQuoteError(bookingErrorMessage(err, 'create')) }
+      } finally {
+        if (live) setQuoteLoading(false)
+      }
+    })()
+    return () => { live = false }
+  }, [transfer, coupon, revision, receipt])
+  useEffect(() => {
+    if (receipt || submissionUncertain || processing || missingQuoteDetails) return
+    const refresh = () => { setQuote(null); setBaseQuote(null); setQuoteError(''); setQuoteLoading(true); setDetailsAccepted(false); setRevision(value => value + 1) }
+    window.addEventListener(campaignPricingChangeEvent, refresh)
+    return () => window.removeEventListener(campaignPricingChangeEvent, refresh)
+  }, [receipt, submissionUncertain, processing, missingQuoteDetails])
+  const finalPrice = quote?.total ?? null
+  const shownQuote = quote ?? baseQuote
+  const couponSaving = quote && baseQuote && coupon ? Math.max(0, Math.round((baseQuote.total - quote.total) * 100) / 100) : 0
   const schedule = transfer.pickUpDate && transfer.pickUpTime ? transfer.pickUpDate + ' ' + transfer.pickUpTime : t("Not provided")
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
   function handleConfirm() {
-    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null) return
+    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null || !quote || quoteLoading || quoteError || couponPending) return
     void run(async () => {
     setError('')
     setSubmissionUncertain(false)
@@ -122,6 +199,8 @@ export function BookingConfirmationPage() {
         hotelName: passengerData.hotelName || '',
         specialRequests: passengerData.specialRequests || '',
         tripType: transferData.tripType,
+        expectedPrice: quote.total,
+        ...(coupon ? { couponCode: coupon } : {}),
       })
       if (typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
         setSubmissionUncertain(true)
@@ -277,14 +356,30 @@ export function BookingConfirmationPage() {
               <h3 className="font-title-md text-title-md text-primary-fixed-dim mb-2">
                 {t("Price Details")}
               </h3>
-              <p className="font-label-xs text-label-xs opacity-70 mb-4 uppercase">
-                {t("Published Route Price")}
-              </p>
+              <label className="block mb-2">{t("Coupon code")}
+                <input className="block w-full rounded border p-2 text-on-surface bg-white" maxLength={64} disabled={processing || submissionUncertain} value={couponDraft} onChange={event => { setDetailsAccepted(false); setCouponDraft(event.target.value.replace(/[^A-Za-z0-9_-]/g, '').toUpperCase()) }} />
+              </label>
+              <div className="flex flex-wrap gap-2 mb-3">
+                <button type="button" className="rounded border border-current px-3 py-2 font-semibold" disabled={processing || submissionUncertain || !couponDraft || (quoteLoading && !couponPending)} onClick={() => refreshQuote(couponDraft)}>{t("Apply coupon")}</button>
+                {(coupon || couponDraft) && <button type="button" className="underline px-2 py-2" disabled={processing || submissionUncertain} onClick={() => { setCouponDraft(''); refreshQuote('') }}>{t("Remove coupon")}</button>}
+              </div>
+              {quoteLoading && <p role="status">{t("Loading current prices...")}</p>}
+              {quoteError && <p role="alert">{t(quoteError)}</p>}
+              {coupon && quote && !quoteLoading && !quoteError && <p className="text-sm font-semibold">{t("Coupon applied")}: {coupon}</p>}
+              {couponPending && <p className="text-sm">{t("Apply or remove the coupon before confirming.")}</p>}
+              <button type="button" className="underline text-sm" disabled={processing || submissionUncertain} onClick={() => refreshQuote()}>{t("Refresh prices")}</button>
             </div>
-            <div className="py-6 border-y border-on-primary-container/20">
-              <div className="flex justify-between items-baseline">
-                <span className="font-body-md text-body-md">{t("Published Price")}</span>
-                <span className="font-title-lg text-title-lg text-white">{price}</span>
+            <div className="py-6 border-y border-on-primary-container/20" aria-live="polite">
+              {shownQuote && baseQuote && !quoteLoading && <dl className="space-y-2 mb-4 text-sm">
+                <div className="flex justify-between gap-2"><dt>{t("Published Route Price")}</dt><dd>£{baseQuote.original.toFixed(2)}</dd></div>
+                {baseQuote.discount > 0 && <div className="flex justify-between gap-2"><dt>{t("Campaign discount")}</dt><dd>−£{baseQuote.discount.toFixed(2)}</dd></div>}
+                {couponSaving > 0 && <div className="flex justify-between gap-2"><dt>{t("Coupon discount")}</dt><dd>−£{couponSaving.toFixed(2)}</dd></div>}
+              </dl>}
+              <div className="flex flex-wrap justify-between items-center gap-3">
+                <span className="font-body-md text-body-md">{t(quote && !quoteLoading && !quoteError ? "Total to pay" : "Current fare without coupon")}</span>
+                <div className="rounded-lg bg-white p-4">
+                  {quoteLoading ? <span className="text-admin-primary">{t("Loading current prices...")}</span> : shownQuote ? <PriceDisplay amount={shownQuote.total} /> : <span className="text-admin-primary">{t("Price to be confirmed")}</span>}
+                </div>
               </div>
               <p className="font-label-xs text-label-xs text-primary-fixed-dim mt-2">
                 {t("This is the published fare for your selected route and vehicle. There are no extra charges.")}
@@ -324,7 +419,7 @@ export function BookingConfirmationPage() {
               <h2 className="font-title-md text-title-md">{t("Payment Information")}</h2>
             </div>
             <div className="flex-grow space-y-4">
-              <CashPaymentSummary amountGbp={catalogPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
+              <CashPaymentSummary amountGbp={finalPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
               <p className="font-label-sm text-on-surface-variant">
                 {t("Your booking will be confirmed after a successful save. No separate operator approval is required.")}
               </p>
@@ -352,7 +447,7 @@ export function BookingConfirmationPage() {
               processing={processing}
               processingLabel={t("PROCESSING...")}
               className="w-full md:w-auto px-12 py-5 bg-admin-primary text-on-primary font-title-md text-title-md rounded-full shadow-lg hover:shadow-xl transition-standard active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null}
+              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null || !quote || quoteLoading || !!quoteError || couponPending}
               onClick={handleConfirm}
               type="button"
             >
