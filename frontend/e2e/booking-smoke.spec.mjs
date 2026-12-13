@@ -926,7 +926,8 @@ test('admin Calendar changes views and periods and filters booking status', asyn
 test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
   await adminFixture(page, { width: 390 })
   await page.getByRole('navigation', { name: 'Mobile shortcuts' }).getByRole('link', { name: 'Calendar', exact: true }).click()
-  const booking = page.getByRole('link', { name: /Menu test passenger/ })
+  await expect(page).toHaveURL(/\/admin\/calendar$/)
+  const booking = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
   await expect(booking).toBeVisible()
   const calendarOverflow = () => booking.evaluate(link => {
     const grid = link.closest('.grid')
