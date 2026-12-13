@@ -49,12 +49,12 @@ function PublicNavbarContent() {
 
   return (
     <header className="fixed left-0 top-0 z-50 h-20 w-full border-b border-outline-variant bg-white shadow-sm">
-      <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter">
+      <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter lg:px-4 xl:px-gutter">
         <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to={campaignThemePreviewHref('/', preview)}>
-          <img src="/dalamanway-logo.svg" alt="DalamanWay — Private Airport Transfers" className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px]" />
+          <img src="/dalamanway-logo.svg" alt="DalamanWay — Private Airport Transfers" className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px] lg:max-w-[160px] xl:max-w-[240px]" />
         </Link>
 
-        <nav aria-label={copy.main} className="hidden min-w-0 items-center justify-center gap-3 2xl:gap-5 2xl:flex">
+        <nav aria-label={copy.main} className="hidden min-w-0 items-center justify-center gap-2 lg:flex xl:gap-3 2xl:gap-5">
           {mainItems.map((item) => (
             <NavLink
               className={({ isActive }) =>
@@ -74,7 +74,9 @@ function PublicNavbarContent() {
           <div className="relative" ref={exploreRef}>
             <button type="button" aria-expanded={exploreOpen} aria-controls="explore-navigation" onClick={() => setExploreOpen(open => !open)} className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-on-surface-variant hover:text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary">
               {copy.explore}
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">{exploreOpen ? 'expand_less' : 'expand_more'}</span>
+              <svg aria-hidden="true" className={`h-4 w-4 shrink-0 ${exploreOpen ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none">
+                <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
             {exploreOpen && (
               <div id="explore-navigation" className="absolute left-0 top-full mt-4 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
@@ -114,7 +116,7 @@ function PublicNavbarContent() {
             aria-controls="mobile-navigation"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? copy.close : copy.open}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-admin-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary 2xl:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-admin-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary lg:hidden"
             onClick={() => setMenuOpen((open) => !open)}
             type="button"
           >
@@ -124,7 +126,7 @@ function PublicNavbarContent() {
       </div>
 
       {menuOpen && (
-        <nav aria-label={copy.mobile} className="absolute left-0 right-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-xl 2xl:hidden" id="mobile-navigation">
+        <nav aria-label={copy.mobile} className="absolute left-0 right-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden" id="mobile-navigation">
           <div className="mx-auto flex max-w-container-max flex-col gap-1">
             {publicNavItems.map((item) => (
               <NavLink

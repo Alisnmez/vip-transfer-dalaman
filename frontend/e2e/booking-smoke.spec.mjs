@@ -120,6 +120,62 @@ for (const width of [390, 1440]) {
   })
 }
 
+test('public navigation fits compact desktop widths in all supported languages', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('http://127.0.0.1:4173/')
+  const names = [
+    { code: 'en', nav: 'Main navigation', menu: 'Open menu' },
+    { code: 'de', nav: 'Hauptnavigation', menu: 'Menü öffnen' },
+    { code: 'ru', nav: 'Главное меню', menu: 'Открыть меню' },
+  ]
+  const header = page.locator('header').first()
+  for (const width of [1280, 1100, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    for (const { code, nav, menu } of names) {
+      await header.getByRole('combobox').selectOption(code)
+      const navigation = header.getByRole('navigation', { name: nav, exact: true })
+      await expect(navigation).toBeVisible()
+      await expect(navigation.locator('a')).toHaveCount(4)
+      await expect(header.getByRole('button', { name: menu, exact: true })).toBeHidden()
+      await page.evaluate(() => document.fonts.ready)
+      const bounds = await navigation.evaluate(node => {
+        const area = element => {
+          const { left, right, width } = element.getBoundingClientRect()
+          return { left, right, width }
+        }
+        return { nav: area(node), logo: area(node.previousElementSibling), controls: area(node.nextElementSibling),
+          viewport: document.documentElement.clientWidth, items: [...node.children].map(area) }
+      })
+      const fits = bounds.logo.width > 0 && bounds.logo.right <= bounds.nav.left + 1 &&
+        bounds.nav.right <= bounds.controls.left + 1 && bounds.controls.right <= bounds.viewport + 1 &&
+        bounds.items.every(item => item.left >= bounds.nav.left - 1 && item.right <= bounds.nav.right + 1)
+      expect(fits, `${width}px / ${code}: ${JSON.stringify(bounds)}`).toBe(true)
+    }
+  }
+  await header.getByRole('combobox').selectOption('en')
+  const explore = header.getByRole('button', { name: 'Explore', exact: true })
+  await explore.click()
+  await expect(header.locator('#explore-navigation').getByRole('link', { name: 'FAQ', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(explore).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('public navigation keeps the hamburger below the desktop breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.goto('http://127.0.0.1:4173/')
+  for (const width of [390, 768, 1023]) {
+    await page.setViewportSize({ width, height: 800 })
+    const trigger = page.getByRole('button', { name: 'Open menu', exact: true })
+    await expect(trigger).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main navigation', exact: true })).toBeHidden()
+    await trigger.click()
+    const menu = page.getByRole('navigation', { name: 'Mobile navigation', exact: true })
+    await expect(menu.getByRole('link', { name: 'Routes', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Close menu', exact: true }).click()
+    await expect(menu).toBeHidden()
+  }
+})
+
 test('copy restrictions spare contact, policy, booking inputs and route prices', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
   await page.goto('http://127.0.0.1:4173/contact')
