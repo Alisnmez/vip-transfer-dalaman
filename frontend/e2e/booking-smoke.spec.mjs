@@ -144,6 +144,63 @@ test('copy restrictions spare contact, policy, booking inputs and route prices',
   await expect(page.locator('#route-payment-terms')).not.toHaveCSS('user-select', 'none')
 })
 
+test('booking lookup works from the keyboard and clears the old result when shared details change', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  let lookups = 0
+  await page.route('**/bookings/public-lookup', route => {
+    lookups++
+    return route.fulfill({ json: {
+      reference: 'QA12345', status: 'CONFIRMED', customerName: 'Fixture Passenger', passengerCount: 2,
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: '2027-06-01T12:00:00',
+    } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const view = page.getByRole('region', { name: 'View booking' })
+  await view.getByLabel('Booking reference').fill('qa12345')
+  await view.getByLabel('Booking email address').fill('fixture@example.invalid')
+  await view.getByLabel('Booking email address').press('Enter')
+  await expect(view.getByRole('heading', { name: 'Booking QA12345' })).toBeVisible()
+  expect(lookups).toBe(1)
+  await page.locator('#booking-reference').fill('QA54321')
+  await expect(view.getByRole('heading', { name: 'Booking QA12345' })).toHaveCount(0)
+  await expect(view.getByLabel('Booking reference')).toHaveValue('QA54321')
+  expect(lookups).toBe(1)
+})
+
+test('a late lookup notice does not replace the result for the current form', async ({ page }) => {
+  let releaseFirst
+  const firstOnHold = new Promise(resolve => { releaseFirst = resolve })
+  await page.route('**/bookings/public-lookup', async route => {
+    const { bookingReference } = route.request().postDataJSON()
+    if (bookingReference === 'QA12345') {
+      await firstOnHold
+      return route.fulfill({ status: 404, json: { message: 'Not found' } })
+    }
+    return route.fulfill({ json: {
+      reference: bookingReference, status: 'CONFIRMED', customerName: 'Fixture Passenger', passengerCount: 2,
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: '2027-06-01T12:00:00',
+    } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const view = page.getByRole('region', { name: 'View booking' })
+  const reference = view.getByLabel('Booking reference')
+  const find = view.getByRole('button', { name: 'Find My Booking' })
+  await reference.fill('QA12345')
+  await view.getByLabel('Booking email address').fill('fixture@example.invalid')
+  const started = page.waitForRequest('**/bookings/public-lookup')
+  await find.click()
+  await started
+  await reference.fill('QA54321')
+  await find.click()
+  const booking = view.getByRole('heading', { name: 'Booking QA54321' })
+  await expect(booking).toBeVisible()
+  const firstResponse = page.waitForResponse(response => response.url().endsWith('/bookings/public-lookup') && response.status() === 404)
+  releaseFirst()
+  await (await firstResponse).finished()
+  await expect(booking).toBeVisible()
+  await expect(view.getByRole('alert')).toHaveCount(0)
+})
+
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
 async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false } = {}) {
