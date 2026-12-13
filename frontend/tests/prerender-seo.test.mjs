@@ -229,3 +229,22 @@ test('staging builds publish no FAQPage data', async () => {
   const { pages } = await render('https://vip-transfer-dalaman-test.onrender.com')
   for (const path of ['faq', 'routes/fethiye']) assert.doesNotMatch(pages.get(path), /application\/ld\+json/)
 })
+
+test('declares one stable square search favicon and keeps small browser fallback sizes', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const iconTags = [...html.matchAll(/<link\b[^>]*\brel="(?:shortcut )?icon"[^>]*>/gi)].map(([tag]) => tag)
+  assert.deepEqual(iconTags, ['<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />'])
+
+  const png = await readFile(new URL('../public/favicon.png', import.meta.url))
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 192)
+  assert.equal(png.readUInt32BE(20), 192)
+
+  const ico = await readFile(new URL('../public/favicon.ico', import.meta.url))
+  assert.equal(ico.readUInt16LE(2), 1)
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+    const offset = 6 + 16 * index
+    return [ico.readUInt8(offset), ico.readUInt8(offset + 1)]
+  })
+  for (const size of [16, 32, 48]) assert.ok(sizes.some(([width, height]) => width === size && height === size))
+})
