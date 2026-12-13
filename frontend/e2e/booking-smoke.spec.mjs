@@ -1197,6 +1197,37 @@ test('booking transfer and passenger routes render without browser errors', asyn
   expect(errors, 'Uncaught browser errors').toEqual([])
 })
 
+for (const airportPickup of [true, false]) {
+  const addressName = airportPickup ? 'Drop-off Address in Turkey' : 'Pickup Address in Turkey'
+  test(`passenger form exposes and focuses its labels for ${addressName}`, async ({ page }) => {
+    await page.setViewportSize({ width: airportPickup ? 390 : 1440, height: 900 })
+    await page.addInitScript(pickup => {
+      sessionStorage.setItem('bookingTransferInfo', JSON.stringify({ pickUpLocation: pickup ? 'Dalaman Airport' : 'Marmaris(Any Hotel)' }))
+    }, airportPickup)
+    await page.goto('http://127.0.0.1:4173/booking/passenger')
+    const phone = page.getByRole('textbox', { name: /^Phone Number\b/i })
+    const address = page.getByRole('textbox', { name: addressName, exact: true })
+    const requests = page.getByRole('textbox', { name: 'Special Requests', exact: true })
+    await expect(phone).toBeVisible()
+    await expect(phone).toHaveAttribute('required', '')
+    await expect(address).toHaveAccessibleDescription(/Enter the hotel, villa, apartment/)
+    await page.locator('label').filter({ hasText: addressName }).click()
+    await expect(address).toBeFocused()
+    await expect(requests).toBeVisible()
+    if (airportPickup) {
+      await page.getByRole('textbox', { name: 'First Name', exact: true }).fill('Fixture')
+      await page.getByRole('textbox', { name: 'Last Name', exact: true }).fill('Passenger')
+      await page.getByRole('textbox', { name: 'Email Address', exact: true }).fill('fixture@example.invalid')
+      await phone.fill('5551234')
+      await page.getByRole('button', { name: /Continue to Confirmation/i }).click()
+      await expect(phone).toHaveAttribute('aria-invalid', 'true')
+      await expect(phone).toHaveAccessibleDescription(/Turkish mobile numbers must contain 10 digits/)
+      await phone.fill('5551234567')
+      await expect(phone).not.toHaveAttribute('aria-invalid')
+    }
+  })
+}
+
 test('admin booking pages require sign-in before displaying private data', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

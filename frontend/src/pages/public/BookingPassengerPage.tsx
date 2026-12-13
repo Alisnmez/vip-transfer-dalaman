@@ -229,7 +229,7 @@ export function BookingPassengerPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                   <div className="flex flex-col gap-2">
-                    <label className="font-label-sm text-label-sm text-on-surface-variant">
+                    <label htmlFor="passenger-phone" className="font-label-sm text-label-sm text-on-surface-variant">
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
@@ -237,6 +237,7 @@ export function BookingPassengerPage() {
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
+                        id="passenger-phone"
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
                           const value = event.target.value.trim()
@@ -256,9 +257,12 @@ export function BookingPassengerPage() {
                         maxLength={countryCode === '+7' ? undefined : nationalNumberLimit}
                         type="tel"
                         value={phoneNumber}
+                        required
+                        aria-invalid={phoneError ? true : undefined}
+                        aria-describedby={phoneError ? 'passenger-phone-error' : undefined}
                       />
                     </div>
-                    {phoneError && <p role="alert" className="text-sm text-error">{t(phoneError)}</p>}
+                    {phoneError && <p id="passenger-phone-error" role="alert" className="text-sm text-error">{t(phoneError)}</p>}
                   </div>
                   <FormField
                     label={t("Email Address")} required
@@ -305,13 +309,15 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-transfer-address" className="font-label-sm text-label-sm text-on-surface-variant">
                     {isAirportPickup() ? t("Drop-off Address in Turkey") : t("Pickup Address in Turkey")}<RequiredMark />
                   </label>
-                  <p className="text-sm text-on-surface-variant">
+                  <p id="passenger-transfer-address-help" className="text-sm text-on-surface-variant">
                     {t("Enter the hotel, villa, apartment or exact street address where the driver should meet you or drop you off. Not your home address abroad.")}
                   </p>
                   <input
+                    id="passenger-transfer-address"
+                    aria-describedby="passenger-transfer-address-help"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                     placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
                     type="text"
@@ -327,10 +333,11 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-special-requests" className="font-label-sm text-label-sm text-on-surface-variant">
                     {t("Special Requests")}
                   </label>
                   <textarea
+                    id="passenger-special-requests"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all resize-none"
                     placeholder={t("Child seat requirements, extra luggage details, or other pickup instructions...")}
                     rows={4}
