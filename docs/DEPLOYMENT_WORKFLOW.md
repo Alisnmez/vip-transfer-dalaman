@@ -18,40 +18,36 @@
 
 ---
 
-Status: **TARGET PROCESS / NOT YET FULLY CONFIGURED**. This document defines how we will develop and release safely. Do not treat the branch protections, production services, or E2E gates below as already installed.
-
 ## Environments
 
-| Environment | Code source | Hosting | Database | Purpose |
-| --- | --- | --- | --- | --- |
-| Development | `feature/*` | Local / CI | Disposable test PostgreSQL | Implement and unit/integration test |
-| Staging | `staging` (planned) | Existing Render test frontend and API | Existing Render test PostgreSQL; separate from production | Browser E2E, smoke, acceptance tests with synthetic data |
-| Production | `main` (planned release branch) | Separate production frontend and API | Separate paid PostgreSQL | Real customer bookings |
+Verified on 13 December 2026 against Render services and GitHub refs.
 
-Current Render test URLs: `https://vip-transfer-dalaman-test.onrender.com` and `https://vip-transfer-dalaman-api-test.onrender.com`. Their current deployment branch is `feature/booking-integration`, **not** `staging`. Switching branches requires deliberate configuration and verification. The existing free test PostgreSQL has a reported expiry of 2026-12-15; verify retention and backups before depending on it.
+| Environment | Current branch | Frontend | API |
+| --- | --- | --- | --- |
+| TEST | `feature/seo-phase2-20261202` | [TEST site](https://vip-transfer-dalaman-test.onrender.com) | [TEST API](https://vip-transfer-dalaman-api-test.onrender.com) |
+| Production | `feature/booking-integration` | [DalamanWay](https://dalamanway.com) | [Production API](https://dalamanway-api-prod.onrender.com) |
+
+Check the latest deployed SHA for each service before comparing environments. Frontend and API can be on different SHAs. TEST uses its own [Render PostgreSQL](https://dashboard.render.com/d/dpg-dbt0p3l6e07s73b40okg-a). Its reported expiry is 15 December 2026 at 19:48 UTC. Keep TEST isolated and use synthetic data for booking writes. Use only read-only production checks.
+
+The [original launch plan](https://github.com/Alisnmez/vip-transfer-dalaman/blob/627d59983f26bbd299edcc25f456e0f6d807c6f2/docs/DEPLOYMENT_WORKFLOW.md#environments) proposed a `staging` branch and release from `main`. Those names do not describe the current Render targets. The current DW-02 authorization covers the existing TEST branch and requires separate owner approval for new branches, production releases, infrastructure changes and spending.
 
 ## Change → release workflow
 
-1. Create a focused `feature/*` branch from the agreed base. Keep changes small and reviewable.
-2. Implement code and tests. Run frontend lint, unit tests, TypeScript build, and backend tests with isolated PostgreSQL in CI.
-3. Open a pull request, review changes, check dependency/security findings, and require green CI. Configure GitHub branch protection before enforcing this gate.
-4. Merge into `staging`. Deploy only to the staging services and staging database. Verify deployed commit SHA.
-5. Run smoke and real-browser E2E: booking creation, admin authentication, PENDING → CONFIRMED / CANCELLED, refresh, mobile form, retry/double click, and no sensitive data exposure. Use **synthetic records only**.
-6. Obtain explicit release approval; merge the tested release into `main`. Production deployment must be controlled, not an unchecked push from a feature branch.
-7. Verify production health, HTTPS/CORS, public pages, admin access, booking flow with safe checks, logs and monitoring. Do not create real-looking customer bookings or mutate real bookings just to test.
-8. Record release commit, checks, approver, deploy time, and any rollback actions in the change log.
+1. Reproduce the issue against the current TEST head. Keep the change scoped and run targeted regression, lint, build and the relevant isolated CI jobs.
+2. Check the TEST deployment SHA before real-browser acceptance. Record which tests used local fixtures and which ran against the deployed TEST site.
+3. For production, obtain explicit owner approval for the specific change. Compare the candidate with the production base and publish only the approved scope.
+4. Verify the deployed service and public behaviour without writing live bookings. Record release SHA, checks, deploy ID and rollback point.
 
 ## Database rules
 
-- Staging must never connect to the production database. Use different database credentials, admin secrets, and API URLs.
-- Never commit secrets, customer data, SQL dumps, or connection strings with credentials.
-- Current backend uses `spring.jpa.hibernate.ddl-auto=update`. **Do not switch it on the existing database** until schema inventory, verified backup and isolated restore are completed.
-- Prepare Flyway migrations against a clean disposable PostgreSQL and a restored copy of staging. Only then consider controlled rollout and Hibernate `validate`.
-- Before a production schema change: backup, test restore, review compatibility with old/new app versions, record migration and recovery plan.
-- Application rollback does **not** automatically undo a database migration. Prefer backward-compatible schema changes; do not blindly reverse destructive migrations.
-- Reference: `docs/POSTGRES_MIGRATION_PLAN.md` and `docs/sql/postgres_booking_readonly_audit.sql`.
+- Use separate TEST and production databases, credentials and API URLs. Keep secrets, customer data and database dumps out of Git.
+- The repo includes [versioned Flyway migrations](../src/main/resources/db/migration). CI tests migrations and Hibernate schema validation against disposable PostgreSQL. Repository configuration defaults Flyway to disabled, so verify the target configuration separately.
+- Before a schema change or cutover, inventory the target schema, take an authorized backup, prove its restore on an isolated database, and check app/schema compatibility. An application rollback does not reverse database changes.
+- Follow the [Flyway rollout](FLYWAY_ROLLOUT.md) for baseline procedure, the [read-only schema audit](sql/postgres_booking_readonly_audit.sql) for inventory and the [migration plan](POSTGRES_MIGRATION_PLAN.md) for historical rationale. The [release gate](DATABASE_MIGRATION_RELEASE_GATE.md) preserves the booking and backup acceptance criteria.
 
 ## Emergency hotfix
+
+Follow the approval and branch rules above before using the historical hotfix steps below.
 
 1. Reproduce and classify severity; if customer data or payment/security is affected, contain the issue first.
 2. Branch from current production release, make the smallest safe fix, add regression test.
@@ -62,7 +58,7 @@ Current Render test URLs: `https://vip-transfer-dalaman-test.onrender.com` and `
 ## Release checklist
 
 - [ ] Production and staging frontend/backend/DB resources are separate.
-- [ ] `main` / `staging` branch protections, PR review and CI gates are configured.
+- [ ] Verify review, CI gates and applicable branch protections on the actual TEST and production refs.
 - [ ] Production secrets, CORS origins, HTTPS, admin access and monitoring are checked.
 - [ ] Real business prices, vehicle capacities, cash payment and cancellation terms approved.
 - [ ] Database schema inventory, backup, isolated restore and migration tests passed.
@@ -73,7 +69,7 @@ Current Render test URLs: `https://vip-transfer-dalaman-test.onrender.com` and `
 
 ## Known limitations
 
-GitHub Actions green is not proof of real-browser E2E. Existing Render test services and database do not mean a production environment exists. Managed backups and memory requirements must be confirmed against the selected paid Render plans before purchase.
+Record deployed browser checks separately from fixture CI. Confirm managed backup retention and instance limits from the selected plan before any purchase.
 
 
 ## Production budget and access decision — 2026-11-17
