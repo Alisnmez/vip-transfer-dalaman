@@ -2,6 +2,7 @@ import { useLanguage, type Language } from './language'
 
 const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
   de: new Map([
+    ["The fare has changed. Please review the updated price before confirming.", "Der Fahrpreis hat sich geändert. Prüfen Sie bitte den neuen Preis, bevor Sie bestätigen."],
     ["Coupon code","Gutscheincode"],
     ["Apply coupon","Gutschein anwenden"],
     ["Remove coupon","Gutschein entfernen"],
@@ -229,6 +230,7 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
+    ["The fare has changed. Please review the updated price before confirming.", "Цена изменилась. Проверьте новую цену перед подтверждением."],
     ["Coupon code","Промокод"],
     ["Apply coupon","Применить промокод"],
     ["Remove coupon","Удалить промокод"],

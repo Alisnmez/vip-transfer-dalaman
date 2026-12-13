@@ -1601,6 +1601,64 @@ test('confirmation keeps campaign fare on rejected coupon and submits only the a
   expect(submitted.couponCode).toBe('QA_VALID')
 })
 
+test('a stale fare refreshes the quote and requires a fresh confirmation', async ({ page }) => {
+  await savedDraftFixture(page)
+  let currentFare = 42.5
+  const submissions = []
+  await page.route('**/campaigns/quote?*', route =>
+    route.fulfill({ json: { original: 44.5, discount: 44.5 - currentFare, total: currentFare } }))
+  await page.route('**/bookings', route => {
+    const { expectedPrice } = route.request().postDataJSON()
+    submissions.push(expectedPrice)
+    if (submissions.length === 1) {
+      currentFare = 44.5
+      return route.fulfill({ status: 409, json: { message: 'Fare has changed. Please confirm a new quote.' } })
+    }
+    return route.fulfill({ json: { id: 901, reference: 'QA12345', status: 'CONFIRMED' } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  const price = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'Price Details' }) })
+  const confirm = page.getByRole('button', { name: 'CONFIRM BOOKING' })
+  const acknowledgement = page.getByRole('checkbox')
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await acknowledgement.check()
+  await confirm.click()
+  await expect(price.getByText('£44.50', { exact: true }).last()).toBeVisible()
+  await expect(price).not.toContainText('£42.50')
+  await expect(acknowledgement).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await expect(page.getByRole('alert')).toHaveText('The fare has changed. Please review the updated price before confirming.')
+  expect(submissions).toEqual([42.5])
+  await acknowledgement.check()
+  await confirm.click()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  expect(submissions).toEqual([42.5, 44.5])
+})
+
+test('an unrelated booking conflict does not trigger a fare refresh or a resend', async ({ page }) => {
+  await savedDraftFixture(page)
+  let quotes = 0
+  let submissions = 0
+  let quotesAtSubmit = 0
+  await page.route('**/campaigns/quote?*', route => {
+    quotes++
+    return route.fulfill({ json: { original: 44.5, discount: 2, total: 42.5 } })
+  })
+  await page.route('**/bookings', route => {
+    submissions++
+    quotesAtSubmit = quotes
+    return route.fulfill({ status: 409, json: { message: 'Idempotency-Key already belongs to another booking request.' } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING' }).click()
+  await expect(page.getByRole('alert')).toHaveText('This booking request conflicts with an existing request. Please check your details or contact support.')
+  expect(quotesAtSubmit).toBeGreaterThan(0)
+  expect(quotes).toBe(quotesAtSubmit)
+  expect(submissions).toBe(1)
+})
+
 const decemberStrip = {
   id: 1, name: 'Seasonal transfer offer', type: 'PERCENTAGE', value: 5, restricted: false,
   active: true, startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',

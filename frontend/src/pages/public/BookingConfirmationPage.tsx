@@ -228,6 +228,13 @@ export function BookingConfirmationPage() {
         // Booking succeeded; failure to clean up local drafts must not show an error.
       }
     } catch (err) {
+      // The server rejects a stale fare before saving. Keep uncertain retries on the same payload.
+      if (err instanceof BookingApiError && err.status === 409 && err.message === 'Fare has changed. Please confirm a new quote.') {
+        refreshPrices()
+        refreshQuote()
+        setError('The fare has changed. Please review the updated price before confirming.')
+        return
+      }
       setSubmissionUncertain(err instanceof BookingApiError && err.uncertain)
       setError(bookingErrorMessage(err, 'create'))
     }
