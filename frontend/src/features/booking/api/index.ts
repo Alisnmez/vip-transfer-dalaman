@@ -26,6 +26,7 @@ export async function createAdminSession(): Promise<void> {
     method: 'POST', credentials: 'include', headers: { Authorization: authorization },
   })
   if (!response.ok) throw bookingHttpError(response.status)
+  if (response.status !== 204) throw bookingInvalidSuccessResponse()
 }
 
 export type Programme2027CashConfirmation = {
@@ -120,6 +121,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
       throw bookingHttpError(response.status, error?.message)
     }
 
+    if (url === ADMIN_AUTH_URL && response.status !== 204) throw bookingInvalidSuccessResponse()
     const responseText = await response.text()
     try {
       return (responseText ? JSON.parse(responseText) : undefined) as T
@@ -141,7 +143,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
 
 export function checkAdminAccess() {
   // Authentication does not need to download private booking details.
-  return request<void>(ADMIN_AUTH_URL, undefined, true, 150000)
+  return request<void>(ADMIN_AUTH_URL, { cache: 'no-store' }, true, 150000)
 }
 
 export type DashboardSummary = {

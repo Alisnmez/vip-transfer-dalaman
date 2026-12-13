@@ -1525,7 +1525,7 @@ test('admin vehicle editing offers the current fleet and preserves only the save
 test.describe('mobile dispatch filters', () => {
   test.use({hasTouch:true, viewport:{width:390,height:844}})
   test('touch filters apply and survive a refresh', async ({page}) => {
-    await page.route('**/admin/auth-check',r=>r.fulfill({json:{}}))
+    await page.route('**/admin/auth-check',r=>r.fulfill({status:204}))
     await page.route('**/bookings/dispatch**',r=>r.fulfill({json:r.request().url().includes('/counts')?{}:{rows:[],total:0}}))
     await page.goto('http://127.0.0.1:4173/admin/bookings')
     await page.getByRole('button',{name:'Advanced filters',exact:true}).tap()
@@ -2156,3 +2156,42 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(track.locator('.dw-campaign-group[data-copy]').first()).toBeHidden()
   })
 }
+
+test('admin entry and refresh reject unexpected responses and show only the site sign-in form', async ({ page }) => {
+  let checks = 0
+  let dashboard = 0
+  await page.route('**/admin/auth-check', route => {
+    checks++
+    return page.url().endsWith('/admin') ? route.fulfill({ status: 204 }) : route.fulfill({ json: {} })
+  })
+  await page.route('**/bookings/**', route => { dashboard++; return route.fulfill({ status: 401 }) })
+  await page.route('**/admin/session/login', route => route.fulfill({ status: 401 }))
+  await page.goto('http://127.0.0.1:4173/admin')
+  const signIn = page.getByRole('heading', { name: 'Admin sign in' })
+  await expect(signIn).toBeVisible()
+  await page.reload()
+  await expect(signIn).toBeVisible()
+  expect(checks).toBe(0)
+  await page.getByLabel('Username').fill('fixture-admin')
+  await page.getByLabel('Password').fill('fixture-only')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Invalid admin username or password.')
+  await page.goto('http://127.0.0.1:4173/admin/bookings')
+  await expect(signIn).toBeVisible()
+  expect(checks).toBeGreaterThan(0)
+  expect(dashboard).toBe(0)
+})
+
+test('route planner contrast and card arrows use the brand palette', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4173/routes')
+  const planner = page.locator('#all-routes')
+  const arrows = page.locator('section[aria-labelledby="popular-routes-heading"] article a')
+  await expect(arrows.first()).toBeVisible()
+  await expect(planner).toHaveCSS('background-color', 'rgb(248, 250, 252)')
+  await expect(page.locator('#all-routes-heading')).toHaveCSS('color', 'rgb(2, 36, 72)')
+  for (const arrow of await arrows.all()) {
+    await arrow.hover()
+    await expect(arrow).toHaveCSS('background-color', 'rgb(30, 58, 95)')
+    await expect(arrow).toHaveCSS('color', 'rgb(255, 255, 255)')
+  }
+})
