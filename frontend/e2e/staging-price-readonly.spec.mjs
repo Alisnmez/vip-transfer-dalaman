@@ -50,7 +50,9 @@ for (const width of [1280, 390]) {
     await page.getByLabel(/Pickup Date/).fill(tomorrow)
     await page.getByLabel(/Pickup Time/).fill('15:30')
     await shot('booking')
-    await page.getByRole('link', { name: 'Next: Passenger Details' }).click()
+    // The deployed site can still be on the previous build while this job starts.
+    await page.getByRole('button', { name: 'Next: Passenger Details' })
+      .or(page.getByRole('link', { name: 'Next: Passenger Details' })).click()
     await page.getByLabel(/First Name/).fill('Test')
     await page.getByLabel(/Last Name/).fill('Passenger')
     await page.getByLabel('Country dialing code').selectOption('+44')

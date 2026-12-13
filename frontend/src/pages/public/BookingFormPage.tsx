@@ -3,7 +3,7 @@ import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { bookingVehicles, clampVehicleCount } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useId, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
@@ -69,6 +69,7 @@ export function BookingFormPage() {
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
+  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [draft] = useState(readTransferDraft)
   const requestedVehicleId = searchParams.get('vehicle')
@@ -112,30 +113,28 @@ export function BookingFormPage() {
   const safePassengers = clampVehicleCount(passengers, maxAllowedPassengers, 1)
   const safeLuggages = clampVehicleCount(luggages, maxAllowedLuggage)
 
-  function saveTransferInfo(event: React.MouseEvent<HTMLAnchorElement>) {
+  function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
-      event.preventDefault()
       setFormError('Please enter pickup, destination, date and time before continuing.')
       return
     }
     if (pricesLoading || pricesError) {
-      event.preventDefault(); setFormError(pricesError || 'Please wait while current prices load.'); return
+      setFormError(pricesError || 'Please wait while current prices load.')
+      return
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate, pickUpTime, tripType, returnDate, returnTime,
     })
     if (scheduleError) {
-      event.preventDefault()
       setFormError(scheduleError)
       return
     }
     if (pickUpLocation === dropOffLocation) {
-      event.preventDefault()
       setFormError('Pickup and destination must be different.')
       return
     }
     if (price === null) {
-      event.preventDefault()
       setFormError('This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
       return
     }
@@ -144,12 +143,10 @@ export function BookingFormPage() {
       passengerCount: safePassengers, luggageCount: safeLuggages, babySeatCount: babySeats,
     })
     if (selectionError) {
-      event.preventDefault()
       setFormError(selectionError)
       return
     }
     if (flightNumber.trim() && !/^[A-Za-z0-9 -]{1,20}$/.test(flightNumber.trim())) {
-      event.preventDefault()
       setFormError('Please enter a valid flight number (up to 20 letters, digits, spaces or hyphens).')
       return
     }
@@ -176,7 +173,6 @@ export function BookingFormPage() {
         }),
       )
     } catch {
-      event.preventDefault()
       setFormError('Your browser could not save the transfer details. Please enable site storage and try again.')
       return
     }
@@ -185,6 +181,7 @@ export function BookingFormPage() {
     } catch {
       // Continue when browser storage is unavailable.
     }
+    navigate('/booking/passenger')
   }
 
   return (
@@ -208,7 +205,7 @@ export function BookingFormPage() {
             </div>
 
             <RequiredFieldNote />
-            <form className="space-y-8" onSubmit={(event) => event.preventDefault()}>
+            <form noValidate className="space-y-8" onSubmit={submitTransfer}>
               <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-outline-variant">
                 <button
                   className={`px-8 py-2 rounded-md font-label-sm text-label-sm transition-all ${
@@ -379,16 +376,15 @@ export function BookingFormPage() {
 
               {formError && <p role="alert" className="text-error">{t(formError)}</p>}
               <div className="pt-8 border-t border-outline-variant flex justify-end">
-                <Link
+                <button
                   className="px-12 py-4 bg-admin-primary text-on-primary font-title-md text-title-md rounded-lg hover:opacity-90 transition-all flex items-center gap-2 group"
-                  onClick={saveTransferInfo}
-                  to="/booking/passenger"
+                  type="submit"
                 >
                   {t("Next: Passenger Details")}
-                  <span translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
+                  <span aria-hidden="true" translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
                     arrow_forward
                   </span>
-                </Link>
+                </button>
               </div>
             </form>
           </section>
