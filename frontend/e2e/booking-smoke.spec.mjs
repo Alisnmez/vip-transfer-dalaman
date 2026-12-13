@@ -923,6 +923,28 @@ test('admin Calendar changes views and periods and filters booking status', asyn
   await expect(page.getByRole('link', { name: /Menu test passenger/ })).toBeVisible()
 })
 
+test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  await page.getByRole('navigation', { name: 'Mobile shortcuts' }).getByRole('link', { name: 'Calendar', exact: true }).click()
+  const booking = page.getByRole('link', { name: /Menu test passenger/ })
+  await expect(booking).toBeVisible()
+  const calendarOverflow = () => booking.evaluate(link => {
+    const grid = link.closest('.grid')
+    const scrollArea = grid?.parentElement
+    if (!scrollArea) throw new Error('Calendar scroll area not found')
+    return scrollArea.scrollWidth - scrollArea.clientWidth
+  })
+
+  // Seven columns need horizontal scrolling at this width.
+  expect(await calendarOverflow()).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Day', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(booking).toBeVisible()
+  await expect.poll(calendarOverflow).toBe(0)
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect.poll(calendarOverflow).toBe(0)
+})
+
 test('admin Customer Reviews paginates, publishes, archives and restores', async ({ page }) => {
   await adminFixture(page)
   await page.getByRole('link', { name: 'Customer Reviews', exact: true }).click()
