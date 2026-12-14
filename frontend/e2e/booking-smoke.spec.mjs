@@ -1596,78 +1596,111 @@ test('session booking drafts survive reload but are not persistent or shared wit
   await freshTab.close()
 })
 
-test('successful booking clears both drafts and keeps the receipt in the current tab', async ({ page, context }) => {
-  let releaseSave
-  let submissionCount = 0
-  const saveReady = new Promise(resolve => { releaseSave = resolve })
-  await page.route('**/bookings', async route => {
-    expect(route.request().method()).toBe('POST')
-    submissionCount += 1
-    expect(route.request().postDataJSON().email).toBe('booking@example.invalid')
-    await saveReady
-    await route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
-  })
-  await page.goto('http://127.0.0.1:4173/booking')
-  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(Date.now() + 86_400_000))
-  await page.getByLabel('Destination', { exact: true }).selectOption('Marmaris(Any Hotel)')
-  await page.getByLabel(/Pickup Date/).fill(tomorrow)
-  await page.getByLabel(/Pickup Time/).fill('15:30')
-  await page.getByLabel(/Flight Number/).press('Enter')
-  await expect(page).toHaveURL(/\/booking\/passenger$/)
-  await page.getByLabel(/First Name/).fill('Test')
-  await page.getByLabel(/Last Name/).fill('Passenger')
-  await page.getByLabel('Country dialing code').selectOption('+44')
-  await page.getByPlaceholder('Phone number', { exact: true }).fill('7700900123')
-  await page.getByLabel(/Email Address/).fill('booking@example.invalid')
-  await page.getByLabel(/Country of Residence/).selectOption('United Kingdom')
-  await page.getByPlaceholder('e.g. Green Nature Diamond Hotel, Siteler, Marmaris', { exact: true }).fill('Example Hotel, Marmaris')
-  const continueButton = page.getByRole('button', { name: 'Continue to Confirmation' })
-  await continueButton.click()
-  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
-  await page.goBack()
-  await expect(page.getByLabel(/Email Address/)).toHaveValue('booking@example.invalid')
-  await continueButton.click()
-  await page.getByRole('checkbox', { name: 'I confirm that all information provided is correct.' }).check()
-  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
-  await expect(page.locator('button[aria-busy="true"]')).toBeDisabled()
-  await expect(page.locator('button[aria-busy="true"]').getByRole('status')).toHaveText('PROCESSING...')
-  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
-  releaseSave()
-  await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
-  await expect(page.getByText('Your transfer booking is confirmed. Please keep your booking reference.')).toBeVisible()
-  const storage = await page.evaluate(() => ({
-    transfer: sessionStorage.getItem('bookingTransferInfo'),
-    passenger: sessionStorage.getItem('bookingPassengerInfo'),
-    persistent: ['bookingTransferInfo', 'bookingPassengerInfo', 'lastBookingReceipt'].map(key => localStorage.getItem(key)),
-  }))
-  expect(storage).toEqual({ transfer: null, passenger: null, persistent: [null, null, null] })
-  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).status)).toBe('CONFIRMED')
-  await page.reload()
-  await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
-  const freshTab = await context.newPage()
-  await freshTab.goto('http://127.0.0.1:4173/booking/confirmation')
-  await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
-  await expect(freshTab.getByText('ABCD123', { exact: true })).toHaveCount(0)
-  await freshTab.close()
-
-  for (const step of ['back', 'back again', 'reload', 'forward']) {
-    if (step === 'reload') await page.reload()
-    else if (step === 'forward') await page.goForward()
-    else await page.goBack()
-    await expect(page).toHaveURL(/\/booking\/confirmation$/)
+for (const width of [1280, 390]) {
+  test(`successful booking keeps the completed flow out of forms at ${width}px`, async ({ page, context }) => {
+    await page.setViewportSize({ width, height: 800 })
+    let releaseSave
+    let submissionCount = 0
+    const saveReady = new Promise(resolve => { releaseSave = resolve })
+    await page.route('**/bookings', async route => {
+      expect(route.request().method()).toBe('POST')
+      submissionCount += 1
+      expect(route.request().postDataJSON().email).toBe('booking@example.invalid')
+      await saveReady
+      await route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
+    })
+    await page.goto('http://127.0.0.1:4173/booking')
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(Date.now() + 86_400_000))
+    await page.getByLabel('Destination', { exact: true }).selectOption('Marmaris(Any Hotel)')
+    await page.getByLabel(/Pickup Date/).fill(tomorrow)
+    await page.getByLabel(/Pickup Time/).fill('15:30')
+    await page.getByLabel(/Flight Number/).press('Enter')
+    await expect(page).toHaveURL(/\/booking\/passenger$/)
+    await page.getByLabel(/First Name/).fill('Test')
+    await page.getByLabel(/Last Name/).fill('Passenger')
+    await page.getByLabel('Country dialing code').selectOption('+44')
+    await page.getByPlaceholder('Phone number', { exact: true }).fill('7700900123')
+    await page.getByLabel(/Email Address/).fill('booking@example.invalid')
+    await page.getByLabel(/Country of Residence/).selectOption('United Kingdom')
+    await page.getByPlaceholder('e.g. Green Nature Diamond Hotel, Siteler, Marmaris', { exact: true }).fill('Example Hotel, Marmaris')
+    const continueButton = page.getByRole('button', { name: 'Continue to Confirmation' })
+    await continueButton.click()
+    await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
+    await page.goBack()
+    await expect(page.getByLabel(/Email Address/)).toHaveValue('booking@example.invalid')
+    await continueButton.click()
+    await page.getByRole('checkbox', { name: 'I confirm that all information provided is correct.' }).check()
+    await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
+    await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
+    await expect(page.locator('button[aria-busy="true"]')).toBeDisabled()
+    await expect(page.locator('button[aria-busy="true"]').getByRole('status')).toHaveText('PROCESSING...')
+    await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toHaveCount(0)
+    releaseSave()
     await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
-    await expect(page.getByLabel(/Email Address/)).toHaveCount(0)
-  }
-  await page.getByRole('link', { name: 'Back to Home', exact: true }).click()
-  await page.getByRole('link', { name: 'Book Now', exact: true }).filter({ visible: true }).first().click()
-  await expect(page).toHaveURL(/\/booking$/)
-  await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
-  expect(submissionCount).toBe(1)
-})
+    await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+    await expect(page.getByText('Your transfer booking is confirmed. Please keep your booking reference.')).toBeVisible()
+    const storage = await page.evaluate(() => ({
+      transfer: sessionStorage.getItem('bookingTransferInfo'),
+      passenger: sessionStorage.getItem('bookingPassengerInfo'),
+      persistent: ['bookingTransferInfo', 'bookingPassengerInfo', 'lastBookingReceipt'].map(key => localStorage.getItem(key)),
+    }))
+    expect(storage).toEqual({ transfer: null, passenger: null, persistent: [null, null, null] })
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).status)).toBe('CONFIRMED')
+    await page.reload()
+    await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+    const freshTab = await context.newPage()
+    await freshTab.goto('http://127.0.0.1:4173/booking/confirmation')
+    await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
+    await expect(freshTab.getByText('ABCD123', { exact: true })).toHaveCount(0)
+    await freshTab.close()
+
+    for (const step of ['back', 'back again', 'reload', 'forward']) {
+      if (step === 'reload') await page.reload()
+      else if (step === 'forward') await page.goForward()
+      else await page.goBack()
+      await expect(page).toHaveURL(/\/booking\/confirmation$/)
+      await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+      await expect(page.getByLabel(/Email Address/)).toHaveCount(0)
+    }
+    if (width === 390) {
+      const savedReceipt = await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')))
+      // A previous history entry must never display a receipt belonging to another flow.
+      await page.evaluate(receipt => {
+        sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+          ...receipt, flowId: crypto.randomUUID(), reference: 'OTHER12',
+        }))
+      }, savedReceipt)
+      await page.goBack()
+      await expect(page).toHaveURL(/\/booking\/lookup$/)
+      await expect(page.getByText('OTHER12', { exact: true })).toHaveCount(0)
+      await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+
+      await page.evaluate(receipt => {
+        sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+          ...receipt, savedAt: Date.now() - 25 * 60 * 60 * 1000,
+        }))
+      }, savedReceipt)
+      await page.goForward()
+      await expect(page).toHaveURL(/\/booking\/lookup$/)
+      await expect(page.getByText('ABCD123', { exact: true })).toHaveCount(0)
+
+      const prefill = new URLSearchParams({ destination: 'Marmaris(Any Hotel)', vehicle: 'mercedes-vito', tripType: 'round-trip' })
+      await page.goto(`http://127.0.0.1:4173/booking?${prefill}`)
+      await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
+      await expect(page.getByRole('combobox', { name: 'Destination', exact: true })).toHaveValue('Marmaris(Any Hotel)')
+      await expect(page.getByRole('button', { name: 'Round Trip', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      expect(new URL(page.url()).searchParams.get('vehicle')).toBe('mercedes-vito')
+    } else {
+      await page.getByRole('link', { name: 'Back to Home', exact: true }).click()
+      await page.getByRole('link', { name: 'Book Now', exact: true }).filter({ visible: true }).first().click()
+      await expect(page).toHaveURL(/\/booking$/)
+      await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
+    }
+    expect(submissionCount).toBe(1)
+  })
+}
 
 test('booking terms and data-use summary are available before entering passenger details', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173/booking/passenger')
