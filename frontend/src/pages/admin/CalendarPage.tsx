@@ -158,8 +158,8 @@ export function CalendarPage() {
                         <span className="truncate text-[10px] font-semibold">{adminBookingStatusLabel(status)}</span>
                       </div>
                       <p className="truncate text-xs font-bold" title={booking.customerName}>{booking.customerName}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface-variant">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                      <p className="mt-1 text-[10px] text-on-surface-variant">#{booking.id} · {booking.passengerCount} pax</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
+                      <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} pax</p>
                     </Link>
                   })}
                   {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">View day</button>}
@@ -189,7 +189,7 @@ export function CalendarPage() {
               return <Link key={booking.id} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
                 <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{adminBookingStatusLabel(status)}</span></div>
                 <p className="mt-2 text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                <p className="mt-2 text-xs text-on-surface-variant">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
+                <p className="mt-2 text-xs text-on-surface">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
                 <p className="mt-2 text-xs font-semibold text-primary">Open booking details</p>
               </Link>
             })}

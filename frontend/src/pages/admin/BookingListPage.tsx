@@ -157,11 +157,11 @@ function BookingRecords() {
             </thead>
             <tbody>
               {visibleBookings.map(booking => (
-                <tr key={booking.id} className="border-b border-outline-variant align-top last:border-b-0 even:bg-slate-50 hover:bg-slate-100">
+                <tr key={booking.id} className="group border-b border-outline-variant align-top last:border-b-0 even:bg-slate-50 hover:bg-slate-100">
                   <td className="px-3 py-3">
                     <span className="block break-words font-semibold text-admin-primary">{booking.customerName}</span>
-                    <span className="block text-xs text-on-surface-variant">#{booking.id} · {booking.passengerCount} passengers</span>
-                    {booking.createdAt && <span className="block text-xs text-on-surface-variant">Received: {formatBookingReceivedAt(booking.createdAt)}</span>}
+                    <span className="block text-xs text-on-surface-variant group-hover:text-on-surface group-focus-within:text-on-surface">#{booking.id} · {booking.passengerCount} passengers</span>
+                    {booking.createdAt && <span className="block text-xs text-on-surface-variant group-hover:text-on-surface group-focus-within:text-on-surface">Received: {formatBookingReceivedAt(booking.createdAt)}</span>}
                   </td>
                   <td className="break-words px-3 py-3 text-sm">{booking.route}</td>
                   <td className="px-3 py-3 text-sm font-medium tabular-nums">{formatTransferDateTime(booking.displayedTime)}</td>

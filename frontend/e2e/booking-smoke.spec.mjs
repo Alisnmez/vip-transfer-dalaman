@@ -259,7 +259,7 @@ test('a late lookup notice does not replace the result for the current form', as
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -343,7 +343,7 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
         ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
         : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
     }
-    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [booking] : [])
+    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [{ ...booking, status: calendarStatus ?? booking.status }] : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
     if (path === '/bookings/901') {
@@ -921,6 +921,33 @@ test('admin Calendar changes views and periods and filters booking status', asyn
   await page.getByRole('button', { name: 'Next period' }).click()
   await page.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(page.getByRole('link', { name: /Menu test passenger/ })).toBeVisible()
+})
+
+test('admin booking records and cancelled calendar details have readable contrast', async ({ page }) => {
+  await adminFixture(page, { calendarStatus: 'CANCELLED' })
+  const navigation = page.locator('#admin-navigation')
+  await navigation.getByRole('link', { name: 'Bookings', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
+  const row = page.getByRole('row').filter({ hasText: 'Menu test passenger' })
+  await expect(row).toBeVisible()
+  const passengers = row.getByText('#901 · 2 passengers', { exact: true })
+  await row.hover()
+  // The actual CSS colours are #1F2937 on #F1F5F9, 13.40:1.
+  await expect(row).toHaveCSS('background-color', 'rgb(241, 245, 249)')
+  await expect(passengers).toHaveCSS('color', 'rgb(31, 41, 55)')
+  await page.mouse.move(0, 0)
+  await row.getByRole('link', { name: 'View details' }).focus()
+  await expect(passengers).toHaveCSS('color', 'rgb(31, 41, 55)')
+
+  await navigation.getByRole('link', { name: 'Calendar', exact: true }).click()
+  const card = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
+  await expect(card).toBeVisible()
+  await expect(card.getByText('Cancelled', { exact: true })).toBeVisible()
+  // #1F2937 on #FFF1F2, 13.36:1. Keep the existing status background.
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 241, 242)')
+  for (const label of ['Dalaman Airport → Marmaris', '#901 · 2 pax']) {
+    await expect(card.getByText(label, { exact: true })).toHaveCSS('color', 'rgb(31, 41, 55)')
+  }
 })
 
 test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
