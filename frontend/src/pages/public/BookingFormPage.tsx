@@ -3,7 +3,7 @@ import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { bookingVehicles, clampVehicleCount } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { Ref } from 'react'
 
@@ -71,6 +71,7 @@ export function BookingFormPage() {
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
   const navigate = useNavigate()
+  const { state: journeyState } = useLocation()
   const [searchParams] = useSearchParams()
   const [draft] = useState(readTransferDraft)
   const requestedVehicleId = searchParams.get('vehicle')
@@ -204,7 +205,7 @@ export function BookingFormPage() {
     } catch {
       // Continue when browser storage is unavailable.
     }
-    navigate('/booking/passenger')
+    navigate('/booking/passenger', { state: journeyState })
   }
 
   return (

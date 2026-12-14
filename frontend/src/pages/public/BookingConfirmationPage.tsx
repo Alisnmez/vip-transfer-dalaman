@@ -1,7 +1,7 @@
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
@@ -16,7 +16,7 @@ import { BookingApiError, bookingErrorMessage } from '../../features/booking/api
 import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
 import type { TransferDetails, PassengerDetails } from '../../features/booking/validateBookingDetails'
-import { readReceiptFromStorages, saveReceiptToStorages } from '../../features/booking/receipt'
+import { bookingFlowId, markBookingFlowComplete, readReceiptFromStorages, saveReceiptToStorages } from '../../features/booking/receipt'
 import type { BookingReceipt, ReceiptStorage } from '../../features/booking/receipt'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
@@ -44,8 +44,9 @@ function availableReceiptStorages(): ReceiptStorage[] {
   return storages
 }
 
-function readReceipt(): BookingReceipt | null {
-  return readReceiptFromStorages(availableReceiptStorages())
+function readReceipt(flow: string | null): BookingReceipt | null {
+  const saved = readReceiptFromStorages(availableReceiptStorages())
+  return saved && (!saved.flowId || saved.flowId === flow) ? saved : null
 }
 
 function readSavedDetails<T>(key: string): T {
@@ -63,7 +64,8 @@ export function BookingConfirmationPage() {
   const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   const [detailsAccepted, setDetailsAccepted] = useState(false)
   const { processing, run } = useAsyncAction()
-  const [receipt, setReceipt] = useState<BookingReceipt | null>(readReceipt)
+  const flow = bookingFlowId(useLocation().state)
+  const [receipt, setReceipt] = useState<BookingReceipt | null>(() => readReceipt(flow))
 
   useLayoutEffect(() => {
     if (receipt !== null) window.scrollTo(0, 0)
@@ -212,6 +214,7 @@ export function BookingConfirmationPage() {
         reference: booking.reference,
         status: bookingStatus(booking.status),
         savedAt: Date.now(),
+        ...(flow ? { flowId: flow } : {}),
         customerName: passengerData.customerName,
         pickUpLocation: transferData.pickUpLocation,
         dropOffLocation: transferData.dropOffLocation,
@@ -219,6 +222,7 @@ export function BookingConfirmationPage() {
         ...(transferData.tripType === 'round-trip' ? { returnSchedule: `${transferData.returnDate} ${transferData.returnTime}` } : {}),
       }
       saveReceiptToStorages(savedReceipt, availableReceiptStorages())
+      if (flow) markBookingFlowComplete(flow)
       setReceipt(savedReceipt)
       trackAnalyticsEvent('booking_request_submitted')
       try {

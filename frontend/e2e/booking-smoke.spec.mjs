@@ -1654,18 +1654,18 @@ test('successful booking clears both drafts and keeps the receipt in the current
   await expect(freshTab.getByText('ABCD123', { exact: true })).toHaveCount(0)
   await freshTab.close()
 
-  // Record post-save history without requiring the old form routes to remain reachable.
-  const historyAfterSave = []
   for (const step of ['back', 'back again', 'reload', 'forward']) {
     if (step === 'reload') await page.reload()
     else if (step === 'forward') await page.goForward()
     else await page.goBack()
-    const path = new URL(page.url()).pathname
-    const passengerEmail = page.getByLabel(/Email Address/)
-    if (path === '/booking/passenger') await expect(passengerEmail).toHaveValue('')
-    historyAfterSave.push({ step, path })
+    await expect(page).toHaveURL(/\/booking\/confirmation$/)
+    await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+    await expect(page.getByLabel(/Email Address/)).toHaveCount(0)
   }
-  console.info('Post-save booking history (fixture):', JSON.stringify(historyAfterSave))
+  await page.getByRole('link', { name: 'Back to Home', exact: true }).click()
+  await page.getByRole('link', { name: 'Book Now', exact: true }).filter({ visible: true }).first().click()
+  await expect(page).toHaveURL(/\/booking$/)
+  await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
   expect(submissionCount).toBe(1)
 })
 

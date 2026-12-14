@@ -1,7 +1,7 @@
 import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits } from '../../shared/utils/inputValidation'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
@@ -71,6 +71,7 @@ export function BookingPassengerPage() {
   const t = useBookingCopy()
   useEffect(() => { trackAnalyticsEvent('booking_passenger_step') }, [])
   const navigate = useNavigate()
+  const { state: journeyState } = useLocation()
   const { processing, run } = useAsyncAction()
   const [draft] = useState(readPassengerDraft)
   const [firstName, setFirstName] = useState(() => draft.customerName?.trim().split(/\s+/)[0] ?? '')
@@ -182,7 +183,7 @@ export function BookingPassengerPage() {
       setError('Your browser could not save the passenger details. Please enable site storage and try again.')
       return
     }
-    navigate('/booking/confirmation')
+    navigate('/booking/confirmation', { state: journeyState })
   }
 
   return (
@@ -356,7 +357,7 @@ export function BookingPassengerPage() {
               <div className="mt-12 flex justify-between items-center border-t border-outline-variant pt-8">
                 <Link
                   className="flex items-center gap-2 px-6 py-3 border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface-variant hover:bg-slate-100 transition-colors active:scale-95"
-                  to="/booking"
+                  to="/booking" state={journeyState}
                 >
                   <span translate="no" className="material-symbols-outlined text-base">
                     arrow_back
