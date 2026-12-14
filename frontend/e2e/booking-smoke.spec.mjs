@@ -1479,6 +1479,36 @@ test('incomplete transfer cannot proceed to passenger details', async ({ page })
   expect(errors, 'Uncaught errors during transfer validation').toEqual([])
 })
 
+test('mobile invalid return date stays visible and blocks continuing until corrected', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  const date = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Pickup Date/).fill(date(3))
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  const returning = page.getByLabel(/Return Date/)
+  await returning.fill(date(5))
+  await page.getByLabel(/Return Time/).fill('12:00')
+  await returning.fill(date(2))
+
+  const error = 'Return date cannot be before pickup date or today.'
+  await expect(returning).toHaveValue(date(2))
+  await expect(returning).toHaveAttribute('aria-invalid', 'true')
+  await expect(returning).toHaveAccessibleDescription(error)
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeVisible()
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+  await expect(returning).toBeFocused()
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+
+  await returning.fill(date(5))
+  await expect(returning).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+})
+
 test('malformed stored transfer draft does not crash the booking page', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

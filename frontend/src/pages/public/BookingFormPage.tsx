@@ -4,7 +4,8 @@ import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { bookingVehicles, clampVehicleCount } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { Ref } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
@@ -95,6 +96,11 @@ export function BookingFormPage() {
   const [formError, setFormError] = useState('')
   const [today, setToday] = useState(turkeyToday)
   const refreshToday = () => setToday(turkeyToday())
+  const returnDateRef = useRef<HTMLInputElement>(null)
+  const minReturnDate = pickUpDate > today ? pickUpDate : today
+  const returnDateError = tripType === 'round-trip' && returnDate && returnDate < minReturnDate
+    ? 'Return date cannot be before pickup date or today.'
+    : ''
 
   const destinations = [...new Set(transferPrices.map((price) => price.destination))]
   const groupedDestinationOptions = destinationGroups.map((group) => ({
@@ -117,6 +123,11 @@ export function BookingFormPage() {
     event.preventDefault()
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
       setFormError('Please enter pickup, destination, date and time before continuing.')
+      return
+    }
+    if (returnDateError) {
+      setFormError('')
+      returnDateRef.current?.focus()
       return
     }
     if (pricesLoading || pricesError) {
@@ -292,7 +303,10 @@ export function BookingFormPage() {
                   <p className="font-semibold">{t("Return journey:")} {dropOffLocation || t("Destination")} → {pickUpLocation}</p>
                   <p className="text-sm text-slate-600">{t("Choose when you want to travel back. Your return does not have to be on the same day or at the same time.")}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
-                    <TextField icon="calendar_today" label={t("Return Date")} required type="date" min={pickUpDate && pickUpDate > today ? pickUpDate : today} value={returnDate} onFocus={refreshToday} onChange={(value) => { refreshToday(); if (!value || (value >= turkeyToday() && (!pickUpDate || value >= pickUpDate))) { setReturnDate(value); setFormError('') } else { setFormError('Return date cannot be before pickup date or today.') } }} />
+                    <TextField icon="calendar_today" label={t("Return Date")} required type="date"
+                      min={minReturnDate} value={returnDate} onFocus={refreshToday}
+                      inputRef={returnDateRef} error={returnDateError ? t(returnDateError) : undefined}
+                      onChange={(value) => { refreshToday(); setReturnDate(value); setFormError('') }} />
                     <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime} onChange={setReturnTime} />
                   </div>
                 </div>
@@ -466,6 +480,8 @@ function TextField({
   onFocus,
   value,
   required = false,
+  inputRef,
+  error,
 }: {
   icon: string
   label: string
@@ -476,6 +492,8 @@ function TextField({
   min?: string
   onFocus?: () => void
   value?: string
+  inputRef?: Ref<HTMLInputElement>
+  error?: string
 }) {
   const fieldId = useId()
   return (
@@ -489,6 +507,9 @@ function TextField({
         </span>
         <input
           id={fieldId}
+          ref={inputRef}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? fieldId + '-error' : undefined}
           required={required}
           className="w-full pl-10 pr-4 py-3 border border-outline-variant rounded-lg focus:ring-2 focus:ring-admin-primary focus:border-admin-primary font-body-md text-body-md outline-none"
           onChange={(event) => onChange?.(event.target.value)}
@@ -499,6 +520,7 @@ function TextField({
           value={value}
         />
       </div>
+      {error && <p id={fieldId + '-error'} role="alert" className="text-sm text-error">{error}</p>}
     </div>
   )
 }
