@@ -1509,6 +1509,36 @@ test('mobile invalid return date stays visible and blocks continuing until corre
   await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
 })
 
+test('mobile same-day return time explains earlier and equal times before continuing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Pickup Date/).fill(date)
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  await page.getByLabel(/Return Date/).fill(date)
+  const returning = page.getByLabel(/Return Time/)
+  const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+  const error = 'Please choose a return date and time after your outbound pickup.'
+
+  for (const invalid of ['11:59', '12:00']) {
+    await returning.fill(invalid)
+    await expect(returning).toHaveAttribute('aria-invalid', 'true')
+    await expect(returning).toHaveAccessibleDescription(error)
+    await next.click()
+    await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+    await expect(returning).toBeFocused()
+    await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+  }
+
+  await returning.fill('12:01')
+  await expect(returning).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+})
+
 test('malformed stored transfer draft does not crash the booking page', async ({ page }) => {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))

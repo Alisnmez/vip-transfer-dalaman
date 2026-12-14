@@ -16,7 +16,7 @@ import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import type { TransferPriceDisplay } from '../../features/booking/useTransferPrices'
 import { PriceDisplay } from '../../components/PriceDisplay'
-import { turkeyToday } from '../../features/booking/turkeyTime'
+import { parseTurkeyDateTime, turkeyToday } from '../../features/booking/turkeyTime'
 import { destinationGroups } from '../../features/booking/destinationGroups'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
@@ -97,9 +97,16 @@ export function BookingFormPage() {
   const [today, setToday] = useState(turkeyToday)
   const refreshToday = () => setToday(turkeyToday())
   const returnDateRef = useRef<HTMLInputElement>(null)
+  const returnTimeRef = useRef<HTMLInputElement>(null)
   const minReturnDate = pickUpDate > today ? pickUpDate : today
   const returnDateError = tripType === 'round-trip' && returnDate && returnDate < minReturnDate
     ? 'Return date cannot be before pickup date or today.'
+    : ''
+  const pickupTimestamp = parseTurkeyDateTime(pickUpDate, pickUpTime)
+  const returnTimestamp = parseTurkeyDateTime(returnDate, returnTime)
+  const returnTimeError = tripType === 'round-trip' && !returnDateError && returnDate === pickUpDate &&
+    pickupTimestamp !== null && returnTimestamp !== null && returnTimestamp <= pickupTimestamp
+    ? 'Please choose a return date and time after your outbound pickup.'
     : ''
 
   const destinations = [...new Set(transferPrices.map((price) => price.destination))]
@@ -128,6 +135,11 @@ export function BookingFormPage() {
     if (returnDateError) {
       setFormError('')
       returnDateRef.current?.focus()
+      return
+    }
+    if (returnTimeError) {
+      setFormError('')
+      returnTimeRef.current?.focus()
       return
     }
     if (pricesLoading || pricesError) {
@@ -307,7 +319,9 @@ export function BookingFormPage() {
                       min={minReturnDate} value={returnDate} onFocus={refreshToday}
                       inputRef={returnDateRef} error={returnDateError ? t(returnDateError) : undefined}
                       onChange={(value) => { refreshToday(); setReturnDate(value); setFormError('') }} />
-                    <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime} onChange={setReturnTime} />
+                    <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime}
+                      inputRef={returnTimeRef} error={returnTimeError ? t(returnTimeError) : undefined}
+                      onChange={(value) => { setReturnTime(value); setFormError('') }} />
                   </div>
                 </div>
               )}
