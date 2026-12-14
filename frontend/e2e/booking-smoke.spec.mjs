@@ -259,7 +259,7 @@ test('a late lookup notice does not replace the result for the current form', as
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus, calendarRows = 1 } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -343,7 +343,10 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
         ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
         : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
     }
-    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [{ ...booking, status: calendarStatus ?? booking.status }] : [])
+    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? Array.from({ length: calendarRows }, (_, i) => ({
+      ...booking, id: booking.id + i, customerName: i ? `Calendar fixture ${i + 1}` : booking.customerName,
+      status: calendarStatus ?? booking.status,
+    })) : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
     if (path === '/bookings/901') {
@@ -1002,6 +1005,39 @@ test('admin daily agenda supports keyboard entry, focus loop and dismissal', asy
   await close.click()
   await expect(agenda).toBeHidden()
   await expect(trigger).toBeFocused()
+})
+
+test.describe('mobile daily agenda', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test('fits 390px, scrolls the transfer list and closes by touch', async ({ page }) => {
+    const { booking } = await adminFixture(page, { width: 390, height: 740, calendarRows: 12 })
+    const shortcuts = page.getByRole('navigation', { name: 'Mobile shortcuts' })
+    await shortcuts.getByRole('link', { name: 'Calendar', exact: true }).tap()
+    await page.getByRole('button', { name: 'Day', exact: true }).tap()
+    const dayLabel = booking.transferDateTime.slice(5, 10)
+    await page.getByRole('button', { name: `${dayLabel} 12`, exact: true }).tap()
+
+    const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+    const close = agenda.getByRole('button', { name: 'Close agenda', exact: true })
+    await expect(agenda).toBeVisible()
+    const bounds = await agenda.boundingBox()
+    expect(bounds.x).toBeGreaterThanOrEqual(0)
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(390)
+    const last = agenda.getByRole('link', { name: /Calendar fixture 12/ })
+    await expect(last).not.toBeInViewport()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+    await expect(close).toBeInViewport()
+    await close.tap()
+    await expect(agenda).toBeHidden()
+
+    await page.getByRole('button', { name: 'Previous period', exact: true }).tap()
+    await page.getByRole('button', { name: 'View day', exact: true }).tap()
+    await expect(agenda.getByText('No matching transfers on this day.')).toBeVisible()
+    await close.tap()
+    await expect(agenda).toBeHidden()
+  })
 })
 
 test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
