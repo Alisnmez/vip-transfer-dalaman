@@ -950,6 +950,33 @@ test('admin booking records and cancelled calendar details have readable contras
   }
 })
 
+test('admin Calendar opens the selected day with matching date and transfers', async ({ page }) => {
+  await adminFixture(page)
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Calendar', exact: true }).click()
+  const booking = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
+  await expect(booking).toBeVisible()
+
+  // Select a visible day other than today. Only today has a fixture booking.
+  await page.getByRole('button', { name: 'View day', exact: true }).first().click()
+  const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+  const summary = agenda.getByText(/^\d{4}-\d{2}-\d{2} · 0 transfers$/)
+  await expect(summary).toBeVisible()
+  const selectedDate = (await summary.innerText()).slice(0, 10)
+  await agenda.getByRole('button', { name: 'Close agenda', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(page.getByRole('heading', { name: selectedDate, exact: true })).toBeVisible()
+  await expect(page.getByText('0 transfers in selected period', { exact: false })).toBeVisible()
+  await expect(booking).toHaveCount(0)
+
+  const nextDay = new Date(selectedDate + 'T12:00:00Z')
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+  await page.getByRole('button', { name: 'Next period' }).click()
+  await expect(page.getByRole('heading', { name: nextDay.toISOString().slice(0, 10), exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(booking).toBeVisible()
+})
+
 test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
   await adminFixture(page, { width: 390 })
   await page.getByRole('navigation', { name: 'Mobile shortcuts' }).getByRole('link', { name: 'Calendar', exact: true }).click()

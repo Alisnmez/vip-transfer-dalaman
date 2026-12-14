@@ -106,7 +106,11 @@ export function CalendarPage() {
           <div className="flex rounded-lg bg-surface-container-low p-1">
             {(['Month', 'Week', 'Day'] as const).map(view => (
               <button key={view} type="button" aria-pressed={selectedView === view}
-                onClick={() => { setSelectedView(view); setAgendaOpen(false) }}
+                onClick={() => {
+                  if (view === 'Day') setAnchor(selectedDay)
+                  setSelectedView(view)
+                  setAgendaOpen(false)
+                }}
                 className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{view}</button>
             ))}
           </div>
