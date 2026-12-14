@@ -977,6 +977,33 @@ test('admin Calendar opens the selected day with matching date and transfers', a
   await expect(booking).toBeVisible()
 })
 
+test('admin daily agenda supports keyboard entry, focus loop and dismissal', async ({ page }) => {
+  await adminFixture(page)
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })).toBeVisible()
+  const trigger = page.getByRole('button', { name: 'View day', exact: true }).first()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+
+  const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+  const close = agenda.getByRole('button', { name: 'Close agenda', exact: true })
+  const list = agenda.getByRole('link', { name: 'View all bookings', exact: true })
+  await expect(agenda).toBeVisible()
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(list).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(agenda).toBeHidden()
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await close.click()
+  await expect(agenda).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
 test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
   await adminFixture(page, { width: 390 })
   await page.getByRole('navigation', { name: 'Mobile shortcuts' }).getByRole('link', { name: 'Calendar', exact: true }).click()

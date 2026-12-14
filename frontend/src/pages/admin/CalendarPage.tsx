@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCalendarBookings } from '../../features/booking/api'
 import { ProcessingButton } from '../../components/ProcessingButton'
@@ -27,6 +27,14 @@ export function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState(today)
   const [anchor, setAnchor] = useState(today)
   const [agendaOpen, setAgendaOpen] = useState(false)
+  const agendaRef = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const agenda = agendaRef.current
+    if (!agenda) return
+    if (agendaOpen && !agenda.open) agenda.showModal()
+    if (!agendaOpen && agenda.open) agenda.close()
+  }, [agendaOpen])
   const [filter, setFilter] = useState('ALL')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadedKey, setLoadedKey] = useState('')
@@ -179,12 +187,30 @@ export function CalendarPage() {
         <span>Turkey time (UTC+3) · {visibleCount} transfers in selected period</span>
       </footer>
 
-      {agendaOpen && <>
-        <button type="button" aria-label="Close daily agenda" onClick={() => setAgendaOpen(false)} className="fixed inset-0 z-40 bg-black/30" />
-        <aside role="dialog" aria-label="Daily transfer agenda" className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-white shadow-2xl">
+      <dialog ref={agendaRef} aria-label="Daily transfer agenda"
+        onClose={() => setAgendaOpen(false)}
+        onClick={event => {
+          if (event.target === event.currentTarget) event.currentTarget.close()
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Tab') return
+          // Keep the keyboard loop in the modal, including when there are no transfers.
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
+          const first = controls[0]
+          const last = controls[controls.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }}
+        className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden border-l bg-white p-0 text-on-surface shadow-2xl backdrop:bg-black/30">
+        <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b p-5">
             <div><h3 className="text-xl font-bold text-primary">Daily Agenda</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} transfers</p></div>
-            <button type="button" aria-label="Close agenda" onClick={() => setAgendaOpen(false)} className="rounded-lg border px-3 py-2">Close</button>
+            <button type="button" aria-label="Close agenda" onClick={() => agendaRef.current?.close()} className="rounded-lg border px-3 py-2">Close</button>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4">
             {selectedBookings.length === 0 && <p className="text-on-surface-variant">No matching transfers on this day.</p>}
@@ -199,8 +225,8 @@ export function CalendarPage() {
             })}
           </div>
           <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">View all bookings</Link></div>
-        </aside>
-      </>}
+        </div>
+      </dialog>
     </div>
   )
 }
