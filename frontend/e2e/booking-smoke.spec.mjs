@@ -1690,7 +1690,8 @@ for (const width of [1280, 390]) {
       await page.goto(`http://127.0.0.1:4173/booking?${prefill}`)
       await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
       await expect(page.getByRole('combobox', { name: 'Destination', exact: true })).toHaveValue('Marmaris(Any Hotel)')
-      await expect(page.getByRole('button', { name: 'Round Trip', exact: true })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByLabel(/Return Date/)).toBeVisible()
+      await expect(page.getByRole('button', { pressed: true }).filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })).toBeVisible()
       expect(new URL(page.url()).searchParams.get('vehicle')).toBe('mercedes-vito')
     } else {
       await page.getByRole('link', { name: 'Back to Home', exact: true }).click()
