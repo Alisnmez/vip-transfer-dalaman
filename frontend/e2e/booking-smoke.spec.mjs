@@ -1598,9 +1598,11 @@ test('session booking drafts survive reload but are not persistent or shared wit
 
 test('successful booking clears both drafts and keeps the receipt in the current tab', async ({ page, context }) => {
   let releaseSave
+  let submissionCount = 0
   const saveReady = new Promise(resolve => { releaseSave = resolve })
   await page.route('**/bookings', async route => {
     expect(route.request().method()).toBe('POST')
+    submissionCount += 1
     expect(route.request().postDataJSON().email).toBe('booking@example.invalid')
     await saveReady
     await route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
@@ -1651,6 +1653,20 @@ test('successful booking clears both drafts and keeps the receipt in the current
   await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
   await expect(freshTab.getByText('ABCD123', { exact: true })).toHaveCount(0)
   await freshTab.close()
+
+  // Record post-save history without requiring the old form routes to remain reachable.
+  const historyAfterSave = []
+  for (const step of ['back', 'back again', 'reload', 'forward']) {
+    if (step === 'reload') await page.reload()
+    else if (step === 'forward') await page.goForward()
+    else await page.goBack()
+    const path = new URL(page.url()).pathname
+    const passengerEmail = page.getByLabel(/Email Address/)
+    if (path === '/booking/passenger') await expect(passengerEmail).toHaveValue('')
+    historyAfterSave.push({ step, path })
+  }
+  console.info('Post-save booking history (fixture):', JSON.stringify(historyAfterSave))
+  expect(submissionCount).toBe(1)
 })
 
 test('booking terms and data-use summary are available before entering passenger details', async ({ page }) => {
