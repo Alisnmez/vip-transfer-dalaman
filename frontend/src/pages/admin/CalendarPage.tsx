@@ -26,15 +26,7 @@ export function CalendarPage() {
   const [selectedView, setSelectedView] = useState<View>('Week')
   const [selectedDay, setSelectedDay] = useState(today)
   const [anchor, setAnchor] = useState(today)
-  const [agendaOpen, setAgendaOpen] = useState(false)
   const agendaRef = useRef<HTMLDialogElement>(null)
-
-  useEffect(() => {
-    const agenda = agendaRef.current
-    if (!agenda) return
-    if (agendaOpen && !agenda.open) agenda.showModal()
-    if (!agendaOpen && agenda.open) agenda.close()
-  }, [agendaOpen])
   const [filter, setFilter] = useState('ALL')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadedKey, setLoadedKey] = useState('')
@@ -98,7 +90,8 @@ export function CalendarPage() {
   }
   function selectDay(day: string) {
     setSelectedDay(day)
-    setAgendaOpen(true)
+    const agenda = agendaRef.current
+    if (agenda && !agenda.open) agenda.showModal()
   }
 
   const periodTitle = selectedView === 'Month'
@@ -117,7 +110,6 @@ export function CalendarPage() {
                 onClick={() => {
                   if (view === 'Day') setAnchor(selectedDay)
                   setSelectedView(view)
-                  setAgendaOpen(false)
                 }}
                 className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{view}</button>
             ))}
@@ -188,7 +180,6 @@ export function CalendarPage() {
       </footer>
 
       <dialog ref={agendaRef} aria-label="Daily transfer agenda"
-        onClose={() => setAgendaOpen(false)}
         onClick={event => {
           if (event.target === event.currentTarget) event.currentTarget.close()
         }}
