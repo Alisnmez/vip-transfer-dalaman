@@ -1626,6 +1626,18 @@ test('session booking drafts survive reload but are not persistent or shared wit
 for (const width of [1280, 390]) {
   test(`successful booking keeps the completed flow out of forms at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 800 })
+    if (width === 1280) {
+      await page.addInitScript(() => {
+        let attempts = 0
+        Object.defineProperty(navigator, 'clipboard', {
+          configurable: true,
+          value: { writeText: async value => {
+            if (++attempts === 1) throw new Error('Clipboard permission temporarily denied')
+            if (value !== 'ABCD123') throw new Error('Unexpected reference')
+          } },
+        })
+      })
+    }
     let releaseSave
     let submissionCount = 0
     const saveReady = new Promise(resolve => { releaseSave = resolve })
@@ -1677,6 +1689,15 @@ for (const width of [1280, 390]) {
     await page.reload()
     await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+    if (width === 1280) {
+      const copyReference = page.getByRole('button', { name: 'Copy Booking Reference', exact: true })
+      const copyError = page.getByText('Unable to copy automatically. Please select the booking reference above.')
+      await copyReference.click()
+      await expect(copyError).toBeVisible()
+      await copyReference.click()
+      await expect(copyError).toHaveCount(0)
+      await expect(page.getByText('Booking reference copied.', { exact: true })).toBeVisible()
+    }
     const freshTab = await context.newPage()
     await freshTab.goto('http://127.0.0.1:4173/booking/confirmation')
     await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()

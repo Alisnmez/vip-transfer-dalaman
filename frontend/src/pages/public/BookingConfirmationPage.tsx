@@ -64,6 +64,8 @@ export function BookingConfirmationPage() {
   const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   const [detailsAccepted, setDetailsAccepted] = useState(false)
   const { processing, run } = useAsyncAction()
+  const { processing: copyingReference, run: runCopy } = useAsyncAction()
+  const [referenceCopied, setReferenceCopied] = useState(false)
   const flow = bookingFlowId(useLocation().state)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(() => readReceipt(flow))
 
@@ -262,12 +264,22 @@ export function BookingConfirmationPage() {
             <div className="mb-6 flex flex-wrap justify-center gap-3">
               <button
                 className="rounded-lg border border-admin-primary px-5 py-2 font-semibold text-admin-primary hover:bg-slate-100"
+                disabled={copyingReference}
                 onClick={() => {
-                  if (navigator.clipboard?.writeText) {
-                    void navigator.clipboard.writeText((receipt.reference)).catch(() => setError('Unable to copy automatically. Please select the booking reference above.'))
-                  } else {
-                    setError('Automatic copy is unavailable. Please select the booking reference above.')
-                  }
+                  void runCopy(async () => {
+                    setReferenceCopied(false)
+                    setError('')
+                    if (!navigator.clipboard?.writeText) {
+                      setError('Automatic copy is unavailable. Please select the booking reference above.')
+                      return
+                    }
+                    try {
+                      await navigator.clipboard.writeText(receipt.reference)
+                      setReferenceCopied(true)
+                    } catch {
+                      setError('Unable to copy automatically. Please select the booking reference above.')
+                    }
+                  })
                 }}
                 type="button"
               >
@@ -283,6 +295,9 @@ export function BookingConfirmationPage() {
                 to="/booking/lookup">{t("Manage or Cancel Booking")}</Link>
             </div>
             <p className="mb-5 text-sm text-on-surface-variant">{t("Changes and cancellations are requests only. Your booking remains unchanged until the operator confirms.")}</p>
+            <p aria-live="polite" className={referenceCopied ? 'mb-4 text-sm text-on-surface' : ''}>
+              {referenceCopied ? t("Booking reference copied.") : ''}
+            </p>
             {error && <p role="alert" className="mb-4 text-sm text-error">{t(error)}</p>}
             <div className="rounded-xl bg-slate-100 p-5 text-left space-y-2">
               <p><strong>{t("Passenger:")}</strong> {display(receipt.customerName)}</p>
