@@ -7,6 +7,13 @@ export function updateRecordFilter(params: URLSearchParams, key: string, value: 
   const next = new URLSearchParams(params)
   if (value && value !== 'all') next.set(key, value)
   else next.delete(key)
+  const from = next.get('from')
+  const to = next.get('to')
+  if (from && to && from > to) {
+    // Keep the bound the operator just changed; the other no longer fits.
+    if (key === 'from') next.delete('to')
+    if (key === 'to') next.delete('from')
+  }
   if (!next.has('sort')) next.set('sort', 'newest')
   return next
 }
