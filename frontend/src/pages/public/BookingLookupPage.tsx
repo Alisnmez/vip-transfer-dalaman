@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -105,20 +105,46 @@ export function BookingLookupPage() {
   const [lookupBusy, setLookupBusy] = useState(false)
   const [lookupError, setLookupError] = useState('')
 
-  async function findBooking() {
-    setLookupError('')
+  const lookupRevision = useRef(0)
+
+  function clearLookup() {
+    lookupRevision.current++
     setBookingDetails(null)
+    setLookupError('')
+    setLookupBusy(false)
+  }
+
+  function changeReference(value: string) {
+    setBookingReference(value.toUpperCase())
+    setFieldErrors(previous => ({ ...previous, reference: undefined }))
+    clearLookup()
+  }
+
+  function changeEmail(value: string) {
+    setEmail(value)
+    setFieldErrors(previous => ({ ...previous, email: undefined }))
+    clearLookup()
+  }
+
+  async function findBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (lookupBusy) return
+    clearLookup()
+    const revision = lookupRevision.current
     if (!/^[A-Za-z0-9]{7}$/.test(bookingReference.trim()) || !isValidEmail(email.trim())) {
       setLookupError(text.referenceError + ' ' + text.emailInvalid)
       return
     }
     setLookupBusy(true)
     try {
-      setBookingDetails(await lookupPublicBooking(bookingReference.trim().toUpperCase(), email.trim()))
+      const details = await lookupPublicBooking(bookingReference.trim().toUpperCase(), email.trim())
+      if (revision === lookupRevision.current) setBookingDetails(details)
     } catch (failure) {
-      setLookupError(failure instanceof BookingApiError && failure.status === 404 ? text.bookingNotFound : text.error)
+      if (revision === lookupRevision.current) {
+        setLookupError(failure instanceof BookingApiError && failure.status === 404 ? text.bookingNotFound : text.error)
+      }
     } finally {
-      setLookupBusy(false)
+      if (revision === lookupRevision.current) setLookupBusy(false)
     }
   }
 
@@ -136,6 +162,7 @@ export function BookingLookupPage() {
     try {
       await submitBookingManagementRequest({ bookingReference: bookingReference.trim(), email: email.trim(), requestType, message: message.trim() }, requestKey)
       setSubmitted(true)
+      clearLookup()
       setBookingReference('')
       setEmail('')
       setMessage('')
@@ -163,16 +190,18 @@ export function BookingLookupPage() {
         <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label="View booking">
           <h2 className="text-xl font-bold text-admin-primary">{language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
           <p className="mt-2 text-sm text-on-surface-variant">{language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-semibold">{text.reference}
-              <input type="text" maxLength={7} autoComplete="off" value={bookingReference} onChange={event => { setBookingReference(event.target.value.toUpperCase()); setBookingDetails(null) }} placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
-            </label>
-            <label className="text-sm font-semibold">{text.email}
-              <input type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setBookingDetails(null) }} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
-            </label>
-          </div>
-          <button type="button" disabled={lookupBusy} onClick={() => { void findBooking() }} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? 'Searching…' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
-          {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
+          <form noValidate onSubmit={event => { void findBooking(event) }}>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-sm font-semibold">{text.reference}
+                <input type="text" maxLength={7} autoComplete="off" value={bookingReference} onChange={event => changeReference(event.target.value)} placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+              </label>
+              <label className="text-sm font-semibold">{text.email}
+                <input type="email" autoComplete="email" value={email} onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+              </label>
+            </div>
+            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? 'Searching…' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
+            {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
+          </form>
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
               <h3 className="text-lg font-bold text-admin-primary">Booking {bookingDetails.reference}</h3>
@@ -213,14 +242,14 @@ export function BookingLookupPage() {
               <label htmlFor="booking-reference" className="block text-sm font-semibold">
                 {text.reference}
                 <input id="booking-reference" type="text" autoComplete="off" maxLength={7} aria-invalid={Boolean(fieldErrors.reference)} aria-describedby={fieldErrors.reference ? "booking-reference-error" : undefined}
-                  pattern="[A-Za-z0-9]{7}" value={bookingReference} onChange={event => { setBookingReference(event.target.value); setFieldErrors(previous => ({ ...previous, reference: undefined })) }}
+                  pattern="[A-Za-z0-9]{7}" value={bookingReference} onChange={event => changeReference(event.target.value)}
                   placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
                 {fieldErrors.reference && <span id="booking-reference-error" role="alert" className="mt-1 block text-sm text-error">{fieldErrors.reference}</span>}
               </label>
               <label htmlFor="booking-email" className="block text-sm font-semibold">
                 {text.email}
                 <input id="booking-email" type="email" autoComplete="email" maxLength={255} value={email} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "booking-email-error" : undefined}
-                  onChange={event => { setEmail(event.target.value); setFieldErrors(previous => ({ ...previous, email: undefined })) }} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+                  onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
                 {fieldErrors.email && <span id="booking-email-error" role="alert" className="mt-1 block text-sm text-error">{fieldErrors.email}</span>}
               </label>
               <label htmlFor="request-type" className="block text-sm font-semibold">

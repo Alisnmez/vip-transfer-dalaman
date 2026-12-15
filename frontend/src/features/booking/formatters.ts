@@ -1,3 +1,13 @@
+import type { Language } from '../../shared/localization/language'
+
+/** Shared public currency format; GBP remains the server's canonical fare currency. */
+export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language = 'en'): string {
+  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language]
+  return new Intl.NumberFormat(locale, {
+    style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
+  }).format(price)
+}
+
 // Booking timestamps from Spring LocalDateTime are local Turkey wall-clock times.
 // Do not pass them to new Date(): the browser timezone would shift the display.
 const turkeyClock = new Intl.DateTimeFormat('sv-SE', {

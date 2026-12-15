@@ -5,7 +5,9 @@ import { supportEmail } from '../../features/booking/support'
 import { siteFaq } from '../../features/info/siteFaq'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { useLanguage } from '../../shared/localization/language'
 import { PublicNavbar } from './PublicNavbar'
@@ -203,6 +205,7 @@ const confirmedAmenities = {
 const amenityIcons = ['wifi', 'ac_unit', 'usb', 'water_drop', 'tv', 'airline_seat_recline_extra', 'child_care'] as const
 
 export function VehiclesPage() {
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   const { language } = useLanguage()
   const copy = infoCopy[language]
   return (
@@ -220,7 +223,8 @@ export function VehiclesPage() {
           {fleetCatalogue.map((vehicle) => {
             const details = language === 'en' ? vehicle : { feature: fleetCopy[language].feature(vehicle.maxPassengers), amenities: fleetCopy[language].amenities }
             return (
-              <article className="flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
+              <article className="dw-fleet-vehicle-card relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
+                <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="h-56 shrink-0" />
                 <div className="flex flex-1 flex-col gap-4 p-6">
                   <h2 className="text-xl font-bold text-admin-primary">{vehicle.name}</h2>

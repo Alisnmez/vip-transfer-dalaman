@@ -83,3 +83,11 @@ export function bookingErrorMessage(error: unknown, action: 'status' | 'edit' | 
     : action === 'read' ? 'Could not load bookings. Please try again.'
     : 'Could not submit the booking. Please check your connection or contact support.'
 }
+
+/** Unavailable read-only diagnostics are not evidence that no emails exist. */
+export function bookingEmailHistoryErrorMessage(error: unknown): string {
+  if (error instanceof BookingApiError && (error.status === 401 || error.status === 403)) {
+    return bookingErrorMessage(error, 'read')
+  }
+  return 'Email delivery history is currently unavailable. No messages were resent from this screen.'
+}

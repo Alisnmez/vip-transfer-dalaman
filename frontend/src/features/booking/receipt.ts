@@ -5,6 +5,7 @@ export type BookingReceipt = {
   id: number
   reference: string
   status?: string | null
+  flowId?: string
   customerName: string
   pickUpLocation: string
   dropOffLocation: string
@@ -62,4 +63,22 @@ export function clearPersistentBookingData(storage: Pick<Storage, 'removeItem'>)
   for (const key of ['bookingTransferInfo', 'bookingPassengerInfo', RECEIPT_KEY]) {
     try { storage.removeItem(key) } catch { /* Storage may be unavailable. */ }
   }
+}
+
+const completedFlowsThisPage = new Set<string>()
+
+export function bookingFlowId(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null || !('bookingFlowId' in state)) return null
+  const id = state.bookingFlowId
+  return typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id) ? id : null
+}
+
+export function markBookingFlowComplete(id: string): void {
+  completedFlowsThisPage.add(id)
+  try { sessionStorage.setItem('completedBookingFlow:' + id, '1') } catch { /* Current document can still remember completion. */ }
+}
+
+export function isBookingFlowComplete(id: string): boolean {
+  if (completedFlowsThisPage.has(id)) return true
+  try { return sessionStorage.getItem('completedBookingFlow:' + id) === '1' } catch { return false }
 }

@@ -50,11 +50,19 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/bookings/management-requests/*", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/bookings/management-requests/*/cancel-booking", "POST").matches(request)
                     || new AntPathRequestMatcher("/route-prices", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/route-prices/bulk/preview", "POST").matches(request)
+                    || new AntPathRequestMatcher("/route-prices/bulk", "PUT").matches(request)
+                    || new AntPathRequestMatcher("/route-prices/history/*/restore", "PUT").matches(request)
                     || new AntPathRequestMatcher("/reviews/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/reviews/*/moderation", "PATCH").matches(request)
                     || new AntPathRequestMatcher("/admin/partners", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partners/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/partners/*/archive", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/bookings/*", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/payments", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/reports", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/campaigns", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/applications/*", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/pricing-offers", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/pricing-offers/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/session/logout", "POST").matches(request);
@@ -68,13 +76,21 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/bookings/public-lookup", "POST"),
                                 new AntPathRequestMatcher("/bookings/management-requests", "POST"),
                                 new AntPathRequestMatcher("/reviews", "POST"),
+                                new AntPathRequestMatcher("/partner-applications", "POST"),
                                 explicitAdminRequest))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository()))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/partner-applications").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/partner-campaigns").permitAll()
+                        .requestMatchers("/admin/partner-program/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/route-prices").permitAll()
                         .requestMatchers(HttpMethod.PUT, "/route-prices").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/route-prices/bulk/preview").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/route-prices/bulk").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/route-prices/history", "/route-prices/history/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/route-prices/history/*/restore").hasRole("ADMIN")
                         .requestMatchers("/route-prices/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/bookings").permitAll()
                         .requestMatchers(HttpMethod.POST, "/bookings/public-lookup").permitAll()
@@ -96,7 +112,10 @@ public class SecurityConfig {
                         .requestMatchers("/bookings", "/bookings/**").hasRole("ADMIN")
                         .requestMatchers("/admin/partners", "/admin/partners/**", "/admin/pricing-offers", "/admin/pricing-offers/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
-                .httpBasic(Customizer.withDefaults())
+                // API clients handle 401 in the site form. Never open a native password prompt.
+                .httpBasic(basic -> basic.authenticationEntryPoint(
+                        new org.springframework.security.web.authentication.HttpStatusEntryPoint(
+                                org.springframework.http.HttpStatus.UNAUTHORIZED)))
                 .build();
     }
 
@@ -116,11 +135,19 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/reviews", config);
         source.registerCorsConfiguration("/reviews/**", config);
         source.registerCorsConfiguration("/route-prices", config);
+        source.registerCorsConfiguration("/route-prices/bulk/preview", config);
+        source.registerCorsConfiguration("/route-prices/bulk", config);
+        source.registerCorsConfiguration("/route-prices/history", config);
+        source.registerCorsConfiguration("/route-prices/history/**", config);
+        source.registerCorsConfiguration("/admin/partner-program/**", config);
+        source.registerCorsConfiguration("/partner-applications", config);
+        source.registerCorsConfiguration("/partner-campaigns", config);
         source.registerCorsConfiguration("/admin/partners", config);
         source.registerCorsConfiguration("/admin/partners/**", config);
         source.registerCorsConfiguration("/admin/pricing-offers", config);
         source.registerCorsConfiguration("/admin/pricing-offers/**", config);
         source.registerCorsConfiguration("/campaigns", config);
+        source.registerCorsConfiguration("/campaigns/quote", config);
         return source;
     }
 

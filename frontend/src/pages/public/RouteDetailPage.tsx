@@ -3,6 +3,8 @@ import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { transferPrices } from '../../features/booking/pricing'
+import { PriceDisplay } from '../../components/PriceDisplay'
+import type { TransferPriceDisplay } from '../../features/booking/useTransferPrices'
 import { convertGbpToEur } from '../../features/booking/paymentTerms'
 import airportArrivalNotes from '../../features/route-price/airport-arrival-notes.json'
 import { routeJourneyContent } from '../../features/route-price/routeJourney'
@@ -113,7 +115,7 @@ export function RouteDetailPage() {
   const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
   const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan', 'kalkan'].includes(route.slug)
-  const { findPrice, loading, error } = useTransferPrices(!!route)
+  const { findPriceDisplay, loading, error } = useTransferPrices(!!route)
   const fares = fareCopy[language]
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
 
@@ -134,20 +136,16 @@ export function RouteDetailPage() {
   const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению' }[language]
   const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.name)}#all-routes` : '/routes'
   const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
-  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language]
-  const formatCurrency = (price: number, currency: 'GBP' | 'EUR') => new Intl.NumberFormat(locale, {
-    style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
-  }).format(price)
-  const formatFare = (price: number | null) => price === null || !Number.isFinite(price) || price <= 0 ? fares.missing : formatCurrency(price, 'GBP')
   const oneWayFares = !loading && !error
-    ? fleetCatalogue.map(vehicle => findPrice(route.match, vehicle.bookingVehicleId, 'one-way'))
-      .filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0)
+    ? fleetCatalogue.map(vehicle => findPriceDisplay(route.match, vehicle.bookingVehicleId, 'one-way'))
+      .filter((value): value is TransferPriceDisplay => value !== null && Number.isFinite(value.amount) && value.amount > 0)
     : []
-  const startingFare = oneWayFares.length ? Math.min(...oneWayFares) : null
-  const fareHeadline = {
-    en: `From ${formatFare(startingFare)} per vehicle · One way`,
-    de: `Ab ${formatFare(startingFare)} pro Fahrzeug · Hinfahrt`,
-    ru: `От ${formatFare(startingFare)} за автомобиль · В одну сторону`,
+  const startingFare = oneWayFares.reduce<TransferPriceDisplay | null>((minimum, fare) => !minimum || fare.amount < minimum.amount ? fare : minimum, null)
+  const fareFrom = { en: 'From', de: 'Ab', ru: 'От' }[language]
+  const fareUnit = {
+    en: 'per vehicle · One way',
+    de: 'pro Fahrzeug · Hinfahrt',
+    ru: 'за автомобиль · В одну сторону',
   }[language]
 
   return (
@@ -159,13 +157,16 @@ export function RouteDetailPage() {
         <h1 className="max-w-3xl text-3xl font-bold text-admin-primary sm:text-5xl">{heading}</h1>
         <div className="mt-5 max-w-3xl" data-route-landing-hero>
           <div className="flex flex-col items-start gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-5">
-            <p id="route-starting-fare" role="status" className="text-lg font-bold leading-snug text-admin-primary sm:text-xl">
-              {loading ? fares.loading : error ? fares.error : startingFare !== null ? fareHeadline : fares.quote}
-            </p>
+            <div id="route-starting-fare" role="status" className="text-lg font-bold leading-snug text-admin-primary sm:text-xl">
+              {loading ? fares.loading : error ? fares.error : startingFare !== null ? <>
+                <div className="flex items-baseline gap-2"><span className="text-sm font-medium">{fareFrom}</span><PriceDisplay {...startingFare} /></div>
+                <p className="mt-1 text-sm font-normal text-on-surface-variant">{fareUnit}</p>
+              </> : fares.quote}
+            </div>
             <Link className="inline-flex min-h-12 w-full items-center justify-center rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary sm:w-auto"
               aria-describedby="route-starting-fare route-payment-terms" to={bookingPath}>{copy.request}</Link>
           </div>
-          {startingFare !== null && <p className="mt-3 text-sm text-on-surface-variant">{fares.eurCash}: {formatCurrency(convertGbpToEur(startingFare), 'EUR')}</p>}
+          {startingFare !== null && <p className="mt-3 flex flex-wrap items-baseline gap-2 text-sm text-on-surface-variant">{fares.eurCash}: <PriceDisplay amount={convertGbpToEur(startingFare.amount)} currency="EUR" compact /></p>}
           <p id="route-payment-terms" className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">{fares.payment}</p>
         </div>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed">{localized?.copy?.intro ?? route.intro[language]}</p>
@@ -196,9 +197,10 @@ export function RouteDetailPage() {
               <thead><tr>{[labels.vehicle, labels.passengers, labels.luggage, ...(showFares ? [fares.oneWay, fares.roundTrip] : [])].map(label => <th scope="col" className="py-2" key={label}>{label}</th>)}</tr></thead>
               <tbody>{fleetCatalogue.map(vehicle => <tr key={vehicle.bookingVehicleId} className="border-t border-outline-variant">
                 <th scope="row" className="py-2">{vehicle.name}</th><td>{vehicle.maxPassengers}</td><td>{vehicle.luggage}</td>
-                {showFares && (['one-way', 'round-trip'] as const).map(tripType => (
-                  <td key={tripType} className="whitespace-nowrap px-2 tabular-nums">{loading || error ? '—' : formatFare(findPrice(route.match, vehicle.bookingVehicleId, tripType))}</td>
-                ))}
+                {showFares && (['one-way', 'round-trip'] as const).map(tripType => {
+                  const fare = findPriceDisplay(route.match, vehicle.bookingVehicleId, tripType)
+                  return <td key={tripType} className="whitespace-nowrap px-2 py-3 tabular-nums">{loading || error ? '—' : fare ? <PriceDisplay {...fare} compact /> : fares.missing}</td>
+                })}
               </tr>)}</tbody>
             </table>
           </div>

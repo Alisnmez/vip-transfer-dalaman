@@ -1,7 +1,7 @@
 import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits } from '../../shared/utils/inputValidation'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
@@ -15,6 +15,7 @@ import { validateTransferSchedule } from '../../features/booking/validateTransfe
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { isValidCashFare } from '../../features/booking/paymentTerms'
+import { PriceDisplay } from '../../components/PriceDisplay'
 
 const dialingCodes = [
   { code: '+90', label: '🇹🇷 +90' },
@@ -70,6 +71,7 @@ export function BookingPassengerPage() {
   const t = useBookingCopy()
   useEffect(() => { trackAnalyticsEvent('booking_passenger_step') }, [])
   const navigate = useNavigate()
+  const { state: journeyState } = useLocation()
   const { processing, run } = useAsyncAction()
   const [draft] = useState(readPassengerDraft)
   const [firstName, setFirstName] = useState(() => draft.customerName?.trim().split(/\s+/)[0] ?? '')
@@ -181,7 +183,7 @@ export function BookingPassengerPage() {
       setError('Your browser could not save the passenger details. Please enable site storage and try again.')
       return
     }
-    navigate('/booking/confirmation')
+    navigate('/booking/confirmation', { state: journeyState })
   }
 
   return (
@@ -228,7 +230,7 @@ export function BookingPassengerPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                   <div className="flex flex-col gap-2">
-                    <label className="font-label-sm text-label-sm text-on-surface-variant">
+                    <label htmlFor="passenger-phone" className="font-label-sm text-label-sm text-on-surface-variant">
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
@@ -236,6 +238,7 @@ export function BookingPassengerPage() {
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
+                        id="passenger-phone"
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
                           const value = event.target.value.trim()
@@ -255,9 +258,12 @@ export function BookingPassengerPage() {
                         maxLength={countryCode === '+7' ? undefined : nationalNumberLimit}
                         type="tel"
                         value={phoneNumber}
+                        required
+                        aria-invalid={phoneError ? true : undefined}
+                        aria-describedby={phoneError ? 'passenger-phone-error' : undefined}
                       />
                     </div>
-                    {phoneError && <p role="alert" className="text-sm text-error">{t(phoneError)}</p>}
+                    {phoneError && <p id="passenger-phone-error" role="alert" className="text-sm text-error">{t(phoneError)}</p>}
                   </div>
                   <FormField
                     label={t("Email Address")} required
@@ -304,13 +310,15 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-transfer-address" className="font-label-sm text-label-sm text-on-surface-variant">
                     {isAirportPickup() ? t("Drop-off Address in Turkey") : t("Pickup Address in Turkey")}<RequiredMark />
                   </label>
-                  <p className="text-sm text-on-surface-variant">
+                  <p id="passenger-transfer-address-help" className="text-sm text-on-surface-variant">
                     {t("Enter the hotel, villa, apartment or exact street address where the driver should meet you or drop you off. Not your home address abroad.")}
                   </p>
                   <input
+                    id="passenger-transfer-address"
+                    aria-describedby="passenger-transfer-address-help"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                     placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
                     type="text"
@@ -326,10 +334,11 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-special-requests" className="font-label-sm text-label-sm text-on-surface-variant">
                     {t("Special Requests")}
                   </label>
                   <textarea
+                    id="passenger-special-requests"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all resize-none"
                     placeholder={t("Child seat requirements, extra luggage details, or other pickup instructions...")}
                     rows={4}
@@ -348,7 +357,7 @@ export function BookingPassengerPage() {
               <div className="mt-12 flex justify-between items-center border-t border-outline-variant pt-8">
                 <Link
                   className="flex items-center gap-2 px-6 py-3 border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface-variant hover:bg-slate-100 transition-colors active:scale-95"
-                  to="/booking"
+                  to="/booking" state={journeyState}
                 >
                   <span translate="no" className="material-symbols-outlined text-base">
                     arrow_back
@@ -473,7 +482,7 @@ function FormField({
 
 function PassengerSummary() {
   const t = useBookingCopy()
-  const { findPrice } = useTransferPrices()
+  const { findPriceDisplay } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
   const [transfer] = useState<Record<string, unknown>>(() => {
     try {
@@ -486,8 +495,8 @@ function PassengerSummary() {
   })
   const destination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
   const tripType = transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'
-  const priceGbp = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPrice(destination, transfer.vehicleId, tripType) : null
-  const price = isValidCashFare(priceGbp) ? `£${priceGbp.toFixed(2)}` : t("Price to be confirmed")
+  const priceDisplay = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPriceDisplay(destination, transfer.vehicleId, tripType) : null
+  const priceGbp = priceDisplay?.amount ?? null
   return (
     <div className="lg:col-span-4">
       <div className="sticky top-24 space-y-gutter-grid">
@@ -532,14 +541,14 @@ function PassengerSummary() {
                 value={typeof transfer.dropOffLocation === 'string' ? transfer.dropOffLocation : t("Not selected")}
               />
             </div>
-            <div className="bg-white/5 rounded-lg p-4 space-y-2">
-              <PriceLine label={t("Base Fare")} value={price} />
-              
-              <div className="flex justify-between items-center pt-2 border-t border-white/10">
+            <div className="bg-white rounded-lg p-4 space-y-2 text-admin-primary">
+              <div className="flex justify-between items-center gap-3">
+                <span className="font-label-sm text-label-sm">{t("Base Fare")}</span>
+                {isValidCashFare(priceGbp) ? <PriceDisplay amount={priceGbp} compact /> : t("Price to be confirmed")}
+              </div>
+              <div className="flex justify-between items-center gap-3 pt-2 border-t border-outline-variant">
                 <span className="font-title-md text-title-md">{t("Total")}</span>
-                <span className="font-title-md text-title-md text-secondary-fixed">
-                  {price}
-                </span>
+                {priceDisplay && isValidCashFare(priceGbp) ? <PriceDisplay {...priceDisplay} /> : t("Price to be confirmed")}
               </div>
             </div>
             <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
@@ -598,15 +607,6 @@ function SummaryPoint({
         <p className="font-body-md text-body-md">{value}</p>
         {meta && <p className="font-label-sm text-label-sm opacity-70">{meta}</p>}
       </div>
-    </div>
-  )
-}
-
-function PriceLine({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between items-center opacity-80">
-      <span className="font-label-sm text-label-sm">{label}</span>
-      <span className="font-label-sm text-label-sm">{value}</span>
     </div>
   )
 }
