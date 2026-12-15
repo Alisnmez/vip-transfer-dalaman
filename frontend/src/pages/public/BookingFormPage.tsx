@@ -244,6 +244,7 @@ export function BookingFormPage() {
                       ? 'bg-admin-primary text-white'
                       : 'text-slate-600 hover:bg-white'
                   }`}
+                  aria-pressed={tripType === 'one-way'}
                   onClick={() => setTripType('one-way')}
                   type="button"
                 >
@@ -255,6 +256,7 @@ export function BookingFormPage() {
                       ? 'bg-admin-primary text-white'
                       : 'text-slate-600 hover:bg-white'
                   }`}
+                  aria-pressed={tripType === 'round-trip'}
                   onClick={() => setTripType('round-trip')}
                   type="button"
                 >

@@ -1718,6 +1718,7 @@ for (const width of [1280, 390]) {
       await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
       await expect(page.getByRole('combobox', { name: 'Destination', exact: true })).toHaveValue('Marmaris(Any Hotel)')
       await expect(page.getByLabel(/Return Date/)).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Round Trip', exact: true, pressed: true })).toBeVisible()
       await expect(page.getByRole('button', { pressed: true }).filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })).toBeVisible()
       expect(new URL(page.url()).searchParams.get('vehicle')).toBe('mercedes-vito')
     } else {
@@ -1764,7 +1765,11 @@ test('expanded resorts show all vehicle fares and return prices before booking',
 test('booking uses the seven public fleet categories with their existing fares and limits', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173/booking')
   const vehicleCard = name => page.getByRole('button').filter({ has: page.getByRole('heading', { name, exact: true }) })
-  await expect(page.getByRole('button', { pressed: true })).toHaveCount(1)
+  const oneWay = page.getByRole('button', { name: 'One Way', exact: true })
+  const roundTrip = page.getByRole('button', { name: 'Round Trip', exact: true })
+  await expect(oneWay).toHaveAttribute('aria-pressed', 'true')
+  await expect(roundTrip).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { pressed: true }).filter({ has: page.getByRole('heading', { level: 3 }) })).toHaveCount(1)
   for (const name of [...fleetNames]) {
     await expect(vehicleCard(name)).toBeVisible()
   }
@@ -1783,7 +1788,9 @@ test('booking uses the seven public fleet categories with their existing fares a
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Increase Luggages', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Increase Luggages', exact: true })).toBeDisabled()
   await vehicleCard('Standard Sprinter 1–9').click()
-  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  await roundTrip.press('Enter')
+  await expect(oneWay).toHaveAttribute('aria-pressed', 'false')
+  await expect(roundTrip).toHaveAttribute('aria-pressed', 'true')
   await expect(vehicleCard('Standard Sprinter 1–9').getByText('Current price: £140.00', { exact: true })).toBeVisible()
 })
 
