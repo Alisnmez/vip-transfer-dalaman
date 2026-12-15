@@ -97,6 +97,8 @@ export function BookingFormPage() {
   const [formError, setFormError] = useState('')
   const [today, setToday] = useState(turkeyToday)
   const refreshToday = () => setToday(turkeyToday())
+  const pickupDateRef = useRef<HTMLInputElement>(null)
+  const pickupDateError = pickUpDate && pickUpDate < today ? 'Please select today or a future date in Turkey.' : ''
   const returnDateRef = useRef<HTMLInputElement>(null)
   const returnTimeRef = useRef<HTMLInputElement>(null)
   const minReturnDate = pickUpDate > today ? pickUpDate : today
@@ -131,6 +133,11 @@ export function BookingFormPage() {
     event.preventDefault()
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
       setFormError('Please enter pickup, destination, date and time before continuing.')
+      return
+    }
+    if (pickupDateError) {
+      setFormError('')
+      pickupDateRef.current?.focus()
       return
     }
     if (returnDateError) {
@@ -299,7 +306,9 @@ export function BookingFormPage() {
                   min={today}
                   value={pickUpDate}
                   onFocus={refreshToday}
-                  onChange={(value) => { refreshToday(); if (!value || value >= turkeyToday()) { setPickUpDate(value); setFormError('') } else { setFormError('Please select today or a future date in Turkey.') } }}
+                  inputRef={pickupDateRef}
+                  error={pickupDateError ? t(pickupDateError) : undefined}
+                  onChange={(value) => { refreshToday(); setPickUpDate(value); setFormError('') }}
                 />
                 <TextField
                   icon="schedule"

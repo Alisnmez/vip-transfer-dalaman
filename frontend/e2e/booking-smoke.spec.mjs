@@ -1479,6 +1479,33 @@ test('incomplete transfer cannot proceed to passenger details', async ({ page })
   expect(errors, 'Uncaught errors during transfer validation').toEqual([])
 })
 
+test('mobile past pickup date stays visible and blocks continuing until corrected', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  const date = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  const pickup = page.getByLabel(/Pickup Date/)
+  await pickup.fill(date(3))
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  await pickup.fill(date(-2))
+
+  const error = 'Please select today or a future date in Turkey.'
+  const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+  await expect(pickup).toHaveValue(date(-2))
+  await expect(pickup).toHaveAttribute('aria-invalid', 'true')
+  await expect(pickup).toHaveAccessibleDescription(error)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+  await expect(pickup).toBeFocused()
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+
+  await pickup.fill(date(4))
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingTransferInfo')).pickUpDate)).toBe(date(4))
+})
+
 test('mobile invalid return date stays visible and blocks continuing until corrected', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 740 })
   await page.goto('http://127.0.0.1:4173/booking')
