@@ -1,12 +1,25 @@
 import { test, expect } from '@playwright/test'
 
-const site = 'https://vip-transfer-dalaman-test.onrender.com'
-const api = 'https://vip-transfer-dalaman-api-test.onrender.com'
+const site = 'https://dw-test-web-test.up.railway.app'
+const api = site + '/api'
 const destination = 'Marmaris(Any Hotel)'
 const fleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'minibus-long', 'vip-minibus', 'vip-minibus-long']
 const money = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
 
 test.skip(process.env.DW_REAL_STAGING !== '1', 'Explicit TEST-only deployed read-only check')
+test('Railway TEST keeps Dalaman prices isolated and denies other airport catalogues', async ({ request }) => {
+  const robots = await request.get(site + '/robots.txt')
+  expect(robots.status()).toBe(200)
+  expect(await robots.text()).toMatch(/^Disallow: \/$/m)
+  const prices = await request.get(api + '/route-prices?origin=DLM', { timeout: 60000 })
+  expect(prices.status()).toBe(200)
+  expect(await prices.json()).toHaveLength(531)
+  for (const query of ['origin=AYT', 'origin=DLM&origin=AYT']) {
+    const unsupported = await request.get(api + '/route-prices?' + query)
+    expect(unsupported.status()).toBe(400)
+  }
+})
+
 for (const width of [1280, 390]) {
   test('real TEST fares, review quote and admin access boundary at ' + width, async ({ page, request }, info) => {
     test.setTimeout(120000)
