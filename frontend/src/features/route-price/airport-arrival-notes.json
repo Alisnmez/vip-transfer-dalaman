@@ -38,5 +38,10 @@
     "en": "Provide the villa or hotel address and any access instructions from your host. Confirm the meeting point for your return journey.",
     "de": "Geben Sie die Adresse Ihrer Villa oder Ihres Hotels und Hinweise zur Zufahrt an. Bestätigen Sie den Treffpunkt für die Rückfahrt.",
     "ru": "Укажите адрес виллы или отеля и инструкции по подъезду. Уточните место встречи для обратной поездки."
+  },
+  "kas": {
+    "en": "In the booking form, select Kas for Kaş town. Enter the property name and the full street address. For a hillside villa, ask your host which entrance a vehicle can reach, especially if you have a pushchair or several suitcases.",
+    "de": "Wählen Sie für die Stadt Kaş im Buchungsformular Kas. Geben Sie den Namen und die vollständige Adresse der Unterkunft an. Fragen Sie bei einer Villa am Hang, welche Zufahrt mit dem Fahrzeug erreichbar ist.",
+    "ru": "Для поездки в город Каш выберите Kas в форме бронирования. Укажите название и полный адрес жилья. Если вилла находится на склоне, уточните у хозяина, к какому входу можно подъехать."
   }
 }

@@ -39,7 +39,7 @@ const robotsContent = (html) => tags(html, 'meta')
 const hreflangLinks = (html) => tags(html, 'link')
   .filter(tag => attribute(tag, 'rel').toLowerCase().split(/\s+/).includes('alternate') && attribute(tag, 'hreflang'))
   .map(tag => ({ language: attribute(tag, 'hreflang').toLowerCase(), href: attribute(tag, 'href') }))
-const localizedSlugs = new Set(['marmaris', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'gocek'])
+const localizedSlugs = new Set(['marmaris', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'gocek', 'kalkan'])
 function checkHreflang(path, body) {
   const match = path.match(/^\/(?:de\/|ru\/)?routes\/([^/]+)$/)
   if (!match || !localizedSlugs.has(match[1])) return
@@ -84,7 +84,7 @@ async function check(path, kind) {
     const noindex = robots.some(value => /(?:^|[,\s])noindex(?:[,\s]|$)/i.test(value))
     const xRobots = response.headers.get('x-robots-tag') || ''
     const blocked = /(?:^|[:,\s])(?:noindex|none)(?:[,\s]|$)/i.test(xRobots)
-    if (path === '/guides/dalaman-airport-to-marmaris' || /^\/routes\/(marmaris|fethiye|oludeniz)$/.test(path)) {
+    if (path === '/guides/dalaman-airport-to-marmaris' || /^\/routes\/(marmaris|fethiye|oludeniz|kas|kalkan)$/.test(path)) {
       const title = body.match(/<title>([^<]+)<\/title>/i)?.[1] || ''
       const headings = [...body.matchAll(/<h1\b[^>]*>([^<]+)<\/h1>/gi)].map(match => match[1])
       const icons = tags(body, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel'))).map(tag => attribute(tag, 'href'))
@@ -119,6 +119,8 @@ try {
 } catch (error) {
   report({ path: '/sitemap.xml', kind: 'sitemap', ok: false, error: String(error) })
 }
+// The candidate is tested before it is released. Once Kaş is present, require all its languages.
+if (sitemapPaths.some(path => path.endsWith('/routes/kas'))) localizedSlugs.add('kas')
 for (const slug of localizedSlugs) {
   for (const prefix of ['', '/de', '/ru']) {
     const path = prefix + '/routes/' + slug

@@ -1,3 +1,4 @@
+import { publicSite } from './publicSite'
 import { matchLocalizedRoute } from '../localization/route-locales'
 import { travelGuides } from '../../content/guides'
 
@@ -7,7 +8,7 @@ import { travelGuides } from '../../content/guides'
  */
 export const seoConfig = {
   brandName: import.meta.env.VITE_SITE_NAME?.trim() || 'Dalaman Airport Transfers',
-  siteUrl: (import.meta.env.VITE_PUBLIC_SITE_URL?.trim() || '').replace(/\/$/, ''),
+  siteUrl: publicSite(import.meta.env.VITE_PUBLIC_SITE_URL),
   defaultLocale: 'en_GB',
   defaultDescription:
     'Book private transfers from Dalaman Airport to Marmaris, Fethiye, Oludeniz and more. Compare vehicle options and prices in GBP.',
@@ -67,10 +68,10 @@ export function getSeoPage(pathname: string): SeoPage {
   if (localized) return { title: `${localized.heading} | DalamanWay`, description: localized.intro }
   const normalized = pathname.replace(/\/$/, '') || '/'
   const destinations: Record<string, string> = {
-    marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
+    kas: 'Kaş', kalkan: 'Kalkan', marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
   }
   const slug = normalized.match(/^\/routes\/([a-z]+)$/)?.[1]
-  if (slug && destinations[slug]) {
+  if (slug && Object.hasOwn(destinations, slug)) {
     const name = destinations[slug]
     return {
       title: `Dalaman Airport to ${name} Private Transfer | DalamanWay`,
@@ -85,7 +86,7 @@ export function getSeoPage(pathname: string): SeoPage {
 }
 
 export function getCanonicalUrl(pathname: string): string | null {
-  if (!seoConfig.siteUrl || !/^https:\/\/[^/]+$/i.test(seoConfig.siteUrl) || /onrender\.com|localhost|127\.0\.0\.1/i.test(seoConfig.siteUrl)) return null
+  if (!seoConfig.siteUrl) return null
   const normalized = pathname.replace(/\/$/, '') || '/'
   return `${seoConfig.siteUrl}${normalized === '/' ? '/' : normalized}`
 }

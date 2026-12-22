@@ -1,3 +1,5 @@
+import { publicSite } from '../src/shared/seo/publicSite.ts'
+import { relatedLinks } from '../src/features/info/relatedLinks.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
 import { destinationRoutes } from './destination-routes.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
@@ -11,8 +13,8 @@ import { breadcrumbData, faqPageData, guideArticleData, jsonLdScript, organizati
 
 // Page text can contain quotes and ampersands, so it is escaped before it goes into HTML.
 const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
-const site = (process.env.VITE_PUBLIC_SITE_URL ?? '').trim().replace(/\/$/, '')
-const production = /^https:\/\/[a-z0-9.-]+$/i.test(site) && !/onrender\.com|localhost|127\.0\.0\.1/i.test(site)
+const site = publicSite(process.env.VITE_PUBLIC_SITE_URL)
+const production = Boolean(site)
 const pages = destinationRoutes.map(({ slug, name, intro }) => [slug, name, intro])
 const template = await readFile('dist/index.html', 'utf8')
  
@@ -66,6 +68,8 @@ for (const [slug, name, intro] of pages) {
     const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта' }[language]
     const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="/routes">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
+    const neighbour = slug === 'kas' ? 'kalkan' : slug === 'kalkan' ? 'kas' : ''
+    const neighbourLink = neighbour ? ` <a href="${routeLanguagePath(neighbour, language)}">Dalaman → ${neighbour === 'kas' ? 'Kaş' : 'Kalkan'}</a>` : ''
     const routeLink = language === 'en' ? ' <a href="/routes">Compare routes and prices</a>' : ''
     // Guide titles exist in English only here, so related guides are listed on the English page.
     const relatedGuides = language === 'en' ? travelGuides.filter(guide => guide.destinationSlug === slug) : []
@@ -81,7 +85,7 @@ for (const [slug, name, intro] of pages) {
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
       .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
       .replace('</head>', `${canonical}${alternates}<meta property="og:type" content="website" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${production ? `<meta property="og:url" content="${site}${path}" />` : ''}<meta name="twitter:card" content="summary" />${structuredData}</head>`)
-      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink} ${languageLinks}</main></div>`)
+      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
     const folder = join('dist', path.slice(1))
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'index.html'), html)
@@ -119,12 +123,14 @@ for (const page of landingPages) {
     ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en'))))
     : ''
   const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq)) : ''
+  const moreLinks = (Object.hasOwn(relatedLinks, page.path) ? relatedLinks[page.path] : [])
+    .map(link => `<a href="${link.path}">${escapeHtml(link.en)}</a>`).join(' ')
   const html = (page.path === 'booking' ? bookingTemplate : template)
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${page.description}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
     .replace('</head>', `${canonical}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
-    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links}</main></div>`)
+    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links} ${moreLinks}</main></div>`)
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'index.html'), html)

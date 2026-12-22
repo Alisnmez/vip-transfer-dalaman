@@ -1,4 +1,5 @@
 export const destinationRoutes = [
+  { slug: 'kas', name: 'Kaş', intro: 'Travelling to Kaş town or the Çukurbağ Peninsula? Check the neighbourhood on your booking confirmation before choosing your destination. Kalkan has a separate fare.' },
   { slug: 'kalkan', name: 'Kalkan', intro: 'Plan a private transfer to your villa or hotel in Kalkan. Provide the exact address and any access instructions.' },
   { slug: 'marmaris', name: 'Marmaris', intro: 'Marmaris is a coastal resort town with hotels, a marina and a lively waterfront.' },
   { slug: 'fethiye', name: 'Fethiye', intro: 'Fethiye offers a harbour, town centre and access to the surrounding coast.' },

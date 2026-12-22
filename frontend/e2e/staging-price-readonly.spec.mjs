@@ -107,15 +107,15 @@ for (const width of [1280, 390]) {
 }
 
 test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ request, page }) => {
-  test.setTimeout(150000)
+  test.setTimeout(210000)
   const guidePath = '/guides/dalaman-airport-to-marmaris'
   const title = 'Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer'
-  const testHost = 'https://vip-transfer-dalaman-test.onrender.com'
+  const testHost = site
   await expect.poll(async () => {
-    const response = await request.get(testHost + guidePath, { timeout: 15000 })
-    return response.ok() && (await response.text()).includes('<h1>' + title + '</h1>')
-  }, { intervals: [3000, 5000, 10000], timeout: 100000 }).toBe(true)
-  for (const host of [testHost, site]) {
+    const response = await request.get(testHost + '/routes/kas', { timeout: 15000 })
+    return response.ok() && (await response.text()).includes('destination=Kas"')
+  }, { intervals: [3000, 5000, 10000], timeout: 120000 }).toBe(true)
+  for (const host of [testHost, 'https://vip-transfer-dalaman-test.onrender.com']) {
     const map = await request.get(host + '/sitemap.xml')
     expect(map.status()).toBe(200)
     expect(await map.text()).toContain('<urlset')
@@ -123,12 +123,13 @@ test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ reque
     const robots = await request.get(host + '/robots.txt')
     expect(await robots.text()).toMatch(/^Disallow: \/$/m)
   }
-  for (const path of [guidePath, '/routes/marmaris', '/routes/fethiye', '/routes/oludeniz']) {
+  for (const path of [guidePath, '/routes/marmaris', '/routes/fethiye', '/routes/oludeniz', '/routes/kalkan', '/routes/kas', '/de/routes/kas', '/ru/routes/kas']) {
     const response = await request.get(testHost + path)
     expect(response.status()).toBe(200)
     const html = await response.text()
     expect(html).toContain('name="robots" content="noindex,nofollow"')
     expect(html).not.toContain('rel="canonical"')
+    expect(html).not.toContain('rel="alternate"')
     expect(html.match(/<h1(?:\s|>)/g)).toHaveLength(1)
     if (path === guidePath) expect(html).toContain('MUTTAŞ route 48-26')
   }
@@ -138,4 +139,32 @@ test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ reque
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.png')
   await expect(page.locator('article aside a[href="/routes/marmaris"]')).toBeVisible()
+})
+
+test('Railway mobile route details, contextual links and actual per-vehicle fare', async ({ request, page }) => {
+  test.setTimeout(120000)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const response = await request.get(api + '/route-prices?origin=DLM')
+  expect(response.status()).toBe(200)
+  const rows = await response.json()
+  for (const [slug, key] of [['kalkan', 'Kalkan'], ['kas', 'Kas'], ['marmaris', destination], ['fethiye', 'Fethiye City Center(Any Hotel)'], ['oludeniz', 'Oludeniz(Any Hotel)']]) {
+    const row = rows.find(item => item.destination === key && item.vehicleId === 'vip-minivan')
+    expect(row.oneWay).toBeGreaterThan(0)
+    await page.goto(site + '/routes/' + slug, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-fare-example]')).toContainText(money(row.oneWay / 4), { timeout: 20000 })
+    await expect(page.locator('main h1')).toHaveCount(1)
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(page.locator('link[rel="canonical"],link[rel="alternate"][hreflang]')).toHaveCount(0)
+    await expect(page.locator('[data-route-landing-hero] a')).toHaveAttribute('href', '/booking?destination=' + encodeURIComponent(key))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+  }
+  for (const [source, links] of [['faq', ['booking-policy', 'services']], ['contact', ['partners']], ['services', ['faq', 'reviews']], ['routes', ['routes/kas']]]) {
+    const raw = await request.get(site + '/' + source)
+    const html = await raw.text()
+    await page.goto(site + '/' + source, { waitUntil: 'domcontentloaded' })
+    for (const path of links) {
+      expect(html).toContain('href="/' + path + '"')
+      await expect(page.locator('main:not([data-prerender-fallback]) a[href="/' + path + '"]').first()).toBeVisible()
+    }
+  }
 })
