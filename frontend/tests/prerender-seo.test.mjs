@@ -71,10 +71,18 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.doesNotMatch(organization, /"(?:telephone|address|aggregateRating)"/)
   assert.match(pages.get('faq'), /<h1>Frequently Asked Questions<\/h1>/)
   const guide = pages.get('guides/dalaman-airport-to-marmaris')
-  assert.match(guide, /<title>Dalaman Airport to Marmaris: Journey Time and Transfer Guide \| DalamanWay<\/title>/)
-  assert.match(guide, /<h1>Dalaman Airport to Marmaris: Journey Time and Transfer Guide<\/h1>/)
+  assert.match(guide, /<title>Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer \| DalamanWay<\/title>/)
+  assert.match(guide, /<h1>Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer<\/h1>/)
   assert.match(guide, /Marmaris Museum/)
-  assert.match(guide, /MUTTAŞ/)
+  assert.match(guide, /MUTTAŞ route 48-26/)
+  assert.match(guide, /Havaş/)
+  assert.match(guide, /href="\/guides\/marmaris-beyond-the-beach"/)
+  assert.match(guide, /href="\/booking\?destination=Marmaris"/)
+  assert.match(guide, /href="https:\/\/ulasim\.muttas\.com\.tr\/hat\/48-26-marmaris-otogar-dalaman-havalimani-440"/)
+  const [marmarisArticle] = structuredData(guide)
+  assert.equal(marmarisArticle.headline, 'Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer')
+  assert.equal(marmarisArticle.dateModified, '2026-12-22')
+  assert.equal(marmarisArticle.mainEntityOfPage, origin + '/guides/dalaman-airport-to-marmaris')
   assert.match(guide, /href="\/routes\/marmaris"/)
   assert.match(guide, /name="robots" content="index,follow"/)
   const fethiyeGuide = pages.get('guides/dalaman-airport-to-fethiye')
@@ -228,4 +236,23 @@ test('the FAQ page uses the shared site FAQ and publishes matching FAQPage data'
 test('staging builds publish no FAQPage data', async () => {
   const { pages } = await render('https://vip-transfer-dalaman-test.onrender.com')
   for (const path of ['faq', 'routes/fethiye']) assert.doesNotMatch(pages.get(path), /application\/ld\+json/)
+})
+
+test('declares one stable square search favicon and keeps small browser fallback sizes', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const iconTags = [...html.matchAll(/<link\b[^>]*\brel="(?:shortcut )?icon"[^>]*>/gi)].map(([tag]) => tag)
+  assert.deepEqual(iconTags, ['<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png" />'])
+
+  const png = await readFile(new URL('../public/favicon.png', import.meta.url))
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  assert.equal(png.readUInt32BE(16), 192)
+  assert.equal(png.readUInt32BE(20), 192)
+
+  const ico = await readFile(new URL('../public/favicon.ico', import.meta.url))
+  assert.equal(ico.readUInt16LE(2), 1)
+  const sizes = Array.from({ length: ico.readUInt16LE(4) }, (_, index) => {
+    const offset = 6 + 16 * index
+    return [ico.readUInt8(offset), ico.readUInt8(offset + 1)]
+  })
+  for (const size of [16, 32, 48]) assert.ok(sizes.some(([width, height]) => width === size && height === size))
 })
