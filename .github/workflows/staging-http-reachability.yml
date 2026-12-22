@@ -22,12 +22,13 @@ jobs:
         run: |
           set -euo pipefail
 
+          # Allow the sleeping Spring service time to boot and connect to PostgreSQL.
           fetch_ok() {
             local path="$1"
             local output="$2"
             local status
             status=$(curl --fail --silent --show-error \
-              --retry 4 --retry-all-errors --retry-delay 4 --retry-max-time 95 \
+              --retry 10 --retry-all-errors --retry-delay 10 --retry-max-time 125 \
               --connect-timeout 8 --max-time 25 \
               --output "$output" --write-out '%{http_code}' \
               "https://dw-test-web-test.up.railway.app$path")
