@@ -13,6 +13,7 @@ import { PublicNavbar } from './PublicNavbar'
 import { matchLocalizedRoute, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../../shared/localization/route-locales'
 
 const destinations = [
+  { slug: 'kas', name: 'Kaş', match: 'Kas', russianName: 'Каш', intro: { en: 'Travelling to Kaş town or the Çukurbağ Peninsula? Check the neighbourhood on your booking confirmation before choosing your destination. Kalkan has a separate fare.', de: 'Fahren Sie ins Zentrum von Kaş oder auf die Halbinsel Çukurbağ? Prüfen Sie die Adresse Ihrer Unterkunft. Für Kalkan gilt ein eigener Tarif.', ru: 'Едете в центр Каша или на полуостров Чукурбаг? Проверьте адрес в подтверждении бронирования. Для Калкана действует отдельный тариф.' } },
   { slug: 'kalkan', name: 'Kalkan', match: 'Kalkan', russianName: 'Калкан', intro: { en: 'Plan a private transfer to your villa or hotel in Kalkan. Provide the exact address and any access instructions.', de: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse an.', ru: 'Запланируйте поездку до виллы или отеля в Калкане. Укажите точный адрес.' } },
   { slug: 'marmaris', name: 'Marmaris', match: 'Marmaris(Any Hotel)', russianName: "Мармарис", intro: { en: 'Marmaris is a coastal resort town with hotels, a marina and a lively waterfront. Choose your vehicle before requesting an airport pickup.', de: "Marmaris ist ein Badeort mit Hotels, Jachthafen und belebter Uferpromenade. Wählen Sie Ihr Fahrzeug, bevor Sie die Abholung am Flughafen anfragen.", ru: "Мармарис — курорт с отелями, яхтенной гаванью и оживлённой набережной. Выберите автомобиль перед бронированием трансфера из аэропорта." } },
   { slug: 'fethiye', name: 'Fethiye', match: 'Fethiye City Center(Any Hotel)', russianName: "Фетхие", intro: { en: 'Fethiye offers a harbour, town centre and access to the surrounding coast. Include your hotel or exact address in the booking request.', de: "Fethiye bietet einen Hafen, ein Stadtzentrum und Zugang zur umliegenden Küste. Geben Sie bei der Buchungsanfrage Ihr Hotel oder die genaue Adresse an.", ru: "В Фетхие есть порт, центр города и удобный доступ к побережью. Укажите в заявке отель или точный адрес." } },
@@ -114,7 +115,7 @@ export function RouteDetailPage() {
   const { slug } = useParams()
   const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
-  const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan', 'kalkan'].includes(route.slug)
+  const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan', 'kalkan', 'kas'].includes(route.slug)
   const { findPriceDisplay, loading, error } = useTransferPrices(!!route)
   const fares = fareCopy[language]
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
@@ -134,13 +135,19 @@ export function RouteDetailPage() {
   const relatedGuides = travelGuides.filter(guide => guide.destinationSlug === route.slug)
   const journey = routeJourneyContent(route.slug, language)
   const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению' }[language]
-  const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.name)}#all-routes` : '/routes'
+  const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.slug === 'kas' ? route.match : route.name)}#all-routes` : '/routes'
   const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
   const oneWayFares = !loading && !error
     ? fleetCatalogue.map(vehicle => findPriceDisplay(route.match, vehicle.bookingVehicleId, 'one-way'))
       .filter((value): value is TransferPriceDisplay => value !== null && Number.isFinite(value.amount) && value.amount > 0)
     : []
   const startingFare = oneWayFares.reduce<TransferPriceDisplay | null>((minimum, fare) => !minimum || fare.amount < minimum.amount ? fare : minimum, null)
+  const exampleVehicle = fleetCatalogue.find(vehicle => vehicle.bookingVehicleId === 'vip-minivan' && vehicle.maxPassengers >= 4)
+  const vito = showFares && !loading && !error && exampleVehicle
+    ? findPriceDisplay(route.match, exampleVehicle.bookingVehicleId, 'one-way') : null
+  const share = vito && Number.isFinite(vito.amount) && vito.amount > 0
+    ? new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language], { style: 'currency', currency: 'GBP' }).format(vito.amount / 4)
+    : null
   const fareFrom = { en: 'From', de: 'Ab', ru: 'От' }[language]
   const fareUnit = {
     en: 'per vehicle · One way',
@@ -204,6 +211,11 @@ export function RouteDetailPage() {
               </tr>)}</tbody>
             </table>
           </div>
+          {share && <p className="mb-4 text-sm leading-relaxed text-on-surface-variant" data-fare-example>
+            {{ en: `Four people sharing a Standard Vito would pay about ${share} each one way. The booking price is for the whole vehicle.`,
+              de: `Bei vier Personen im Standard Vito sind das etwa ${share} pro Person für die Hinfahrt. Der Buchungspreis gilt für das ganze Fahrzeug.`,
+              ru: `Для четырёх пассажиров в Standard Vito поездка в одну сторону обойдётся примерно в ${share} с человека. При бронировании указана цена за весь автомобиль.` }[language]}
+          </p>}
           <p className="mb-3 flex items-center gap-2 text-sm text-on-surface-variant"><span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">schedule</span>{airportWaitingCopy[language]}</p>
           <Link className="underline" to={farePath}>{labels.fare}</Link>
         </section>
@@ -235,6 +247,11 @@ export function RouteDetailPage() {
           <h2 className="text-2xl font-bold text-admin-primary">{copy.prepare}</h2>
           <p className="mt-3 leading-relaxed">{copy.prepareDetails}</p>
           <ul className="mt-4 list-disc space-y-1 pl-5 leading-relaxed">
+            {(route.slug === 'kas' || route.slug === 'kalkan') && <li>
+              <Link className="font-semibold underline underline-offset-2" to={routeLanguagePath(route.slug === 'kas' ? 'kalkan' : 'kas', language)}>
+                {route.slug === 'kas' ? 'Dalaman → Kalkan' : 'Dalaman → Kaş'}
+              </Link>
+            </li>}
             <li><Link className="font-semibold underline underline-offset-2" to="/vehicles">{copy.vehicles}</Link></li>
             <li><Link className="font-semibold underline underline-offset-2" to="/faq">{copy.faq}</Link></li>
             <li><Link className="font-semibold underline underline-offset-2" to="/routes">{copy.compareDalaman}</Link></li>

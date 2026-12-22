@@ -2,6 +2,7 @@ import { WhatsAppButton } from '../../features/booking/WhatsAppButton'
 import { VehiclePhoto } from './VehiclePhoto'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
+import { relatedLinks } from '../../features/info/relatedLinks'
 import { siteFaq } from '../../features/info/siteFaq'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useEffect } from 'react'
@@ -173,6 +174,17 @@ const fleetCopy = {
   },
 }
 
+function RelatedInformation({ section }: { section: keyof typeof relatedLinks }) {
+  const { language } = useLanguage()
+  return (
+    <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-admin-primary">
+      {relatedLinks[section].map(link => <li key={link.path}>
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={link.path}>{link[language]}</Link>
+      </li>)}
+    </ul>
+  )
+}
+
 export function FAQPage() {
   const { language } = useLanguage()
   const copy = infoCopy[language]
@@ -190,6 +202,7 @@ export function FAQPage() {
             </details>
           ))}
         </section>
+        <RelatedInformation section="faq" />
         <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to="/booking">{copy.book}</Link>
       </main>
     </div>
@@ -345,6 +358,7 @@ function InfoPage({
           </section>
         )}
 
+        <RelatedInformation section={isContact ? 'contact' : 'services'} />
         <div className="mt-12 flex flex-col sm:flex-row gap-stack-md">
           <Link
             className="inline-flex justify-center bg-admin-primary text-white px-8 py-3 rounded-lg font-bold hover:opacity-90 transition-opacity"

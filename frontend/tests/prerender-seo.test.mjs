@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 
 const script = resolve('scripts/prerender-routes.mjs')
 const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/oludeniz',
-  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'faq', 'reviews',
+  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kas', 'de/routes/kas', 'ru/routes/kas', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'faq', 'reviews',
   'de/routes/marmaris', 'ru/routes/marmaris', 'de/routes/gocek', 'ru/routes/gocek',
   'de/routes/fethiye', 'ru/routes/fethiye', 'de/routes/oludeniz', 'ru/routes/oludeniz',
   'de/routes/icmeler', 'ru/routes/icmeler', 'de/routes/dalyan', 'ru/routes/dalyan', 'de/routes/sarigerme', 'ru/routes/sarigerme',
@@ -67,7 +67,7 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.equal(organizationData.url, origin + '/')
   assert.equal(organizationData.logo, origin + '/dalamanway-logo.svg')
   assert.deepEqual(organizationData.areaServed.map(place => place.name),
-    ['Kalkan', 'Marmaris', 'Fethiye', 'Ölüdeniz', 'Göcek', 'İçmeler', 'Dalyan', 'Sarıgerme'])
+    ['Kaş', 'Kalkan', 'Marmaris', 'Fethiye', 'Ölüdeniz', 'Göcek', 'İçmeler', 'Dalyan', 'Sarıgerme'])
   assert.doesNotMatch(organization, /"(?:telephone|address|aggregateRating)"/)
   assert.match(pages.get('faq'), /<h1>Frequently Asked Questions<\/h1>/)
   const guide = pages.get('guides/dalaman-airport-to-marmaris')
@@ -97,7 +97,7 @@ test('production prerendered route has crawlable title, description, canonical a
 })
 
 test('all staging pages remain noindex without production canonicals', async () => {
-  for (const url of ['', 'https://dalamanway-staging.onrender.com']) {
+  for (const url of ['', 'https://dalamanway-staging.onrender.com', 'https://dw-test-web-test.up.railway.app', 'https://preview.dalamanway.com']) {
     const { pages } = await render(url)
     for (const [path, html] of pages) {
       assert.match(html, /<meta name="robots" content="noindex,nofollow"/, path)
@@ -137,7 +137,7 @@ test('homepage and travel guide hub discover all original destination guides', a
 test('pilot route languages have reciprocal alternates and localized initial HTML', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
-  for (const slug of ['marmaris', 'gocek', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'kalkan']) {
+  for (const slug of ['marmaris', 'gocek', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'kalkan', 'kas']) {
     const variants = { en: `routes/${slug}`, de: `de/routes/${slug}`, ru: `ru/routes/${slug}` }
     for (const [language, path] of Object.entries(variants)) {
       const html = pages.get(path)
@@ -255,4 +255,43 @@ test('declares one stable square search favicon and keeps small browser fallback
     return [ico.readUInt8(offset), ico.readUInt8(offset + 1)]
   })
   for (const size of [16, 32, 48]) assert.ok(sizes.some(([width, height]) => width === size && height === size))
+})
+
+test('Kaş uses the exact Kas booking key and Kalkan has a separate route', async () => {
+  const { pages } = await render('https://dalamanway.com')
+  assert.match(pages.get('routes/kas'), /href="\/booking\?destination=Kas"/)
+  assert.match(pages.get('routes/kas'), /135–165 minutes/)
+  assert.match(pages.get('routes/kas'), /Çukurbağ/)
+  assert.match(pages.get('routes/kalkan'), /href="\/booking\?destination=Kalkan"/)
+  for (const prefix of ['', 'de/', 'ru/']) {
+    for (const [source, target] of [['kalkan', 'kas'], ['kas', 'kalkan']]) {
+      assert.ok(pages.get(prefix + 'routes/' + source).includes('href="/' + prefix + 'routes/' + target + '"'))
+    }
+  }
+  for (const [target, source] of [['faq', 'services'], ['reviews', 'services'], ['services', 'faq'], ['booking-policy', 'faq'], ['partners', 'contact']]) {
+    for (const path of ['', source]) assert.ok(pages.get(path).includes('href="/' + target + '"'), path + ' → ' + target)
+  }
+})
+
+test('the client retains indexable metadata on every English and translated route, including Kalkan', async () => {
+  const { default: ts } = await import('typescript')
+  const locales = await import('../src/shared/localization/route-locales.ts')
+  const { publicSite } = await import('../src/shared/seo/publicSite.ts')
+  const source = await readFile('src/shared/seo/config.ts', 'utf8')
+  const js = ts.transpileModule(source.replaceAll('import.meta.env', 'env'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
+  }).outputText
+  const mocks = { './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
+  for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
+    const seo = {}
+    new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })
+    for (const slug of Object.keys(locales.localizedRouteCopy)) {
+      for (const language of locales.routeLanguages) {
+        const path = locales.routeLanguagePath(slug, language)
+        assert.notEqual(seo.getSeoPage(path).indexable, false, path)
+        assert.equal(seo.getCanonicalUrl(path), origin === 'https://dalamanway.com' ? origin + path : null, path)
+      }
+    }
+    assert.equal(seo.getSeoPage('/routes/unknown-destination').indexable, false)
+  }
 })

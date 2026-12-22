@@ -222,6 +222,12 @@ export function RoutesPage() {
           </div>
         </section>
 
+        <p className="mx-auto max-w-7xl px-5 pb-8 text-center">
+          <Link className="font-semibold text-admin-primary underline underline-offset-4" to={routeLanguagePath('kas', language)}>
+            {{ en: 'Dalaman Airport to Kaş transfers and fares', de: 'Transfer vom Flughafen Dalaman nach Kaş und Preise', ru: 'Трансфер из аэропорта Даламан в Каш и цены' }[language]}
+          </Link>
+        </p>
+
         <section className="bg-surface-container-low px-4 py-14 sm:px-8 sm:py-20" id="all-routes" aria-labelledby="all-routes-heading">
           <div className="mx-auto max-w-7xl">
             <div className="mb-8">

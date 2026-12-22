@@ -112,3 +112,22 @@ test('revocation stops reporting and a fresh grant reports only the current safe
     await cleanup()
   }
 })
+
+test('only consented public Kaş and Kalkan routes count as page views, never as bookings', async () => {
+  const { analytics, cleanup, scripts } = await setup()
+  try {
+    const paths = ['kas', 'kalkan'].flatMap(slug => ['', '/de', '/ru'].map(prefix => prefix + '/routes/' + slug))
+    for (const path of paths) analytics.trackPublicPage(path)
+    assert.equal(scripts.length, 0)
+    assert.equal(window.dataLayer.length, 0)
+    analytics.setAnalyticsConsent(true)
+    for (const path of paths) analytics.trackPublicPage(path)
+    for (const path of ['/routes/kas?reference=123', '/routes/kas/private', '/booking?destination=Kas', '/admin']) analytics.trackPublicPage(path)
+    analytics.setAnalyticsConsent(false)
+    analytics.trackPublicPage('/routes/kalkan')
+    const events = window.dataLayer.filter(args => args[0] === 'event')
+    assert.deepEqual(events.map(args => [args[1], args[2]]), paths.map(page_path => ['page_view', { page_path }]))
+  } finally {
+    await cleanup()
+  }
+})

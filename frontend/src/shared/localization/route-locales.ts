@@ -2,6 +2,11 @@ export const routeLanguages = ['en', 'de', 'ru'] as const
 type RouteLanguage = typeof routeLanguages[number]
 
 export const localizedRouteCopy = {
+  kas: {
+    destination: 'Kas',
+    de: { heading: 'Privater Transfer vom Flughafen Dalaman nach Kaş', intro: 'Fahren Sie ins Zentrum von Kaş oder auf die Halbinsel Çukurbağ? Prüfen Sie die Adresse Ihrer Unterkunft. Für Kalkan gilt ein eigener Tarif.' },
+    ru: { heading: 'Индивидуальный трансфер из аэропорта Даламан в Каш', intro: 'Едете в центр Каша или на полуостров Чукурбаг? Проверьте адрес в подтверждении бронирования. Для Калкана действует отдельный тариф.' },
+  },
   kalkan: {
     destination: 'Kalkan',
     de: { heading: 'Privater Transfer vom Flughafen Dalaman nach Kalkan', intro: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse und Hinweise zur Zufahrt an.' },

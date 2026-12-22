@@ -22,7 +22,7 @@ async function generate(domain) {
 }
 
 test('staging and missing domain remain blocked', async () => {
-  for (const domain of ['', 'https://vip-transfer-dalaman-test.onrender.com']) {
+  for (const domain of ['', 'https://vip-transfer-dalaman-test.onrender.com', 'https://dw-test-web-test.up.railway.app', 'https://preview.dalamanway.com', 'https://dalamanway.com.example.com']) {
     const { robots, sitemap } = await generate(domain)
     assert.match(robots, /Disallow: \/\s/)
     assert.doesNotMatch(sitemap, /<loc>/)
@@ -30,21 +30,22 @@ test('staging and missing domain remain blocked', async () => {
 })
 
 test('production sitemap includes public routes and excludes private booking/admin', async () => {
-  const { robots, sitemap } = await generate('https://example.com/')
-  assert.match(robots, /Sitemap: https:\/\/example.com\/sitemap.xml/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/routes\/marmaris<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/routes\/fethiye<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/guides<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/guides\/dalaman-airport-to-marmaris<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/guides\/dalaman-airport-to-fethiye<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/guides\/kayakoy-oludeniz-day-plan<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/guides\/dalyan-kaunos-iztuzu<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/faq<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/reviews<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/partners<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/de\/routes\/marmaris<\/loc>/)
-  assert.match(sitemap, /<loc>https:\/\/example.com\/ru\/routes\/gocek<\/loc>/)
-  for (const path of ['/booking', '/booking-policy']) assert.ok(sitemap.includes('https://example.com' + path + '</loc>'))
+  const { robots, sitemap } = await generate('https://dalamanway.com/')
+  assert.match(robots, /Sitemap: https:\/\/dalamanway.com\/sitemap.xml/)
+  assert.ok(sitemap.includes('<loc>https://dalamanway.com/routes/kas</loc>'))
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/routes\/marmaris<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/routes\/fethiye<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/guides<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/guides\/dalaman-airport-to-marmaris<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/guides\/dalaman-airport-to-fethiye<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/guides\/kayakoy-oludeniz-day-plan<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/guides\/dalyan-kaunos-iztuzu<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/faq<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/reviews<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/partners<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/de\/routes\/marmaris<\/loc>/)
+  assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/ru\/routes\/gocek<\/loc>/)
+  for (const path of ['/booking', '/booking-policy']) assert.ok(sitemap.includes('https://dalamanway.com' + path + '</loc>'))
   assert.doesNotMatch(sitemap, /\/booking\/lookup/)
   assert.doesNotMatch(sitemap, /\/(?:admin|booking\/(?:passenger|confirmation))|token|reference/i)
 })

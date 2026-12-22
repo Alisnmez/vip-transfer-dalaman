@@ -6,6 +6,11 @@ import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
 export type RouteJourneyLanguage = 'en' | 'de' | 'ru'
 
 const destinations = {
+  kas: {
+    minutes: '135–165',
+    names: { en: 'Kaş', de: 'Kaş', ru: 'Каш' },
+    about: 'The harbour and the old town are close together, but a hotel on the Çukurbağ Peninsula is a separate drive from the centre. If you are joining a boat, ask the skipper for the name of the harbour and the meeting point. For a late villa arrival, agree how to collect the keys before leaving Dalaman.',
+  },
   kalkan: {
     minutes: '110',
     names: { en: 'Kalkan', de: 'Kalkan', ru: 'Калкан' },
@@ -61,12 +66,14 @@ const labels = {
       'Your driver tracks your flight and waits free of charge for 60 minutes after your actual landing time.',
       'Child seats are free of charge on request; availability is confirmed with your booking.',
       'Night transfers, parking and road tolls are included in the listed prices.',
+      'After collecting your luggage, follow the meeting instructions for your flight. If you cannot find the pickup point, contact your driver before changing location.',
       paymentCopy.en.earlyCancellation,
     ],
     faq: [
       ['How long does the transfer from Dalaman Airport to {name} take?', 'Allow about {minutes} minutes by road. Traffic, the time of day and your exact drop-off in {name} can change this.'],
       ['Can I book a return transfer from {name} to Dalaman Airport?', 'Yes. Select Round Trip in the booking form and enter your return date and time.'],
       ['What if my flight to Dalaman is delayed?', 'We track your flight. If it is delayed, there is no extra charge for the delay. Your driver will wait free of charge for 60 minutes after your actual landing time.'],
+      ['Which vehicle should I choose for a family with luggage?', 'Count every passenger, including children. Check both the seat and bag limits in the vehicle table. For a pushchair, travel cot or oversized case, confirm the space you need with us before booking.'],
       ['Can I request a child seat for my transfer to {name}?', 'Yes. Child seats are free of charge. Select the number of baby seats in the booking form; availability will be confirmed with your booking.'],
     ],
   },
@@ -79,6 +86,7 @@ const labels = {
       'Ihr Fahrer verfolgt Ihren Flug und wartet nach der tatsächlichen Landung 60 Minuten kostenlos.',
       'Kindersitze sind auf Anfrage kostenlos; die Verfügbarkeit wird mit Ihrer Buchung bestätigt.',
       'Nachttransfers, Parken und Mautgebühren sind in den angezeigten Preisen enthalten.',
+      'Folgen Sie nach der Gepäckausgabe den Treffpunkthinweisen für Ihren Flug. Falls Sie den Treffpunkt nicht finden, kontaktieren Sie Ihren Fahrer, bevor Sie den Standort wechseln.',
       paymentCopy.de.earlyCancellation,
     ],
     faq: [
@@ -97,6 +105,7 @@ const labels = {
       'Водитель отслеживает ваш рейс и бесплатно ждёт 60 минут после фактической посадки самолёта.',
       'Детские кресла предоставляются бесплатно по запросу; наличие подтверждается вместе с бронированием.',
       'Ночные трансферы, парковка и платные дороги включены в указанные цены.',
+      'После получения багажа следуйте инструкциям о месте встречи для вашего рейса. Если вы не нашли место встречи, свяжитесь с водителем, прежде чем уходить.',
       paymentCopy.ru.earlyCancellation,
     ],
     faq: [
@@ -110,6 +119,11 @@ const labels = {
 
 // Destination-specific questions that already existed on the route pages.
 const destinationFaq: Partial<Record<RouteJourneySlug, Record<RouteJourneyLanguage, FaqEntry>>> = {
+  kas: {
+    en: ['My address says Kalkan, Kaş. Which fare should I choose?', 'Choose Kalkan if you are staying in Kalkan. Kaş can appear as the district in a postal address. For a stay in Kaş town, select Kas in the booking form and enter the full address.'],
+    de: ['Meine Adresse lautet Kalkan, Kaş. Welchen Tarif wähle ich?', 'Wählen Sie für einen Aufenthalt in Kalkan den Tarif Kalkan. Kaş kann als Bezirk in der Adresse stehen. Für das Zentrum von Kaş wählen Sie Kas und geben die vollständige Adresse an.'],
+    ru: ['В адресе указано Калкан, Каш. Какой тариф выбрать?', 'Если вы остановились в Калкане, выберите Kalkan. Каш может быть указан как район. Для поездки в город Каш выберите Kas и укажите полный адрес.'],
+  },
   fethiye: {
     en: ['Can I book a transfer to my hotel in Fethiye?', 'Yes. Enter your hotel or exact address in Fethiye city centre when requesting your transfer.'],
     de: ['Kann ich einen Transfer zu meinem Hotel in Fethiye buchen?', 'Ja. Geben Sie bei der Anfrage Ihr Hotel oder die genaue Adresse im Stadtzentrum von Fethiye an.'],
