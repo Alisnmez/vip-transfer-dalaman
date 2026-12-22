@@ -20,14 +20,16 @@
 
 ## Environments
 
-Verified on 13 December 2026 against Render services and GitHub refs.
+Verified on 22 December 2026 against GitHub and the active Render and Railway deployments.
 
 | Environment | Current branch | Frontend | API |
 | --- | --- | --- | --- |
-| TEST | `feature/seo-phase2-20261202` | [TEST site](https://vip-transfer-dalaman-test.onrender.com) | [TEST API](https://vip-transfer-dalaman-api-test.onrender.com) |
+| TEST | `feature/seo-phase2-20261202` | [Railway TEST site](https://dw-test-web-test.up.railway.app/) | [Railway TEST catalogue](https://dw-test-web-test.up.railway.app/api/route-prices?origin=DLM) through the frontend |
 | Production | `feature/booking-integration` | [DalamanWay](https://dalamanway.com) | [Production API](https://dalamanway-api-prod.onrender.com) |
 
-Check the latest deployed SHA for each service before comparing environments. Frontend and API can be on different SHAs. TEST uses its own [Render PostgreSQL](https://dashboard.render.com/d/dpg-dbt0p3l6e07s73b40okg-a). Its reported expiry is 15 December 2026 at 19:48 UTC. Keep TEST isolated and use synthetic data for booking writes. Use only read-only production checks.
+Check the latest deployed SHA for each service before comparing environments. Railway TEST uses an isolated PostgreSQL database on the private network and exposes only approved read routes through the frontend. The [staging reachability workflow](../.github/workflows/staging-http-reachability.yml) checks the Railway routes page and the 531-row Dalaman fare catalogue. Run booking writes against disposable PostgreSQL with synthetic data. Use only read-only production checks.
+
+The [older Render TEST frontend](https://vip-transfer-dalaman-test.onrender.com) still deploys from the TEST branch. Its [API](https://vip-transfer-dalaman-api-test.onrender.com) cannot use the [former Render TEST database](https://dashboard.render.com/d/dpg-dbt0p3l6e07s73b40okg-a). The 13 December record identified that database's planned expiry as 15 December 2026 at 19:48 UTC. Keep those links for historical deployment evidence. Use Railway for current deployed API acceptance.
 
 The [original launch plan](https://github.com/Alisnmez/vip-transfer-dalaman/blob/627d59983f26bbd299edcc25f456e0f6d807c6f2/docs/DEPLOYMENT_WORKFLOW.md#environments) proposed a `staging` branch and release from `main`. Those names do not describe the current Render targets. The current DW-02 authorization covers the existing TEST branch and requires separate owner approval for new branches, production releases, infrastructure changes and spending.
 
