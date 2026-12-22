@@ -22,7 +22,7 @@ const priceCompiled = ts.transpileModule(readFileSync(new URL('../src/components
 const routes = {
   marmaris: 'Marmaris(Any Hotel)', fethiye: 'Fethiye City Center(Any Hotel)',
   oludeniz: 'Oludeniz(Any Hotel)', gocek: 'Gocek', icmeler: 'Icmeler(Any Hotel)',
-  dalyan: 'Dalyan', sarigerme: 'Sarigerme',
+  dalyan: 'Dalyan', sarigerme: 'Sarigerme', kalkan: 'Kalkan', kas: 'Kas',
 }
 const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }
 const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер' }
@@ -98,7 +98,7 @@ function assertRequest(hero, slug, language) {
   assert.doesNotMatch(hero, /fixed|sticky|z-\d+/)
 }
 
-test('all seven route heroes expose a request CTA and current GBP/EUR fare in EN, DE and RU', () => {
+test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE and RU', () => {
   for (const [slug, destination] of Object.entries(routes)) {
     for (const language of Object.keys(locales)) {
       const { html, hero, conversionInputs } = renderRoute({ slug, language })
@@ -179,4 +179,13 @@ test('mobile hero reduces top/heading space and retains a second request link lo
   assert.match(html, /pt-28 sm:px-8 sm:pt-36/)
   assert.match(html, /text-3xl font-bold text-admin-primary sm:text-5xl/)
   assert.equal(html.split(`href="/booking?destination=${encodeURIComponent(routes.fethiye)}"`).length - 1, 2)
+})
+
+test('the example splits the live one-way Standard Vito fare without changing the booking total', () => {
+  const priceLookup = (key, vehicle, trip) => key === 'Kas' && vehicle === 'vip-minivan' && trip === 'one-way' ? 93.5 : null
+  const { html } = renderRoute({ slug: 'kas', priceLookup })
+  assert.ok(html.includes('£93.50') && html.includes('£23.38 each one way'))
+  for (const options of [{ loading: true }, { error: 'Offline' }, { priceLookup: () => null }, { priceLookup: () => -1 }]) {
+    assert.ok(!renderRoute({ slug: 'kas', ...options }).html.includes('data-fare-example'))
+  }
 })
