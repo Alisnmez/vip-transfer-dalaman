@@ -2541,3 +2541,29 @@ test('Marmaris airport guide keeps transport advice and transfer links after Rea
   await expect(article.locator('aside a[href="/routes/marmaris"]')).toBeVisible()
   await expect(article.locator('aside a[href="/booking?destination=Marmaris"]')).toBeVisible()
 })
+
+test('Marmaris guide structured data follows the document on client navigation and Back', async ({ page }) => {
+  const guidePath = '/guides/dalaman-airport-to-marmaris'
+  const guideUrl = 'http://127.0.0.1:4173' + guidePath
+  const articleSchema = '<script type="application/ld+json" data-prerender-path="' + guidePath +
+    '">{"@type":"Article","headline":"Dalaman Airport to Marmaris"}</script>'
+  // Preview builds intentionally emit no JSON-LD. Supply the production page's
+  // marked script in the initial response while keeping the real React bundle.
+  await page.route(guideUrl, async route => {
+    const response = await route.fetch()
+    const html = await response.text()
+    await route.fulfill({ response, body: html.replace('</head>', articleSchema + '</head>') })
+  })
+
+  await page.goto(guideUrl)
+  const schema = page.locator('head script[data-prerender-path="' + guidePath + '"]')
+  await expect(schema).toHaveCount(1)
+  await page.locator('main:not([data-prerender-fallback]) aside a[href="/routes/marmaris"]').click()
+  await expect(page).toHaveURL(/\/routes\/marmaris$/)
+  await expect(page).toHaveTitle('Dalaman Airport to Marmaris Private Transfer | DalamanWay')
+  await expect(schema).toHaveCount(0)
+
+  await page.goBack()
+  await expect(page).toHaveURL(guideUrl)
+  await expect(schema).toHaveCount(1)
+})

@@ -4,8 +4,8 @@
 const brandName = 'DalamanWay'
 
 // "<" is escaped so page text can never close the script element.
-export function jsonLdScript(data) {
-  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
+export function jsonLdScript(data, path) {
+  return `<script type="application/ld+json" data-prerender-path="${path}">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
 }
 
 // areaServed lists the destinations the site publishes routes for.

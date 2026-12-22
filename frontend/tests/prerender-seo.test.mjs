@@ -61,7 +61,7 @@ test('production prerendered route has crawlable title, description, canonical a
   assert.match(pages.get('routes/gocek'), /For a yacht handover/)
   assert.match(pages.get('routes/dalyan'), /Use the full address for your riverside hotel/)
   assert.match(pages.get('routes/sarigerme'), /hotel confirmation gives a resort entrance/)
-  const organization = pages.get('').match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1]
+  const organization = pages.get('').match(/<script type="application\/ld\+json" data-prerender-path="[^"]+">(.*?)<\/script>/)?.[1]
   const organizationData = JSON.parse(organization)
   assert.equal(organizationData['@type'], 'Organization')
   assert.equal(organizationData.url, origin + '/')
@@ -161,7 +161,7 @@ test('SPA fallback keeps the application entry point and excludes homepage SEO m
   }
 })
 
-const structuredData = html => [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1]))
+const structuredData = html => [...html.matchAll(/<script type="application\/ld\+json" data-prerender-path="[^"]+">(.*?)<\/script>/g)].map(match => JSON.parse(match[1]))
 test('production route pages describe the transfer service and breadcrumbs without prices or ratings', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
@@ -293,5 +293,15 @@ test('the client retains indexable metadata on every English and translated rout
       }
     }
     assert.equal(seo.getSeoPage('/routes/unknown-destination').indexable, false)
+  }
+})
+
+test('production JSON-LD belongs to the page that declares it', async () => {
+  const pages = await render('https://dalamanway.com')
+  for (const path of ['', 'routes/marmaris', 'de/routes/marmaris', 'routes/kas', 'faq', 'guides/dalaman-airport-to-marmaris']) {
+    const html = pages.get(path)
+    const owners = [...html.matchAll(/<script type="application\/ld\+json" data-prerender-path="([^"]+)">/g)]
+    assert.ok(owners.length > 0, path)
+    assert.ok(owners.every(match => match[1] === '/' + path), path)
   }
 })

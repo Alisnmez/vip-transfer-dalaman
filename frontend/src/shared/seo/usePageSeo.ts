@@ -3,6 +3,12 @@ import { useLocation } from 'react-router-dom'
 import { getCanonicalUrl, getSeoPage, seoConfig } from './config'
 import { matchLocalizedRoute, routeAlternates } from '../localization/route-locales'
 
+// Marked scripts belong to the initial document. Keep their nodes so Back can
+// restore them without leaving the initial page's schema on a different route.
+const prerenderedSchemas = typeof document === 'undefined'
+  ? []
+  : Array.from(document.head.querySelectorAll<HTMLScriptElement>('script[data-prerender-path]'))
+
 function setMeta(name: string, content: string, attribute: 'name' | 'property' = 'name') {
   let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${name}"]`)
   if (!element) {
@@ -20,6 +26,14 @@ export function usePageSeo() {
     const page = getSeoPage(pathname)
     const canonical = getCanonicalUrl(pathname)
     const localized = matchLocalizedRoute(pathname)
+    const currentPath = pathname.replace(/\/$/, '') || '/'
+    for (const script of prerenderedSchemas) {
+      if (script.dataset.prerenderPath === currentPath) {
+        if (!script.isConnected) document.head.appendChild(script)
+      } else {
+        script.remove()
+      }
+    }
     document.title = page.title
     setMeta('description', page.description)
     // The preview environment must never accidentally become indexed.
@@ -53,5 +67,6 @@ export function usePageSeo() {
         document.head.appendChild(alternate)
       }
     }
+    return () => prerenderedSchemas.forEach(script => script.remove())
   }, [pathname])
 }
