@@ -142,9 +142,11 @@ export function RouteDetailPage() {
       .filter((value): value is TransferPriceDisplay => value !== null && Number.isFinite(value.amount) && value.amount > 0)
     : []
   const startingFare = oneWayFares.reduce<TransferPriceDisplay | null>((minimum, fare) => !minimum || fare.amount < minimum.amount ? fare : minimum, null)
-  const vito = showFares && !loading && !error ? findPriceDisplay(route.match, 'vip-minivan', 'one-way') : null
+  const exampleVehicle = fleetCatalogue.find(vehicle => vehicle.bookingVehicleId === 'vip-minivan' && vehicle.maxPassengers >= 4)
+  const vito = showFares && !loading && !error && exampleVehicle
+    ? findPriceDisplay(route.match, exampleVehicle.bookingVehicleId, 'one-way') : null
   const share = vito && Number.isFinite(vito.amount) && vito.amount > 0
-    ? new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(vito.amount / 4)
+    ? new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language], { style: 'currency', currency: 'GBP' }).format(vito.amount / 4)
     : null
   const fareFrom = { en: 'From', de: 'Ab', ru: 'От' }[language]
   const fareUnit = {

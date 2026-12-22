@@ -272,3 +272,26 @@ test('Kaş uses the exact Kas booking key and Kalkan has a separate route', asyn
     for (const path of ['', source]) assert.ok(pages.get(path).includes('href="/' + target + '"'), path + ' → ' + target)
   }
 })
+
+test('the client retains indexable metadata on every English and translated route, including Kalkan', async () => {
+  const { default: ts } = await import('typescript')
+  const locales = await import('../src/shared/localization/route-locales.ts')
+  const { publicSite } = await import('../src/shared/seo/publicSite.ts')
+  const source = await readFile('src/shared/seo/config.ts', 'utf8')
+  const js = ts.transpileModule(source.replaceAll('import.meta.env', 'env'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
+  }).outputText
+  const mocks = { './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
+  for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
+    const seo = {}
+    new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })
+    for (const slug of Object.keys(locales.localizedRouteCopy)) {
+      for (const language of locales.routeLanguages) {
+        const path = locales.routeLanguagePath(slug, language)
+        assert.notEqual(seo.getSeoPage(path).indexable, false, path)
+        assert.equal(seo.getCanonicalUrl(path), origin === 'https://dalamanway.com' ? origin + path : null, path)
+      }
+    }
+    assert.equal(seo.getSeoPage('/routes/unknown-destination').indexable, false)
+  }
+})
