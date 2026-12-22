@@ -143,6 +143,7 @@ test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ reque
 
 test('Railway mobile route details, contextual links and actual per-vehicle fare', async ({ request, page }) => {
   test.setTimeout(120000)
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
   await page.setViewportSize({ width: 390, height: 844 })
   const response = await request.get(api + '/route-prices?origin=DLM')
   expect(response.status()).toBe(200)
@@ -157,6 +158,10 @@ test('Railway mobile route details, contextual links and actual per-vehicle fare
     await expect(page.locator('link[rel="canonical"],link[rel="alternate"][hreflang]')).toHaveCount(0)
     await expect(page.locator('[data-route-landing-hero] a')).toHaveAttribute('href', '/booking?destination=' + encodeURIComponent(key))
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if (slug === 'kas' || slug === 'kalkan') {
+      await page.locator('[data-route-landing-hero] a').click()
+      await expect(page.getByLabel('Destination', { exact: true })).toHaveValue(key)
+    }
   }
   for (const [source, links] of [['faq', ['booking-policy', 'services']], ['contact', ['partners']], ['services', ['faq', 'reviews']], ['routes', ['routes/kas']]]) {
     const raw = await request.get(site + '/' + source)
