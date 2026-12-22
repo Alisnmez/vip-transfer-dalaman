@@ -53,6 +53,28 @@ function checkHreflang(path, body) {
   report({ path, kind: 'hreflang', links, ok })
 }
 
+// Search uses the home page icon. Verify the served image as well as the link.
+async function checkSearchIcon(html) {
+  const links = tags(html, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel')))
+  const path = '/favicon.png'
+  const declared = links.length === 1 && attribute(links[0], 'href') === path &&
+    attribute(links[0], 'sizes') === '192x192' && attribute(links[0], 'type') === 'image/png'
+  const res = await fetch(new URL(path, origin), {
+    redirect: 'error',
+    signal: AbortSignal.timeout(15000),
+    headers: { 'user-agent': 'DalamanWay-ReadOnly-SEO-Audit/1.0' },
+  })
+  const bytes = Buffer.from(await res.arrayBuffer())
+  const png = bytes.length >= 24 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a'
+  const width = png ? bytes.readUInt32BE(16) : 0
+  const height = png ? bytes.readUInt32BE(20) : 0
+  const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  const xRobots = res.headers.get('x-robots-tag') || ''
+  const ok = declared && res.status === 200 && mime === 'image/png' && width === 192 && height === 192 &&
+    !/\b(?:noindex|none|noimageindex)\b/i.test(xRobots)
+  report({ path, kind: 'search-icon', declared, status: res.status, mime, width, height, xRobots, ok })
+}
+
 async function check(path, kind) {
   try {
     const { response, body } = await fetchPage(path)
@@ -78,6 +100,7 @@ async function check(path, kind) {
           : response.status === 200
     report({ path, kind, status: response.status, canonical, robots, ok })
     if (kind === 'public') checkHreflang(path, body)
+    if (path === '/' && kind === 'public') await checkSearchIcon(body)
   } catch (error) {
     report({ path, kind, ok: false, error: String(error) })
   }
