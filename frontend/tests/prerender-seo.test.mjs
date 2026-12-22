@@ -297,7 +297,7 @@ test('the client retains indexable metadata on every English and translated rout
 })
 
 test('production JSON-LD belongs to the page that declares it', async () => {
-  const pages = await render('https://dalamanway.com')
+  const { pages } = await render('https://dalamanway.com')
   for (const path of ['', 'routes/marmaris', 'de/routes/marmaris', 'routes/kas', 'faq', 'guides/dalaman-airport-to-marmaris']) {
     const html = pages.get(path)
     const owners = [...html.matchAll(/<script type="application\/ld\+json" data-prerender-path="([^"]+)">/g)]
