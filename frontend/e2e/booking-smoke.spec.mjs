@@ -2527,3 +2527,17 @@ test('route planner contrast and card arrows use the brand palette', async ({ pa
     await expect(arrow).toHaveCSS('color', 'rgb(255, 255, 255)')
   }
 })
+
+test('Marmaris airport guide keeps transport advice and transfer links after React loads', async ({ page }) => {
+  const title = 'Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer'
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('http://127.0.0.1:4173/guides/dalaman-airport-to-marmaris')
+  const article = page.locator('main:not([data-prerender-fallback]) article').filter({ has: page.locator('h1') })
+  await expect(article.locator('h1')).toHaveText(title)
+  await expect(page).toHaveTitle(title + ' | DalamanWay')
+  await expect(article).toContainText('MUTTAŞ route 48-26')
+  await expect(article).toContainText('Marmaris Otogar → Dalaman Havalimanı')
+  await expect(article.locator('a[href="/guides/marmaris-beyond-the-beach"]')).toBeVisible()
+  await expect(article.locator('aside a[href="/routes/marmaris"]')).toBeVisible()
+  await expect(article.locator('aside a[href="/booking?destination=Marmaris"]')).toBeVisible()
+})

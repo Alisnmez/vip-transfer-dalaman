@@ -105,3 +105,37 @@ for (const width of [1280, 390]) {
     expect(errors).toEqual([])
   })
 }
+
+test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ request, page }) => {
+  test.setTimeout(150000)
+  const guidePath = '/guides/dalaman-airport-to-marmaris'
+  const title = 'Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer'
+  const testHost = 'https://vip-transfer-dalaman-test.onrender.com'
+  await expect.poll(async () => {
+    const response = await request.get(testHost + guidePath, { timeout: 15000 })
+    return response.ok() && (await response.text()).includes('<h1>' + title + '</h1>')
+  }, { intervals: [3000, 5000, 10000], timeout: 100000 }).toBe(true)
+  for (const host of [testHost, site]) {
+    const map = await request.get(host + '/sitemap.xml')
+    expect(map.status()).toBe(200)
+    expect(await map.text()).toContain('<urlset')
+    expect(await map.text()).not.toContain('<loc>')
+    const robots = await request.get(host + '/robots.txt')
+    expect(await robots.text()).toMatch(/^Disallow: \/$/m)
+  }
+  for (const path of [guidePath, '/routes/marmaris', '/routes/fethiye', '/routes/oludeniz']) {
+    const response = await request.get(testHost + path)
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('name="robots" content="noindex,nofollow"')
+    expect(html).not.toContain('rel="canonical"')
+    expect(html.match(/<h1(?:\s|>)/g)).toHaveLength(1)
+    if (path === guidePath) expect(html).toContain('MUTTAŞ route 48-26')
+  }
+  await page.goto(testHost + guidePath, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main:not([data-prerender-fallback]) article h1')).toHaveText(title)
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.png')
+  await expect(page.locator('article aside a[href="/routes/marmaris"]')).toBeVisible()
+})

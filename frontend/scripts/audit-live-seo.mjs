@@ -60,8 +60,17 @@ async function check(path, kind) {
     const robots = robotsContent(body)
     const expectedUrl = new URL(path, origin).href
     const noindex = robots.some(value => /(?:^|[,\s])noindex(?:[,\s]|$)/i.test(value))
+    const xRobots = response.headers.get('x-robots-tag') || ''
+    const blocked = /(?:^|[:,\s])(?:noindex|none)(?:[,\s]|$)/i.test(xRobots)
+    if (path === '/guides/dalaman-airport-to-marmaris' || /^\/routes\/(marmaris|fethiye|oludeniz)$/.test(path)) {
+      const title = body.match(/<title>([^<]+)<\/title>/i)?.[1] || ''
+      const headings = [...body.matchAll(/<h1\b[^>]*>([^<]+)<\/h1>/gi)].map(match => match[1])
+      const icons = tags(body, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel'))).map(tag => attribute(tag, 'href'))
+      report({ path, kind: 'landing-html', title, headings, icons, xRobots, redirected: response.redirected,
+        ok: !blocked && !response.redirected && Boolean(title) && headings.length === 1 })
+    }
     const ok = kind === 'public'
-      ? response.status === 200 && canonical.length === 1 && canonical[0] === expectedUrl && !noindex
+      ? response.status === 200 && canonical.length === 1 && canonical[0] === expectedUrl && !noindex && !blocked
       : kind === 'private'
         ? response.status === 200 && noindex
         : kind === 'missing'
