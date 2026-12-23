@@ -40,7 +40,7 @@ export function usePageSeo() {
     setMeta('robots', canonical && page.indexable !== false ? 'index,follow' : 'noindex,nofollow')
     setMeta('og:title', page.title, 'property')
     setMeta('og:description', page.description, 'property')
-    setMeta('og:type', 'website', 'property')
+    setMeta('og:type', page.openGraphType ?? 'website', 'property')
     setMeta('og:locale', localized?.language === 'de' ? 'de_DE' : localized?.language === 'ru' ? 'ru_RU' : seoConfig.defaultLocale, 'property')
     setMeta('og:site_name', seoConfig.brandName, 'property')
 

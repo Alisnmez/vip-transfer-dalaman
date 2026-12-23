@@ -18,6 +18,7 @@ export type SeoPage = {
   title: string
   description: string
   indexable?: boolean
+  openGraphType?: 'article'
 }
 
 export const seoPages: Record<string, SeoPage> = {
@@ -57,6 +58,7 @@ export const seoPages: Record<string, SeoPage> = {
   ...Object.fromEntries(travelGuides.map(guide => [guide.path, {
     title: `${guide.title} | DalamanWay`,
     description: guide.description,
+    openGraphType: 'article' as const,
   }])),
   '/booking': { title: 'Book a Dalaman Airport Transfer', description: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.' },
   '/booking/lookup': { title: 'Manage My Booking', description: 'Request a change or cancellation with your booking reference and email address.', indexable: false },

@@ -2552,7 +2552,7 @@ test('Marmaris airport guide keeps transport advice and transfer links after Rea
   await expect(article.locator('aside a[href="/booking?destination=Marmaris"]')).toBeVisible()
 })
 
-test('Marmaris guide structured data follows the document on client navigation and Back', async ({ page }) => {
+test('Marmaris guide article metadata follows the document on client navigation and Back', async ({ page }) => {
   const guidePath = '/guides/dalaman-airport-to-marmaris'
   const guideUrl = 'http://127.0.0.1:4173' + guidePath
   const articleSchema = '<script type="application/ld+json" data-prerender-path="' + guidePath +
@@ -2568,14 +2568,18 @@ test('Marmaris guide structured data follows the document on client navigation a
   await page.goto(guideUrl)
   const schema = page.locator('head script[data-prerender-path="' + guidePath + '"]')
   await expect(schema).toHaveCount(1)
+  const openGraphType = page.locator('meta[property="og:type"]')
+  await expect(openGraphType).toHaveAttribute('content', 'article')
   await page.locator('main:not([data-prerender-fallback]) aside a[href="/routes/marmaris"]').click()
   await expect(page).toHaveURL(/\/routes\/marmaris$/)
   await expect(page).toHaveTitle('Dalaman Airport to Marmaris Private Transfer | DalamanWay')
   await expect(schema).toHaveCount(0)
+  await expect(openGraphType).toHaveAttribute('content', 'website')
 
   await page.goBack()
   await expect(page).toHaveURL(guideUrl)
   await expect(schema).toHaveCount(1)
+  await expect(openGraphType).toHaveAttribute('content', 'article')
 })
 
 test('a completed booking stays out of review when its receipt reaches the expiry boundary', async ({ page }) => {

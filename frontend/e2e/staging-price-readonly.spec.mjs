@@ -131,6 +131,8 @@ test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ reque
     expect(html).not.toContain('rel="canonical"')
     expect(html).not.toContain('rel="alternate"')
     expect(html.match(/<h1(?:\s|>)/g)).toHaveLength(1)
+    const type = path === guidePath ? 'article' : 'website'
+    expect(html).toContain('<meta property="og:type" content="' + type + '"')
     if (path === guidePath) expect(html).toContain('MUTTAŞ route 48-26')
   }
   await page.goto(testHost + guidePath, { waitUntil: 'domcontentloaded' })
@@ -138,7 +140,14 @@ test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ reque
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
   await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.png')
-  await expect(page.locator('article aside a[href="/routes/marmaris"]')).toBeVisible()
+  const openGraphType = page.locator('meta[property="og:type"]')
+  await expect(openGraphType).toHaveAttribute('content', 'article')
+  await page.locator('main:not([data-prerender-fallback]) article aside a[href="/routes/marmaris"]').click()
+  await expect(page).toHaveURL(/\/routes\/marmaris$/)
+  await expect(openGraphType).toHaveAttribute('content', 'website')
+  await page.goBack()
+  await expect(page).toHaveURL(testHost + guidePath)
+  await expect(openGraphType).toHaveAttribute('content', 'article')
 })
 
 test('Railway mobile route details, contextual links and actual per-vehicle fare', async ({ request, page }) => {
