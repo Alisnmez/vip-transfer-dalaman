@@ -72,6 +72,14 @@ export function matchLocalizedRoute(pathname: string) {
   return { slug, language, copy: language === 'en' ? undefined : localizedRouteCopy[slug][language] }
 }
 
+// Pair easily confused resorts at the point where visitors choose the drop-off.
+export const alternativeResort: Partial<Record<string, { slug: string, name: string }>> = {
+  marmaris: { slug: 'icmeler', name: 'İçmeler' },
+  icmeler: { slug: 'marmaris', name: 'Marmaris' },
+  fethiye: { slug: 'oludeniz', name: 'Ölüdeniz' },
+  oludeniz: { slug: 'fethiye', name: 'Fethiye' },
+}
+
 export function routeAlternates(slug: string) {
   return [...routeLanguages, 'x-default' as const].map(language => ({
     language,

@@ -367,6 +367,7 @@ export function BookingConfirmationPage() {
                   </>
                 )}
                 {transfer.flightNumber && <SummaryBlock icon="flight_takeoff" label={t("Flight Number")} value={transfer.flightNumber} />}
+                <SummaryBlock icon="group" label={t("Passengers")} value={display(transfer.passengerCount)} />
                 <SummaryBlock icon="luggage" label={t("Luggage")} value={display(transfer.luggageCount)} />
                 <SummaryBlock icon="child_care" label={t("Baby Seats")} value={display(transfer.babySeatCount)} />
                 <SummaryBlock

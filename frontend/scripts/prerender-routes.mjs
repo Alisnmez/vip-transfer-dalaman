@@ -5,7 +5,7 @@ import { destinationRoutes } from './destination-routes.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import airportArrivalNotes from '../src/features/route-price/airport-arrival-notes.json' with { type: 'json' }
-import { isLocalizedRoute, localizedRouteCopy, routeAlternates, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
+import { alternativeResort, isLocalizedRoute, localizedRouteCopy, routeAlternates, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
 import { travelGuides } from '../src/content/guides/index.ts'
 import { routeDestinationName, routeJourneyContent } from '../src/features/route-price/routeJourney.ts'
 import { siteFaq } from '../src/features/info/siteFaq.ts'
@@ -68,6 +68,8 @@ for (const [slug, name, intro] of pages) {
     const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта' }[language]
     const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="/routes">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
+    const alternative = alternativeResort[slug]
+    const alternativeLink = alternative ? `<p><a href="${routeLanguagePath(alternative.slug, language)}">Dalaman → ${escapeHtml(alternative.name)}</a></p>` : ''
     const neighbour = slug === 'kas' ? 'kalkan' : slug === 'kalkan' ? 'kas' : ''
     const neighbourLink = neighbour ? ` <a href="${routeLanguagePath(neighbour, language)}">Dalaman → ${neighbour === 'kas' ? 'Kaş' : 'Kalkan'}</a>` : ''
     const routeLink = language === 'en' ? ' <a href="/routes">Compare routes and prices</a>' : ''
@@ -85,7 +87,7 @@ for (const [slug, name, intro] of pages) {
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
       .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
       .replace('</head>', `${canonical}${alternates}<meta property="og:type" content="website" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${production ? `<meta property="og:url" content="${site}${path}" />` : ''}<meta name="twitter:card" content="summary" />${structuredData}</head>`)
-      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
+      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${escapeHtml(airportArrivalNotes[slug][language])}</p>${alternativeLink}${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
     const folder = join('dist', path.slice(1))
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'index.html'), html)

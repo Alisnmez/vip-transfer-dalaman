@@ -58,6 +58,13 @@ test('production prerendered route has crawlable title, description, canonical a
   }
   assert.match(pages.get('routes/marmaris'), /<h1>Dalaman Airport to Marmaris Private Transfer/)
   assert.match(pages.get('routes/marmaris'), /include the marina name and the entrance/)
+  for (const [from, to] of [['marmaris', 'icmeler'], ['icmeler', 'marmaris'], ['oludeniz', 'fethiye'], ['fethiye', 'oludeniz']]) {
+    for (const prefix of ['', 'de/', 'ru/']) {
+      assert.ok(pages.get(prefix + 'routes/' + from).includes('href="/' + prefix + 'routes/' + to + '"'))
+    }
+  }
+  assert.match(pages.get('routes/oludeniz'), /Dalaman Airport Taxi Cooperative/)
+  assert.match(pages.get('routes/fethiye'), /For Çalış Beach or an address you cannot find, contact us/)
   assert.match(pages.get('routes/gocek'), /For a yacht handover/)
   assert.match(pages.get('routes/dalyan'), /Use the full address for your riverside hotel/)
   assert.match(pages.get('routes/sarigerme'), /hotel confirmation gives a resort entrance/)

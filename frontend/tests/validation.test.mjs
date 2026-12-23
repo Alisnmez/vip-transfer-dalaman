@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { ukNationalNumber } from '../src/shared/utils/inputValidation.ts'
 import { validateField, validateFields } from '../src/shared/validation/validateField.ts'
 
 test('shared validation accepts valid names and rejects invalid characters', () => {
@@ -29,4 +30,14 @@ test('shared validation localizes messages and collects field errors', () => {
   )
   assert.equal(errors.name?.code, 'invalid_name')
   assert.equal(errors.email, undefined)
+})
+
+test('UK bookings accept local, copied international and national phone formats without a duplicate prefix', () => {
+  for (const raw of ['07700 900982', '7700900982', '+44 7700 900982', '00447700900982', '447700900982', '+44 (0)7700-900982']) {
+    assert.equal(ukNationalNumber(raw), '7700900982', raw)
+  }
+  assert.equal(ukNationalNumber('020 7946 0999'), '2079460999')
+  for (const raw of ['07700', '07700 9009829', '+90 555 123 4567', '0049 12345678', '07700 90098', '+44', '07700x900982']) {
+    assert.equal(ukNationalNumber(raw), null, raw)
+  }
 })

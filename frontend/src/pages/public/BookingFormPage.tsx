@@ -1,7 +1,7 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { bookingVehicles, clampVehicleCount } from '../../features/booking/bookingVehicles'
+import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useEffect, useId, useRef, useState } from 'react'
@@ -70,6 +70,11 @@ export function BookingFormPage() {
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
+  const engaged = useRef(false)
+  const invalidAttempt = useRef(false)
+  function trackInteraction() {
+    if (!engaged.current) engaged.current = trackAnalyticsEvent('booking_transfer_engaged')
+  }
   const navigate = useNavigate()
   const { state: journeyState } = useLocation()
   const [searchParams] = useSearchParams()
@@ -126,48 +131,60 @@ export function BookingFormPage() {
   const selectedVehicle = bookingVehicles.find((vehicle) => vehicle.id === effectiveVehicleId) ?? bookingVehicles[0]
   const maxAllowedPassengers = selectedVehicle.maxPassengers
   const maxAllowedLuggage = selectedVehicle.maxLuggage
-  const safePassengers = clampVehicleCount(passengers, maxAllowedPassengers, 1)
-  const safeLuggages = clampVehicleCount(luggages, maxAllowedLuggage)
+  // Keep the party intact when switching vehicles. Ask before changing the headcount.
+  const safePassengers = Math.max(1, passengers)
+  const safeLuggages = Math.max(0, luggages)
+  const overCapacity = safePassengers > maxAllowedPassengers || safeLuggages > maxAllowedLuggage
 
   function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
+    trackInteraction()
+    const advanced = advanceTransfer()
+    if (!advanced && !invalidAttempt.current) invalidAttempt.current = trackAnalyticsEvent('booking_transfer_invalid')
+  }
+
+  function advanceTransfer() {
+    if (overCapacity) {
+      document.getElementById('vehicle-capacity-warning')?.focus()
+      return false
+    }
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
       setFormError('Please enter pickup, destination, date and time before continuing.')
-      return
+      return false
     }
     if (pickupDateError) {
       setFormError('')
       pickupDateRef.current?.focus()
-      return
+      return false
     }
     if (returnDateError) {
       setFormError('')
       returnDateRef.current?.focus()
-      return
+      return false
     }
     if (returnTimeError) {
       setFormError('')
       returnTimeRef.current?.focus()
-      return
+      return false
     }
     if (pricesLoading || pricesError) {
       setFormError(pricesError || 'Please wait while current prices load.')
-      return
+      return false
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate, pickUpTime, tripType, returnDate, returnTime,
     })
     if (scheduleError) {
       setFormError(scheduleError)
-      return
+      return false
     }
     if (pickUpLocation === dropOffLocation) {
       setFormError('Pickup and destination must be different.')
-      return
+      return false
     }
     if (price === null) {
       setFormError('This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
-      return
+      return false
     }
     const selectionError = validateTransferSelection({
       pickUpLocation, dropOffLocation, vehicleId: effectiveVehicleId, tripType,
@@ -175,11 +192,11 @@ export function BookingFormPage() {
     })
     if (selectionError) {
       setFormError(selectionError)
-      return
+      return false
     }
     if (flightNumber.trim() && !/^[A-Za-z0-9 -]{1,20}$/.test(flightNumber.trim())) {
       setFormError('Please enter a valid flight number (up to 20 letters, digits, spaces or hyphens).')
-      return
+      return false
     }
     setFormError('')
     try {
@@ -205,7 +222,7 @@ export function BookingFormPage() {
       )
     } catch {
       setFormError('Your browser could not save the transfer details. Please enable site storage and try again.')
-      return
+      return false
     }
     try {
       sessionStorage.removeItem('lastBookingReceipt')
@@ -213,6 +230,7 @@ export function BookingFormPage() {
       // Continue when browser storage is unavailable.
     }
     navigate('/booking/passenger', { state: journeyState })
+    return true
   }
 
   return (
@@ -230,13 +248,29 @@ export function BookingFormPage() {
               <h1 className="font-title-lg text-title-lg text-admin-primary mb-2">
                 {t("Transfer Information")}
               </h1>
-              <p className="font-body-md text-body-md text-slate-600">
-                {t("Configure your transfer details to see available vehicles.")}
-              </p>
+              <div className="space-y-2 text-sm text-slate-700" data-transfer-preview>
+                <div role="status" aria-live="polite" aria-atomic="true">
+                  {routeDestination && priceDisplay && priceDisplay.amount > 0 ? <>
+                    <p className="font-semibold text-admin-primary break-words">{t(pickUpLocation)} → {t(dropOffLocation)}</p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                      <strong className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
+                      <span>{selectedVehicle.name} · {tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</span>
+                    </div>
+                  </> : !pricesLoading && !pricesError && <p>{routeDestination
+                    ? t("No fare available for this route. Please contact us.")
+                    : t("Choose a destination to see the price before entering your travel dates.")}</p>}
+                </div>
+                <p>{t("No deposit. Pay your driver in cash in GBP or the quoted EUR amount.")}{" "}
+                  <a className="underline underline-offset-2" href="/booking-policy" target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
+                </p>
+              </div>
             </div>
 
             <RequiredFieldNote />
-            <form noValidate className="space-y-8" onSubmit={submitTransfer}>
+            <form noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={trackInteraction}
+              onClickCapture={event => {
+                if (event.target instanceof Element && event.target.closest('button[type="button"]')) trackInteraction()
+              }}>
               <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-outline-variant">
                 <button
                   className={`px-8 py-2 rounded-md font-label-sm text-label-sm transition-all ${
@@ -414,6 +448,9 @@ export function BookingFormPage() {
                 />
               </div>
 
+              {overCapacity && <p role="alert" tabIndex={-1} id="vehicle-capacity-warning" className="text-error">
+                {t("Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.")}
+              </p>}
               {formError && <p role="alert" className="text-error">{t(formError)}</p>}
               <div className="pt-8 border-t border-outline-variant flex justify-end">
                 <button
@@ -663,7 +700,12 @@ function BookingSummary({
             <SummaryRow
               icon="group"
               label={t("Passengers")}
-              value={`${passengers} Adults, ${babySeats} Infant`}
+              value={String(passengers)}
+            />
+            <SummaryRow
+              icon="child_care"
+              label={t("Baby Seats")}
+              value={String(babySeats)}
             />
             <SummaryRow
               icon="calendar_today"

@@ -131,3 +131,18 @@ test('only consented public Kaş and Kalkan routes count as page views, never as
     await cleanup()
   }
 })
+
+test('first interaction and blocked-step signals require consent and send no form values', async () => {
+  const { analytics, cleanup } = await setup()
+  const signals = ['booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid']
+  try {
+    window.location = { pathname: '/booking', hostname: 'dalamanway.com', search: '?email=PRIVATE' }
+    for (const event of signals) assert.equal(analytics.trackAnalyticsEvent(event), false)
+    analytics.setAnalyticsConsent(true)
+    for (const event of signals) assert.equal(analytics.trackAnalyticsEvent(event), true)
+    analytics.setAnalyticsConsent(false)
+    for (const event of signals) assert.equal(analytics.trackAnalyticsEvent(event), false)
+    const events = window.dataLayer.filter(args => args[0] === 'event')
+    assert.deepEqual(events.map(args => [...args]), signals.map(name => ['event', name]))
+  } finally { await cleanup() }
+})

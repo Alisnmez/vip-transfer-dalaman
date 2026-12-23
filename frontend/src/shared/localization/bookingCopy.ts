@@ -2,6 +2,15 @@ import { useLanguage, type Language } from './language'
 
 const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
   de: new Map([
+    ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Prüfen Sie Ihre britische Nummer. Beispiel: 07700 900982 oder +44 7700 900982."],
+    ["We use this number to contact you about your pickup.","Wir nutzen diese Nummer für Rückfragen zu Ihrer Abholung."],
+    ["Return total per vehicle","Gesamtpreis pro Fahrzeug für Hin- und Rückfahrt"],
+    ["One way per vehicle","Einfache Fahrt pro Fahrzeug"],
+    ["No fare available for this route. Please contact us.","Für diese Strecke ist kein Preis verfügbar. Bitte kontaktieren Sie uns."],
+    ["Choose a destination to see the price before entering your travel dates.","Wählen Sie Ihr Ziel, um den Preis vor der Datumseingabe zu sehen."],
+    ["No deposit. Pay your driver in cash in GBP or the quoted EUR amount.","Keine Anzahlung. Zahlen Sie beim Fahrer bar in GBP oder den angegebenen EUR-Betrag."],
+    ["Changes and cancellations","Änderungen und Stornierungen"],
+    ["Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.","Ihre Gruppe oder Ihr Gepäck passt nicht in dieses Fahrzeug. Wählen Sie ein größeres Fahrzeug oder ändern Sie die Anzahl."],
     ["The fare has changed. Please review the updated price before confirming.", "Der Fahrpreis hat sich geändert. Prüfen Sie bitte den neuen Preis, bevor Sie bestätigen."],
     ["Coupon code","Gutscheincode"],
     ["Apply coupon","Gutschein anwenden"],
@@ -231,6 +240,15 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
+    ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Проверьте британский номер. Например, 07700 900982 или +44 7700 900982."],
+    ["We use this number to contact you about your pickup.","Этот номер нужен для связи с вами по поводу встречи."],
+    ["Return total per vehicle","За машину туда и обратно"],
+    ["One way per vehicle","За машину в одну сторону"],
+    ["No fare available for this route. Please contact us.","По этому маршруту нет цены. Свяжитесь с нами."],
+    ["Choose a destination to see the price before entering your travel dates.","Выберите пункт назначения, чтобы увидеть цену до ввода дат."],
+    ["No deposit. Pay your driver in cash in GBP or the quoted EUR amount.","Без предоплаты. Заплатите водителю наличными в фунтах или указанную сумму в евро."],
+    ["Changes and cancellations","Изменения и отмена"],
+    ["Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.","В этом автомобиле не хватает мест для пассажиров или багажа. Выберите более вместительный автомобиль или измените количество."],
     ["The fare has changed. Please review the updated price before confirming.", "Цена изменилась. Проверьте новую цену перед подтверждением."],
     ["Coupon code","Промокод"],
     ["Apply coupon","Применить промокод"],
