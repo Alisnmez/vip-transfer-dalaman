@@ -1,7 +1,7 @@
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
@@ -66,7 +66,8 @@ export function BookingConfirmationPage() {
   const { processing: copyingReference, run: runCopy } = useAsyncAction()
   const [referenceCopied, setReferenceCopied] = useState(false)
   const flow = bookingFlowId(useLocation().state)
-  const [receipt, setReceipt] = useState<BookingReceipt | null>(() => readReceipt(flow))
+  const completedReceipt = useOutletContext<BookingReceipt | null>()
+  const [receipt, setReceipt] = useState<BookingReceipt | null>(() => completedReceipt ?? readReceipt(flow))
   const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(receipt === null)
 
   useLayoutEffect(() => {

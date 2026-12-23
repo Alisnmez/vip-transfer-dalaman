@@ -2,7 +2,7 @@ import { LanguageProvider } from '../shared/localization/LanguageProvider'
 import { localizedRouteCopy, matchLocalizedRoute, routeLanguages } from '../shared/localization/route-locales'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
-import { bookingFlowId, isBookingFlowComplete, readReceiptFromStorages } from '../features/booking/receipt'
+import { bookingFlowId, isBookingFlowComplete, readReceiptFromStorages, type BookingReceipt } from '../features/booking/receipt'
 import { trackPublicPage } from '../features/analytics/analytics'
 import { AnalyticsConsent } from '../features/analytics/AnalyticsConsent'
 
@@ -69,10 +69,12 @@ function BookingJourneyLayout() {
 
   if (!flow) return null
   if (isBookingFlowComplete(flow)) {
-    let hasReceipt = false
-    try { hasReceipt = readReceiptFromStorages([sessionStorage])?.flowId === flow } catch { /* No receipt to display. */ }
-    if (!hasReceipt) return <Navigate to="/booking/lookup" replace />
+    let receipt: BookingReceipt | null = null
+    try { receipt = readReceiptFromStorages([sessionStorage]) } catch { /* No receipt to display. */ }
+    if (!receipt || receipt.flowId !== flow) return <Navigate to="/booking/lookup" replace />
     if (pathname !== '/booking/confirmation') return <Navigate to="/booking/confirmation" replace state={location.state} />
+    // Keep the accepted snapshot for this render, even at the expiry boundary.
+    return <Outlet context={receipt} />
   }
   return <Outlet />
 }

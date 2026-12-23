@@ -2577,3 +2577,35 @@ test('Marmaris guide structured data follows the document on client navigation a
   await expect(page).toHaveURL(guideUrl)
   await expect(schema).toHaveCount(1)
 })
+
+test('a completed booking stays out of review when its receipt reaches the expiry boundary', async ({ page }) => {
+  await page.addInitScript(() => {
+    const flowId = '180e9fcf-909d-440f-ba53-64f8bcd5a90b'
+    const now = Date.now()
+    const expired = sessionStorage.getItem('fixtureReceiptExpired') === '1'
+    sessionStorage.setItem('completedBookingFlow:' + flowId, '1')
+    sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+      id: 905, reference: 'END0123', status: 'CONFIRMED', flowId,
+      savedAt: now - 24 * 60 * 60 * 1000, customerName: 'Fixture Passenger',
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+    }))
+    history.replaceState({ ...history.state, usr: { bookingFlowId: flowId } }, '')
+    let receiptReads = 0
+    const getItem = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (this === sessionStorage && key === 'lastBookingReceipt') receiptReads += 1
+      return getItem.call(this, key)
+    }
+    Date.now = () => now + (receiptReads > 0 || expired ? 1 : 0)
+  })
+
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await expect(page.getByText('END0123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+
+  await page.evaluate(() => sessionStorage.setItem('fixtureReceiptExpired', '1'))
+  await page.reload()
+  await expect(page).toHaveURL(/\/booking\/lookup$/)
+  await expect(page.getByText('END0123', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+})
