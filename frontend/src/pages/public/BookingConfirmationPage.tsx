@@ -61,13 +61,13 @@ function readSavedDetails<T>(key: string): T {
 
 export function BookingConfirmationPage() {
   const t = useBookingCopy()
-  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   const [detailsAccepted, setDetailsAccepted] = useState(false)
   const { processing, run } = useAsyncAction()
   const { processing: copyingReference, run: runCopy } = useAsyncAction()
   const [referenceCopied, setReferenceCopied] = useState(false)
   const flow = bookingFlowId(useLocation().state)
   const [receipt, setReceipt] = useState<BookingReceipt | null>(() => readReceipt(flow))
+  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(receipt === null)
 
   useLayoutEffect(() => {
     if (receipt !== null) window.scrollTo(0, 0)

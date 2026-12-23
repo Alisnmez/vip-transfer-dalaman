@@ -1934,16 +1934,26 @@ for (const [status, phrase] of [
   ['CANCELLED', 'This booking has been cancelled.'],
 ]) {
   test(`historical receipt ${status ?? 'without status'} does not become confirmed on reload`, async ({ page }) => {
-    await page.addInitScript(status => sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
-      id: 905, reference: 'OLD0123', status, savedAt: Date.now(), customerName: 'Legacy Passenger',
-      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
-    })), status)
+    await page.addInitScript(status => {
+      sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+        id: 905, reference: 'OLD0123', status, savedAt: Date.now(), customerName: 'Legacy Passenger',
+        pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+      }))
+      window.receiptPricingRequests = []
+      const originalFetch = window.fetch
+      window.fetch = function (input, ...options) {
+        const path = new URL(input instanceof Request ? input.url : input, location.origin).pathname
+        if (/\/(?:route-prices|campaigns\/quote)$/.test(path)) window.receiptPricingRequests.push(path)
+        return originalFetch.call(this, input, ...options)
+      }
+    }, status)
     await page.goto('http://127.0.0.1:4173/booking/confirmation')
     await expect(page.getByRole('heading', { name: 'Your Booking Has Been Saved!', exact: true })).toBeVisible()
     await expect(page.getByRole('status')).not.toContainText('Booking status when saved:')
     await expect(page.getByRole('heading', { name: 'Booking Reference', exact: true })).toHaveCount(0)
     await expect(page.getByRole('status')).toContainText(phrase)
     await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toHaveCount(0)
+    expect(await page.evaluate(() => window.receiptPricingRequests)).toEqual([])
   })
 }
 
