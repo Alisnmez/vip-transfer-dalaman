@@ -173,3 +173,26 @@ test('Railway mobile route details, contextual links and actual per-vehicle fare
     }
   }
 })
+
+test('Railway TEST shows a saved receipt without consulting current fares', async ({ page }) => {
+  const calls = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.origin === site && /\/(?:route-prices|campaigns\/quote|bookings)$/.test(url.pathname)) {
+      calls.push(request.method() + ' ' + url.pathname)
+    }
+  })
+  // Browser-only fixture. No booking is created or fetched from the API.
+  await page.addInitScript(() => {
+    sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+      id: 905, reference: 'OLD0123', status: 'CONFIRMED', savedAt: Date.now(),
+      customerName: 'Fixture Passenger', pickUpLocation: 'Dalaman Airport',
+      dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+    }))
+  })
+  await page.goto(site + '/booking/confirmation')
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toBeVisible()
+  await expect(page.getByText('OLD0123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true })).toHaveCount(0)
+  expect(calls).toEqual([])
+})
