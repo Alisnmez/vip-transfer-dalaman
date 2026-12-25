@@ -1,6 +1,7 @@
 // Read-only SEO audit. Run: node frontend/scripts/audit-live-seo.mjs
 // GET requests only; no Search Console, booking, database, or deployment writes.
 import { readFile } from 'node:fs/promises'
+import { crc32, inflateSync } from 'node:zlib'
 
 const origin = new URL(process.env.SEO_AUDIT_ORIGIN || 'https://dalamanway.com')
 if (origin.protocol !== 'https:' || !['dalamanway.com', 'www.dalamanway.com'].includes(origin.hostname) ||
@@ -55,6 +56,43 @@ function checkHreflang(path, body) {
   report({ path, kind: 'hreflang', links, ok })
 }
 
+// The CDN can recompress a PNG and remove an opaque alpha channel.
+// Compare decoded pixels for the site's non-interlaced RGB/RGBA artwork.
+function iconPixels(png, size) {
+  const channels = png[25] === 6 ? 4 : png[25] === 2 ? 3 : 0
+  if (!channels || png[24] !== 8 || png[28] !== 0 ||
+      png.readUInt32BE(16) !== size || png.readUInt32BE(20) !== size) {
+    throw new Error('Unexpected search icon PNG format, colour type ' + png[25])
+  }
+  const chunks = []
+  for (let i = 8; i + 12 <= png.length;) {
+    const length = png.readUInt32BE(i)
+    if (png.toString('ascii', i + 4, i + 8) === 'IDAT') chunks.push(png.subarray(i + 8, i + 8 + length))
+    i += 12 + length
+  }
+  const stride = size * channels + 1
+  const rows = inflateSync(Buffer.concat(chunks), { maxOutputLength: stride * size })
+  if (rows.length !== stride * size) throw new Error('Incomplete search icon')
+  const rgba = Buffer.alloc(size * size * 4, 255)
+  for (let row = 0; row < rows.length; row += stride) {
+    const filter = rows[row]
+    if (filter > 4) throw new Error('Unknown PNG filter')
+    for (let x = 1; x < stride; x++) {
+      const i = row + x
+      const left = x > channels ? rows[i - channels] : 0
+      const up = row ? rows[i - stride] : 0
+      const corner = row && x > channels ? rows[i - stride - channels] : 0
+      const a = Math.abs(up - corner), b = Math.abs(left - corner)
+      const c = Math.abs(left + up - 2 * corner)
+      const paeth = a <= b && a <= c ? left : b <= c ? up : corner
+      rows[i] += [0, left, up, (left + up) >> 1, paeth][filter]
+      const pixel = row / stride * size + Math.floor((x - 1) / channels)
+      rgba[pixel * 4 + (x - 1) % channels] = rows[i]
+    }
+  }
+  return rgba
+}
+
 // Search uses the home page icon. Verify the served image as well as the link.
 async function checkSearchIcon(html) {
   const links = tags(html, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel')))
@@ -76,18 +114,20 @@ async function checkSearchIcon(html) {
   const height = png ? bytes.readUInt32BE(20) : 0
   const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
   const xRobots = res.headers.get('x-robots-tag') || ''
+  const pixelData = width === height && [192, 1024].includes(width) ? iconPixels(bytes, width) : null
+  const pixelCrc = pixelData ? crc32(pixelData) : null
   // A push or PR audits the still-live release before the manual static deploy.
-  // Scheduled audits and rechecks must match the shipped artwork byte for byte.
+  // Scheduled audits and rechecks must match the shipped artwork pixel for pixel.
   const preDeploy = ['push', 'pull_request'].includes(process.env.GITHUB_EVENT_NAME) &&
-    process.env.GITHUB_RUN_ATTEMPT === '1' && width === 192 && height === 192 && bytes.length === 10835 &&
+    process.env.GITHUB_RUN_ATTEMPT === '1' && width === 192 && height === 192 && pixelCrc === 1445107091 &&
     logo === new URL('/dalamanway-logo.svg', origin).href
-  const exactMatch = width === 1024 && height === 1024 && bytes.equals(expected) &&
+  const exactMatch = width === 1024 && height === 1024 && pixelData.equals(iconPixels(expected, 1024)) &&
     logo === new URL(path, origin).href
   const ok = declared && res.status === 200 && mime === 'image/png' && (preDeploy || exactMatch) &&
     attribute(links[0], 'sizes') === width + 'x' + height &&
     !/\b(?:noindex|none|noimageindex)\b/i.test(xRobots)
   report({ path, kind: 'search-icon', declared, status: res.status, mime, width, height,
-    bytes: bytes.length, logo, preDeploy, exactMatch, xRobots, ok })
+    bytes: bytes.length, pixelCrc, byteMatch: bytes.equals(expected), logo, preDeploy, exactMatch, xRobots, ok })
 }
 
 async function check(path, kind) {
