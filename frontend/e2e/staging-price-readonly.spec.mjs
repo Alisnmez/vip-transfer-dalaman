@@ -320,6 +320,7 @@ for (const width of [390,1280]) {
     await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(0)
     await page.locator('[data-route-landing-hero]').getByRole('link',{name:'Transfer rezervasyonu yap'}).click()
     await expect(page.getByRole('combobox',{name:'Varış Noktası',exact:true})).toHaveValue(destination)
+    await expect(page.getByRole('combobox',{name:'Varış Noktası',exact:true}).locator('option[value="Marmaris(Any Hotel)"]')).toHaveText('Marmaris (Herhangi bir otel)')
     await page.goto(site + '/guides/dalaman-airport-to-marmaris')
     await expect(page.getByText('Ek kaynaklar',{exact:true})).toBeVisible()
     await page.goto(site + '/vehicles')

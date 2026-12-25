@@ -540,12 +540,12 @@ function PassengerSummary() {
                 icon="location_on"
                 label={t("Pickup")}
                 meta={`${typeof transfer.pickUpDate === 'string' ? transfer.pickUpDate : ''} ${typeof transfer.pickUpTime === 'string' ? transfer.pickUpTime : ''}`}
-                value={typeof transfer.pickUpLocation === 'string' ? transfer.pickUpLocation : t("Not selected")}
+                value={typeof transfer.pickUpLocation === 'string' ? t(transfer.pickUpLocation) : t("Not selected")}
               />
               <SummaryPoint
                 icon="near_me"
                 label={t("Drop-off")}
-                value={typeof transfer.dropOffLocation === 'string' ? transfer.dropOffLocation : t("Not selected")}
+                value={typeof transfer.dropOffLocation === 'string' ? t(transfer.dropOffLocation) : t("Not selected")}
               />
             </div>
             <div className="bg-white rounded-lg p-4 space-y-2 text-admin-primary">

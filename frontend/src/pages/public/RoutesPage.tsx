@@ -5,6 +5,7 @@ import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { normalizeDestinationSearch } from '../../shared/localization/destinationSearch'
+import { destinationLabel } from '../../shared/localization/destinationLabels'
 import { useLanguage } from '../../shared/localization/language'
 import { routeLanguagePath } from '../../shared/localization/route-locales'
 import { PublicNavbar } from './PublicNavbar'
@@ -190,8 +191,8 @@ export function RoutesPage() {
   const routes = useMemo(() => {
     const query = normalizeDestinationSearch(search, language)
     return transferPrices
-      .filter((route) => route.vehicleId === selectedVehicle && normalizeDestinationSearch(route.destination, language).includes(query))
-      .sort((a, b) => a.destination.localeCompare(b.destination))
+      .filter((route) => route.vehicleId === selectedVehicle && (normalizeDestinationSearch(route.destination, language).includes(query) || normalizeDestinationSearch(destinationLabel(route.destination, language), language).includes(query)))
+      .sort((a, b) => language === 'tr' ? destinationLabel(a.destination, language).localeCompare(destinationLabel(b.destination, language), 'tr') : a.destination.localeCompare(b.destination))
   }, [search, selectedVehicle, transferPrices, language])
 
   return (
@@ -243,12 +244,12 @@ export function RoutesPage() {
                 </div>
                 <div className="mt-8 flex items-end justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-lg font-bold text-admin-primary">{route.destination}</h3>
+                    <h3 className="text-lg font-bold text-admin-primary">{destinationLabel(route.destination, language)}</h3>
                     <p className="mt-1 text-xs text-on-surface-variant">{copy.airport}</p>
                     <div className="mt-3 flex items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
                     <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : language === 'tr' ? 'dk' : 'min'}</p>
                   </div>
-                  <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary bg-white text-admin-primary transition-colors hover:bg-primary hover:text-white focus-visible:bg-primary focus-visible:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${route.destination}`}>
+                  <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary bg-white text-admin-primary transition-colors hover:bg-primary hover:text-white focus-visible:bg-primary focus-visible:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${destinationLabel(route.destination, language)}`}>
                     <span translate="no" aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
                   </Link>
                 </div>
@@ -297,7 +298,7 @@ export function RoutesPage() {
                     <HomeCampaignArt theme={campaignTheme} slot="card" />
                     <div>
                       <p className="text-xs text-on-surface-variant">{copy.airport} ↔</p>
-                      <h3 className="mt-1 font-semibold text-admin-primary">{route.destination}</h3>
+                      <h3 className="mt-1 font-semibold text-admin-primary">{destinationLabel(route.destination, language)}</h3>
                     </div>
                     <div className="flex items-center justify-between gap-3 border-t border-outline-variant pt-4">
                       <div>

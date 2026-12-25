@@ -304,7 +304,7 @@ export function BookingConfirmationPage() {
               <p><strong>{t("Passenger:")}</strong> {display(receipt.customerName)}</p>
               <p><strong>{t("Pickup:")}</strong> {t(display(receipt.pickUpLocation))}</p>
               <p><strong>{t("Destination:")}</strong> {t(display(receipt.dropOffLocation))}</p>
-              {receipt.returnSchedule && <p><strong>{t("Return:")}</strong> {receipt.returnSchedule} ({receipt.dropOffLocation} → {receipt.pickUpLocation})</p>}
+              {receipt.returnSchedule && <p><strong>{t("Return:")}</strong> {receipt.returnSchedule} ({t(receipt.dropOffLocation)} → {t(receipt.pickUpLocation)})</p>}
               <p><strong>{t("Schedule:")}</strong> {receipt.schedule}</p>
               <p className="text-sm text-on-surface-variant">{t("Keep this reference for your records. Use Manage Booking to view your current booking details.")}</p>
             </div>

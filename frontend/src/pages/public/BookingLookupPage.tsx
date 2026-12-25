@@ -256,7 +256,7 @@ export function BookingLookupPage() {
                   ['Hotel', bookingDetails.hotelName],
                   ['Transfer address', bookingDetails.transferAddress],
                 ] as [string, string | null | undefined][]).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="font-semibold">{value}</dd></div>
+                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="font-semibold">{language === 'tr' && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
                 ))}
               </dl>
               <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>

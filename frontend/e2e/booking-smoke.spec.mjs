@@ -1894,13 +1894,19 @@ for (const [language, reviewHeading, button, successHeading, message] of [
   ['en', 'Review Your Booking', 'CONFIRM BOOKING', 'Your Transfer Booking Is Confirmed!', 'Your transfer booking is confirmed. Please keep your booking reference.'],
   ['de', 'Buchung prüfen', 'BUCHUNG BESTÄTIGEN', 'Ihre Transferbuchung ist bestätigt!', 'Ihre Transferbuchung ist bestätigt. Bitte bewahren Sie Ihre Buchungsnummer auf.'],
   ['ru', 'Проверьте бронирование', 'ПОДТВЕРДИТЬ БРОНИРОВАНИЕ', 'Ваш трансфер подтверждён!', 'Ваш трансфер подтверждён. Сохраните номер бронирования.'],
+  ['tr', 'Rezervasyonunuzu Kontrol Edin', 'REZERVASYONU ONAYLA', 'Transfer Rezervasyonunuz Onaylandı!', 'Transfer rezervasyonunuz onaylandı. Lütfen rezervasyon kodunuzu saklayın.'],
 ]) {
   test(`${language} booking is confirmed only after the successful server save`, async ({ page }) => {
     await savedDraftFixture(page, language)
     let submissions = 0
     await page.route('**/bookings', route => {
       submissions++
-      expect(route.request().postDataJSON()).not.toHaveProperty('status')
+      const payload = route.request().postDataJSON()
+      expect(payload).not.toHaveProperty('status')
+      if (language === 'tr') {
+        expect(payload.pickUpLocation).toBe('Dalaman Airport')
+        expect(payload.dropOffLocation).toBe('Marmaris(Any Hotel)')
+      }
       return route.fulfill({ json: { id: 903, reference: 'T7K2MA8', status: 'CONFIRMED' } })
     })
     await page.goto('http://127.0.0.1:4173/booking/confirmation')

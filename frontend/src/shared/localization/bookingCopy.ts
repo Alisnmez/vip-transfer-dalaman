@@ -1,6 +1,7 @@
 import { useLanguage, type Language } from './language'
 
 import { turkishBookingCopy } from './turkishBookingCopy'
+import { destinationGroupLabel, destinationLabel } from './destinationLabels'
 
 const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, string>> = {
   tr: turkishBookingCopy,
@@ -483,7 +484,7 @@ const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, st
 }
 
 export function bookingMessage(language: Language | 'tr', message: string): string {
-  return language === 'en' ? message : bookingCopy[language].get(message) ?? message
+  return language === 'en' ? message : bookingCopy[language].get(message) ?? destinationGroupLabel(destinationLabel(message, language), language)
 }
 
 export function useBookingCopy() {
