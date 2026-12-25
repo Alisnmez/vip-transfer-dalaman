@@ -1,7 +1,7 @@
-import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits } from '../../shared/utils/inputValidation'
+import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits, ukNationalNumber } from '../../shared/utils/inputValidation'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
@@ -71,6 +71,7 @@ export function BookingPassengerPage() {
   const t = useBookingCopy()
   useEffect(() => { trackAnalyticsEvent('booking_passenger_step') }, [])
   const navigate = useNavigate()
+  const { state: journeyState } = useLocation()
   const { processing, run } = useAsyncAction()
   const [draft] = useState(readPassengerDraft)
   const [firstName, setFirstName] = useState(() => draft.customerName?.trim().split(/\s+/)[0] ?? '')
@@ -78,7 +79,7 @@ export function BookingPassengerPage() {
   const savedPhone = draft.phoneNumber ?? ''
   const savedCountryCode = dialingCodes.find(({ code }) => savedPhone.startsWith(code))?.code
   const [phoneNumber, setPhoneNumber] = useState(() => savedCountryCode ? savedPhone.slice(savedCountryCode.length) : '')
-  const [countryCode, setCountryCode] = useState(savedCountryCode ?? '+90')
+  const [countryCode, setCountryCode] = useState(() => savedCountryCode ?? (navigator.language.toLowerCase() === 'en-gb' ? '+44' : '+90'))
   const tenDigitNumber = ['+90', '+1', '+7'].includes(countryCode)
   const nationalNumberLimit = tenDigitNumber ? 10 : 15 - (countryCode.length - 1)
   const [email, setEmail] = useState(draft.email ?? '')
@@ -90,6 +91,7 @@ export function BookingPassengerPage() {
   const [emailError, setEmailError] = useState('')
   const [phoneError, setPhoneError] = useState('')
 
+  const reportedInvalid = useRef(false)
   function handleSubmit() {
     setError('')
     setEmailError('')
@@ -99,29 +101,33 @@ export function BookingPassengerPage() {
       savedTransferInfo = sessionStorage.getItem('bookingTransferInfo')
     } catch {
       setError('Browser storage is unavailable. Please enable site storage and retry.')
-      return
+      return false
     }
     if (!savedTransferInfo) {
       setError('Please fill transfer information first.')
-      return
+      return false
     }
     if (!firstName.trim() || !lastName.trim() || !phoneNumber.trim() || !email.trim()) {
       setError('Please complete your name, phone number and email address.')
-      return
+      return false
     }
     if (!isValidPersonName(firstName) || !isValidPersonName(lastName)) {
       setError('First and last names must contain at least 2 letters and cannot contain numbers or symbols.')
-      return
+      return false
     }
-    const digits = sanitizePhoneDigits(phoneNumber)
+    const digits = countryCode === '+44' ? ukNationalNumber(phoneNumber) : sanitizePhoneDigits(phoneNumber)
+    if (digits === null) {
+      setPhoneError('Check your UK number. You can enter 07700 900982 or +44 7700 900982.')
+      return false
+    }
     const countryDigits = countryCode.replace(/\D/g, '').length
     if ((tenDigitNumber && digits.length !== 10) || digits.length < 7 || countryDigits + digits.length > 15 || (countryCode === '+90' && !digits.startsWith('5'))) {
       setPhoneError(countryCode === '+90' ? 'Turkish mobile numbers must contain 10 digits and start with 5 (without +90).' : countryCode === '+1' ? 'US and Canadian numbers must contain 10 digits (without +1).' : countryCode === '+7' ? 'Enter 10 digits after the +7 dialing code.' : 'Enter a valid national number: at least 7 digits and no more than 15 digits including the country code.')
-      return
+      return false
     }
     if (!isValidEmail(email)) {
       setEmailError('Please enter a valid email address.')
-      return
+      return false
     }
     let transferInfo: Record<string, unknown>
     try {
@@ -130,7 +136,7 @@ export function BookingPassengerPage() {
       transferInfo = parsed as Record<string, unknown>
     } catch {
       setError('Transfer details could not be read. Please return to the transfer step.')
-      return
+      return false
     }
     const selectionError = validateTransferSelection({
       pickUpLocation: typeof transferInfo.pickUpLocation === 'string' ? transferInfo.pickUpLocation : undefined,
@@ -143,7 +149,7 @@ export function BookingPassengerPage() {
     })
     if (selectionError) {
       setError(selectionError)
-      return
+      return false
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate: typeof transferInfo.pickUpDate === 'string' ? transferInfo.pickUpDate : undefined,
@@ -154,24 +160,24 @@ export function BookingPassengerPage() {
     })
     if (scheduleError) {
       setError(scheduleError)
-      return
+      return false
     }
     if (!countryOfResidence) {
       setError('Please select your country of residence.')
-      return
+      return false
     }
     if (!transferAddress.trim()) {
       setError('Please enter the exact hotel, accommodation or transfer address in Turkey.')
-      return
+      return false
     }
     if (firstName.trim().length > 80 || lastName.trim().length > 80 || transferAddress.trim().length > 250 || hotelName.trim().length > 120 || specialRequests.trim().length > 1000) {
       setError('Please shorten the name, transfer address or special requests before continuing.')
-      return
+      return false
     }
     try {
       sessionStorage.setItem('bookingPassengerInfo', JSON.stringify({
       customerName: `${firstName.trim()} ${lastName.trim()}`,
-      phoneNumber: `${countryCode}${phoneNumber.replace(/\D/g, '')}`,
+      phoneNumber: `${countryCode}${digits}`,
       email: email.trim().toLowerCase(),
       countryOfResidence,
       transferAddress: transferAddress.trim(),
@@ -180,9 +186,10 @@ export function BookingPassengerPage() {
       }))
     } catch {
       setError('Your browser could not save the passenger details. Please enable site storage and try again.')
-      return
+      return false
     }
-    navigate('/booking/confirmation')
+    navigate('/booking/confirmation', { state: journeyState })
+    return true
   }
 
   return (
@@ -209,7 +216,8 @@ export function BookingPassengerPage() {
                 void run(async () => {
                   // Let React paint the shared processing state before client-side navigation.
                   await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
-                  handleSubmit()
+                  const advanced = handleSubmit()
+                  if (!advanced && !reportedInvalid.current) reportedInvalid.current = trackAnalyticsEvent('booking_passenger_invalid')
                 })
               }}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
@@ -229,7 +237,7 @@ export function BookingPassengerPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                   <div className="flex flex-col gap-2">
-                    <label className="font-label-sm text-label-sm text-on-surface-variant">
+                    <label htmlFor="passenger-phone" className="font-label-sm text-label-sm text-on-surface-variant">
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
@@ -237,9 +245,21 @@ export function BookingPassengerPage() {
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
+                        id="passenger-phone"
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
                           const value = event.target.value.trim()
+                          if (/^(?:\+44|0044)/.test(value)) {
+                            setCountryCode('+44')
+                            setPhoneNumber(value.replace(/^(?:\+44|0044)\s*/, ''))
+                            setPhoneError('')
+                            return
+                          }
+                          if (countryCode === '+44') {
+                            setPhoneNumber(event.target.value)
+                            setPhoneError('')
+                            return
+                          }
                           const raw = value.replace(/\D/g, '')
                           const national = countryCode === '+90' && raw.length === 11 && raw.startsWith('0')
                             ? raw.slice(1)
@@ -253,12 +273,17 @@ export function BookingPassengerPage() {
                         placeholder={countryCode === '+90' ? '5551234567' : t("Phone number")}
                         autoComplete="tel-national"
                         inputMode="numeric"
-                        maxLength={countryCode === '+7' ? undefined : nationalNumberLimit}
                         type="tel"
                         value={phoneNumber}
+                        required
+                        aria-invalid={phoneError ? true : undefined}
+                        aria-describedby={phoneError ? 'passenger-phone-help passenger-phone-error' : 'passenger-phone-help'}
                       />
                     </div>
-                    {phoneError && <p role="alert" className="text-sm text-error">{t(phoneError)}</p>}
+                    <p id="passenger-phone-help" className="text-sm text-on-surface-variant">
+                      {t("We use this number to contact you about your pickup.")}
+                    </p>
+                    {phoneError && <p id="passenger-phone-error" role="alert" className="text-sm text-error">{t(phoneError)}</p>}
                   </div>
                   <FormField
                     label={t("Email Address")} required
@@ -305,13 +330,15 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-transfer-address" className="font-label-sm text-label-sm text-on-surface-variant">
                     {isAirportPickup() ? t("Drop-off Address in Turkey") : t("Pickup Address in Turkey")}<RequiredMark />
                   </label>
-                  <p className="text-sm text-on-surface-variant">
+                  <p id="passenger-transfer-address-help" className="text-sm text-on-surface-variant">
                     {t("Enter the hotel, villa, apartment or exact street address where the driver should meet you or drop you off. Not your home address abroad.")}
                   </p>
                   <input
+                    id="passenger-transfer-address"
+                    aria-describedby="passenger-transfer-address-help"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                     placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
                     type="text"
@@ -327,10 +354,11 @@ export function BookingPassengerPage() {
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-special-requests" className="font-label-sm text-label-sm text-on-surface-variant">
                     {t("Special Requests")}
                   </label>
                   <textarea
+                    id="passenger-special-requests"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all resize-none"
                     placeholder={t("Child seat requirements, extra luggage details, or other pickup instructions...")}
                     rows={4}
@@ -349,7 +377,7 @@ export function BookingPassengerPage() {
               <div className="mt-12 flex justify-between items-center border-t border-outline-variant pt-8">
                 <Link
                   className="flex items-center gap-2 px-6 py-3 border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface-variant hover:bg-slate-100 transition-colors active:scale-95"
-                  to="/booking"
+                  to="/booking" state={journeyState}
                 >
                   <span translate="no" className="material-symbols-outlined text-base">
                     arrow_back
@@ -493,19 +521,6 @@ function PassengerSummary() {
     <div className="lg:col-span-4">
       <div className="sticky top-24 space-y-gutter-grid">
         <div className="bg-admin-primary text-on-primary rounded-xl overflow-hidden shadow-lg">
-          <div className="relative h-32 w-full">
-            <img
-              alt=""
-              className="w-full h-full object-cover opacity-80"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGPBhSGhtf8CO3saMt1ic1CDnfTL21sBvjDmCYl9FyPdHJCknLr8l2VYJ7fXL_kM7QaH0hW-G5cGdu_sWQ5uqNMpIRHSKS6vHxBbfLuvbV4G0a4VlQljbugKZ1y4Zsmknxych-IU2CbEWleemmZ_gyxPKA21PnFRrCAaeAUvUb1teRT4t-Q0NuHAISG31oOmpgtobvtGvG3wvTA19jKbIWLM9kf4vQIySGGbjr-XTDWM3NovL2NjVBkjTn5T6zqyLGp54oPsYQ55M"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-admin-primary via-transparent to-transparent" />
-            <div className="absolute bottom-4 left-6">
-              <span className="bg-secondary text-on-secondary px-2 py-1 rounded text-label-xs uppercase tracking-wider">
-                {t("Executive Class")}
-              </span>
-            </div>
-          </div>
           <div className="p-6 space-y-6">
             <div>
               <h3 className="font-title-md text-title-md mb-2">

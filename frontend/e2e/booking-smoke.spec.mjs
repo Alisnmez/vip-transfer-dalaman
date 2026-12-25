@@ -873,7 +873,9 @@ test('incomplete transfer cannot proceed to passenger details', async ({ page })
   page.on('pageerror', error => errors.push(error.message))
   await page.goto('http://127.0.0.1:4173/booking')
   await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
-  await page.getByRole('link', { name: 'Next: Passenger Details' }).click()
+  await page.getByLabel(/Flight Number/).press('Enter')
+  await expect(page.getByRole('alert')).toContainText('Please enter pickup, destination, date and time')
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
   await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
   await expect(page.getByRole('alert')).toContainText('Please enter pickup, destination, date and time')
   expect(errors, 'Uncaught errors during transfer validation').toEqual([])
@@ -887,7 +889,7 @@ test('malformed stored transfer draft does not crash the booking page', async ({
   })
   await page.goto('http://127.0.0.1:4173/booking')
   await expect(page.getByRole('heading', { name: 'Transfer Information' })).toBeVisible()
-  await expect(page.getByRole('link', { name: 'Next: Passenger Details' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Next: Passenger Details' })).toBeVisible()
   expect(errors, 'Uncaught errors with malformed stored draft').toEqual([])
 })
 
@@ -951,7 +953,7 @@ test('successful booking clears both drafts and keeps the receipt in the current
   await page.getByLabel('Destination', { exact: true }).selectOption('Marmaris(Any Hotel)')
   await page.getByLabel(/Pickup Date/).fill(tomorrow)
   await page.getByLabel(/Pickup Time/).fill('15:30')
-  await page.getByRole('link', { name: 'Next: Passenger Details' }).click()
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
   await page.getByLabel(/First Name/).fill('Test')
   await page.getByLabel(/Last Name/).fill('Passenger')
   await page.getByLabel('Country dialing code').selectOption('+44')
@@ -985,6 +987,12 @@ test('successful booking clears both drafts and keeps the receipt in the current
   await page.reload()
   await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
   const freshTab = await context.newPage()
   await freshTab.goto('http://127.0.0.1:4173/booking/confirmation')
   await expect(freshTab.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
@@ -1026,7 +1034,11 @@ test('expanded resorts show all vehicle fares and return prices before booking',
 test('booking uses the seven public fleet categories with their existing fares and limits', async ({ page }) => {
   await page.goto('http://127.0.0.1:4173/booking')
   const vehicleCard = name => page.getByRole('button').filter({ has: page.getByRole('heading', { name, exact: true }) })
-  await expect(page.getByRole('button', { pressed: true })).toHaveCount(1)
+  const oneWay = page.getByRole('button', { name: 'One Way', exact: true })
+  const roundTrip = page.getByRole('button', { name: 'Round Trip', exact: true })
+  await expect(oneWay).toHaveAttribute('aria-pressed', 'true')
+  await expect(roundTrip).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByRole('button', { pressed: true }).filter({ has: page.getByRole('heading', { level: 3 }) })).toHaveCount(1)
   for (const name of [...fleetNames]) {
     await expect(vehicleCard(name)).toBeVisible()
   }
@@ -1045,7 +1057,9 @@ test('booking uses the seven public fleet categories with their existing fares a
   for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Increase Luggages', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Increase Luggages', exact: true })).toBeDisabled()
   await vehicleCard('Standard Sprinter 1–9').click()
-  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  await roundTrip.press('Enter')
+  await expect(oneWay).toHaveAttribute('aria-pressed', 'false')
+  await expect(roundTrip).toHaveAttribute('aria-pressed', 'true')
   await expect(vehicleCard('Standard Sprinter 1–9').getByText('Current price: £140.00', { exact: true })).toBeVisible()
 })
 
@@ -1693,4 +1707,266 @@ test('Marmaris guide article metadata follows the document on client navigation 
   await expect(page).toHaveURL(guideUrl)
   await expect(schema).toHaveCount(1)
   await expect(openGraphType).toHaveAttribute('content', 'article')
+})
+
+test('booking lookup works from the keyboard and clears the old result when shared details change', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 })
+  let lookups = 0
+  await page.route('**/bookings/public-lookup', route => {
+    lookups++
+    return route.fulfill({ json: {
+      reference: 'QA12345', status: 'CONFIRMED', customerName: 'Fixture Passenger', passengerCount: 2,
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: '2027-06-01T12:00:00',
+    } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const view = page.getByRole('region', { name: 'View booking' })
+  await view.getByLabel('Booking reference').fill('qa12345')
+  await view.getByLabel('Booking email address').fill('fixture@example.invalid')
+  await view.getByLabel('Booking email address').press('Enter')
+  await expect(view.getByRole('heading', { name: 'Booking QA12345' })).toBeVisible()
+  expect(lookups).toBe(1)
+  await page.locator('#booking-reference').fill('QA54321')
+  await expect(view.getByRole('heading', { name: 'Booking QA12345' })).toHaveCount(0)
+  await expect(view.getByLabel('Booking reference')).toHaveValue('QA54321')
+  expect(lookups).toBe(1)
+})
+
+test('a late lookup notice does not replace the result for the current form', async ({ page }) => {
+  let releaseFirst
+  const firstOnHold = new Promise(resolve => { releaseFirst = resolve })
+  await page.route('**/bookings/public-lookup', async route => {
+    const { bookingReference } = route.request().postDataJSON()
+    if (bookingReference === 'QA12345') {
+      await firstOnHold
+      return route.fulfill({ status: 404, json: { message: 'Not found' } })
+    }
+    return route.fulfill({ json: {
+      reference: bookingReference, status: 'CONFIRMED', customerName: 'Fixture Passenger', passengerCount: 2,
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', transferDateTime: '2027-06-01T12:00:00',
+    } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/lookup')
+  const view = page.getByRole('region', { name: 'View booking' })
+  const reference = view.getByLabel('Booking reference')
+  const find = view.getByRole('button', { name: 'Find My Booking' })
+  await reference.fill('QA12345')
+  await view.getByLabel('Booking email address').fill('fixture@example.invalid')
+  const started = page.waitForRequest('**/bookings/public-lookup')
+  await find.click()
+  await started
+  await reference.fill('QA54321')
+  await find.click()
+  const booking = view.getByRole('heading', { name: 'Booking QA54321' })
+  await expect(booking).toBeVisible()
+  const firstResponse = page.waitForResponse(response => response.url().endsWith('/bookings/public-lookup') && response.status() === 404)
+  releaseFirst()
+  await (await firstResponse).finished()
+  await expect(booking).toBeVisible()
+  await expect(view.getByRole('alert')).toHaveCount(0)
+})
+
+test('mobile past pickup date stays visible and blocks continuing until corrected', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  const date = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  const pickup = page.getByLabel(/Pickup Date/)
+  await pickup.fill(date(3))
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  await pickup.fill(date(-2))
+
+  const error = 'Please select today or a future date in Turkey.'
+  const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+  await expect(pickup).toHaveValue(date(-2))
+  await expect(pickup).toHaveAttribute('aria-invalid', 'true')
+  await expect(pickup).toHaveAccessibleDescription(error)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+  await expect(pickup).toBeFocused()
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+
+  await pickup.fill(date(4))
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingTransferInfo')).pickUpDate)).toBe(date(4))
+})
+
+test('mobile invalid return date stays visible and blocks continuing until corrected', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  const date = days => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Pickup Date/).fill(date(3))
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  const returning = page.getByLabel(/Return Date/)
+  await returning.fill(date(5))
+  await page.getByLabel(/Return Time/).fill('12:00')
+  await returning.fill(date(2))
+
+  const error = 'Return date cannot be before pickup date or today.'
+  await expect(returning).toHaveValue(date(2))
+  await expect(returning).toHaveAttribute('aria-invalid', 'true')
+  await expect(returning).toHaveAccessibleDescription(error)
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeVisible()
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+  await expect(returning).toBeFocused()
+  await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+
+  await returning.fill(date(5))
+  await expect(returning).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+})
+
+test('mobile same-day return time explains earlier and equal times before continuing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 })
+  await page.goto('http://127.0.0.1:4173/booking')
+  await page.getByRole('combobox', { name: 'Destination', exact: true }).selectOption('Marmaris(Any Hotel)')
+  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  const date = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10)
+  await page.getByLabel(/Pickup Date/).fill(date)
+  await page.getByLabel(/Pickup Time/).fill('12:00')
+  await page.getByLabel(/Return Date/).fill(date)
+  const returning = page.getByLabel(/Return Time/)
+  const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+  const error = 'Please choose a return date and time after your outbound pickup.'
+
+  for (const invalid of ['11:59', '12:00']) {
+    await returning.fill(invalid)
+    await expect(returning).toHaveAttribute('aria-invalid', 'true')
+    await expect(returning).toHaveAccessibleDescription(error)
+    await next.click()
+    await expect(page).toHaveURL(/\/booking(?:\?.*)?$/)
+    await expect(returning).toBeFocused()
+    await expect(page.getByRole('alert').filter({ hasText: error })).toBeInViewport()
+  }
+
+  await returning.fill('12:01')
+  await expect(returning).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert').filter({ hasText: error })).toHaveCount(0)
+  await next.click()
+  await expect(page).toHaveURL(/\/booking\/passenger(?:\?.*)?$/)
+})
+
+test('a stale fare refreshes the quote and requires a fresh confirmation', async ({ page }) => {
+  await savedDraftFixture(page)
+  let currentFare = 42.5
+  const submissions = []
+  await page.route('**/campaigns/quote?*', route =>
+    route.fulfill({ json: { original: 44.5, discount: 44.5 - currentFare, total: currentFare } }))
+  await page.route('**/bookings', route => {
+    const { expectedPrice } = route.request().postDataJSON()
+    submissions.push(expectedPrice)
+    if (submissions.length === 1) {
+      currentFare = 44.5
+      return route.fulfill({ status: 409, json: { message: 'Fare has changed. Please confirm a new quote.' } })
+    }
+    return route.fulfill({ json: { id: 901, reference: 'QA12345', status: 'CONFIRMED' } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  const price = page.getByRole('complementary').filter({ has: page.getByRole('heading', { name: 'Price Details' }) })
+  const confirm = page.getByRole('button', { name: 'CONFIRM BOOKING' })
+  const acknowledgement = page.getByRole('checkbox')
+  await expect(price).toContainText('Total to pay')
+  await expect(price).toContainText('£42.50')
+  await acknowledgement.check()
+  await confirm.click()
+  await expect(price.getByText('£44.50', { exact: true }).last()).toBeVisible()
+  await expect(price).not.toContainText('£42.50')
+  await expect(acknowledgement).not.toBeChecked()
+  await expect(confirm).toBeDisabled()
+  await expect(page.getByRole('alert')).toHaveText('The fare has changed. Please review the updated price before confirming.')
+  expect(submissions).toEqual([42.5])
+  await acknowledgement.check()
+  await confirm.click()
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!' })).toBeVisible()
+  expect(submissions).toEqual([42.5, 44.5])
+})
+
+test('an unrelated booking conflict does not trigger a fare refresh or a resend', async ({ page }) => {
+  await savedDraftFixture(page)
+  let quotes = 0
+  let submissions = 0
+  let quotesAtSubmit = 0
+  await page.route('**/campaigns/quote?*', route => {
+    quotes++
+    return route.fulfill({ json: { original: 44.5, discount: 2, total: 42.5 } })
+  })
+  await page.route('**/bookings', route => {
+    submissions++
+    quotesAtSubmit = quotes
+    return route.fulfill({ status: 409, json: { message: 'Idempotency-Key already belongs to another booking request.' } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'CONFIRM BOOKING' }).click()
+  await expect(page.getByRole('alert')).toHaveText('This booking request conflicts with an existing request. Please check your details or contact support.')
+  expect(quotesAtSubmit).toBeGreaterThan(0)
+  expect(quotes).toBe(quotesAtSubmit)
+  expect(submissions).toBe(1)
+})
+
+test('a completed booking stays out of review when its receipt reaches the expiry boundary', async ({ page }) => {
+  await page.addInitScript(() => {
+    const flowId = '180e9fcf-909d-440f-ba53-64f8bcd5a90b'
+    const now = Date.now()
+    const expired = sessionStorage.getItem('fixtureReceiptExpired') === '1'
+    sessionStorage.setItem('completedBookingFlow:' + flowId, '1')
+    sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+      id: 905, reference: 'END0123', status: 'CONFIRMED', flowId,
+      savedAt: now - 24 * 60 * 60 * 1000, customerName: 'Fixture Passenger',
+      pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+    }))
+    history.replaceState({ ...history.state, usr: { bookingFlowId: flowId } }, '')
+    let receiptReads = 0
+    const getItem = Storage.prototype.getItem
+    Storage.prototype.getItem = function (key) {
+      if (this === sessionStorage && key === 'lastBookingReceipt') receiptReads += 1
+      return getItem.call(this, key)
+    }
+    Date.now = () => now + (receiptReads > 0 || expired ? 1 : 0)
+  })
+
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  await expect(page.getByText('END0123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+
+  await page.evaluate(() => sessionStorage.setItem('fixtureReceiptExpired', '1'))
+  await page.reload()
+  await expect(page).toHaveURL(/\/booking\/lookup$/)
+  await expect(page.getByText('END0123', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toHaveCount(0)
+})
+
+test('mobile paid landing shows the selected vehicle total before dates and preserves a large party', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.goto('http://127.0.0.1:4173/booking?destination=Icmeler(Any%20Hotel)')
+  const preview = page.locator('[data-transfer-preview]')
+  await expect(preview).toContainText('Icmeler(Any Hotel)')
+  await expect(preview).toContainText('£44.50')
+  await expect(preview).toContainText('No deposit')
+  await expect(preview.getByRole('link')).toHaveAttribute('href', '/booking-policy')
+  await expect(page.getByLabel(/Pickup Date/)).toHaveValue('')
+  await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+  await expect(preview).toContainText('£89.00')
+  const vehicle = name => page.getByRole('button').filter({ has: page.getByRole('heading', { name, exact: true }) })
+  await vehicle('Standard Sprinter 1–9').click()
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Increase Passengers' }).click()
+  await vehicle('Standard Vito').click()
+  const warning = page.locator('#vehicle-capacity-warning')
+  await expect(warning).toBeVisible()
+  await expect(page.getByLabel('Passengers', { exact: true })).toHaveValue('6')
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(warning).toBeFocused()
+  await vehicle('Standard Sprinter 1–9').click()
+  await expect(warning).toHaveCount(0)
+  await expect(page.getByLabel('Passengers', { exact: true })).toHaveValue('6')
+  await expect(preview).toContainText('Standard Sprinter 1–9')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

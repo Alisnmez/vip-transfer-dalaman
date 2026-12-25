@@ -3,7 +3,7 @@
  * Analytics stays disabled until the visitor explicitly opts in.
  * Events are allowlisted: no booking IDs, customer details, routes or free text.
  */
-export type AnalyticsEvent = 'booking_started' | 'booking_passenger_step' | 'booking_request_submitted' | 'whatsapp_click'
+export type AnalyticsEvent = 'booking_started' | 'booking_transfer_engaged' | 'booking_transfer_invalid' | 'booking_passenger_invalid' | 'booking_passenger_step' | 'booking_request_submitted' | 'whatsapp_click'
 type AnalyticsWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
 
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID ?? ''
@@ -59,10 +59,11 @@ export function setAnalyticsConsent(allowed: boolean): void {
   }
 }
 
-export function trackAnalyticsEvent(event: AnalyticsEvent): void {
-  if (!analyticsConsent() || !validId) return
+export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {
+  if (!analyticsConsent() || !validId) return false
   initializeAnalytics()
   ;(window as AnalyticsWindow).gtag?.('event', event)
+  return true
 }
 
 // Public pages that are safe to report. Booking, admin and customer pages never match.

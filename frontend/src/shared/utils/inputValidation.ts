@@ -10,6 +10,14 @@ export function isValidPersonName(value: string): boolean {
 export function sanitizePhoneDigits(value: string, limit = 15): string {
   return value.replace(/\D/g, '').slice(0, limit)
 }
+
+// The UK trunk zero is for national dialling only. Do not truncate on paste.
+export function ukNationalNumber(input: string): string | null {
+  const compact = input.trim().replace(/[\s().\u2010-\u2015-]/g, '')
+  const national = compact.replace(/^(?:\+44|0044|44(?=\d{9,10}$))/, '').replace(/^0/, '')
+  return /^(?:7\d{9}|[123589]\d{8,9})$/.test(national) ? national : null
+}
+
 export function isValidEmail(value: string): boolean {
   const trimmed = value.trim()
   return trimmed.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(trimmed)

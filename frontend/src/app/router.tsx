@@ -1,7 +1,8 @@
 import { LanguageProvider } from '../shared/localization/LanguageProvider'
 import { localizedRouteCopy, matchLocalizedRoute, routeLanguages } from '../shared/localization/route-locales'
-import { createBrowserRouter, Navigate, useLocation } from 'react-router-dom'
-import { lazy, Suspense, useLayoutEffect } from 'react'
+import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
+import { bookingFlowId, isBookingFlowComplete, readReceiptFromStorages, type BookingReceipt } from '../features/booking/receipt'
 import { trackPublicPage } from '../features/analytics/analytics'
 import { AnalyticsConsent } from '../features/analytics/AnalyticsConsent'
 
@@ -50,6 +51,34 @@ function PublicPageLayout() {
   return <LanguageProvider routeLanguage={matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
+function BookingJourneyLayout() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const flow = bookingFlowId(location.state)
+  const { pathname, search, hash } = location
+
+  useEffect(() => {
+    if (!flow) {
+      // Tag this entry in place, so fresh links keep their normal navigation and query parameters.
+      void navigate({ pathname, search, hash }, {
+        replace: true, state: { bookingFlowId: crypto.randomUUID() },
+      })
+    }
+  }, [flow, navigate, pathname, search, hash])
+
+  if (!flow) return null
+  if (isBookingFlowComplete(flow)) {
+    let receipt: BookingReceipt | null = null
+    try { receipt = readReceiptFromStorages([sessionStorage]) } catch { /* No receipt to display. */ }
+    if (!receipt || receipt.flowId !== flow) return <Navigate to="/booking/lookup" replace />
+    if (pathname !== '/booking/confirmation') return <Navigate to="/booking/confirmation" replace state={location.state} />
+    // Keep the accepted snapshot for this render, even at the expiry boundary.
+    return <Outlet context={receipt} />
+  }
+  return <Outlet />
+}
+
 const translatedRoutes = routeLanguages.filter(language => language !== 'en').flatMap(language =>
   Object.keys(localizedRouteCopy).map(slug => ({
     path: `${language}/routes/${slug}`, lazy: async () => ({ Component: (await import('../pages/public/RouteDetailPage')).RouteDetailPage }),
@@ -73,9 +102,11 @@ export const router = createBrowserRouter([
       { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
       { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
       { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },
-      { path: 'booking', element: <BookingFormPage /> },
-      { path: 'booking/passenger', element: <BookingPassengerPage /> },
-      { path: 'booking/confirmation', element: <BookingConfirmationPage /> },
+      { element: <BookingJourneyLayout />, children: [
+        { path: 'booking', element: <BookingFormPage /> },
+        { path: 'booking/passenger', element: <BookingPassengerPage /> },
+        { path: 'booking/confirmation', element: <BookingConfirmationPage /> },
+      ] },
       { path: 'booking/lookup', element: <BookingLookupPage /> },
       { path: 'booking-policy', element: <BookingPolicyPage /> },
     ],
