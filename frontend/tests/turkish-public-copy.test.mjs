@@ -16,7 +16,7 @@ for (const page of pages) {
     function visit(node) {
       if (ts.isObjectLiteralExpression(node)) {
         const keys = node.properties.map(key)
-        if (['en', 'de', 'ru', 'tr'].every(k => keys.includes(k))) candidates.push(node)
+        if (['en', 'de', 'ru', 'tr'].every(k => keys.includes(k)) && node.properties.every(prop => prop.initializer && ts.isObjectLiteralExpression(prop.initializer))) candidates.push(node)
       }
       ts.forEachChild(node, visit)
     }

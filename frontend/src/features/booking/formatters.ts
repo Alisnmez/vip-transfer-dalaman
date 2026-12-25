@@ -1,8 +1,8 @@
 import type { Language } from '../../shared/localization/language'
 
 /** Shared public currency format; GBP remains the server's canonical fare currency. */
-export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language = 'en'): string {
-  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language]
+export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language | 'tr' = 'en'): string {
+  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }[language]
   return new Intl.NumberFormat(locale, {
     style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(price)

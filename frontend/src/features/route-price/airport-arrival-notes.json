@@ -2,46 +2,55 @@
   "marmaris": {
     "en": "For a Marmaris hotel, enter the full name and address. If your hotel is in İçmeler, choose the separate İçmeler route, even if your holiday booking also says Marmaris. For a marina transfer, include the marina name and the entrance your group will use. Your driver tracks your flight and meets you at the point in your pickup instructions. If you cannot find it, use the driver contact details provided.",
     "de": "Geben Sie den vollständigen Hotelnamen und die Adresse an. Wenn Sie zur Marina fahren, ergänzen Sie den Namen des Yachthafens und den gewünschten Eingang. Ihr Fahrer verfolgt Ihren Flug und erwartet Sie am Treffpunkt, der in Ihren Abholhinweisen für den Flughafen Dalaman angegeben ist. Wenn Sie den Treffpunkt nach der Landung nicht finden, nutzen Sie die Kontaktdaten Ihres Fahrers.",
-    "ru": "Укажите полное название и адрес отеля. Если вы едете в яхтенную гавань, добавьте её название и нужный вход. Водитель отслеживает ваш рейс и встречает вас в аэропорту Даламан в месте, указанном в инструкции по встрече. Если после посадки вы не можете найти это место, свяжитесь с водителем по предоставленным контактам."
+    "ru": "Укажите полное название и адрес отеля. Если вы едете в яхтенную гавань, добавьте её название и нужный вход. Водитель отслеживает ваш рейс и встречает вас в аэропорту Даламан в месте, указанном в инструкции по встрече. Если после посадки вы не можете найти это место, свяжитесь с водителем по предоставленным контактам.",
+    "tr": "Marmaris'teki otelinizin tam adını ve adresini girin. Oteliniz İçmeler'deyse tatil rezervasyonunda Marmaris yazsa bile ayrı İçmeler güzergâhını seçin. Yat limanı transferi için limanın adını ve grubunuzun kullanacağı girişi belirtin. Şoförünüz uçuşunuzu takip eder ve alınış talimatlarınızda belirtilen noktada sizi karşılar. Noktayı bulamazsanız verilen şoför iletişim bilgilerini kullanın."
   },
   "fethiye": {
     "en": "For a hotel by Fethiye harbour, choose Fethiye city centre. Staying in Ölüdeniz? Use the separate Ölüdeniz fare. For Çalış Beach or an address you cannot find, contact us with the hotel name before booking so we can check the fare.",
     "de": "Prüfen Sie, ob Ihre Unterkunft im Zentrum von Fethiye oder in einem nahe gelegenen Ferienort wie Çalış oder Ölüdeniz liegt. Wählen Sie das tatsächliche Ziel und geben Sie die Adresse aus Ihrer Unterkunftsbestätigung an.",
-    "ru": "Уточните, находится ли жильё в центре Фетхие или на соседнем курорте, например в Чалыше или Олюденизе. Выберите фактический пункт назначения и укажите адрес из подтверждения проживания."
+    "ru": "Уточните, находится ли жильё в центре Фетхие или на соседнем курорте, например в Чалыше или Олюденизе. Выберите фактический пункт назначения и укажите адрес из подтверждения проживания.",
+    "tr": "Fethiye limanı çevresindeki bir otel için Fethiye şehir merkezini seçin. Ölüdeniz'de mi konaklıyorsunuz? Ayrı Ölüdeniz tarifesini kullanın. Çalış Plajı veya listede bulamadığınız bir adres için rezervasyondan önce otel adıyla bize ulaşın; ücreti kontrol edelim."
   },
   "oludeniz": {
     "en": "Check the resort on your hotel confirmation. If it says Hisarönü or Ovacık near Ölüdeniz, contact us with the address before booking. Do not select Marmaris Hisaronu, which is in a different area. For a villa near Belcekız beach, include the entrance or a nearby landmark.",
     "de": "Prüfen Sie, ob die Adresse am Strand von Ölüdeniz, in Hisarönü oder in Ovacık liegt. Nutzen Sie das Ziel aus Ihrer Unterkunftsbestätigung. Geben Sie bei einer Villa einen Kartenpunkt oder einen Orientierungspunkt in den Buchungshinweisen an.",
-    "ru": "Уточните, находится ли адрес у пляжа Олюдениз, в Хисарёню или Оваджыке. Выберите пункт назначения из подтверждения проживания. Для виллы добавьте точку на карте или ближайший ориентир в примечания к заявке."
+    "ru": "Уточните, находится ли адрес у пляжа Олюдениз, в Хисарёню или Оваджыке. Выберите пункт назначения из подтверждения проживания. Для виллы добавьте точку на карте или ближайший ориентир в примечания к заявке.",
+    "tr": "Otel onayınızdaki tatil beldesini kontrol edin. Ölüdeniz yakınında Hisarönü veya Ovacık yazıyorsa rezervasyondan önce adresle bize ulaşın. Farklı bir bölgede bulunan Marmaris Hisarönü'nü seçmeyin. Belcekız Plajı yakınındaki villanız için giriş veya yakındaki bilinen bir noktayı belirtin."
   },
   "gocek": {
     "en": "For a yacht handover, include the marina name and your agreed meeting point. If you are staying at a hotel first, give that address as your drop-off so it is clear where the journey ends.",
     "de": "Wenn Sie eine Yacht übernehmen, nennen Sie die Marina und den vereinbarten Treffpunkt. Wenn Sie zuerst im Hotel übernachten, geben Sie dessen Adresse als Fahrtziel an.",
-    "ru": "Если вы принимаете яхту, укажите название марины и согласованное место встречи. Если сначала вы останавливаетесь в отеле, укажите его адрес как пункт высадки."
+    "ru": "Если вы принимаете яхту, укажите название марины и согласованное место встречи. Если сначала вы останавливаетесь в отеле, укажите его адрес как пункт высадки.",
+    "tr": "Yat teslimi için yat limanının adını ve kararlaştırılan buluşma noktanızı belirtin. Önce otelde konaklayacaksanız yolculuğun nerede biteceğinin anlaşılması için varış adresi olarak oteli verin."
   },
   "icmeler": {
     "en": "Choose İçmeler if that is where your accommodation is located, even when a listing also mentions nearby Marmaris. For the return transfer, give the hotel name and the pickup entrance if it differs from the main address.",
     "de": "Wählen Sie İçmeler, wenn Ihre Unterkunft dort liegt, selbst wenn in der Anzeige auch das nahe Marmaris genannt wird. Geben Sie für die Rückfahrt den Hotelnamen und den Abholeingang an, falls dieser von der Hauptadresse abweicht.",
-    "ru": "Выберите Ичмелер, если жильё находится там, даже если в описании указан соседний Мармарис. Для обратного трансфера укажите название отеля и вход, где вас нужно забрать, если он отличается от основного адреса."
+    "ru": "Выберите Ичмелер, если жильё находится там, даже если в описании указан соседний Мармарис. Для обратного трансфера укажите название отеля и вход, где вас нужно забрать, если он отличается от основного адреса.",
+    "tr": "Konaklama yeriniz İçmeler'deyse ilanda yakınındaki Marmaris adı da geçse bile İçmeler'i seçin. Dönüş için otel adını ve ana adresten farklıysa alınış girişini belirtin."
   },
   "dalyan": {
     "en": "Use the full address for your riverside hotel, apartment or villa. If the accommodation gave you specific road access instructions, include them under Special Requests.",
     "de": "Geben Sie die vollständige Adresse Ihres Hotels, Apartments oder Ihrer Villa am Fluss an. Besondere Hinweise zur Zufahrt können Sie im Feld für Sonderwünsche ergänzen.",
-    "ru": "Укажите полный адрес отеля, апартаментов или виллы у реки. Если хозяева прислали инструкции по подъезду, добавьте их в поле особых пожеланий."
+    "ru": "Укажите полный адрес отеля, апартаментов или виллы у реки. Если хозяева прислали инструкции по подъезду, добавьте их в поле особых пожеланий.",
+    "tr": "Nehir kenarındaki otel, daire veya villanız için tam adresi kullanın. Konaklama yeriniz özel ulaşım talimatı verdiyse Özel İstekler alanında belirtin."
   },
   "sarigerme": {
     "en": "Check whether your hotel confirmation gives a resort entrance or a village address. Enter the hotel or property name and the pickup point for the return trip if it differs from your drop-off.",
     "de": "Prüfen Sie, ob Ihre Hotelbestätigung einen Eingang zur Ferienanlage oder eine Adresse im Ort nennt. Geben Sie den Namen der Unterkunft und gegebenenfalls einen abweichenden Abholpunkt für die Rückfahrt an.",
-    "ru": "Проверьте, указан ли в подтверждении бронирования вход в курортный комплекс или адрес в посёлке. Укажите название жилья и место подачи на обратную поездку, если оно отличается от места высадки."
+    "ru": "Проверьте, указан ли в подтверждении бронирования вход в курортный комплекс или адрес в посёлке. Укажите название жилья и место подачи на обратную поездку, если оно отличается от места высадки.",
+    "tr": "Otel onayınızda tesis girişi mi yoksa belde adresi mi yer aldığını kontrol edin. Otel veya tesis adını ve dönüş alınış noktası varıştan farklıysa bu noktayı belirtin."
   },
   "kalkan": {
     "en": "Provide the villa or hotel address and any access instructions from your host. Confirm the meeting point for your return journey.",
     "de": "Geben Sie die Adresse Ihrer Villa oder Ihres Hotels und Hinweise zur Zufahrt an. Bestätigen Sie den Treffpunkt für die Rückfahrt.",
-    "ru": "Укажите адрес виллы или отеля и инструкции по подъезду. Уточните место встречи для обратной поездки."
+    "ru": "Укажите адрес виллы или отеля и инструкции по подъезду. Уточните место встречи для обратной поездки.",
+    "tr": "Villa veya otel adresini ve ev sahibinizin varsa ulaşım talimatlarını belirtin. Dönüş yolculuğunuz için buluşma noktasını doğrulayın."
   },
   "kas": {
     "en": "In the booking form, select Kas for Kaş town. Enter the property name and the full street address. For a hillside villa, ask your host which entrance a vehicle can reach, especially if you have a pushchair or several suitcases.",
     "de": "Wählen Sie für die Stadt Kaş im Buchungsformular Kas. Geben Sie den Namen und die vollständige Adresse der Unterkunft an. Fragen Sie bei einer Villa am Hang, welche Zufahrt mit dem Fahrzeug erreichbar ist.",
-    "ru": "Для поездки в город Каш выберите Kas в форме бронирования. Укажите название и полный адрес жилья. Если вилла находится на склоне, уточните у хозяина, к какому входу можно подъехать."
+    "ru": "Для поездки в город Каш выберите Kas в форме бронирования. Укажите название и полный адрес жилья. Если вилла находится на склоне, уточните у хозяина, к какому входу можно подъехать.",
+    "tr": "Rezervasyon formunda Kaş merkezi için Kas seçeneğini seçin. Tesisin adını ve tam sokak adresini girin. Yamaçtaki bir villa için özellikle bebek arabanız veya birden fazla valiziniz varsa araçla ulaşılabilen girişi ev sahibinize sorun."
   }
 }

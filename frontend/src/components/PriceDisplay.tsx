@@ -14,6 +14,7 @@ const priceCopy = {
   en: { original: 'Normal tariff', current: 'Current price', saving: 'You save', missing: 'Unavailable' },
   de: { original: 'Regulärer Tarif', current: 'Aktueller Preis', saving: 'Sie sparen', missing: 'Nicht verfügbar' },
   ru: { original: 'Обычный тариф', current: 'Текущая цена', saving: 'Вы экономите', missing: 'Недоступно' },
+  tr: { original: 'Normal tarife', current: 'Güncel fiyat', saving: 'Tasarrufunuz', missing: 'Mevcut değil' },
 }
 
 /** Presentation only: final fares and any comparison/saving must come from the server. */

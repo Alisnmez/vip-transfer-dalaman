@@ -264,3 +264,21 @@ test('public banner refresh ignores late responses, expires on its timer and cle
     delete globalThis.__campaignHarness
   }
 })
+
+
+test('Turkish defaults cover every banner theme without exposing the hidden five percent', () => {
+  for (const template of Object.keys(banner.bannerPalettes)) {
+    const offer = banner.campaignBannerContent({ ...december, bannerTemplate: template, bannerBackground: '#17262D' }, 'tr', decemberNow)
+    assert.ok(offer.headline.trim(), template)
+    assert.doesNotMatch(offer.headline, /%5|5%/)
+    assert.match(offer.deadline, /31 Aralık/)
+    assert.match(offer.payment, /Ön ödeme yok.*nakit/)
+    assert.notEqual(offer.headline, banner.campaignBannerContent({ ...december, bannerTemplate: template, bannerBackground: '#17262D' }, 'en', decemberNow).headline)
+  }
+  const restricted = banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_PREMIUM', restricted: true }, 'tr', decemberNow)
+  assert.match(restricted.headline, /Seçili.*Noel/)
+  const exact = banner.campaignBannerContent({ ...december, value: 12, restricted: true, endsAt: '2026-12-31T21:15:00Z' }, 'tr', decemberNow)
+  assert.match(exact.headline, /Seçili transferlerde %12 indirim/)
+  assert.match(exact.deadline, /31 Aralık.*21:15 Birleşik Krallık saati/)
+  assert.equal(banner.campaignBannerActive({ ...december, endsAt: '2027-01-01T00:00:00Z' }, Date.parse('2027-01-01T00:00:00Z')), false)
+})
