@@ -97,7 +97,7 @@ function iconPixels(png, size) {
 async function checkSearchIcon(html) {
   const links = tags(html, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel')))
   const path = '/favicon.png'
-  const organization = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)]
+  const organization = [...html.matchAll(/<script type="application\/ld\+json"(?: data-prerender-path="[^"]*")?>([\s\S]*?)<\/script>/gi)]
     .map(match => JSON.parse(match[1])).find(entry => entry?.['@type'] === 'Organization')
   const logo = organization?.logo || ''
   const expected = await readFile(new URL('../public/favicon.png', import.meta.url))

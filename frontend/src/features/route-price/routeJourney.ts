@@ -161,6 +161,11 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
     included: copy.included,
     faqs: [
       ...(specific ? [specific] : []),
+      // YDA Dalaman Airport: /en/passengers/taxi and /en/passengers/public-transport (23 Dec 2026).
+      ...(slug === 'oludeniz' && language === 'en' ? [[
+        'Should I take an airport taxi or pre-book a transfer to Ölüdeniz?',
+        'The Dalaman Airport Taxi Cooperative provides taxis at the airport. For a pre-booked private transfer, compare the price for your whole group and check how many bags each vehicle takes. If you choose the Havaş shuttle to Fethiye bus station, plan a separate journey from there to your accommodation in Ölüdeniz.',
+      ] as FaqEntry] : []),
       ...copy.faq.map(([question, answer]): FaqEntry => [fill(question, values), fill(answer, values)]),
       [payment.paymentQuestion, `${payment.cashSummary} ${payment.eurTerms}`] as FaqEntry,
       [payment.roundTripQuestion, `${payment.roundTripTerms} ${payment.reverseTerms} ${payment.refundHandling}`] as FaqEntry,

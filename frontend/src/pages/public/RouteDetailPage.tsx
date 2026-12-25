@@ -10,7 +10,7 @@ import airportArrivalNotes from '../../features/route-price/airport-arrival-note
 import { routeJourneyContent } from '../../features/route-price/routeJourney'
 import { useLanguage } from '../../shared/localization/language'
 import { PublicNavbar } from './PublicNavbar'
-import { matchLocalizedRoute, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../../shared/localization/route-locales'
+import { alternativeResort, matchLocalizedRoute, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../../shared/localization/route-locales'
 
 const destinations = [
   { slug: 'kas', name: 'Kaş', match: 'Kas', russianName: 'Каш', intro: { en: 'Travelling to Kaş town or the Çukurbağ Peninsula? Check the neighbourhood on your booking confirmation before choosing your destination. Kalkan has a separate fare.', de: 'Fahren Sie ins Zentrum von Kaş oder auf die Halbinsel Çukurbağ? Prüfen Sie die Adresse Ihrer Unterkunft. Für Kalkan gilt ein eigener Tarif.', ru: 'Едете в центр Каша или на полуостров Чукурбаг? Проверьте адрес в подтверждении бронирования. Для Калкана действует отдельный тариф.' } },
@@ -115,7 +115,7 @@ export function RouteDetailPage() {
   const { slug } = useParams()
   const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
-  const showFares = !!route && ['marmaris', 'fethiye', 'oludeniz', 'dalyan', 'kalkan', 'kas'].includes(route.slug)
+  const showFares = !!route && ['marmaris', 'icmeler', 'fethiye', 'oludeniz', 'dalyan', 'kalkan', 'kas'].includes(route.slug)
   const { findPriceDisplay, loading, error } = useTransferPrices(!!route)
   const fares = fareCopy[language]
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
@@ -136,6 +136,7 @@ export function RouteDetailPage() {
   const journey = routeJourneyContent(route.slug, language)
   const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению' }[language]
   const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.slug === 'kas' ? route.match : route.name)}#all-routes` : '/routes'
+  const alternative = alternativeResort[route.slug]
   const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
   const oneWayFares = !loading && !error
     ? fleetCatalogue.map(vehicle => findPriceDisplay(route.match, vehicle.bookingVehicleId, 'one-way'))
@@ -185,6 +186,9 @@ export function RouteDetailPage() {
         <section className="mt-8 max-w-3xl">
           <h2 className="text-2xl font-bold text-admin-primary">{route.slug === 'marmaris' ? labels.pickupAndDropoff : copy.arrival}</h2>
           <p className="mt-3 leading-relaxed">{airportArrivalNotes[route.slug][language]}</p>
+          {alternative && <p className="mt-3"><Link className="font-semibold underline underline-offset-2" to={routeLanguagePath(alternative.slug, language)}>
+            Dalaman → {alternative.name}
+          </Link></p>}
         </section>
         {journey?.about && <section className="mt-8 max-w-3xl">
           <h2 className="text-2xl font-bold text-admin-primary">{journey.aboutHeading}</h2>

@@ -5,7 +5,7 @@ import { destinationRoutes } from './destination-routes.mjs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import airportArrivalNotes from '../src/features/route-price/airport-arrival-notes.json' with { type: 'json' }
-import { isLocalizedRoute, localizedRouteCopy, routeAlternates, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
+import { alternativeResort, isLocalizedRoute, localizedRouteCopy, routeAlternates, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
 import { travelGuides } from '../src/content/guides/index.ts'
 import { routeDestinationName, routeJourneyContent } from '../src/features/route-price/routeJourney.ts'
 import { siteFaq } from '../src/features/info/siteFaq.ts'
@@ -59,7 +59,7 @@ for (const [slug, name, intro] of pages) {
       : [{ name: 'Home', path: '/' }, { name: heading, path }]
     const journey = routeJourneyContent(slug, language)
     const structuredData = production
-      ? jsonLdScript(routeServiceData(site, { heading, description, path, language, destinationName: name })) + jsonLdScript(breadcrumbData(site, breadcrumbs)) + jsonLdScript(faqPageData(journey.faqs))
+      ? jsonLdScript(routeServiceData(site, { heading, description, path, language, destinationName: name }), path) + jsonLdScript(breadcrumbData(site, breadcrumbs), path) + jsonLdScript(faqPageData(journey.faqs), path)
       : ''
     const labels = routeLanguageLabels[language]
     const vehicleRows = fleetCatalogue.map(vehicle =>
@@ -68,6 +68,8 @@ for (const [slug, name, intro] of pages) {
     const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта' }[language]
     const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="/routes">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
+    const alternative = alternativeResort[slug]
+    const alternativeLink = alternative ? `<p><a href="${routeLanguagePath(alternative.slug, language)}">Dalaman → ${escapeHtml(alternative.name)}</a></p>` : ''
     const neighbour = slug === 'kas' ? 'kalkan' : slug === 'kalkan' ? 'kas' : ''
     const neighbourLink = neighbour ? ` <a href="${routeLanguagePath(neighbour, language)}">Dalaman → ${neighbour === 'kas' ? 'Kaş' : 'Kalkan'}</a>` : ''
     const routeLink = language === 'en' ? ' <a href="/routes">Compare routes and prices</a>' : ''
@@ -85,7 +87,7 @@ for (const [slug, name, intro] of pages) {
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
       .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
       .replace('</head>', `${canonical}${alternates}<meta property="og:type" content="website" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${production ? `<meta property="og:url" content="${site}${path}" />` : ''}<meta name="twitter:card" content="summary" />${structuredData}</head>`)
-      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${airportArrivalNotes[slug][language]}</p>${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
+      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${escapeHtml(airportArrivalNotes[slug][language])}</p>${alternativeLink}${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
     const folder = join('dist', path.slice(1))
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'index.html'), html)
@@ -120,9 +122,9 @@ for (const page of landingPages) {
   const canonical = indexable ? `<link rel="canonical" href="${site}/${page.path}" />` : ''
   const robots = indexable ? 'index,follow' : 'noindex,nofollow'
   const organization = production && page.path === ''
-    ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en'))))
+    ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en'))), '/')
     : ''
-  const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq)) : ''
+  const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq), `/${page.path}`) : ''
   const moreLinks = (Object.hasOwn(relatedLinks, page.path) ? relatedLinks[page.path] : [])
     .map(link => `<a href="${link.path}">${escapeHtml(link.en)}</a>`).join(' ')
   const html = (page.path === 'booking' ? bookingTemplate : template)
@@ -152,9 +154,9 @@ for (const guide of travelGuides) {
   const guideCanonical = production ? `<link rel="canonical" href="${site}${guide.path}" />` : ''
   const guideRobots = production ? 'index,follow' : 'noindex,nofollow'
   const guideStructuredData = production
-    ? jsonLdScript(guideArticleData(site, guide)) + jsonLdScript(breadcrumbData(site, [
+    ? jsonLdScript(guideArticleData(site, guide), guide.path) + jsonLdScript(breadcrumbData(site, [
       { name: 'Home', path: '/' }, { name: 'Travel Guides', path: '/guides' }, { name: guide.title, path: guide.path },
-    ]))
+    ]), guide.path)
     : ''
   const guideSources = guide.sources.map((source) => `<li><a href="${escapeHtml(source.url)}">${escapeHtml(source.label)}</a></li>`).join('')
   const guideBody = `<main data-prerender-fallback><article><nav aria-label="Breadcrumb"><a href="/">Home</a> / <a href="/guides">Travel Guides</a> / ${escapeHtml(guide.destination)}</nav><p>${escapeHtml(guide.category)}</p><h1>${escapeHtml(guide.title)}</h1><p>${escapeHtml(guide.intro)}</p><p>Updated: ${escapeHtml(guide.reviewed)} · Check current opening information and local notices before visiting.</p>${guideSections}<aside><h2>Make more time for your ${escapeHtml(guide.destination)} plans</h2><p>Arrange a private Dalaman Airport pickup and plan your first day around the places you want to see.</p><a href="/routes/${guide.destinationSlug}">View private transfers to ${escapeHtml(guide.transferDestination)}</a> <a href="/booking?destination=${encodeURIComponent(guide.transferDestination)}">Plan your pickup</a></aside><section><h2>Further reading</h2><ul>${guideSources}</ul></section><nav aria-label="Related pages"><a href="/guides">Explore all travel guides</a> <a href="/routes/${guide.destinationSlug}">${escapeHtml(guide.transferDestination)} transfer details</a> <a href="/vehicles">Compare private vehicles</a></nav></article></main>`

@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createElement } from 'react'
 import ts from 'typescript'
+import { alternativeResort } from '../src/shared/localization/route-locales.ts'
 import { formatCurrency } from '../src/features/booking/formatters.ts'
 
 const require = createRequire(import.meta.url)
@@ -255,7 +256,7 @@ test('public price minima retain comparison metadata from the same winning backe
     './PublicNavbar': { PublicNavbar: () => null },
     './HomeCampaignArt': { HomeCampaignArt: () => null },
     'react-router-dom': { Link: 'a', useOutletContext: () => null, useSearchParams: () => [new URLSearchParams()], useParams: () => ({ slug: 'marmaris' }), useLocation: () => ({ pathname: '/routes/marmaris' }) },
-    '../../shared/localization/route-locales': { routeLanguagePath: slug => `/routes/${slug}`, matchLocalizedRoute: () => null, routeLanguageLabels: { en: { vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage' } } },
+    '../../shared/localization/route-locales': { alternativeResort, routeLanguagePath: slug => `/routes/${slug}`, matchLocalizedRoute: () => null, routeLanguageLabels: { en: { vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage' } } },
   }
   function displays(element) {
     if (Array.isArray(element)) return element.flatMap(displays)

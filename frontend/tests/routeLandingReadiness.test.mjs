@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
+import { alternativeResort } from '../src/shared/localization/route-locales.ts'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
 import { formatCurrency } from '../src/features/booking/formatters.ts'
@@ -69,6 +70,7 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
     '../../shared/localization/language': { useLanguage: () => ({ language, setLanguage: () => {} }) },
     './PublicNavbar': { PublicNavbar: () => null },
     '../../shared/localization/route-locales': {
+      alternativeResort,
       matchLocalizedRoute: () => localized ? { slug, copy: { heading: 'Localized transfer heading', intro: 'Localized introduction' } } : null,
       routeLanguageLabels: Object.fromEntries(Object.keys(locales).map(key => [key, { name: key, fleet: 'Fleet', vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage', fare: 'Fares' }])),
       routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
@@ -188,4 +190,14 @@ test('the example splits the live one-way Standard Vito fare without changing th
   for (const options of [{ loading: true }, { error: 'Offline' }, { priceLookup: () => null }, { priceLookup: () => -1 }]) {
     assert.ok(!renderRoute({ slug: 'kas', ...options }).html.includes('data-fare-example'))
   }
+})
+
+test('Icmeler shows one-way and return prices from its own route with a separate Marmaris link', () => {
+  const { html } = renderRoute({ slug: 'icmeler', priceLookup: (destination, id, type) => {
+    assert.equal(destination, 'Icmeler(Any Hotel)')
+    return type === 'one-way' ? 45 : 90
+  } })
+  assert.match(html, /href="\/en\/marmaris"/)
+  assert.ok(html.includes('£45.00') && html.includes('£90.00'))
+  assert.match(html, /href="\/booking\?destination=Icmeler\(Any%20Hotel\)"/)
 })

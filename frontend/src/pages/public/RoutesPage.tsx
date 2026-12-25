@@ -213,7 +213,7 @@ export function RoutesPage() {
                     <div className="mt-3 flex items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
                     <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : 'min'}</p>
                   </div>
-                  <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline-variant text-admin-primary transition-colors hover:bg-surface-container-low" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${route.destination}`}>
+                  <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary bg-white text-admin-primary transition-colors hover:bg-primary hover:text-white focus-visible:bg-primary focus-visible:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${route.destination}`}>
                     <span translate="no" aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
                   </Link>
                 </div>
