@@ -1,4 +1,5 @@
 import { publicSite } from '../src/shared/seo/publicSite.ts'
+import { isTurkishPreviewHost } from '../src/shared/localization/turkishPreview.ts'
 import { relatedLinks } from '../src/features/info/relatedLinks.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
 import { destinationRoutes } from './destination-routes.mjs'
@@ -15,6 +16,10 @@ import { breadcrumbData, faqPageData, guideArticleData, jsonLdScript, organizati
 const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 const site = publicSite(process.env.VITE_PUBLIC_SITE_URL)
 const production = Boolean(site)
+// Only build the incomplete Turkish route previews for the existing TEST/local site.
+let configuredHost = ''
+try { configuredHost = new URL(process.env.VITE_PUBLIC_SITE_URL || 'http://localhost').hostname } catch { /* invalid host: do not generate Turkish pages */ }
+const buildRouteLanguages = !production && isTurkishPreviewHost(configuredHost) ? [...routeLanguages, 'tr'] : routeLanguages
 const pages = destinationRoutes.map(({ slug, name, intro }) => [slug, name, intro])
 const template = await readFile('dist/index.html', 'utf8')
  
@@ -43,11 +48,11 @@ for (const [slug, name, intro] of pages) {
   const alternates = production && pilot
     ? routeAlternates(slug).map(({ language, path }) => `<link rel="alternate" hreflang="${language}" href="${site}${path}" />`).join('')
     : ''
-  const languageLinks = pilot ? routeLanguages.map(language =>
+  const languageLinks = pilot ? buildRouteLanguages.map(language =>
     `<a href="${routeLanguagePath(slug, language)}" lang="${language}" hreflang="${language}">${routeLanguageLabels[language].name}</a>`,
   ).join(' ') : ''
   const robots = production ? 'index,follow' : 'noindex,nofollow'
-  for (const language of pilot ? routeLanguages : ['en']) {
+  for (const language of pilot ? buildRouteLanguages : ['en']) {
     const copy = language === 'en' ? undefined : pilot[language]
     const heading = copy?.heading ?? `Dalaman Airport to ${name} Private Transfer`
     const title = `${heading} | DalamanWay`
@@ -65,7 +70,7 @@ for (const [slug, name, intro] of pages) {
     const vehicleRows = fleetCatalogue.map(vehicle =>
       `<tr><th scope="row">${vehicle.name}</th><td>${vehicle.maxPassengers}</td><td>${vehicle.luggage}</td></tr>`,
     ).join('')
-    const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта' }[language]
+    const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта', tr: 'İnişten sonra 60 dakika ücretsiz bekleme' }[language]
     const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="/routes">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
     const alternative = alternativeResort[slug]
