@@ -15,7 +15,7 @@ export function organizationData(site, destinationNames = []) {
     '@type': 'Organization',
     name: brandName,
     url: `${site}/`,
-    logo: `${site}/dalamanway-logo.svg`,
+    logo: `${site}/favicon.png`,
     description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz, Göcek, İçmeler, Dalyan and Sarıgerme.',
     ...(destinationNames.length ? { areaServed: destinationNames.map(name => ({ '@type': 'Place', name })) } : {}),
   }
