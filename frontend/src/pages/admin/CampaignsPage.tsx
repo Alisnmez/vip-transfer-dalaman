@@ -13,7 +13,8 @@ import { CampaignBannerView, bannerPattern, bannerPalettes, campaignBannerAppear
 import type { BannerCampaign } from '../../components/CampaignBanner'
 import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
 import { languages } from '../../shared/localization/language'
-import type { Language } from '../../shared/localization/language'
+// Custom banner overrides are stored only for the existing server-supported languages.
+type CampaignMessageLanguage = keyof typeof languages
 
 const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [], bannerEnabled: false, bannerTemplate: 'CLEAN_TRAVEL', bannerBackground: null, bannerTextColor: null, bannerMessage: {}, bannerSpeed: 24, priceIncludesDiscount: false }
 const field = 'mt-1 w-full rounded-lg border border-outline-variant bg-white px-3 py-2 text-base font-normal focus:border-secondary focus:ring-secondary'
@@ -66,7 +67,7 @@ export function CampaignsPage() {
   }, [editorOpen])
   const [checkedAt, setCheckedAt] = useState(() => Date.now())
   const { prices } = useTransferPrices()
-  const [previewLanguage, setPreviewLanguage] = useState<Language>('en')
+  const [previewLanguage, setPreviewLanguage] = useState<CampaignMessageLanguage>('en')
   const { processing, run } = useAsyncAction()
   useEffect(() => {
     let live = true
@@ -251,10 +252,10 @@ export function CampaignsPage() {
             <div><label className="text-sm font-medium">Text colour override<input className={field} placeholder={bannerPalettes[appearance.template].text} pattern="#[0-9a-fA-F]{6}" maxLength={7} value={draft.bannerTextColor ?? ''} onChange={event => patch({ bannerTextColor: event.target.value || null })} /></label><div className="mt-2 flex items-center gap-2"><input aria-label="Pick banner text colour" type="color" className="h-8 w-10 cursor-pointer rounded border border-outline-variant" value={appearance.text} onChange={event => patch({ bannerTextColor: event.target.value })} /><button type="button" className="text-xs text-secondary underline" onClick={() => patch({ bannerTextColor: null })}>Use template text colour</button></div></div>
           </div>
           <p id="offer-banner-message-help" className="text-xs text-on-surface-variant">Optional first message in each language. The selected theme supplies the default headline. The deadline follows your campaign dates, and offers other than 5% show the actual discount. Safe placeholders: {'{name}'}, {'{discount}'}, {'{endDate}'} (last included UK day). HTML is displayed as text. Check readability after changing colours.</p>
-          <div className="grid min-w-0 gap-3 lg:grid-cols-3">{(Object.keys(languages) as Language[]).map(messageLanguage => <label key={messageLanguage} className="min-w-0 text-sm font-medium">{languages[messageLanguage]} message<textarea className={`${field} min-h-24 resize-y`} lang={messageLanguage} rows={3} aria-describedby="offer-banner-message-help" placeholder={campaignBannerContent({ ...preview, bannerMessage: {} }, messageLanguage).headline} value={draft.bannerMessage?.[messageLanguage] ?? ''} onChange={event => patch({ bannerMessage: { ...draft.bannerMessage, [messageLanguage]: event.target.value } })} /></label>)}</div>
+          <div className="grid min-w-0 gap-3 lg:grid-cols-3">{(Object.keys(languages) as CampaignMessageLanguage[]).map(messageLanguage => <label key={messageLanguage} className="min-w-0 text-sm font-medium">{languages[messageLanguage]} message<textarea className={`${field} min-h-24 resize-y`} lang={messageLanguage} rows={3} aria-describedby="offer-banner-message-help" placeholder={campaignBannerContent({ ...preview, bannerMessage: {} }, messageLanguage).headline} value={draft.bannerMessage?.[messageLanguage] ?? ''} onChange={event => patch({ bannerMessage: { ...draft.bannerMessage, [messageLanguage]: event.target.value } })} /></label>)}</div>
           {bannerError && <p role="alert" className="text-sm text-error">{bannerError}</p>}
           <div className="-mx-4 min-w-0 border-y border-outline-variant py-3 sm:mx-0">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-4"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as Language)}>{(Object.keys(languages) as Language[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-4"><h3 className="text-sm font-semibold text-admin-primary">Live banner preview</h3><label className="flex items-center gap-2 text-sm">Language<select className="rounded-lg border border-outline-variant bg-white px-2 py-1" value={previewLanguage} onChange={event => setPreviewLanguage(event.target.value as CampaignMessageLanguage)}>{(Object.keys(languages) as CampaignMessageLanguage[]).map(value => <option key={value} value={value}>{languages[value]}</option>)}</select></label></div>
             <label className="mb-2 flex items-center gap-2 px-4 text-sm"><input type="checkbox" checked={mobilePreview} onChange={event => setMobilePreview(event.target.checked)} />Mobile width (414px)</label>
             <div style={{ container: 'campaign-strip / inline-size', maxWidth: mobilePreview ? 414 : undefined }}><div className={campaignStripWidthClass}><CampaignBannerView campaign={preview} language={previewLanguage} /></div></div>
             <p className="mt-2 text-xs text-on-surface-variant">Preview remains visible while editing, even when the offer is inactive, banner is off, or dates are outside the current window. Save to publish eligible settings.</p>
