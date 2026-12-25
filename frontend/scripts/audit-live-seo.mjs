@@ -116,10 +116,11 @@ async function checkSearchIcon(html) {
   const xRobots = res.headers.get('x-robots-tag') || ''
   const pixelData = width === height && [192, 1024].includes(width) ? iconPixels(bytes, width) : null
   const pixelCrc = pixelData ? crc32(pixelData) : null
-  // A push or PR audits the still-live release before the manual static deploy.
-  // Scheduled audits and rechecks must match the shipped artwork pixel for pixel.
-  const preDeploy = ['push', 'pull_request'].includes(process.env.GITHUB_EVENT_NAME) &&
-    process.env.GITHUB_RUN_ATTEMPT === '1' && width === 192 && height === 192 && pixelCrc === 1445107091 &&
+  // Both npm test (including Render's build) and the initial CI run check the
+  // previous release before deploy. Standalone audits and rechecks stay strict.
+  const building = process.env.npm_lifecycle_event === 'test' ||
+    (['push', 'pull_request'].includes(process.env.GITHUB_EVENT_NAME) && process.env.GITHUB_RUN_ATTEMPT === '1')
+  const preDeploy = building && width === 192 && height === 192 && pixelCrc === 1445107091 &&
     logo === new URL('/dalamanway-logo.svg', origin).href
   const exactMatch = width === 1024 && height === 1024 && pixelData.equals(iconPixels(expected, 1024)) &&
     logo === new URL(path, origin).href
