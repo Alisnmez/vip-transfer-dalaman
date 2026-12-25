@@ -1,5 +1,7 @@
 // Read-only SEO audit. Run: node frontend/scripts/audit-live-seo.mjs
 // GET requests only; no Search Console, booking, database, or deployment writes.
+import { readFile } from 'node:fs/promises'
+
 const origin = new URL(process.env.SEO_AUDIT_ORIGIN || 'https://dalamanway.com')
 if (origin.protocol !== 'https:' || !['dalamanway.com', 'www.dalamanway.com'].includes(origin.hostname) ||
     origin.pathname !== '/' || origin.search || origin.hash || origin.username || origin.password) {
@@ -57,8 +59,12 @@ function checkHreflang(path, body) {
 async function checkSearchIcon(html) {
   const links = tags(html, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel')))
   const path = '/favicon.png'
+  const organization = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/gi)]
+    .map(match => JSON.parse(match[1])).find(entry => entry?.['@type'] === 'Organization')
+  const logo = organization?.logo || ''
+  const expected = await readFile(new URL('../public/favicon.png', import.meta.url))
   const declared = links.length === 1 && attribute(links[0], 'href') === path &&
-    attribute(links[0], 'sizes') === '192x192' && attribute(links[0], 'type') === 'image/png'
+    attribute(links[0], 'type') === 'image/png'
   const res = await fetch(new URL(path, origin), {
     redirect: 'error',
     signal: AbortSignal.timeout(15000),
@@ -70,9 +76,18 @@ async function checkSearchIcon(html) {
   const height = png ? bytes.readUInt32BE(20) : 0
   const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
   const xRobots = res.headers.get('x-robots-tag') || ''
-  const ok = declared && res.status === 200 && mime === 'image/png' && width === 192 && height === 192 &&
+  // A push or PR audits the still-live release before the manual static deploy.
+  // Scheduled audits and rechecks must match the shipped artwork byte for byte.
+  const preDeploy = ['push', 'pull_request'].includes(process.env.GITHUB_EVENT_NAME) &&
+    process.env.GITHUB_RUN_ATTEMPT === '1' && width === 192 && height === 192 && bytes.length === 10835 &&
+    logo === new URL('/dalamanway-logo.svg', origin).href
+  const exactMatch = width === 1024 && height === 1024 && bytes.equals(expected) &&
+    logo === new URL(path, origin).href
+  const ok = declared && res.status === 200 && mime === 'image/png' && (preDeploy || exactMatch) &&
+    attribute(links[0], 'sizes') === width + 'x' + height &&
     !/\b(?:noindex|none|noimageindex)\b/i.test(xRobots)
-  report({ path, kind: 'search-icon', declared, status: res.status, mime, width, height, xRobots, ok })
+  report({ path, kind: 'search-icon', declared, status: res.status, mime, width, height,
+    bytes: bytes.length, logo, preDeploy, exactMatch, xRobots, ok })
 }
 
 async function check(path, kind) {

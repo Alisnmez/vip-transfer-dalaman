@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 
 const site = 'https://dw-test-web-test.up.railway.app'
@@ -232,5 +233,54 @@ test('UK landing journey links the right resort and carries a live fare into the
     await expect(preview).toContainText('No deposit')
     await expect(page.getByLabel(/Pickup Date/)).toHaveValue('')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('Railway serves the original DW search mark at small circular sizes', async ({ page, request }) => {
+  test.setTimeout(150000)
+  const expected = await readFile(new URL('../public/favicon.png', import.meta.url))
+  // The TEST deployment and browser suite start in parallel.
+  await expect.poll(async () => {
+    const response = await request.get(site + '/favicon.png')
+    return response.ok() && response.headers()['content-type']?.startsWith('image/png') &&
+      (await response.body()).equals(expected)
+  }, { timeout: 100000, intervals: [3000, 6000] }).toBe(true)
+  await page.goto(site + '/')
+  const icon = page.locator('link[rel~="icon"]')
+  await expect(icon).toHaveCount(1)
+  await expect(icon).toHaveAttribute('href', '/favicon.png')
+  await expect(icon).toHaveAttribute('sizes', '1024x1024')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  const results = await page.evaluate(async () => {
+    const img = new Image()
+    img.src = document.querySelector('link[rel~="icon"]').href
+    await img.decode()
+    const samples = [16, 20, 24, 32, 48, 64, 96].map(size => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(img, 0, 0, size, size)
+      const data = ctx.getImageData(0, 0, size, size).data
+      let clipped = 0, white = 0, teal = 0
+      for (let i = 0; i < size * size; i++) {
+        const [r, g, b] = data.subarray(i * 4, i * 4 + 3)
+        if (g < 130) continue
+        if (r > 170 && b > 170) white++
+        if (g - r > 65 && b > 125) teal++
+        const x = i % size + 0.5 - size / 2
+        const y = Math.floor(i / size) + 0.5 - size / 2
+        if (Math.hypot(x, y) > size / 2) clipped++
+      }
+      return { size, white, teal, clipped }
+    })
+    return { width: img.naturalWidth, height: img.naturalHeight, samples }
+  })
+  console.log('DW icon samples', JSON.stringify(results))
+  expect([results.width, results.height]).toEqual([1024, 1024])
+  for (const sample of results.samples) {
+    expect(sample.clipped).toBe(0)
+    expect(sample.white).toBeGreaterThan(0)
+    expect(sample.teal).toBeGreaterThan(0)
   }
 })
