@@ -13,6 +13,7 @@ import ts from 'typescript'
 import { alternativeResort } from '../src/shared/localization/route-locales.ts'
 import { formatCurrency } from '../src/features/booking/formatters.ts'
 import { normalizeDestinationSearch } from '../src/shared/localization/destinationSearch.ts'
+import { destinationLabel } from '../src/shared/localization/destinationLabels.ts'
 
 const require = createRequire(import.meta.url)
 
@@ -255,6 +256,7 @@ test('public price minima retain comparison metadata from the same winning backe
     '../../content/guides/turkishGuides': { turkishGuides: {} },
     '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => false },
     '../../shared/localization/destinationSearch': { normalizeDestinationSearch },
+    '../../shared/localization/destinationLabels': { destinationLabel },
     '../../components/PriceDisplay': { PriceDisplay },
     '../../shared/localization/language': { useLanguage: () => ({ language: 'en', setLanguage: () => {} }) },
     './PublicNavbar': { PublicNavbar: () => null },
