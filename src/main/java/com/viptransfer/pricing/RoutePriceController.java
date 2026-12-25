@@ -45,7 +45,18 @@ public class RoutePriceController {
     public record DisplayedPrice(String destination,String vehicleId,BigDecimal oneWay,BigDecimal roundTrip,long version,
         BigDecimal originalOneWay,BigDecimal originalRoundTrip,BigDecimal savingOneWay,BigDecimal savingRoundTrip,
         BigDecimal tariffOneWay,BigDecimal tariffRoundTrip) {}
-    @GetMapping @Transactional(readOnly=true)
+    @GetMapping
+    @Transactional(readOnly = true)
+    public List<DisplayedPrice> list(@RequestParam(name = "origin", required = false) List<String> origins) {
+        // Keep the legacy request without an origin. Never substitute DLM for an unpublished airport.
+        if (origins != null && !origins.equals(List.of("DLM"))
+                && !origins.equals(List.of(TransferPricingService.DALAMAN_AIRPORT))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported price catalogue origin.");
+        }
+        return list();
+    }
+
+    @Transactional(readOnly = true)
     public List<DisplayedPrice> list() {
         var campaigns = offers == null ? List.<PricingOffer>of() : offers.findByPartnerIdIsNullAndActiveTrue();
         var now = java.time.Instant.now();
@@ -70,7 +81,7 @@ public class RoutePriceController {
         if (edit.roundTrip() != null && edit.roundTrip().compareTo(roundTrip) != 0) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Round-trip price must be exactly twice the one-way price.");
         }
-        RoutePrice row = repository.findByOriginAndDestinationAndVehicleType("Dalaman Airport", edit.destination(), edit.vehicleId()).orElse(null);
+        RoutePrice row = repository.findByOriginAndDestinationAndVehicleType(TransferPricingService.DALAMAN_AIRPORT, edit.destination(), edit.vehicleId()).orElse(null);
         long currentVersion = row == null ? -1 : row.version;
         if (currentVersion != edit.version()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Price changed. Refresh before editing again.");
         BigDecimal previous = history == null ? null : pricing.publishedPrices(row == null ? List.of() : List.of(row)).stream()
@@ -101,7 +112,7 @@ public class RoutePriceController {
     private record TariffKey(String destination, String vehicleId) {}
 
     private List<RoutePrice> bulkRows() {
-        return repository.findByOrigin("Dalaman Airport").stream()
+        return repository.findByOrigin(TransferPricingService.DALAMAN_AIRPORT).stream()
             .sorted(java.util.Comparator.comparing(row -> row.id)).toList();
     }
 
