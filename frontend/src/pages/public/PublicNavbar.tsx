@@ -10,6 +10,15 @@ const navigationCopy = {
   en: { main: 'Main navigation', mobile: 'Mobile navigation', book: 'Book Now', open: 'Open menu', close: 'Close menu', language: 'Website language', explore: 'Explore' },
   de: { main: 'Hauptnavigation', mobile: 'Mobile Navigation', book: 'Jetzt buchen', open: 'Menü öffnen', close: 'Menü schließen', language: 'Sprache der Website', explore: 'Entdecken' },
   ru: { main: 'Главное меню', mobile: 'Мобильное меню', book: 'Забронировать', open: 'Открыть меню', close: 'Закрыть меню', language: 'Язык сайта', explore: 'Обзор' },
+  tr: {
+    main: "Ana gezinme menüsü",
+    mobile: "Mobil gezinme menüsü",
+    book: "Rezervasyon Yap",
+    open: "Menüyü aç",
+    close: "Menüyü kapat",
+    language: "Site dili",
+    explore: "Keşfet",
+  },
 }
 
 export function PublicNavbar() {

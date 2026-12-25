@@ -73,6 +73,22 @@ const routeCopy = {
     faq: "Прочитать ответы на вопросы о бронировании",
     compareDalaman: "Сравнить маршруты и цены трансферов из аэропорта Даламан",
   },
+  tr: {
+    unavailable: "Güzergâh kullanılamıyor",
+    available: "Mevcut güzergâhları gör",
+    breadcrumb: "Sayfa gezinme yolu",
+    routes: "Güzergâhlar",
+    plan: "Yolculuğunuzu planlayın",
+    planDetails: "Güzergâhlar sayfamızda uygun araç seçeneklerini ve yayımlanan güncel ücretleri karşılaştırın. Tek yön veya gidiş-dönüş transfer rezervasyonu yapın; rezervasyonunuz başarıyla kaydedildiğinde onaylanır.",
+    request: "Transfer rezervasyonu yap",
+    compare: "Güzergâhları ve fiyatları karşılaştır",
+    prepare: "Hazırlamanız gereken bilgiler",
+    arrival: "Sizi nereye bırakalım?",
+    prepareDetails: "Geliş tarihinizi ve saatinizi, varsa uçuş numaranızı, yolcu ve bagaj sayısını, varış otelinizi veya adresinizi hazır bulundurun. Dönüş yolculukları için dönüş alınış tarihi ve saatini de ekleyin.",
+    vehicles: "Özel transfer araçlarını ve bagaj kapasitesini karşılaştır",
+    faq: "Havalimanı transferi rezervasyonuyla ilgili sık sorulan soruları oku",
+    compareDalaman: "Dalaman Havalimanı transfer güzergâhlarını ve fiyatlarını karşılaştır",
+  },
 }
 
 const airportWaitingCopy = {
