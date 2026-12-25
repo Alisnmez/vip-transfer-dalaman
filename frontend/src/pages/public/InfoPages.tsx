@@ -203,6 +203,7 @@ function pageContent(copy: InfoCopy) {
 }
 
 const fleetCopy = {
+  tr: { feature: (count: number) => `En fazla ${count} yolcu için özel transfer.`, amenities: ['Klima', 'Şişe su', 'Talep üzerine çocuk koltuğu'] },
   de: {
     feature: (count: number) => `Privater Transfer für bis zu ${count} Fahrgäste.`,
     amenities: ['Klimaanlage', 'Wasser in Flaschen', 'Kindersitze auf Anfrage'],
@@ -249,6 +250,7 @@ export function FAQPage() {
 }
 
 const confirmedAmenities = {
+  tr: ['Ücretsiz Wi-Fi', 'Klima', 'USB şarj', 'Ücretsiz su ve içecekler', 'TV ve eğlence', 'Deri koltuklar', 'Talep üzerine çocuk koltuğu'],
   en: ['Free Wi-Fi', 'Air conditioning', 'USB charging', 'Complimentary water & drinks', 'TV & entertainment', 'Leather seating', 'Child seats on request'],
   de: ['Kostenloses WLAN', 'Klimaanlage', 'USB-Lademöglichkeit', 'Kostenloses Wasser & Getränke', 'TV & Unterhaltung', 'Ledersitze', 'Kindersitze auf Anfrage'],
   ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', 'Бесплатная вода и напитки', 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'],

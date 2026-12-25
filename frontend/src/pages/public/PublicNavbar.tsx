@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
-import { languages, parseLanguage, useLanguage } from '../../shared/localization/language'
+import { turkishPreviewEnabled } from '../../shared/localization/turkishPreview'
+import { languageOptions, parseLanguage, useLanguage } from '../../shared/localization/language'
 import { publicNavItems } from './publicNavigation'
 import { matchLocalizedRoute, routeLanguagePath } from '../../shared/localization/route-locales'
 
@@ -31,7 +32,7 @@ function PublicNavbarContent() {
   const { pathname, search } = useLocation()
   const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   const navigate = useNavigate()
-  const localized = matchLocalizedRoute(pathname)
+  const localized = matchLocalizedRoute(pathname, turkishPreviewEnabled())
   const copy = navigationCopy[language]
   const [menuOpen, setMenuOpen] = useState(false)
   const [exploreOpen, setExploreOpen] = useState(false)
@@ -115,7 +116,7 @@ function PublicNavbarContent() {
                 if (localized) navigate(routeLanguagePath(localized.slug, next))
               }}
             >
-              {Object.entries(languages).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+              {Object.entries(languageOptions()).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
             </select>
             <svg aria-hidden="true" data-language-chevron className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-primary" viewBox="0 0 16 16" fill="none">
               <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />

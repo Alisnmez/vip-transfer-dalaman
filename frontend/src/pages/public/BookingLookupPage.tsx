@@ -121,6 +121,8 @@ function createRequestKey() {
   return `${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
 }
 
+const lookupDetailsTr: Record<string, string> = { Passenger:'Yolcu', Passengers:'Yolcu sayısı', Pickup:'Alınış noktası', Destination:'Varış noktası', 'Pickup date/time (Türkiye)':'Alınış tarihi/saati (Türkiye)', 'Return date/time (Türkiye)':'Dönüş tarihi/saati (Türkiye)', Vehicle:'Araç', Trip:'Yolculuk', Price:'Fiyat', Flight:'Uçuş', Hotel:'Otel', 'Transfer address':'Transfer adresi' }
+
 export function BookingLookupPage() {
   const { language } = useLanguage()
   const text = copy[language]
@@ -220,9 +222,9 @@ export function BookingLookupPage() {
         <h1 className="mb-4 text-3xl font-bold text-admin-primary">{text.title}</h1>
         <p className="mb-8 text-on-surface-variant">{text.intro}</p>
 
-        <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label="View booking">
-          <h2 className="text-xl font-bold text-admin-primary">{language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">{language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
+        <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label={language === "tr" ? "Rezervasyonu görüntüle" : "View booking"}>
+          <h2 className="text-xl font-bold text-admin-primary">{language === 'tr' ? 'Rezervasyonumu Görüntüle ve İndir' : language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">{language === 'tr' ? 'Transfer ayrıntılarını güvenli şekilde görüntülemek için rezervasyon numaranızı ve e-posta adresinizi girin.' : language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
           <form noValidate onSubmit={event => { void findBooking(event) }}>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-semibold">{text.reference}
@@ -232,12 +234,12 @@ export function BookingLookupPage() {
                 <input type="email" autoComplete="email" value={email} onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
               </label>
             </div>
-            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? 'Searching…' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
+            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? (language === 'tr' ? 'Aranıyor…' : 'Searching…') : language === 'tr' ? 'Rezervasyonumu Bul' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
             {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
           </form>
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
-              <h3 className="text-lg font-bold text-admin-primary">Booking {bookingDetails.reference}</h3>
+              <h3 className="text-lg font-bold text-admin-primary">{language === 'tr' ? 'Rezervasyon' : 'Booking'} {bookingDetails.reference}</h3>
               <p className="mt-1 font-semibold">{t(adminBookingStatusLabel(bookingDetails.status))}</p>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {([
@@ -254,11 +256,11 @@ export function BookingLookupPage() {
                   ['Hotel', bookingDetails.hotelName],
                   ['Transfer address', bookingDetails.transferAddress],
                 ] as [string, string | null | undefined][]).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                  <div key={label}><dt className="text-on-surface-variant">{label}</dt><dd className="font-semibold">{value}</dd></div>
+                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="font-semibold">{value}</dd></div>
                 ))}
               </dl>
               <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>
-              <button type="button" onClick={() => downloadBookingPdf(bookingDetails)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">Download Booking PDF</button>
+              <button type="button" onClick={() => downloadBookingPdf(bookingDetails)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'tr' ? 'Rezervasyon PDF İndir' : 'Download Booking PDF'}</button>
             </div>
           )}
         </section>

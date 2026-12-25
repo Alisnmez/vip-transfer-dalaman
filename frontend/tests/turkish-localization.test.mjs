@@ -70,9 +70,10 @@ test('all public navigation and nine pilot route entries have Turkish copy', () 
   assert.deepEqual(Object.keys(routeLanguageLabels.tr).sort(), Object.keys(routeLanguageLabels.en).sort())
 })
 
-test('incomplete locale is not published as a selectable language or indexable route', () => {
+test('incomplete locale is not published as a production selectable language or indexable route', () => {
   assert.deepEqual([...routeLanguages], ['en', 'de', 'ru'])
   assert.deepEqual(routeAlternates('marmaris').map(x => x.language), ['en', 'de', 'ru', 'x-default'])
   assert.equal(matchLocalizedRoute('/tr/routes/marmaris'), null)
-  assert.doesNotMatch(source('shared/localization/language.ts'), /tr: 'Türkçe'/)
+  assert.doesNotMatch(source('shared/localization/language.ts').match(/export const languages =[^\n]*/)[0], /tr:/)
+  assert.match(source('shared/localization/language.ts'), /turkishPreviewEnabled\(\) \? \{ \.\.\.languages, tr: 'Türkçe' \} : languages/)
 })

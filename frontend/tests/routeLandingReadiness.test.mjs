@@ -25,8 +25,8 @@ const routes = {
   oludeniz: 'Oludeniz(Any Hotel)', gocek: 'Gocek', icmeler: 'Icmeler(Any Hotel)',
   dalyan: 'Dalyan', sarigerme: 'Sarigerme', kalkan: 'Kalkan', kas: 'Kas',
 }
-const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }
-const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер' }
+const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }
+const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер', tr: 'Transfer rezervasyonu yap' }
 const currency = (value, language, code) => new Intl.NumberFormat(locales[language], {
   style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(value)
@@ -42,6 +42,8 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       useLocation: () => ({ pathname: localized ? `/${language}/dalaman-${slug}-transfer` : `/routes/${slug}` }),
     },
     '../../content/guides': { travelGuides: [] },
+    '../../content/guides/turkishGuides': { turkishGuides: {} },
+    '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => true },
     '../../features/vehicle-type/fleetCatalogue': { fleetCatalogue },
     '../../features/booking/pricing': { transferPrices },
     '../../features/booking/useTransferPrices': {
@@ -64,7 +66,7 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
     },
     '../../features/route-price/airport-arrival-notes.json': {
       __esModule: true,
-      default: Object.fromEntries(Object.keys(routes).map(key => [key, { en: 'Arrival details', de: 'Ankunft', ru: 'Прибытие' }])),
+      default: Object.fromEntries(Object.keys(routes).map(key => [key, { en: 'Arrival details', de: 'Ankunft', ru: 'Прибытие', tr: 'Varış bilgileri' }])),
     },
     '../../features/route-price/routeJourney': { routeJourneyContent: () => null },
     '../../shared/localization/language': { useLanguage: () => ({ language, setLanguage: () => {} }) },
@@ -73,7 +75,7 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       alternativeResort,
       matchLocalizedRoute: () => localized ? { slug, copy: { heading: 'Localized transfer heading', intro: 'Localized introduction' } } : null,
       routeLanguageLabels: Object.fromEntries(Object.keys(locales).map(key => [key, { name: key, fleet: 'Fleet', vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage', fare: 'Fares' }])),
-      routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
+      routeLanguages: Object.keys(locales).filter(k => k !== 'tr'), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
     },
   }
   const priceModule = { exports: {} }
@@ -100,7 +102,7 @@ function assertRequest(hero, slug, language) {
   assert.doesNotMatch(hero, /fixed|sticky|z-\d+/)
 }
 
-test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE and RU', () => {
+test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE, RU and TR', () => {
   for (const [slug, destination] of Object.entries(routes)) {
     for (const language of Object.keys(locales)) {
       const { html, hero, conversionInputs } = renderRoute({ slug, language })
@@ -165,6 +167,7 @@ test('localized route resolution retains the same destination CTA and translated
     en: /GBP or EUR cash on the service day\. Review the published fare before submitting; your booking is confirmed after a successful save\./,
     de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Prüfen Sie vor dem Absenden den veröffentlichten Preis\. Ihre Buchung wird nach erfolgreicher Speicherung bestätigt\./,
     ru: /Оплата наличными в GBP или EUR в день поездки\. Проверьте опубликованную цену перед отправкой\. Бронирование подтверждается после успешного сохранения\./,
+    tr: /GBP veya EUR.*nakit/i,
   }
   for (const language of Object.keys(locales)) {
     const { hero, html } = renderRoute({ language, localized: true })

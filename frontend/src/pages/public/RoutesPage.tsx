@@ -4,6 +4,7 @@ import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
+import { normalizeDestinationSearch } from '../../shared/localization/destinationSearch'
 import { useLanguage } from '../../shared/localization/language'
 import { routeLanguagePath } from '../../shared/localization/route-locales'
 import { PublicNavbar } from './PublicNavbar'
@@ -187,11 +188,11 @@ export function RoutesPage() {
   const [tripType, setTripType] = useState<'one-way' | 'round-trip'>('one-way')
 
   const routes = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase('en')
+    const query = normalizeDestinationSearch(search, language)
     return transferPrices
-      .filter((route) => route.vehicleId === selectedVehicle && route.destination.toLocaleLowerCase('en').includes(query))
+      .filter((route) => route.vehicleId === selectedVehicle && normalizeDestinationSearch(route.destination, language).includes(query))
       .sort((a, b) => a.destination.localeCompare(b.destination))
-  }, [search, selectedVehicle, transferPrices])
+  }, [search, selectedVehicle, transferPrices, language])
 
   return (
     <div className="min-h-screen bg-background text-on-surface">
@@ -245,7 +246,7 @@ export function RoutesPage() {
                     <h3 className="text-lg font-bold text-admin-primary">{route.destination}</h3>
                     <p className="mt-1 text-xs text-on-surface-variant">{copy.airport}</p>
                     <div className="mt-3 flex items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
-                    <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : 'min'}</p>
+                    <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : language === 'tr' ? 'dk' : 'min'}</p>
                   </div>
                   <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary bg-white text-admin-primary transition-colors hover:bg-primary hover:text-white focus-visible:bg-primary focus-visible:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${route.destination}`}>
                     <span translate="no" aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
@@ -258,7 +259,7 @@ export function RoutesPage() {
 
         <p className="mx-auto max-w-7xl px-5 pb-8 text-center">
           <Link className="font-semibold text-admin-primary underline underline-offset-4" to={routeLanguagePath('kas', language)}>
-            {{ en: 'Dalaman Airport to Kaş transfers and fares', de: 'Transfer vom Flughafen Dalaman nach Kaş und Preise', ru: 'Трансфер из аэропорта Даламан в Каш и цены' }[language]}
+            {{ en: 'Dalaman Airport to Kaş transfers and fares', de: 'Transfer vom Flughafen Dalaman nach Kaş und Preise', ru: 'Трансфер из аэропорта Даламан в Каш и цены', tr: 'Dalaman Havalimanı – Kaş transferleri ve fiyatları' }[language]}
           </Link>
         </p>
 

@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { getCanonicalUrl, getSeoPage, seoConfig } from './config'
+import { turkishPreviewEnabled } from '../localization/turkishPreview'
 import { matchLocalizedRoute, routeAlternates } from '../localization/route-locales'
 
 // Marked scripts belong to the initial document. Keep their nodes so Back can
@@ -25,7 +26,7 @@ export function usePageSeo() {
   useEffect(() => {
     const page = getSeoPage(pathname)
     const canonical = getCanonicalUrl(pathname)
-    const localized = matchLocalizedRoute(pathname)
+    const localized = matchLocalizedRoute(pathname, turkishPreviewEnabled())
     const currentPath = pathname.replace(/\/$/, '') || '/'
     for (const script of prerenderedSchemas) {
       if (script.dataset.prerenderPath === currentPath) {
@@ -41,7 +42,7 @@ export function usePageSeo() {
     setMeta('og:title', page.title, 'property')
     setMeta('og:description', page.description, 'property')
     setMeta('og:type', page.openGraphType ?? 'website', 'property')
-    setMeta('og:locale', localized?.language === 'de' ? 'de_DE' : localized?.language === 'ru' ? 'ru_RU' : seoConfig.defaultLocale, 'property')
+    setMeta('og:locale', localized?.language === 'de' ? 'de_DE' : localized?.language === 'ru' ? 'ru_RU' : localized?.language === 'tr' ? 'tr_TR' : seoConfig.defaultLocale, 'property')
     setMeta('og:site_name', seoConfig.brandName, 'property')
 
     let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')

@@ -145,20 +145,22 @@ const feedbackKeys: Record<string, keyof typeof reviewsCopy.en> = {
   ["Unable to submit your review. Please try again later."]: "submitError",
 }
 
-function ratingText(language: 'en' | 'de' | 'ru', value: number) {
+function ratingText(language: 'en' | 'de' | 'ru' | 'tr', value: number) {
   return {
     en: `${value} out of 5 stars`,
     de: `${value} von 5 Sternen`,
     ru: `${value} из 5 звёзд`,
+    tr: `5 üzerinden ${value} yıldız`,
   }[language]
 }
 
-function starLabel(language: 'en' | 'de' | 'ru', count: number) {
+function starLabel(language: 'en' | 'de' | 'ru' | 'tr', count: number) {
   const plural = count !== 1
   return {
     en: plural ? ' stars' : ' star',
     de: plural ? ' Sterne' : ' Stern',
     ru: count === 5 ? ' звёзд' : plural ? ' звезды' : ' звезда',
+    tr: ' yıldız',
   }[language]
 }
 

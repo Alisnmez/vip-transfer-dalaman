@@ -1,4 +1,6 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { turkishGuides } from '../../content/guides/turkishGuides'
+import { turkishPreviewEnabled } from '../../shared/localization/turkishPreview'
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -137,7 +139,7 @@ export function RouteDetailPage() {
   const copy = routeCopy[language]
   const labels = routeLanguageLabels[language]
   const { slug } = useParams()
-  const localized = matchLocalizedRoute(useLocation().pathname)
+  const localized = matchLocalizedRoute(useLocation().pathname, turkishPreviewEnabled())
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
   const showFares = !!route && ['marmaris', 'icmeler', 'fethiye', 'oludeniz', 'dalyan', 'kalkan', 'kas'].includes(route.slug)
   const { findPriceDisplay, loading, error } = useTransferPrices(!!route)
@@ -205,7 +207,7 @@ export function RouteDetailPage() {
         </div>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed">{localized?.copy?.intro ?? route.intro[language]}</p>
         {localized && <nav className="mt-4 flex flex-wrap gap-4 text-sm">
-          {routeLanguages.map(option => <Link key={option} lang={option} hrefLang={option}
+          {[...routeLanguages, ...(turkishPreviewEnabled() ? ['tr' as const] : [])].map(option => <Link key={option} lang={option} hrefLang={option}
             className="underline" aria-current={option === language ? 'page' : undefined}
             to={routeLanguagePath(route.slug, option)} onClick={() => setLanguage(option)}>{routeLanguageLabels[option].name}</Link>)}
         </nav>}
@@ -268,7 +270,7 @@ export function RouteDetailPage() {
           <h2 className="text-2xl font-bold text-admin-primary">{relatedGuideHeading}</h2>
           <ul className="mt-4 list-disc space-y-1 pl-5 leading-relaxed">
             {relatedGuides.map(guide => {
-              const article = 'translations' in guide ? guide.translations[language] : guide
+              const article = language === 'tr' ? turkishGuides[guide.path] : 'translations' in guide ? guide.translations[language] : guide
               return <li key={guide.path}><Link className="font-semibold underline underline-offset-2" to={guide.path}>{article.title}</Link></li>
             })}
           </ul>

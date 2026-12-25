@@ -57,7 +57,7 @@ jobs:
       - name: Run browser smoke
         env:
           PLAYWRIGHT_CHANNEL: chrome
-        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs e2e/partner-program.spec.mjs --reporter=line --output=test-results/fixture
+        run: npx playwright test e2e/booking-smoke.spec.mjs e2e/home-review-strip.spec.mjs e2e/partner-program.spec.mjs e2e/turkish-preview.spec.mjs --reporter=line --output=test-results/fixture
       - name: Verify deployed staging endpoints
         if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
         run: |

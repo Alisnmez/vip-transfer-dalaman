@@ -1,4 +1,5 @@
 import { publicSite } from './publicSite'
+import { turkishPreviewEnabled } from '../localization/turkishPreview'
 import { matchLocalizedRoute } from '../localization/route-locales'
 import { travelGuides } from '../../content/guides'
 
@@ -66,7 +67,7 @@ export const seoPages: Record<string, SeoPage> = {
 }
 
 export function getSeoPage(pathname: string): SeoPage {
-  const localized = matchLocalizedRoute(pathname)?.copy
+  const localized = matchLocalizedRoute(pathname, turkishPreviewEnabled())?.copy
   if (localized) return { title: `${localized.heading} | DalamanWay`, description: localized.intro }
   const normalized = pathname.replace(/\/$/, '') || '/'
   const destinations: Record<string, string> = {

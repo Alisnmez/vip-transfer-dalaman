@@ -5,6 +5,7 @@ import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { HomeCampaignArt } from './HomeCampaignArt'
 import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
+import { turkishGuides } from '../../content/guides/turkishGuides'
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useLanguage } from '../../shared/localization/language'
@@ -349,15 +350,15 @@ export function HomePage() {
                 <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
-                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label="Vehicle comfort features">
+                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label={language === 'tr' ? 'Araç konfor özellikleri' : 'Vehicle comfort features'}>
                   {[
                     ['wifi', 'Wi-Fi'],
-                    ['ac_unit', 'A/C'],
+                    ['ac_unit', language === 'tr' ? 'Klima' : 'A/C'],
                     ['usb', 'USB'],
-                    ['water_drop', language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
+                    ['water_drop', language === 'tr' ? 'Ücretsiz su ve içecekler' : language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
                     ['tv', 'TV'],
-                    ['airline_seat_recline_extra', 'Leather seats'],
-                    ['child_care', 'Child seats on request'],
+                    ['airline_seat_recline_extra', language === 'tr' ? 'Deri koltuklar' : 'Leather seats'],
+                    ['child_care', language === 'tr' ? 'Talep üzerine çocuk koltuğu' : 'Child seats on request'],
                   ].map(([icon, label]) => (
                     <span key={label} className="inline-flex items-center gap-1 rounded-md border border-outline-variant bg-white px-2 py-1 text-on-surface-variant">
                       <span aria-hidden="true" className="material-symbols-outlined text-base text-secondary">{icon}</span>{label}
@@ -458,26 +459,26 @@ export function HomePage() {
         </div>
       </section>
 
-      {language === 'en' && (
+      {(language === 'en' || language === 'tr') && (
         <section aria-labelledby="travel-guides-title" className="border-b border-outline bg-background py-16 sm:py-20">
           <div className="mx-auto max-w-container-max px-gutter">
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">Dalaman transfer and travel guides</h2>
-                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.</p>
+                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">{language === 'tr' ? 'Dalaman transfer ve seyahat rehberleri' : 'Dalaman transfer and travel guides'}</h2>
+                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">{language === 'tr' ? 'Dalaman Havalimanı’ndan Fethiye ve Marmaris’e ulaşım seçeneklerini karşılaştırın veya Dalyan, Kayaköy ve Ölüdeniz gezilerinizi planlayın.' : 'Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.'}</p>
               </div>
               <Link className="shrink-0 self-start rounded-lg border border-outline bg-white px-5 py-3 font-bold text-primary hover:border-secondary sm:self-auto" to="/guides">
-                View all travel guides
+                {language === 'tr' ? 'Tüm seyahat rehberleri' : 'View all travel guides'}
               </Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {travelGuides.map((guide) => (
                 <article key={guide.path} className="flex min-w-0 flex-col rounded-2xl border border-outline bg-white p-6 shadow-sm">
-                  <p className="mb-2 text-sm font-semibold text-secondary">{guide.category}</p>
+                  <p className="mb-2 text-sm font-semibold text-secondary">{language === 'tr' ? turkishGuides[guide.path].category : guide.category}</p>
                   <h3 className="mb-3 text-xl font-bold leading-snug text-on-surface">
-                    <Link className="hover:underline focus-visible:underline" to={guide.path}>{guide.title}</Link>
+                    <Link className="hover:underline focus-visible:underline" to={guide.path}>{language === 'tr' ? turkishGuides[guide.path].title : guide.title}</Link>
                   </h3>
-                  <p className="leading-7 text-on-surface-variant">{guide.cardDescription}</p>
+                  <p className="leading-7 text-on-surface-variant">{language === 'tr' ? turkishGuides[guide.path].cardDescription : guide.cardDescription}</p>
                 </article>
               ))}
             </div>

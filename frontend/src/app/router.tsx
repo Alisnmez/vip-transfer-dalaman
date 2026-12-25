@@ -1,3 +1,4 @@
+import { turkishPreviewEnabled } from '../shared/localization/turkishPreview'
 import { LanguageProvider } from '../shared/localization/LanguageProvider'
 import { localizedRouteCopy, matchLocalizedRoute, routeLanguages } from '../shared/localization/route-locales'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -48,7 +49,7 @@ function ScrollToTop() {
 // eslint-disable-next-line react-refresh/only-export-components
 function PublicPageLayout() {
   const { pathname } = useLocation()
-  return <LanguageProvider routeLanguage={matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
+  return <LanguageProvider routeLanguage={matchLocalizedRoute(pathname, turkishPreviewEnabled())?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -79,7 +80,7 @@ function BookingJourneyLayout() {
   return <Outlet />
 }
 
-const translatedRoutes = routeLanguages.filter(language => language !== 'en').flatMap(language =>
+const translatedRoutes = [...routeLanguages, ...(turkishPreviewEnabled() ? ['tr' as const] : [])].filter(language => language !== 'en').flatMap(language =>
   Object.keys(localizedRouteCopy).map(slug => ({
     path: `${language}/routes/${slug}`, lazy: async () => ({ Component: (await import('../pages/public/RouteDetailPage')).RouteDetailPage }),
   })),

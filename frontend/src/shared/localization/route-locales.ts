@@ -1,5 +1,5 @@
 export const routeLanguages = ['en', 'de', 'ru'] as const
-type RouteLanguage = typeof routeLanguages[number]
+type RouteLanguage = typeof routeLanguages[number] | 'tr'
 
 export const localizedRouteCopy = {
   kas: {
@@ -74,9 +74,9 @@ export function routeLanguagePath(slug: string, language: RouteLanguage): string
   return `${prefix}/routes/${slug}`
 }
 
-export function matchLocalizedRoute(pathname: string) {
-  const match = /^(?:\/(de|ru))?\/routes\/([a-z]+)\/?$/.exec(pathname)
-  if (!match || !isLocalizedRoute(match[2])) return null
+export function matchLocalizedRoute(pathname: string, allowTurkishPreview = false) {
+  const match = /^(?:\/(de|ru|tr))?\/routes\/([a-z]+)\/?$/.exec(pathname)
+  if (!match || (match[1] === 'tr' && !allowTurkishPreview) || !isLocalizedRoute(match[2])) return null
   const slug = match[2]
   const language = (match[1] ?? 'en') as RouteLanguage
   return { slug, language, copy: language === 'en' ? undefined : localizedRouteCopy[slug][language] }
