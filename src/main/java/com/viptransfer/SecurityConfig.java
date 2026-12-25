@@ -112,7 +112,10 @@ public class SecurityConfig {
                         .requestMatchers("/bookings", "/bookings/**").hasRole("ADMIN")
                         .requestMatchers("/admin/partners", "/admin/partners/**", "/admin/pricing-offers", "/admin/pricing-offers/**").hasRole("ADMIN")
                         .anyRequest().permitAll())
-                .httpBasic(Customizer.withDefaults())
+                // API clients handle 401 in the site form. Never open a native password prompt.
+                .httpBasic(basic -> basic.authenticationEntryPoint(
+                        new org.springframework.security.web.authentication.HttpStatusEntryPoint(
+                                org.springframework.http.HttpStatus.UNAUTHORIZED)))
                 .build();
     }
 

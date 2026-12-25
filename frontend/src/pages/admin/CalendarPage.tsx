@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCalendarBookings } from '../../features/booking/api'
 import { ProcessingButton } from '../../components/ProcessingButton'
@@ -26,7 +26,7 @@ export function CalendarPage() {
   const [selectedView, setSelectedView] = useState<View>('Week')
   const [selectedDay, setSelectedDay] = useState(today)
   const [anchor, setAnchor] = useState(today)
-  const [agendaOpen, setAgendaOpen] = useState(false)
+  const agendaRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState('ALL')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadedKey, setLoadedKey] = useState('')
@@ -90,7 +90,8 @@ export function CalendarPage() {
   }
   function selectDay(day: string) {
     setSelectedDay(day)
-    setAgendaOpen(true)
+    const agenda = agendaRef.current
+    if (agenda && !agenda.open) agenda.showModal()
   }
 
   const periodTitle = selectedView === 'Month'
@@ -106,7 +107,10 @@ export function CalendarPage() {
           <div className="flex rounded-lg bg-surface-container-low p-1">
             {(['Month', 'Week', 'Day'] as const).map(view => (
               <button key={view} type="button" aria-pressed={selectedView === view}
-                onClick={() => { setSelectedView(view); setAgendaOpen(false) }}
+                onClick={() => {
+                  if (view === 'Day') setAnchor(selectedDay)
+                  setSelectedView(view)
+                }}
                 className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{view}</button>
             ))}
           </div>
@@ -130,7 +134,7 @@ export function CalendarPage() {
       {loading && <p role="status" className="border-b p-3 text-sm text-on-surface-variant">Loading transfer calendar...</p>}
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className={`grid min-w-[1050px] ${selectedView === 'Day' ? 'grid-cols-1' : 'grid-cols-7'} border-b bg-white`}>
+        <div className={`grid ${selectedView === 'Day' ? 'grid-cols-1' : 'min-w-[1050px] grid-cols-7'} border-b bg-white`}>
           {(selectedView === 'Day' ? [selectedDay] : weekdays).map((day, index) => (
             <div key={day} className="border-r p-3 text-center text-sm font-semibold text-on-surface-variant">
               {selectedView === 'Day' ? selectedDay : day}
@@ -138,7 +142,7 @@ export function CalendarPage() {
             </div>
           ))}
         </div>
-        <div className={`grid min-w-[1050px] ${selectedView === 'Day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
+        <div className={`grid ${selectedView === 'Day' ? 'grid-cols-1' : 'min-w-[1050px] grid-cols-7'}`}>
           {visibleDays.map(day => {
             const items = byDay.get(day) ?? []
             const isOutside = selectedView === 'Month' && monthOf(day) !== monthOf(anchor)
@@ -158,8 +162,8 @@ export function CalendarPage() {
                         <span className="truncate text-[10px] font-semibold">{adminBookingStatusLabel(status)}</span>
                       </div>
                       <p className="truncate text-xs font-bold" title={booking.customerName}>{booking.customerName}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface-variant">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                      <p className="mt-1 text-[10px] text-on-surface-variant">#{booking.id} · {booking.passengerCount} pax</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
+                      <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} pax</p>
                     </Link>
                   })}
                   {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">View day</button>}
@@ -175,12 +179,29 @@ export function CalendarPage() {
         <span>Turkey time (UTC+3) · {visibleCount} transfers in selected period</span>
       </footer>
 
-      {agendaOpen && <>
-        <button type="button" aria-label="Close daily agenda" onClick={() => setAgendaOpen(false)} className="fixed inset-0 z-40 bg-black/30" />
-        <aside role="dialog" aria-label="Daily transfer agenda" className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-white shadow-2xl">
+      <dialog ref={agendaRef} aria-label="Daily transfer agenda"
+        onClick={event => {
+          if (event.target === event.currentTarget) event.currentTarget.close()
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Tab') return
+          // Keep the keyboard loop in the modal, including when there are no transfers.
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
+          const first = controls[0]
+          const last = controls[controls.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }}
+        className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden border-l bg-white p-0 text-on-surface shadow-2xl backdrop:bg-black/30">
+        <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b p-5">
             <div><h3 className="text-xl font-bold text-primary">Daily Agenda</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} transfers</p></div>
-            <button type="button" aria-label="Close agenda" onClick={() => setAgendaOpen(false)} className="rounded-lg border px-3 py-2">Close</button>
+            <button type="button" aria-label="Close agenda" onClick={() => agendaRef.current?.close()} className="rounded-lg border px-3 py-2">Close</button>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4">
             {selectedBookings.length === 0 && <p className="text-on-surface-variant">No matching transfers on this day.</p>}
@@ -189,14 +210,14 @@ export function CalendarPage() {
               return <Link key={booking.id} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
                 <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{adminBookingStatusLabel(status)}</span></div>
                 <p className="mt-2 text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                <p className="mt-2 text-xs text-on-surface-variant">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
+                <p className="mt-2 text-xs text-on-surface">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
                 <p className="mt-2 text-xs font-semibold text-primary">Open booking details</p>
               </Link>
             })}
           </div>
           <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">View all bookings</Link></div>
-        </aside>
-      </>}
+        </div>
+      </dialog>
     </div>
   )
 }

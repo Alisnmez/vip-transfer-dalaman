@@ -50,6 +50,14 @@ class AdminSessionTest {
     void loginRejectsInvalidPassword() throws Exception {
         mvc.perform(post("/admin/session/login").header("Authorization", "Basic " +
                 Base64.getEncoder().encodeToString("admin:wrong".getBytes(StandardCharsets.UTF_8))))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
+    }
+
+    @Test
+    void expiredSessionDoesNotChallengeTheBrowser() throws Exception {
+        mvc.perform(get("/bookings").accept("application/json"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().doesNotExist("WWW-Authenticate"));
     }
 }

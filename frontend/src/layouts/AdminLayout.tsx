@@ -20,7 +20,9 @@ const navItems = [
 
 export function AdminLayout() {
   const location = useLocation()
-  const [authenticated, setAuthenticated] = useState<boolean | null>(null)
+  // Ask for an explicit sign-in on direct dashboard entry. Internal navigation keeps the layout.
+  const [directDashboard] = useState(() => /^\/admin\/?$/i.test(location.pathname))
+  const [authenticated, setAuthenticated] = useState<boolean | null>(directDashboard ? false : null)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loginError, setLoginError] = useState('')
@@ -28,13 +30,14 @@ export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
+    if (directDashboard) return
     let active = true
     void checkAdminAccess().then(
       () => { if (active) setAuthenticated(true) },
       () => { if (active) setAuthenticated(false) },
     )
     return () => { active = false }
-  }, [])
+  }, [directDashboard])
 
   async function handleSignOut() {
     try {
@@ -88,7 +91,7 @@ export function AdminLayout() {
           <label className="block text-sm font-semibold">Password
             <input autoComplete="current-password" type="password" required value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-lg border p-3" />
           </label>
-          {checking && <p role="status" className="text-sm text-on-surface-variant">Connecting to the admin service. The test server may take up to two minutes to wake up after inactivity. Please keep this page open.</p>}
+          {checking && <p role="status" className="text-sm text-on-surface-variant">Signing in to DalamanWay. Please keep this page open.</p>}
           {loginError && <p role="alert" className="text-error text-sm">{loginError}</p>}
           <ProcessingButton processing={checking} processingLabel="Signing in..." type="submit" className="w-full rounded-lg bg-admin-primary p-3 font-semibold text-white disabled:opacity-50">Sign in</ProcessingButton>
         </form>

@@ -26,3 +26,17 @@ test('record filters preserve other criteria and sorting', () => {
   assert.equal(next.get('to'), '2027-01-05')
   assert.equal(updateRecordFilter(next, 'from', '').has('from'), false)
 })
+
+test('changing a date bound clears only the incompatible opposite bound', () => {
+  const current = new URLSearchParams('sort=upcoming&status=CONFIRMED&from=2027-01-02&to=2027-01-05')
+  const later = updateRecordFilter(current, 'from', '2027-01-06')
+  assert.equal(later.get('from'), '2027-01-06')
+  assert.equal(later.get('to'), null)
+  assert.equal(later.get('status'), 'CONFIRMED')
+  assert.equal(later.get('sort'), 'upcoming')
+  const earlier = updateRecordFilter(current, 'to', '2027-01-01')
+  assert.equal(earlier.get('from'), null)
+  assert.equal(earlier.get('to'), '2027-01-01')
+  assert.equal(updateRecordFilter(current, 'from', '2027-01-05').get('to'), '2027-01-05')
+  assert.equal(current.get('to'), '2027-01-05')
+})

@@ -183,7 +183,7 @@ test('copy restrictions spare contact, policy, booking inputs and route prices',
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus, calendarRows = 1 } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -267,7 +267,10 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
         ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
         : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
     }
-    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? [booking] : [])
+    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? Array.from({ length: calendarRows }, (_, i) => ({
+      ...booking, id: booking.id + i, customerName: i ? `Calendar fixture ${i + 1}` : booking.customerName,
+      status: calendarStatus ?? booking.status,
+    })) : [])
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
     if (path === '/bookings/901') {
@@ -452,6 +455,12 @@ test('admin Bookings combines search, status and date filters and clears them', 
   })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-11-01', to: '2026-11-30' })
   await expect(page.getByLabel('Transfer date from (Turkey)')).toHaveValue('2026-11-01')
   await expect(page.getByLabel('Transfer date to (Turkey)')).toHaveValue('2026-11-30')
+  await page.getByLabel('Transfer date from (Turkey)').fill('2026-12-01')
+  await expect(page.getByLabel('Transfer date to (Turkey)')).toHaveValue('')
+  await expect.poll(() => requests.filter(r => r.path === '/bookings/page').map(r => {
+    const p = new URLSearchParams(r.search)
+    return { search: p.get('search'), status: p.get('status'), from: p.get('from'), to: p.get('to') }
+  })).toContainEqual({ search: 'Menu test', status: 'COMPLETED', from: '2026-12-01', to: null })
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(page.getByLabel('Search all bookings')).toHaveValue('')
   await expect(page.getByLabel('Status', { exact: true })).toHaveValue('all')
@@ -1078,16 +1087,37 @@ test('admin vehicle editing offers the current fleet and preserves only the save
 test.describe('mobile dispatch filters', () => {
   test.use({hasTouch:true, viewport:{width:390,height:844}})
   test('touch filters apply and survive a refresh', async ({page}) => {
-    await page.route('**/admin/auth-check',r=>r.fulfill({json:{}}))
-    await page.route('**/bookings/dispatch**',r=>r.fulfill({json:r.request().url().includes('/counts')?{}:{rows:[],total:0}}))
+    await page.route('**/admin/auth-check',r=>r.fulfill({status:204}))
+    const requests = []
+    await page.route('**/bookings/dispatch**', route => {
+      const url = new URL(route.request().url())
+      requests.push(url.searchParams)
+      return route.fulfill({ json: url.pathname.endsWith('/counts') ? {} : { rows: [], total: 0 } })
+    })
     await page.goto('http://127.0.0.1:4173/admin/bookings')
     await page.getByRole('button',{name:'Advanced filters',exact:true}).tap()
     await page.getByLabel('Assignment',{exact:true}).selectOption('unassigned')
-    await page.getByRole('button',{name:'Show results'}).tap()
+    const start = page.getByLabel('Pickup from', { exact: true })
+    const end = page.getByLabel('Pickup through', { exact: true })
+    const apply = page.getByRole('button', { name: 'Show results', exact: true })
+    await start.fill('2026-12-01')
+    await end.fill('2026-11-30')
+    await apply.tap()
+    const warning = 'Pickup through must be on or after Pickup from.'
+    await expect(page.getByRole('alert').filter({ hasText: warning })).toBeVisible()
+    await expect(end).toBeFocused()
+    await expect(end).toHaveAccessibleDescription(warning)
+    await expect(page).toHaveURL(/\/admin\/bookings$/)
+    expect(requests.some(p => p.get('from') === '2026-12-01' && p.get('to') === '2026-11-30')).toBe(false)
+    await end.fill('2026-12-02')
+    await apply.tap()
+    await expect.poll(() => requests.some(p => p.get('from') === '2026-12-01' && p.get('to') === '2026-12-02')).toBe(true)
     await expect(page).toHaveURL(/assignment=unassigned/)
     await page.reload()
     await page.getByRole('button',{name:'Advanced filters',exact:true}).tap()
     await expect(page.getByLabel('Assignment',{exact:true})).toHaveValue('unassigned')
+    await expect(start).toHaveValue('2026-12-01')
+    await expect(end).toHaveValue('2026-12-02')
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
   })
 })
@@ -1969,4 +1999,133 @@ test('mobile paid landing shows the selected vehicle total before dates and pres
   await expect(page.getByLabel('Passengers', { exact: true })).toHaveValue('6')
   await expect(preview).toContainText('Standard Sprinter 1–9')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('admin booking records and cancelled calendar details have readable contrast', async ({ page }) => {
+  await adminFixture(page, { calendarStatus: 'CANCELLED' })
+  const navigation = page.locator('#admin-navigation')
+  await navigation.getByRole('link', { name: 'Bookings', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Booking views' }).getByRole('link', { name: 'Booking records', exact: true }).click()
+  const row = page.getByRole('row').filter({ hasText: 'Menu test passenger' })
+  await expect(row).toBeVisible()
+  const passengers = row.getByText('#901 · 2 passengers', { exact: true })
+  await row.hover()
+  // The actual CSS colours are #1F2937 on #F1F5F9, 13.40:1.
+  await expect(row).toHaveCSS('background-color', 'rgb(241, 245, 249)')
+  await expect(passengers).toHaveCSS('color', 'rgb(31, 41, 55)')
+  await page.mouse.move(0, 0)
+  await row.getByRole('link', { name: 'View details' }).focus()
+  await expect(passengers).toHaveCSS('color', 'rgb(31, 41, 55)')
+
+  await navigation.getByRole('link', { name: 'Calendar', exact: true }).click()
+  const card = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
+  await expect(card).toBeVisible()
+  await expect(card.getByText('Cancelled', { exact: true })).toBeVisible()
+  // #1F2937 on #FFF1F2, 13.36:1. Keep the existing status background.
+  await expect(card).toHaveCSS('background-color', 'rgb(255, 241, 242)')
+  for (const label of ['Dalaman Airport → Marmaris', '#901 · 2 pax']) {
+    await expect(card.getByText(label, { exact: true })).toHaveCSS('color', 'rgb(31, 41, 55)')
+  }
+})
+
+test('admin Calendar opens the selected day with matching date and transfers', async ({ page }) => {
+  await adminFixture(page)
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Calendar', exact: true }).click()
+  const booking = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
+  await expect(booking).toBeVisible()
+
+  // Select a visible day other than today. Only today has a fixture booking.
+  await page.getByRole('button', { name: 'View day', exact: true }).first().click()
+  const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+  const summary = agenda.getByText(/^\d{4}-\d{2}-\d{2} · 0 transfers$/)
+  await expect(summary).toBeVisible()
+  const selectedDate = (await summary.innerText()).slice(0, 10)
+  await agenda.getByRole('button', { name: 'Close agenda', exact: true }).click()
+
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(page.getByRole('heading', { name: selectedDate, exact: true })).toBeVisible()
+  await expect(page.getByText('0 transfers in selected period', { exact: false })).toBeVisible()
+  await expect(booking).toHaveCount(0)
+
+  const nextDay = new Date(selectedDate + 'T12:00:00Z')
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1)
+  await page.getByRole('button', { name: 'Next period' }).click()
+  await expect(page.getByRole('heading', { name: nextDay.toISOString().slice(0, 10), exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Today', exact: true }).click()
+  await expect(booking).toBeVisible()
+})
+
+test('admin daily agenda supports keyboard entry, focus loop and dismissal', async ({ page }) => {
+  await adminFixture(page)
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })).toBeVisible()
+  const trigger = page.getByRole('button', { name: 'View day', exact: true }).first()
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+
+  const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+  const close = agenda.getByRole('button', { name: 'Close agenda', exact: true })
+  const list = agenda.getByRole('link', { name: 'View all bookings', exact: true })
+  await expect(agenda).toBeVisible()
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(list).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(close).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(agenda).toBeHidden()
+  await expect(trigger).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await close.click()
+  await expect(agenda).toBeHidden()
+  await expect(trigger).toBeFocused()
+})
+
+test('admin Calendar Day fits mobile and laptop without horizontal scrolling', async ({ page }) => {
+  await adminFixture(page, { width: 390 })
+  await page.getByRole('navigation', { name: 'Mobile shortcuts' }).getByRole('link', { name: 'Calendar', exact: true }).click()
+  await expect(page).toHaveURL(/\/admin\/calendar$/)
+  const booking = page.locator('a.event-card').filter({ hasText: 'Menu test passenger' })
+  await expect(booking).toBeVisible()
+  const calendarOverflow = () => booking.evaluate(link => {
+    const grid = link.closest('.grid')
+    const scrollArea = grid?.parentElement
+    if (!scrollArea) throw new Error('Calendar scroll area not found')
+    return scrollArea.scrollWidth - scrollArea.clientWidth
+  })
+
+  // Seven columns need horizontal scrolling at this width.
+  expect(await calendarOverflow()).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Day', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(booking).toBeVisible()
+  await expect.poll(calendarOverflow).toBe(0)
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect.poll(calendarOverflow).toBe(0)
+})
+
+test('admin entry and refresh reject unexpected responses and show only the site sign-in form', async ({ page }) => {
+  let checks = 0
+  let dashboard = 0
+  await page.route('**/admin/auth-check', route => {
+    checks++
+    return page.url().endsWith('/admin') ? route.fulfill({ status: 204 }) : route.fulfill({ json: {} })
+  })
+  await page.route('**/bookings/**', route => { dashboard++; return route.fulfill({ status: 401 }) })
+  await page.route('**/admin/session/login', route => route.fulfill({ status: 401 }))
+  await page.goto('http://127.0.0.1:4173/admin')
+  const signIn = page.getByRole('heading', { name: 'Admin sign in' })
+  await expect(signIn).toBeVisible()
+  await page.reload()
+  await expect(signIn).toBeVisible()
+  expect(checks).toBe(0)
+  await page.getByLabel('Username').fill('fixture-admin')
+  await page.getByLabel('Password').fill('fixture-only')
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Invalid admin username or password.')
+  await page.goto('http://127.0.0.1:4173/admin/bookings')
+  await expect(signIn).toBeVisible()
+  expect(checks).toBeGreaterThan(0)
+  expect(dashboard).toBe(0)
 })

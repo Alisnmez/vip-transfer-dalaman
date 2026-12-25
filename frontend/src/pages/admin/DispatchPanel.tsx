@@ -269,6 +269,7 @@ function QueueResults({
     apply(params)
   }
   const [open, setOpen] = useState(false)
+  const [dateRangeError, setDateRangeError] = useState(false)
   function select(
     name: string,
     label: string,
@@ -300,7 +301,10 @@ function QueueResults({
         <button
           className={action}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            setDateRangeError(false)
+            setOpen(!open)
+          }}
         >
           {open ? 'Hide advanced filters' : 'Advanced filters'}
         </button>
@@ -349,6 +353,14 @@ function QueueResults({
             })
             for (const [k, v] of new FormData(e.currentTarget))
               if (typeof v === 'string' && v.trim()) next.set(k, v.trim())
+            const from = next.get('from')
+            const to = next.get('to')
+            if (from && to && from > to) {
+              setDateRangeError(true)
+              const endDate = e.currentTarget.elements.namedItem('to')
+              if (endDate instanceof HTMLInputElement) endDate.focus()
+              return
+            }
             apply(next)
             setOpen(false)
           }}
@@ -411,9 +423,17 @@ function QueueResults({
                 defaultValue={params.get(k) || ''}
                 className={field}
                 type={k === 'from' || k === 'to' ? 'date' : 'text'}
+                aria-invalid={k === 'to' && dateRangeError ? true : undefined}
+                aria-describedby={k === 'to' && dateRangeError ? 'dispatch-date-range-error' : undefined}
+                onChange={k === 'from' || k === 'to' ? () => setDateRangeError(false) : undefined}
               />
             </label>
           ))}
+          {dateRangeError && (
+            <p id="dispatch-date-range-error" role="alert" className="text-sm text-error sm:col-span-3">
+              Pickup through must be on or after Pickup from.
+            </p>
+          )}
           <button type="submit" className={action}>
             Show results
           </button>
