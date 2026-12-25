@@ -24,6 +24,8 @@ export type Booking = {
 }
 
 export type BookingRequest = {
+  couponCode?: string
+  expectedPrice?: number
   customerName: string
   passengerCount: number
   pickUpLocation: string

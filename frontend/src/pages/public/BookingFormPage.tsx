@@ -1,10 +1,11 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { bookingVehicles, clampVehicleCount } from '../../features/booking/bookingVehicles'
+import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
-import { Link, useSearchParams } from 'react-router-dom'
-import { useEffect, useId, useState } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { Ref } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
@@ -13,7 +14,9 @@ import { trackAnalyticsEvent } from '../../features/analytics/analytics'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
-import { turkeyToday } from '../../features/booking/turkeyTime'
+import type { TransferPriceDisplay } from '../../features/booking/useTransferPrices'
+import { PriceDisplay } from '../../components/PriceDisplay'
+import { parseTurkeyDateTime, turkeyToday } from '../../features/booking/turkeyTime'
 import { destinationGroups } from '../../features/booking/destinationGroups'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
@@ -65,8 +68,15 @@ function readTransferDraft(): TransferDraft {
 
 export function BookingFormPage() {
   const t = useBookingCopy()
-  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
+  const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
+  const engaged = useRef(false)
+  const invalidAttempt = useRef(false)
+  function trackInteraction() {
+    if (!engaged.current) engaged.current = trackAnalyticsEvent('booking_transfer_engaged')
+  }
+  const navigate = useNavigate()
+  const { state: journeyState } = useLocation()
   const [searchParams] = useSearchParams()
   const [draft] = useState(readTransferDraft)
   const requestedVehicleId = searchParams.get('vehicle')
@@ -92,6 +102,20 @@ export function BookingFormPage() {
   const [formError, setFormError] = useState('')
   const [today, setToday] = useState(turkeyToday)
   const refreshToday = () => setToday(turkeyToday())
+  const pickupDateRef = useRef<HTMLInputElement>(null)
+  const pickupDateError = pickUpDate && pickUpDate < today ? 'Please select today or a future date in Turkey.' : ''
+  const returnDateRef = useRef<HTMLInputElement>(null)
+  const returnTimeRef = useRef<HTMLInputElement>(null)
+  const minReturnDate = pickUpDate > today ? pickUpDate : today
+  const returnDateError = tripType === 'round-trip' && returnDate && returnDate < minReturnDate
+    ? 'Return date cannot be before pickup date or today.'
+    : ''
+  const pickupTimestamp = parseTurkeyDateTime(pickUpDate, pickUpTime)
+  const returnTimestamp = parseTurkeyDateTime(returnDate, returnTime)
+  const returnTimeError = tripType === 'round-trip' && !returnDateError && returnDate === pickUpDate &&
+    pickupTimestamp !== null && returnTimestamp !== null && returnTimestamp <= pickupTimestamp
+    ? 'Please choose a return date and time after your outbound pickup.'
+    : ''
 
   const destinations = [...new Set(transferPrices.map((price) => price.destination))]
   const groupedDestinationOptions = destinationGroups.map((group) => ({
@@ -103,53 +127,76 @@ export function BookingFormPage() {
   const availableVehicles = bookingVehicles.filter((vehicle) => !routeDestination || findTransferPrice(routeDestination, vehicle.id, tripType) !== null)
   const effectiveVehicleId = availableVehicles.some((vehicle) => vehicle.id === selectedVehicleId) ? selectedVehicleId : availableVehicles[0]?.id ?? selectedVehicleId
   const price = findTransferPrice(routeDestination, effectiveVehicleId, tripType)
-  const priceLabel = price === null ? t("Price on request") : `£${price.toFixed(2)}`
+  const priceDisplay = findPriceDisplay(routeDestination, effectiveVehicleId, tripType)
   const selectedVehicle = bookingVehicles.find((vehicle) => vehicle.id === effectiveVehicleId) ?? bookingVehicles[0]
   const maxAllowedPassengers = selectedVehicle.maxPassengers
   const maxAllowedLuggage = selectedVehicle.maxLuggage
-  const safePassengers = clampVehicleCount(passengers, maxAllowedPassengers, 1)
-  const safeLuggages = clampVehicleCount(luggages, maxAllowedLuggage)
+  // Keep the party intact when switching vehicles. Ask before changing the headcount.
+  const safePassengers = Math.max(1, passengers)
+  const safeLuggages = Math.max(0, luggages)
+  const overCapacity = safePassengers > maxAllowedPassengers || safeLuggages > maxAllowedLuggage
 
-  function saveTransferInfo(event: React.MouseEvent<HTMLAnchorElement>) {
+  function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    trackInteraction()
+    const advanced = advanceTransfer()
+    if (!advanced && !invalidAttempt.current) invalidAttempt.current = trackAnalyticsEvent('booking_transfer_invalid')
+  }
+
+  function advanceTransfer() {
+    if (overCapacity) {
+      document.getElementById('vehicle-capacity-warning')?.focus()
+      return false
+    }
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
-      event.preventDefault()
       setFormError('Please enter pickup, destination, date and time before continuing.')
-      return
+      return false
+    }
+    if (pickupDateError) {
+      setFormError('')
+      pickupDateRef.current?.focus()
+      return false
+    }
+    if (returnDateError) {
+      setFormError('')
+      returnDateRef.current?.focus()
+      return false
+    }
+    if (returnTimeError) {
+      setFormError('')
+      returnTimeRef.current?.focus()
+      return false
     }
     if (pricesLoading || pricesError) {
-      event.preventDefault(); setFormError(pricesError || 'Please wait while current prices load.'); return
+      setFormError(pricesError || 'Please wait while current prices load.')
+      return false
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate, pickUpTime, tripType, returnDate, returnTime,
     })
     if (scheduleError) {
-      event.preventDefault()
       setFormError(scheduleError)
-      return
+      return false
     }
     if (pickUpLocation === dropOffLocation) {
-      event.preventDefault()
       setFormError('Pickup and destination must be different.')
-      return
+      return false
     }
     if (price === null) {
-      event.preventDefault()
       setFormError('This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
-      return
+      return false
     }
     const selectionError = validateTransferSelection({
       pickUpLocation, dropOffLocation, vehicleId: effectiveVehicleId, tripType,
       passengerCount: safePassengers, luggageCount: safeLuggages, babySeatCount: babySeats,
     })
     if (selectionError) {
-      event.preventDefault()
       setFormError(selectionError)
-      return
+      return false
     }
     if (flightNumber.trim() && !/^[A-Za-z0-9 -]{1,20}$/.test(flightNumber.trim())) {
-      event.preventDefault()
       setFormError('Please enter a valid flight number (up to 20 letters, digits, spaces or hyphens).')
-      return
+      return false
     }
     setFormError('')
     try {
@@ -174,15 +221,16 @@ export function BookingFormPage() {
         }),
       )
     } catch {
-      event.preventDefault()
       setFormError('Your browser could not save the transfer details. Please enable site storage and try again.')
-      return
+      return false
     }
     try {
       sessionStorage.removeItem('lastBookingReceipt')
     } catch {
       // Continue when browser storage is unavailable.
     }
+    navigate('/booking/passenger', { state: journeyState })
+    return true
   }
 
   return (
@@ -200,13 +248,29 @@ export function BookingFormPage() {
               <h1 className="font-title-lg text-title-lg text-admin-primary mb-2">
                 {t("Transfer Information")}
               </h1>
-              <p className="font-body-md text-body-md text-slate-600">
-                {t("Configure your transfer details to see available vehicles.")}
-              </p>
+              <div className="space-y-2 text-sm text-slate-700" data-transfer-preview>
+                <div role="status" aria-live="polite" aria-atomic="true">
+                  {routeDestination && priceDisplay && priceDisplay.amount > 0 ? <>
+                    <p className="font-semibold text-admin-primary break-words">{t(pickUpLocation)} → {t(dropOffLocation)}</p>
+                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                      <strong className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
+                      <span>{selectedVehicle.name} · {tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</span>
+                    </div>
+                  </> : !pricesLoading && !pricesError && <p>{routeDestination
+                    ? t("No fare available for this route. Please contact us.")
+                    : t("Choose a destination to see the price before entering your travel dates.")}</p>}
+                </div>
+                <p>{t("No deposit. Pay your driver in cash in GBP or the quoted EUR amount.")}{" "}
+                  <a className="underline underline-offset-2" href="/booking-policy" target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
+                </p>
+              </div>
             </div>
 
             <RequiredFieldNote />
-            <form className="space-y-8" onSubmit={(event) => event.preventDefault()}>
+            <form noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={trackInteraction}
+              onClickCapture={event => {
+                if (event.target instanceof Element && event.target.closest('button[type="button"]')) trackInteraction()
+              }}>
               <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-outline-variant">
                 <button
                   className={`px-8 py-2 rounded-md font-label-sm text-label-sm transition-all ${
@@ -214,6 +278,7 @@ export function BookingFormPage() {
                       ? 'bg-admin-primary text-white'
                       : 'text-slate-600 hover:bg-white'
                   }`}
+                  aria-pressed={tripType === 'one-way'}
                   onClick={() => setTripType('one-way')}
                   type="button"
                 >
@@ -225,6 +290,7 @@ export function BookingFormPage() {
                       ? 'bg-admin-primary text-white'
                       : 'text-slate-600 hover:bg-white'
                   }`}
+                  aria-pressed={tripType === 'round-trip'}
                   onClick={() => setTripType('round-trip')}
                   type="button"
                 >
@@ -238,8 +304,8 @@ export function BookingFormPage() {
                   <select id="booking-pickup" aria-label={t("Pickup Location")} className="w-full px-4 py-3 border border-outline-variant rounded-lg" value={pickUpLocation} onChange={(event) => { const next = event.target.value; setPickUpLocation(next); setDropOffLocation(next === 'Dalaman Airport' ? '' : 'Dalaman Airport'); setFormError('') }}>
                     <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>
                     {groupedDestinationOptions.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.names.map((destination) => <option key={destination} value={destination}>{destination}</option>)}
+                      <optgroup key={group.label} label={t(group.label)}>
+                        {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
                       </optgroup>
                     ))}
                   </select>
@@ -250,8 +316,8 @@ export function BookingFormPage() {
                     <option value="">{t("Select destination")}</option>
                     {availableDestinations.includes("Dalaman Airport") && <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>}
                     {pickUpLocation === "Dalaman Airport" && groupedDestinationOptions.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.names.map((destination) => <option key={destination} value={destination}>{destination}</option>)}
+                      <optgroup key={group.label} label={t(group.label)}>
+                        {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
                       </optgroup>
                     ))}
                   </select>
@@ -276,7 +342,9 @@ export function BookingFormPage() {
                   min={today}
                   value={pickUpDate}
                   onFocus={refreshToday}
-                  onChange={(value) => { refreshToday(); if (!value || value >= turkeyToday()) { setPickUpDate(value); setFormError('') } else { setFormError('Please select today or a future date in Turkey.') } }}
+                  inputRef={pickupDateRef}
+                  error={pickupDateError ? t(pickupDateError) : undefined}
+                  onChange={(value) => { refreshToday(); setPickUpDate(value); setFormError('') }}
                 />
                 <TextField
                   icon="schedule"
@@ -290,11 +358,16 @@ export function BookingFormPage() {
 
               {tripType === 'round-trip' && (
                 <div className="space-y-3 rounded-lg border border-outline-variant bg-slate-50 p-4">
-                  <p className="font-semibold">{t("Return journey:")} {dropOffLocation || t("Destination")} → {pickUpLocation}</p>
+                  <p className="font-semibold">{t("Return journey:")} {dropOffLocation ? t(dropOffLocation) : t("Destination")} → {t(pickUpLocation)}</p>
                   <p className="text-sm text-slate-600">{t("Choose when you want to travel back. Your return does not have to be on the same day or at the same time.")}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
-                    <TextField icon="calendar_today" label={t("Return Date")} required type="date" min={pickUpDate && pickUpDate > today ? pickUpDate : today} value={returnDate} onFocus={refreshToday} onChange={(value) => { refreshToday(); if (!value || (value >= turkeyToday() && (!pickUpDate || value >= pickUpDate))) { setReturnDate(value); setFormError('') } else { setFormError('Return date cannot be before pickup date or today.') } }} />
-                    <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime} onChange={setReturnTime} />
+                    <TextField icon="calendar_today" label={t("Return Date")} required type="date"
+                      min={minReturnDate} value={returnDate} onFocus={refreshToday}
+                      inputRef={returnDateRef} error={returnDateError ? t(returnDateError) : undefined}
+                      onChange={(value) => { refreshToday(); setReturnDate(value); setFormError('') }} />
+                    <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime}
+                      inputRef={returnTimeRef} error={returnTimeError ? t(returnTimeError) : undefined}
+                      onChange={(value) => { setReturnTime(value); setFormError('') }} />
                   </div>
                 </div>
               )}
@@ -307,6 +380,7 @@ export function BookingFormPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-grid">
                   {availableVehicles.map((vehicle) => {
                     const isSelected = effectiveVehicleId === vehicle.id
+                    const vehiclePrice = findPriceDisplay(routeDestination, vehicle.id, tripType)
 
                     return (
                       <button
@@ -329,7 +403,7 @@ export function BookingFormPage() {
                         </p>
                         <div className="flex justify-between items-center">
                           <span className="font-title-md text-title-md text-admin-primary">
-                            {findTransferPrice(routeDestination, vehicle.id, tripType) === null ? t("Select destination") : `£${findTransferPrice(routeDestination, vehicle.id, tripType)?.toFixed(2)}`}
+                            {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
                           </span>
                           <span
                             className={`material-symbols-outlined text-secondary ${
@@ -374,18 +448,20 @@ export function BookingFormPage() {
                 />
               </div>
 
+              {overCapacity && <p role="alert" tabIndex={-1} id="vehicle-capacity-warning" className="text-error">
+                {t("Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.")}
+              </p>}
               {formError && <p role="alert" className="text-error">{t(formError)}</p>}
               <div className="pt-8 border-t border-outline-variant flex justify-end">
-                <Link
+                <button
                   className="px-12 py-4 bg-admin-primary text-on-primary font-title-md text-title-md rounded-lg hover:opacity-90 transition-all flex items-center gap-2 group"
-                  onClick={saveTransferInfo}
-                  to="/booking/passenger"
+                  type="submit"
                 >
                   {t("Next: Passenger Details")}
-                  <span translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
+                  <span aria-hidden="true" translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
                     arrow_forward
                   </span>
-                </Link>
+                </button>
               </div>
             </form>
           </section>
@@ -398,7 +474,7 @@ export function BookingFormPage() {
             dropOffLocation={dropOffLocation}
             pickUpDate={pickUpDate}
             pickUpTime={pickUpTime}
-            priceLabel={priceLabel}
+            priceDisplay={priceDisplay}
             priceGbp={price}
             tripType={tripType}
           />
@@ -467,6 +543,8 @@ function TextField({
   onFocus,
   value,
   required = false,
+  inputRef,
+  error,
 }: {
   icon: string
   label: string
@@ -477,6 +555,8 @@ function TextField({
   min?: string
   onFocus?: () => void
   value?: string
+  inputRef?: Ref<HTMLInputElement>
+  error?: string
 }) {
   const fieldId = useId()
   return (
@@ -490,6 +570,9 @@ function TextField({
         </span>
         <input
           id={fieldId}
+          ref={inputRef}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? fieldId + '-error' : undefined}
           required={required}
           className="w-full pl-10 pr-4 py-3 border border-outline-variant rounded-lg focus:ring-2 focus:ring-admin-primary focus:border-admin-primary font-body-md text-body-md outline-none"
           onChange={(event) => onChange?.(event.target.value)}
@@ -500,6 +583,7 @@ function TextField({
           value={value}
         />
       </div>
+      {error && <p id={fieldId + '-error'} role="alert" className="text-sm text-error">{error}</p>}
     </div>
   )
 }
@@ -563,7 +647,7 @@ function BookingSummary({
   dropOffLocation,
   pickUpDate,
   pickUpTime,
-  priceLabel,
+  priceDisplay,
   priceGbp,
   tripType,
 }: {
@@ -574,7 +658,7 @@ function BookingSummary({
   dropOffLocation: string
   pickUpDate: string
   pickUpTime: string
-  priceLabel: string
+  priceDisplay: TransferPriceDisplay | null
   priceGbp: number | null
   tripType: 'one-way' | 'round-trip'
 }) {
@@ -616,7 +700,12 @@ function BookingSummary({
             <SummaryRow
               icon="group"
               label={t("Passengers")}
-              value={`${passengers} Adults, ${babySeats} Infant`}
+              value={String(passengers)}
+            />
+            <SummaryRow
+              icon="child_care"
+              label={t("Baby Seats")}
+              value={String(babySeats)}
             />
             <SummaryRow
               icon="calendar_today"
@@ -633,7 +722,7 @@ function BookingSummary({
                 {t("Subtotal")}
               </span>
               <span className="font-label-sm text-label-sm text-admin-primary">
-                {priceLabel}
+                {priceGbp === null ? t("Price on request") : <PriceDisplay amount={priceGbp} compact />}
               </span>
             </div>
 
@@ -643,7 +732,7 @@ function BookingSummary({
                   {t("Estimated Total")}
                 </span>
                 <div className="font-title-lg text-title-lg text-admin-primary">
-                  {priceLabel}
+                  {priceDisplay ? <PriceDisplay {...priceDisplay} /> : t("Price on request")}
                 </div>
               </div>
               <div className="text-[10px] text-slate-600 text-right">

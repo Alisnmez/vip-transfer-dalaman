@@ -26,6 +26,45 @@ export async function createAdminSession(): Promise<void> {
     method: 'POST', credentials: 'include', headers: { Authorization: authorization },
   })
   if (!response.ok) throw bookingHttpError(response.status)
+  if (response.status !== 204) throw bookingInvalidSuccessResponse()
+}
+
+export type Programme2027CashConfirmation = {
+  bookingId: number
+  serviceStatus: 'COMPLETED'
+  customerCashStatus: 'DALAMANWAY_VERIFIED'
+  receivedPence: number
+  currency: 'GBP'
+  receivedAt: string
+  recordedAt: string
+  partnerEarningsStatus: 'EARNED' | 'UNDER_REVIEW'
+  earnedPence: number | null
+}
+
+type Programme2027CashStatus = {
+  expectedPence: number
+  currency: 'GBP'
+  confirmation: Programme2027CashConfirmation | null
+  observation: {
+    state: 'NOT_COLLECTED' | 'PARTIAL' | 'WITH_DRIVER'
+    observedPence: number
+    observedAt: string
+    recordedAt: string
+  } | null
+}
+
+export function getProgramme2027Cash(id: number) {
+  return request<Programme2027CashStatus | undefined>(`${BOOKING_URL}/${id}/programme-2027/cash`, { cache: 'no-store' }, true)
+}
+
+export async function confirmProgramme2027Cash(id: number, receivedPence: number, receivedAt: string) {
+  // Unlike older booking mutations, this isolated endpoint demands CSRF even with Basic.
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  return request<Programme2027CashConfirmation>(`${BOOKING_URL}/${id}/programme-2027/cash/confirm`, {
+    method: 'POST',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({ receivedPence, receivedAt, currency: 'GBP' }),
+  }, true)
 }
 
 export async function endAdminSession(): Promise<void> {
@@ -82,6 +121,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
       throw bookingHttpError(response.status, error?.message)
     }
 
+    if (url === ADMIN_AUTH_URL && response.status !== 204) throw bookingInvalidSuccessResponse()
     const responseText = await response.text()
     try {
       return (responseText ? JSON.parse(responseText) : undefined) as T
@@ -103,7 +143,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
 
 export function checkAdminAccess() {
   // Authentication does not need to download private booking details.
-  return request<void>(ADMIN_AUTH_URL, undefined, true, 150000)
+  return request<void>(ADMIN_AUTH_URL, { cache: 'no-store' }, true, 150000)
 }
 
 export type DashboardSummary = {

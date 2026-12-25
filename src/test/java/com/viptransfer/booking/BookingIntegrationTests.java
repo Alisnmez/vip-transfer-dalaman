@@ -265,7 +265,7 @@ class BookingIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.customerName").value("Integration Test"))
-                .andExpect(jsonPath("$.price").value(42.5))
+                .andExpect(jsonPath("$.price").value(44.5))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
                 .andReturn().getResponse().getContentAsString();
 
@@ -646,7 +646,7 @@ class BookingIntegrationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(request))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.price").value(42.5));
+                .andExpect(jsonPath("$.price").value(44.5));
     }
     @Test
     void savesIndependentReturnDateAndTime() throws Exception {
@@ -672,7 +672,7 @@ class BookingIntegrationTests {
                 .andExpect(jsonPath("$.returnDateTime").value(returning.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"))))
                 .andExpect(jsonPath("$.tripType").value("round-trip"))
                 .andExpect(jsonPath("$.status").value("CONFIRMED"))
-                .andExpect(jsonPath("$.price").value(85.0)); // Marmaris: GBP 42.50 each way.
+                .andExpect(jsonPath("$.price").value(89.0)); // No campaign fixture: approved normal GBP 44.50 each way.
     }
 
     @Test

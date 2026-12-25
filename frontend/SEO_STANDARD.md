@@ -120,10 +120,10 @@
 ## Kaynak dizini
 
 - [frontend/SEO_STANDARD.md (feature/booking-integration)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/feature/booking-integration/frontend/SEO_STANDARD.md)
-- [docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md (feature/booking-integration)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/feature/booking-integration/docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md)
+- [docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md (feature/booking-integration)](#archive-four-market-research)
 - [docs/UK_SEO_CONTENT_PLAN_2026-11-21.md (feature/booking-integration)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/feature/booking-integration/docs/UK_SEO_CONTENT_PLAN_2026-11-21.md)
 - [docs/UK_SEO_CONTENT_PLAN_2026-11-21.md (codex/uk-seo-fethiye-guide-20261121)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/codex/uk-seo-fethiye-guide-20261121/docs/UK_SEO_CONTENT_PLAN_2026-11-21.md)
-- [docs/DALAMANWAY_UK_COMPETITOR_DEEP_RESEARCH.md (feature/booking-integration)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/feature/booking-integration/docs/DALAMANWAY_UK_COMPETITOR_DEEP_RESEARCH.md)
+- [docs/DALAMANWAY_UK_COMPETITOR_DEEP_RESEARCH.md (feature/booking-integration)](#archive-uk-competitor-research)
 - [docs/BRANCH_WORKFLOW_HANDOFF_2026-11-21.md (feature/booking-integration)](https://github.com/Alisnmez/vip-transfer-dalaman/blob/feature/booking-integration/docs/BRANCH_WORKFLOW_HANDOFF_2026-11-21.md)
 
 ---
@@ -453,7 +453,7 @@ Canlı `/booking` ilk HTML'de hâlâ ana sayfa canonical'i ve `index,follow` dö
 
 SEO dalındaki prerender testinin sözdizimi düzeltildi. Test, 12 genel adresin tamamında tek canonical ve H1, benzersiz title, Open Graph/Twitter etiketleri ve test ortamının indeksleme sınırlarını doğruluyor. Yerelde 84 test, lint ve üretim ayarlı frontend derlemesi geçti. Bu testler gerçek Google indeks durumu yerine üretilen HTML çıktısını denetler.
 
-Bir sonraki geliştirme için dil seçicisinin mevcut EN/DE/RU davranışı ve İngilizce adresler korunmalı. Ayrı dil URL'leri ve karşılıklı hreflang uygulamadan önce ilgili sayfaların tam çevirileri ve sunucu yönlendirmeleri doğrulanmalı. Önceki araştırma ve karar kaydı [SEO dört pazar araştırmasında](../docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md) bulunuyor.
+Bir sonraki geliştirme için dil seçicisinin mevcut EN/DE/RU davranışı ve İngilizce adresler korunmalı. Ayrı dil URL'leri ve karşılıklı hreflang uygulamadan önce ilgili sayfaların tam çevirileri ve sunucu yönlendirmeleri doğrulanmalı. Önceki araştırma ve karar kaydı [SEO dört pazar araştırmasında](#archive-four-market-research) bulunuyor.
 
 ### Uygulama yolları için noindex — 19 Kasım 2026
 
@@ -568,7 +568,7 @@ Search Console, son okuma tarihi 19 Kasım olan başarılı site haritasında 28
 
 ## 24 Kasım 2026 — Birleşik SEO çalışma planı (güncel devam noktası)
 
-Bu bölüm eski görev listelerinin önceliklerini günceller; tarihsel kayıtları silmez. Dört pazar araştırması için [araştırma eki](../docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md). UK birincil ölçüm pazarıdır; DE/RU mevcut kapsam korunur. TR ayrı izlenir.
+Bu bölüm eski görev listelerinin önceliklerini günceller; tarihsel kayıtları silmez. Dört pazar araştırması için [araştırma eki](#archive-four-market-research). UK birincil ölçüm pazarıdır; DE/RU mevcut kapsam korunur. TR ayrı izlenir.
 
 ### Başlangıç verisi ve kanıt sınırı
 
@@ -1039,7 +1039,7 @@ Canlı `/booking` ilk HTML'de hâlâ ana sayfa canonical'i ve `index,follow` dö
 
 SEO dalındaki prerender testinin sözdizimi düzeltildi. Test, 12 genel adresin tamamında tek canonical ve H1, benzersiz title, Open Graph/Twitter etiketleri ve test ortamının indeksleme sınırlarını doğruluyor. Yerelde 84 test, lint ve üretim ayarlı frontend derlemesi geçti. Bu testler gerçek Google indeks durumu yerine üretilen HTML çıktısını denetler.
 
-Bir sonraki geliştirme için dil seçicisinin mevcut EN/DE/RU davranışı ve İngilizce adresler korunmalı. Ayrı dil URL'leri ve karşılıklı hreflang uygulamadan önce ilgili sayfaların tam çevirileri ve sunucu yönlendirmeleri doğrulanmalı. Önceki araştırma ve karar kaydı [SEO dört pazar araştırmasında](../docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md) bulunuyor.
+Bir sonraki geliştirme için dil seçicisinin mevcut EN/DE/RU davranışı ve İngilizce adresler korunmalı. Ayrı dil URL'leri ve karşılıklı hreflang uygulamadan önce ilgili sayfaların tam çevirileri ve sunucu yönlendirmeleri doğrulanmalı. Önceki araştırma ve karar kaydı [SEO dört pazar araştırmasında](#archive-four-market-research) bulunuyor.
 
 ### Uygulama yolları için noindex — 19 Kasım 2026
 
@@ -1204,6 +1204,8 @@ Aşağıdaki beş workflow `d0aa7a2` commit'inde **completed/success** olarak do
 
 
 ---
+
+<a name="archive-four-market-research"></a>
 
 # Arşiv eki — docs/SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md (feature/booking-integration)
 
@@ -1555,6 +1557,8 @@ Do not publish pages 3–5 until the underlying business details are verified. A
 
 ---
 
+<a name="archive-uk-competitor-research"></a>
+
 # Arşiv eki — docs/DALAMANWAY_UK_COMPETITOR_DEEP_RESEARCH.md (feature/booking-integration)
 
 Kaynak blob: `3d394c28125604633a2cb6987036e4788a9d23a0`. Tarihsel içerik, yeniden doğrulanmadı.
@@ -1865,7 +1869,7 @@ Her uygulama ayrı dal/PR → CI → Render test → kullanıcı incelemesi ve a
 
 ## 17. Kaynak ve kanıt dizini
 
-Tüm yeni kaynaklar **20 Kasım 2026** tarihinde incelendi. Alan adı profillerinin birincil bağlantıları §4, trafik araçları §6, HTTP ve kod adresleri §8–9’dadır. Önceki iç araştırmalar [yayın sonrası plan](CANLI_YAYIN_SONRASI_GELISTIRMELER.md), [eksik ve yayın kapıları](EKSIKLERIMIZ.md) ve [dört pazar SEO eki](SEO_FOUR_MARKETS_RESEARCH_2026-11-19.md) ile izlenir.
+Tüm yeni kaynaklar **20 Kasım 2026** tarihinde incelendi. Alan adı profillerinin birincil bağlantıları §4, trafik araçları §6, HTTP ve kod adresleri §8–9’dadır. Önceki iç araştırmalar [yayın sonrası plan](../docs/CANLI_YAYIN_SONRASI_GELISTIRMELER.md), [eksik ve yayın kapıları](https://github.com/Alisnmez/vip-transfer-dalaman/blob/7cfec8738e3c9fb211212cb48d350a35dcd4131d/docs/EKSIKLERIMIZ.md) ve [dört pazar SEO eki](#archive-four-market-research) ile izlenir.
 
 Ek yöntem kaynakları: [Google Ads Keyword Planner](https://support.google.com/google-ads/answer/3022575?hl=en) · [Google Trends](https://support.google.com/trends/answer/4365533?hl=en) · [Google Search Console](https://support.google.com/webmasters/answer/7576553?hl=en) · [Google uluslararası SEO](https://developers.google.com/search/docs/specialty/international/localized-versions) · [Google PSI](https://developers.google.com/speed/docs/insights/v5/about) · [Google işletme profili](https://support.google.com/business/answer/3038177?hl=en) · [CAA ulaşım](https://www.caa.co.uk/Documents/Download/24007/87fb7670-4e10-4aeb-942d-509238aa25a1/17511).
 

@@ -5,8 +5,10 @@ import { test } from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import ts from 'typescript'
+import { alternativeResort } from '../src/shared/localization/route-locales.ts'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
+import { formatCurrency } from '../src/features/booking/formatters.ts'
 
 const source = readFileSync(new URL('../src/pages/public/RouteDetailPage.tsx', import.meta.url), 'utf8')
 const require = createRequire(import.meta.url)
@@ -14,13 +16,17 @@ const compiled = ts.transpileModule(source, {
   fileName: 'RouteDetailPage.tsx',
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
 }).outputText
+const priceCompiled = ts.transpileModule(readFileSync(new URL('../src/components/PriceDisplay.tsx', import.meta.url), 'utf8'), {
+  fileName: 'PriceDisplay.tsx',
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.ReactJSX },
+}).outputText
 const routes = {
   marmaris: 'Marmaris(Any Hotel)', fethiye: 'Fethiye City Center(Any Hotel)',
   oludeniz: 'Oludeniz(Any Hotel)', gocek: 'Gocek', icmeler: 'Icmeler(Any Hotel)',
-  dalyan: 'Dalyan', sarigerme: 'Sarigerme',
+  dalyan: 'Dalyan', sarigerme: 'Sarigerme', kalkan: 'Kalkan', kas: 'Kas',
 }
-const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }
-const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер' }
+const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }
+const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер', tr: 'Transfer rezervasyonu yap' }
 const currency = (value, language, code) => new Intl.NumberFormat(locales[language], {
   style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(value)
@@ -36,6 +42,8 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       useLocation: () => ({ pathname: localized ? `/${language}/dalaman-${slug}-transfer` : `/routes/${slug}` }),
     },
     '../../content/guides': { travelGuides: [] },
+    '../../content/guides/turkishGuides': { turkishGuides: {} },
+    '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => true },
     '../../features/vehicle-type/fleetCatalogue': { fleetCatalogue },
     '../../features/booking/pricing': { transferPrices },
     '../../features/booking/useTransferPrices': {
@@ -43,10 +51,11 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
         assert.equal(enabled, slug in routes, 'Live fares must be enabled for every supported route')
         return {
           loading, error,
-          findPrice: priceLookup ?? ((destination, vehicleId, tripType) => {
-            const row = transferPrices.find(price => price.destination === destination && price.vehicleId === vehicleId)
-            return row ? row[tripType === 'round-trip' ? 'roundTrip' : 'oneWay'] : null
-          }),
+          findPriceDisplay: (destination, vehicleId, tripType) => {
+            const amount = priceLookup ? priceLookup(destination, vehicleId, tripType)
+              : transferPrices.find(price => price.destination === destination && price.vehicleId === vehicleId)?.[tripType === 'round-trip' ? 'roundTrip' : 'oneWay']
+            return amount == null ? null : { amount }
+          },
         }
       },
     },
@@ -57,17 +66,25 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
     },
     '../../features/route-price/airport-arrival-notes.json': {
       __esModule: true,
-      default: Object.fromEntries(Object.keys(routes).map(key => [key, { en: 'Arrival details', de: 'Ankunft', ru: 'Прибытие' }])),
+      default: Object.fromEntries(Object.keys(routes).map(key => [key, { en: 'Arrival details', de: 'Ankunft', ru: 'Прибытие', tr: 'Varış bilgileri' }])),
     },
     '../../features/route-price/routeJourney': { routeJourneyContent: () => null },
     '../../shared/localization/language': { useLanguage: () => ({ language, setLanguage: () => {} }) },
     './PublicNavbar': { PublicNavbar: () => null },
     '../../shared/localization/route-locales': {
+      alternativeResort,
       matchLocalizedRoute: () => localized ? { slug, copy: { heading: 'Localized transfer heading', intro: 'Localized introduction' } } : null,
       routeLanguageLabels: Object.fromEntries(Object.keys(locales).map(key => [key, { name: key, fleet: 'Fleet', vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage', fare: 'Fares' }])),
-      routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
+      routeLanguages: Object.keys(locales).filter(k => k !== 'tr'), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
     },
   }
+  const priceModule = { exports: {} }
+  new Function('require', 'module', 'exports', priceCompiled)(name => {
+    if (name === '../features/booking/formatters') return { formatCurrency }
+    if (name === '../shared/localization/language') return mockedImports['../../shared/localization/language']
+    return require(name)
+  }, priceModule, priceModule.exports)
+  mockedImports['../../components/PriceDisplay'] = priceModule.exports
   const module = { exports: {} }
   new Function('require', 'module', 'exports', compiled)(
     name => Object.hasOwn(mockedImports, name) ? mockedImports[name] : require(name), module, module.exports,
@@ -85,7 +102,7 @@ function assertRequest(hero, slug, language) {
   assert.doesNotMatch(hero, /fixed|sticky|z-\d+/)
 }
 
-test('all seven route heroes expose a request CTA and current GBP/EUR fare in EN, DE and RU', () => {
+test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE, RU and TR', () => {
   for (const [slug, destination] of Object.entries(routes)) {
     for (const language of Object.keys(locales)) {
       const { html, hero, conversionInputs } = renderRoute({ slug, language })
@@ -137,7 +154,9 @@ test('starting fare comes from exact route numeric live prices, not another Feth
     },
   })
   assert.ok(lookups.every(destination => destination === routes.fethiye))
-  assert.match(hero, /From £63\.75 per vehicle · One way/)
+  assert.match(hero, />From<\/span>/)
+  assert.ok(hero.includes(currency(63.75, 'en', 'GBP')))
+  assert.match(hero, /per vehicle · One way/)
   assert.deepEqual(conversionInputs, [63.75])
   assert.doesNotMatch(hero, /Calis|Çalış|£42\.50/)
   assert.match(source, /import \{ convertGbpToEur \} from '\.\.\/\.\.\/features\/booking\/paymentTerms'/)
@@ -148,6 +167,7 @@ test('localized route resolution retains the same destination CTA and translated
     en: /GBP or EUR cash on the service day\. Review the published fare before submitting; your booking is confirmed after a successful save\./,
     de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Prüfen Sie vor dem Absenden den veröffentlichten Preis\. Ihre Buchung wird nach erfolgreicher Speicherung bestätigt\./,
     ru: /Оплата наличными в GBP или EUR в день поездки\. Проверьте опубликованную цену перед отправкой\. Бронирование подтверждается после успешного сохранения\./,
+    tr: /GBP veya EUR.*nakit/i,
   }
   for (const language of Object.keys(locales)) {
     const { hero, html } = renderRoute({ language, localized: true })
@@ -164,4 +184,23 @@ test('mobile hero reduces top/heading space and retains a second request link lo
   assert.match(html, /pt-28 sm:px-8 sm:pt-36/)
   assert.match(html, /text-3xl font-bold text-admin-primary sm:text-5xl/)
   assert.equal(html.split(`href="/booking?destination=${encodeURIComponent(routes.fethiye)}"`).length - 1, 2)
+})
+
+test('the example splits the live one-way Standard Vito fare without changing the booking total', () => {
+  const priceLookup = (key, vehicle, trip) => key === 'Kas' && vehicle === 'vip-minivan' && trip === 'one-way' ? 93.5 : null
+  const { html } = renderRoute({ slug: 'kas', priceLookup })
+  assert.ok(html.includes('£93.50') && html.includes('£23.38 each one way'))
+  for (const options of [{ loading: true }, { error: 'Offline' }, { priceLookup: () => null }, { priceLookup: () => -1 }]) {
+    assert.ok(!renderRoute({ slug: 'kas', ...options }).html.includes('data-fare-example'))
+  }
+})
+
+test('Icmeler shows one-way and return prices from its own route with a separate Marmaris link', () => {
+  const { html } = renderRoute({ slug: 'icmeler', priceLookup: (destination, id, type) => {
+    assert.equal(destination, 'Icmeler(Any Hotel)')
+    return type === 'one-way' ? 45 : 90
+  } })
+  assert.match(html, /href="\/en\/marmaris"/)
+  assert.ok(html.includes('£45.00') && html.includes('£90.00'))
+  assert.match(html, /href="\/booking\?destination=Icmeler\(Any%20Hotel\)"/)
 })

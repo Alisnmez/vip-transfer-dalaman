@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
-import { languages, parseLanguage, useLanguage } from '../../shared/localization/language'
+import { turkishPreviewEnabled } from '../../shared/localization/turkishPreview'
+import { languageOptions, parseLanguage, useLanguage } from '../../shared/localization/language'
 import { publicNavItems } from './publicNavigation'
 import { matchLocalizedRoute, routeLanguagePath } from '../../shared/localization/route-locales'
 
@@ -9,6 +11,15 @@ const navigationCopy = {
   en: { main: 'Main navigation', mobile: 'Mobile navigation', book: 'Book Now', open: 'Open menu', close: 'Close menu', language: 'Website language', explore: 'Explore' },
   de: { main: 'Hauptnavigation', mobile: 'Mobile Navigation', book: 'Jetzt buchen', open: 'Menü öffnen', close: 'Menü schließen', language: 'Sprache der Website', explore: 'Entdecken' },
   ru: { main: 'Главное меню', mobile: 'Мобильное меню', book: 'Забронировать', open: 'Открыть меню', close: 'Закрыть меню', language: 'Язык сайта', explore: 'Обзор' },
+  tr: {
+    main: "Ana gezinme menüsü",
+    mobile: "Mobil gezinme menüsü",
+    book: "Rezervasyon Yap",
+    open: "Menüyü aç",
+    close: "Menüyü kapat",
+    language: "Site dili",
+    explore: "Keşfet",
+  },
 }
 
 export function PublicNavbar() {
@@ -18,16 +29,17 @@ export function PublicNavbar() {
 
 function PublicNavbarContent() {
   const { language, setLanguage } = useLanguage()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   const navigate = useNavigate()
-  const localized = matchLocalizedRoute(pathname)
+  const localized = matchLocalizedRoute(pathname, turkishPreviewEnabled())
   const copy = navigationCopy[language]
   const [menuOpen, setMenuOpen] = useState(false)
   const [exploreOpen, setExploreOpen] = useState(false)
   const exploreRef = useRef<HTMLDivElement>(null)
   const mainItems = publicNavItems.filter(item => ['/', '/routes', '/vehicles'].includes(item.to))
   const manageItem = publicNavItems.find(item => item.to === '/booking/lookup')
-  const exploreItems = publicNavItems.filter(item => ['/services', '/guides', '/faq', '/reviews', '/contact'].includes(item.to))
+  const exploreItems = publicNavItems.filter(item => ['/services', '/guides', '/faq', '/reviews', '/contact', '/partners'].includes(item.to))
 
   useEffect(() => {
     if (!exploreOpen) return
@@ -47,12 +59,12 @@ function PublicNavbarContent() {
 
   return (
     <header className="fixed left-0 top-0 z-50 h-20 w-full border-b border-outline-variant bg-white shadow-sm">
-      <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter">
-        <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to="/">
-          <img src="/dalamanway-logo.svg" alt="DalamanWay — Private Airport Transfers" className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px]" />
+      <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter lg:px-4 xl:px-gutter">
+        <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to={campaignThemePreviewHref('/', preview)}>
+          <img src="/dalamanway-logo.svg" alt="DalamanWay — Private Airport Transfers" className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px] lg:max-w-[160px] xl:max-w-[240px]" />
         </Link>
 
-        <nav aria-label={copy.main} className="hidden min-w-0 items-center justify-center gap-3 2xl:gap-5 2xl:flex">
+        <nav aria-label={copy.main} className="hidden min-w-0 items-center justify-center gap-2 lg:flex xl:gap-3 2xl:gap-5">
           {mainItems.map((item) => (
             <NavLink
               className={({ isActive }) =>
@@ -64,7 +76,7 @@ function PublicNavbarContent() {
               }
               end={item.to === '/'}
               key={item.to}
-              to={item.to}
+              to={campaignThemePreviewHref(item.to, preview)}
             >
               {item.translations[language]}
             </NavLink>
@@ -72,12 +84,14 @@ function PublicNavbarContent() {
           <div className="relative" ref={exploreRef}>
             <button type="button" aria-expanded={exploreOpen} aria-controls="explore-navigation" onClick={() => setExploreOpen(open => !open)} className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-on-surface-variant hover:text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary">
               {copy.explore}
-              <span aria-hidden="true" className="material-symbols-outlined text-lg">{exploreOpen ? 'expand_less' : 'expand_more'}</span>
+              <svg aria-hidden="true" className={`h-4 w-4 shrink-0 ${exploreOpen ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none">
+                <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
             </button>
             {exploreOpen && (
               <div id="explore-navigation" className="absolute left-0 top-full mt-4 w-56 rounded-lg border border-slate-200 bg-white p-2 shadow-xl">
                 {exploreItems.map(item => (
-                  <NavLink key={item.to} to={item.to} onClick={() => setExploreOpen(false)} className={({ isActive }) => 'block rounded-md px-3 py-2 text-sm font-semibold ' + (isActive ? 'bg-slate-100 text-admin-primary' : 'text-slate-700 hover:bg-slate-50')}>
+                  <NavLink key={item.to} to={campaignThemePreviewHref(item.to, preview)} onClick={() => setExploreOpen(false)} className={({ isActive }) => 'block rounded-md px-3 py-2 text-sm font-semibold ' + (isActive ? 'bg-slate-100 text-admin-primary' : 'text-slate-700 hover:bg-slate-50')}>
                     {item.translations[language]}
                   </NavLink>
                 ))}
@@ -91,23 +105,28 @@ function PublicNavbarContent() {
           <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to="/booking">
             {copy.book}
           </Link>
-          <select
-            aria-label={copy.language}
-            className="h-11 max-w-28 rounded-lg border border-slate-200 bg-white px-2 text-sm font-semibold text-admin-primary"
-            value={language}
-            onChange={event => {
-              const next = parseLanguage(event.target.value)
-              setLanguage(next)
-              if (localized) navigate(routeLanguagePath(localized.slug, next))
-            }}
-          >
-            {Object.entries(languages).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
-          </select>
+          <div className="relative shrink-0">
+            <select
+              aria-label={copy.language}
+              className="h-11 w-28 appearance-none rounded-lg border border-slate-200 bg-white bg-none pl-3 pr-9 text-sm font-semibold text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary"
+              value={language}
+              onChange={event => {
+                const next = parseLanguage(event.target.value)
+                setLanguage(next)
+                if (localized) navigate(routeLanguagePath(localized.slug, next))
+              }}
+            >
+              {Object.entries(languageOptions()).map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+            </select>
+            <svg aria-hidden="true" data-language-chevron className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-admin-primary" viewBox="0 0 16 16" fill="none">
+              <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
           <button
             aria-controls="mobile-navigation"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? copy.close : copy.open}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-admin-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary 2xl:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-admin-primary hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary lg:hidden"
             onClick={() => setMenuOpen((open) => !open)}
             type="button"
           >
@@ -117,7 +136,7 @@ function PublicNavbarContent() {
       </div>
 
       {menuOpen && (
-        <nav aria-label={copy.mobile} className="absolute left-0 right-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-xl 2xl:hidden" id="mobile-navigation">
+        <nav aria-label={copy.mobile} className="absolute left-0 right-0 top-full max-h-[calc(100dvh-5rem)] overflow-y-auto border-b border-slate-200 bg-white px-4 pb-5 pt-3 shadow-xl lg:hidden" id="mobile-navigation">
           <div className="mx-auto flex max-w-container-max flex-col gap-1">
             {publicNavItems.map((item) => (
               <NavLink
@@ -125,7 +144,7 @@ function PublicNavbarContent() {
                 end={item.to === '/'}
                 key={item.to}
                 onClick={() => setMenuOpen(false)}
-                to={item.to}
+                to={campaignThemePreviewHref(item.to, preview)}
               >
                 {item.translations[language]}
               </NavLink>

@@ -102,6 +102,37 @@ const reviewsCopy = {
     loadError: "Не удалось загрузить отзывы. Попробуйте ещё раз.",
     submitError: "Не удалось отправить отзыв. Попробуйте позже.",
   },
+  tr: {
+    eyebrow: "Deneyimleriniz",
+    title: "Müşteri Yorumları",
+    intro: "Yolcularımızın geri bildirimlerine değer veriyoruz. Gerçek müşteri yorumları, yayınlanmaya uygun olduklarında burada paylaşılır.",
+    published: "Yayımlanan müşteri yorumları",
+    pages: "Yorum sayfaları",
+    previous: "Önceki",
+    page: "Sayfa",
+    of: "/",
+    next: "Sonraki",
+    share: "Yorum paylaş",
+    experience: "Deneyiminizi paylaşın",
+    guidance: "Yolculuğunuzu anlatın. Yorumunuz yayımlanmadan önce ekibimiz tarafından kontrol edilir.",
+    name: "Adınız",
+    required: "* zorunlu",
+    rating: "Puanınız",
+    choose: "1 ile 5 yıldız arasında puan seçin",
+    select: "Yıldız puanı seçin",
+    review: "Yorumunuz",
+    permission: "Adımın ve yorumumun incelendikten sonra bu sitede yayımlanmasına izin veriyorum.",
+    submitting: "Gönderiliyor...",
+    submit: "Yorumu Gönder",
+    success: "Teşekkürler! Yorumunuz başarıyla alındı ve yayımlanmak için onay bekliyor.",
+    book: "Transfer Rezervasyonu Yap",
+    unauthorized: "Yönetici oturumunuz yetkilendirilmemiş. Yeniden giriş yapın.",
+    conflict: "Yorumun durumu değişti. Güncel durumu görmek için yenileyin.",
+    limit: "Çok fazla talep gönderildi. Lütfen bekleyip tekrar deneyin.",
+    invalid: "Yorum bilgileri geçersiz. Formu kontrol edin.",
+    loadError: "Yorumlar yüklenemedi. Tekrar deneyin.",
+    submitError: "Yorumunuz gönderilemedi. Daha sonra tekrar deneyin.",
+  },
 }
 
 const feedbackKeys: Record<string, keyof typeof reviewsCopy.en> = {
@@ -114,20 +145,22 @@ const feedbackKeys: Record<string, keyof typeof reviewsCopy.en> = {
   ["Unable to submit your review. Please try again later."]: "submitError",
 }
 
-function ratingText(language: 'en' | 'de' | 'ru', value: number) {
+function ratingText(language: 'en' | 'de' | 'ru' | 'tr', value: number) {
   return {
     en: `${value} out of 5 stars`,
     de: `${value} von 5 Sternen`,
     ru: `${value} из 5 звёзд`,
+    tr: `5 üzerinden ${value} yıldız`,
   }[language]
 }
 
-function starLabel(language: 'en' | 'de' | 'ru', count: number) {
+function starLabel(language: 'en' | 'de' | 'ru' | 'tr', count: number) {
   const plural = count !== 1
   return {
     en: plural ? ' stars' : ' star',
     de: plural ? ' Sterne' : ' Stern',
     ru: count === 5 ? ' звёзд' : plural ? ' звезды' : ' звезда',
+    tr: ' yıldız',
   }[language]
 }
 

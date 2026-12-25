@@ -15,6 +15,13 @@ const translations = {
   en: { heading: 'Guests on Board', pause: 'Pause guest photos', resume: 'Resume guest photos', more: 'View guest gallery', alt: 'Passengers seated inside a private transfer vehicle' },
   de: { heading: 'Gäste an Bord', pause: 'Fotoband anhalten', resume: 'Fotoband fortsetzen', more: 'Fotogalerie ansehen', alt: 'Fahrgäste im Innenraum eines privaten Transferfahrzeugs' },
   ru: { heading: 'Гости в салоне', pause: 'Остановить прокрутку фото', resume: 'Продолжить прокрутку фото', more: 'Смотреть фотогалерею', alt: 'Пассажиры в салоне автомобиля для индивидуального трансфера' },
+  tr: {
+    heading: "Yolcularımızdan Kareler",
+    pause: "Yolcu fotoğraflarını duraklat",
+    resume: "Yolcu fotoğraflarını oynat",
+    more: "Yolcu galerisine bak",
+    alt: "Özel transfer aracının içinde oturan yolcular",
+  },
 }
 
 export function GuestPhotos({ gallery = false }: { gallery?: boolean }) {

@@ -10,6 +10,9 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
+import org.springframework.core.io.ByteArrayResource;
+import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.nio.charset.StandardCharsets;
 
@@ -44,7 +47,11 @@ public class GmailGateway implements EmailGateway {
         try {
             Map<?, ?> data = json.readValue(payload, Map.class);
             var message = sender.createMimeMessage();
-            var helper = new MimeMessageHelper(message, data.get("html") instanceof String html && !html.isBlank(), StandardCharsets.UTF_8.name());
+            Object rawAttachments = data.get("attachments");
+            if (rawAttachments != null && !(rawAttachments instanceof List<?>)) throw new IllegalArgumentException("Invalid attachments");
+            List<?> attachments = rawAttachments == null ? List.of() : (List<?>) rawAttachments;
+            if (attachments.size() > 1) throw new IllegalArgumentException("Too many attachments");
+            var helper = new MimeMessageHelper(message, !attachments.isEmpty() || data.get("html") instanceof String html && !html.isBlank(), StandardCharsets.UTF_8.name());
             // Enforce authenticated identity rather than accepting an arbitrary From from old queue entries.
             helper.setFrom(ACCOUNT, "DalamanWay");
             var recipients = (java.util.List<?>) data.get("to");
@@ -54,6 +61,19 @@ public class GmailGateway implements EmailGateway {
             String html = (String) data.get("html");
             if (html != null && !html.isBlank()) helper.setText((String) data.get("text"), html);
             else helper.setText((String) data.get("text"), false);
+            // Frozen report bytes only: never fetch a URL or expose a public financial download link.
+            for (Object value : attachments) {
+                if (!(value instanceof Map<?, ?> attachment)
+                        || !(attachment.get("filename") instanceof String filename)
+                        || !filename.matches("[A-Za-z0-9][A-Za-z0-9._-]{0,149}\\.pdf")
+                        || !(attachment.get("content") instanceof String encoded)
+                        || encoded.length() > 700_000) throw new IllegalArgumentException("Invalid PDF attachment");
+                byte[] bytes = Base64.getDecoder().decode(encoded);
+                if (bytes.length < 5 || bytes.length > 512 * 1024
+                        || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-"))
+                    throw new IllegalArgumentException("Invalid PDF attachment");
+                helper.addAttachment(filename, new ByteArrayResource(bytes), "application/pdf");
+            }
             message.setHeader("X-DalamanWay-Event", eventId);
             sender.send(message);
             return message.getMessageID() == null ? "smtp-" + eventId : message.getMessageID();
@@ -62,7 +82,7 @@ public class GmailGateway implements EmailGateway {
         } catch (MailException error) {
             // SMTP has no provider idempotency API. An uncertain send must be reviewed, never blindly resent.
             throw new DeliveryFailure("SMTP_UNKNOWN", false);
-        } catch (java.io.IOException | MessagingException | IllegalStateException error) {
+        } catch (java.io.IOException | MessagingException | IllegalStateException | IllegalArgumentException error) {
             throw new DeliveryFailure("SMTP_MESSAGE", false);
         }
     }

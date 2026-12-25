@@ -1,8 +1,12 @@
 # Production database migration and release gate
 
-## Current state
+> Current Render targets and database release rules are in the [deployment workflow](DEPLOYMENT_WORKFLOW.md#environments). This document retains the original migration and acceptance evidence.
+
+<a name="current-state"></a>
+
+## Original rollout checkpoint
 - Hibernate schema mode defaults to `update`; production must set `HIBERNATE_DDL_AUTO=validate`.
-- **No Flyway baseline or migrations are installed yet.** Setting `validate` alone does not provide migration management.
+- At this checkpoint, the project had no Flyway baseline or checked-in migrations. Setting `validate` alone does not provide migration management.
 - Never run `baseline`, `repair`, or a schema-changing migration against an existing customer database before inventory, tested backup and explicit release approval.
 
 ## Before introducing Flyway
@@ -27,4 +31,4 @@ Use only explicitly labeled synthetic test data and an isolated staging database
 The `postgres-backup-restore.yml` workflow verifies `pg_dump`/`pg_restore` on a **disposable synthetic PostgreSQL 16 database**. It is not evidence that a backup of the real staging or production database exists, nor that a real customer database can be restored.
 
 ## Production go/no-go
-Production remains **NO-GO** until the real E2E, schema inventory, backup/restore rehearsal, security audit, admin authorization review, email delivery, privacy/legal content and production infrastructure are verified. Paid resources and production changes require explicit approval.
+The original launch gate required verification of the real E2E, schema inventory, backup/restore rehearsal, security audit, admin authorization review, email delivery, privacy/legal content and production infrastructure before launch. Paid resources and production changes require explicit approval.

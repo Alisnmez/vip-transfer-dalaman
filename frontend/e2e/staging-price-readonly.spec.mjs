@@ -1,0 +1,336 @@
+import { readFile } from 'node:fs/promises'
+import { test, expect } from '@playwright/test'
+
+const site = 'https://dw-test-web-test.up.railway.app'
+const api = site + '/api'
+const destination = 'Marmaris(Any Hotel)'
+const fleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'minibus-long', 'vip-minibus', 'vip-minibus-long']
+const money = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
+
+test.skip(process.env.DW_REAL_STAGING !== '1', 'Explicit TEST-only deployed read-only check')
+test('Railway TEST keeps Dalaman prices isolated and denies other airport catalogues', async ({ request }) => {
+  const robots = await request.get(site + '/robots.txt')
+  expect(robots.status()).toBe(200)
+  expect(await robots.text()).toMatch(/^Disallow: \/$/m)
+  const prices = await request.get(api + '/route-prices?origin=DLM', { timeout: 60000 })
+  expect(prices.status()).toBe(200)
+  expect(await prices.json()).toHaveLength(531)
+  for (const query of ['origin=AYT', 'origin=DLM&origin=AYT']) {
+    const unsupported = await request.get(api + '/route-prices?' + query)
+    expect(unsupported.status()).toBe(400)
+  }
+})
+
+for (const width of [1280, 390]) {
+  test('real TEST fares, review quote and admin access boundary at ' + width, async ({ page, request }, info) => {
+    test.setTimeout(120000)
+    await page.setViewportSize({ width, height: 900 })
+    // No fixture responses, no admin writes, no real reservation submission.
+    const catalogue = await request.get(api + '/route-prices', { timeout: 60000 })
+    expect(catalogue.ok()).toBeTruthy()
+    const rows = await catalogue.json()
+    expect(rows).toHaveLength(531)
+    const selected = rows.find(row => row.destination === destination && row.vehicleId === 'vip-minivan')
+    expect(selected).toBeTruthy()
+    expect(selected.tariffRoundTrip).toBeCloseTo(selected.tariffOneWay * 2, 2)
+    const minimum = Math.min(...rows.filter(row => row.destination === destination && fleetIds.includes(row.vehicleId)).map(row => row.oneWay))
+    const errors = []
+    page.on('pageerror', err => errors.push(err.message))
+    await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+    const shot = async name => {
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+      await page.screenshot({ path: info.outputPath(name + '-' + width + '.png'), fullPage: true })
+    }
+    await page.goto(site + '/')
+    const reject = page.getByRole('button', { name: 'Reject', exact: true })
+    if (await reject.isVisible()) await reject.click()
+    await shot('home')
+    await page.goto(site + '/routes/marmaris')
+    await expect(page.locator('#route-starting-fare')).toContainText(money(minimum), { timeout: 30000 })
+    await shot('marmaris')
+    await page.goto(site + '/routes')
+    await page.getByLabel('Vehicle', { exact: true }).selectOption('vip-minivan')
+    await page.getByPlaceholder('Search destinations', { exact: true }).fill('Marmaris(Any Hotel)')
+    await expect(page.getByText('Current price: ' + money(selected.oneWay), { exact: true }).last()).toBeVisible({ timeout: 30000 })
+    await page.getByLabel('Journey type', { exact: true }).selectOption('round-trip')
+    await expect(page.getByText('Current price: ' + money(selected.roundTrip), { exact: true }).last()).toBeVisible()
+    await shot('route-prices')
+    await page.goto(site + '/booking')
+    await page.getByLabel('Destination', { exact: true }).selectOption(destination)
+    const card = page.getByRole('button').filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })
+    await card.click()
+    await expect(card.getByText('Current price: ' + money(selected.oneWay), { exact: true })).toBeVisible({ timeout: 30000 })
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 86400000))
+    await page.getByLabel(/Pickup Date/).fill(tomorrow)
+    await page.getByLabel(/Pickup Time/).fill('15:30')
+    await shot('booking')
+    // The deployed site can still be on the previous build while this job starts.
+    await page.getByRole('button', { name: 'Next: Passenger Details' })
+      .or(page.getByRole('link', { name: 'Next: Passenger Details' })).click()
+    await page.getByLabel(/First Name/).fill('Test')
+    await page.getByLabel(/Last Name/).fill('Passenger')
+    await page.getByLabel('Country dialing code').selectOption('+44')
+    await page.getByPlaceholder('Phone number', { exact: true }).fill('07700 900123')
+    await page.getByLabel(/Email Address/).fill('qa@example.invalid')
+    await page.getByLabel(/Country of Residence/).selectOption('United Kingdom')
+    await page.getByPlaceholder('e.g. Green Nature Diamond Hotel, Siteler, Marmaris', { exact: true }).fill('Example Hotel, Marmaris')
+    const quotePromise = page.waitForResponse(res => res.url().startsWith(api + '/campaigns/quote?') && res.ok(), { timeout: 30000 })
+    await page.getByRole('button', { name: 'Continue to Confirmation' }).click()
+    await expect(page.getByRole('heading', { name: 'Review Your Booking' })).toBeVisible()
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingPassengerInfo')).phoneNumber)).toBe('+447700900123')
+    const quote = await (await quotePromise).json()
+    expect(quote.total).toBeGreaterThan(0)
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await expect(page.getByText('Total to pay', { exact: true })).toBeVisible()
+    await shot('review-before-submit')
+    // Use a deliberately nonexistent QA code; this is a GET-only check and never consumes coupons.
+    await page.getByLabel('Coupon code').fill('DW_QA_NONEXISTENT_7F91C6E2')
+    const rejectedQuote = page.waitForResponse(res => res.url().startsWith(api + '/campaigns/quote?') && new URL(res.url()).searchParams.get('coupon') === 'DW_QA_NONEXISTENT_7F91C6E2', { timeout: 30000 })
+    await page.getByRole('button', { name: 'Apply coupon' }).click()
+    expect((await rejectedQuote).status()).toBe(400)
+    await expect(page.getByRole('alert').filter({ hasText: 'Invalid coupon code.' })).toBeVisible()
+    await expect(page.getByText('Current fare without coupon', { exact: true })).toBeVisible()
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await page.getByRole('checkbox').check()
+    await expect(page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true })).toBeDisabled()
+    await shot('invalid-coupon')
+    await page.getByRole('button', { name: 'Remove coupon' }).click()
+    await expect(page.getByText('Total to pay', { exact: true })).toBeVisible()
+    await expect(page.getByText('Current price: ' + money(quote.total), { exact: true }).last()).toBeVisible()
+    await shot('coupon-removed')
+    await page.goto(site + '/admin/route-prices')
+    await expect(page.getByRole('heading', { name: 'Admin sign in' })).toBeVisible({ timeout: 30000 })
+    for (const endpoint of ['/route-prices/history', '/admin/pricing-offers']) {
+      const denied = await request.get(api + endpoint)
+      expect([401, 403]).toContain(denied.status())
+    }
+    expect(errors).toEqual([])
+  })
+}
+
+test('deployed Dalaman SEO pages stay outside the index on TEST', async ({ request, page }) => {
+  test.setTimeout(210000)
+  const guidePath = '/guides/dalaman-airport-to-marmaris'
+  const title = 'Dalaman Airport to Marmaris: Bus, Taxi or Private Transfer'
+  const testHost = site
+  await expect.poll(async () => {
+    const response = await request.get(testHost + '/routes/kas', { timeout: 15000 })
+    return response.ok() && (await response.text()).includes('destination=Kas"')
+  }, { intervals: [3000, 5000, 10000], timeout: 120000 }).toBe(true)
+  for (const host of [testHost, 'https://vip-transfer-dalaman-test.onrender.com']) {
+    const map = await request.get(host + '/sitemap.xml')
+    expect(map.status()).toBe(200)
+    expect(await map.text()).toContain('<urlset')
+    expect(await map.text()).not.toContain('<loc>')
+    const robots = await request.get(host + '/robots.txt')
+    expect(await robots.text()).toMatch(/^Disallow: \/$/m)
+  }
+  for (const path of [guidePath, '/routes/marmaris', '/routes/fethiye', '/routes/oludeniz', '/routes/kalkan', '/routes/kas', '/de/routes/kas', '/ru/routes/kas']) {
+    const response = await request.get(testHost + path)
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('name="robots" content="noindex,nofollow"')
+    expect(html).not.toContain('rel="canonical"')
+    expect(html).not.toContain('rel="alternate"')
+    expect(html.match(/<h1(?:\s|>)/g)).toHaveLength(1)
+    const type = path === guidePath ? 'article' : 'website'
+    expect(html).toContain('<meta property="og:type" content="' + type + '"')
+    if (path === guidePath) expect(html).toContain('MUTTAŞ route 48-26')
+  }
+  await page.goto(testHost + guidePath, { waitUntil: 'domcontentloaded' })
+  await expect(page.locator('main:not([data-prerender-fallback]) article h1')).toHaveText(title)
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  await expect(page.locator('link[rel="canonical"]')).toHaveCount(0)
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon.png')
+  const openGraphType = page.locator('meta[property="og:type"]')
+  await expect(openGraphType).toHaveAttribute('content', 'article')
+  await page.locator('main:not([data-prerender-fallback]) article aside a[href="/routes/marmaris"]').click()
+  await expect(page).toHaveURL(/\/routes\/marmaris$/)
+  await expect(openGraphType).toHaveAttribute('content', 'website')
+  await page.goBack()
+  await expect(page).toHaveURL(testHost + guidePath)
+  await expect(openGraphType).toHaveAttribute('content', 'article')
+})
+
+test('Railway mobile route details, contextual links and actual per-vehicle fare', async ({ request, page }) => {
+  test.setTimeout(120000)
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  const response = await request.get(api + '/route-prices?origin=DLM')
+  expect(response.status()).toBe(200)
+  const rows = await response.json()
+  for (const [slug, key] of [['kalkan', 'Kalkan'], ['kas', 'Kas'], ['marmaris', destination], ['fethiye', 'Fethiye City Center(Any Hotel)'], ['oludeniz', 'Oludeniz(Any Hotel)']]) {
+    const row = rows.find(item => item.destination === key && item.vehicleId === 'vip-minivan')
+    expect(row.oneWay).toBeGreaterThan(0)
+    await page.goto(site + '/routes/' + slug, { waitUntil: 'domcontentloaded' })
+    await expect(page.locator('[data-fare-example]')).toContainText(money(row.oneWay / 4), { timeout: 20000 })
+    await expect(page.locator('main h1')).toHaveCount(1)
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+    await expect(page.locator('link[rel="canonical"],link[rel="alternate"][hreflang]')).toHaveCount(0)
+    await expect(page.locator('[data-route-landing-hero] a')).toHaveAttribute('href', '/booking?destination=' + encodeURIComponent(key))
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true)
+    if (slug === 'kas' || slug === 'kalkan') {
+      await page.locator('[data-route-landing-hero] a').click()
+      await expect(page.getByLabel('Destination', { exact: true })).toHaveValue(key)
+    }
+  }
+  for (const [source, links] of [['faq', ['booking-policy', 'services']], ['contact', ['partners']], ['services', ['faq', 'reviews']], ['routes', ['routes/kas']]]) {
+    const raw = await request.get(site + '/' + source)
+    const html = await raw.text()
+    await page.goto(site + '/' + source, { waitUntil: 'domcontentloaded' })
+    for (const path of links) {
+      expect(html).toContain('href="/' + path + '"')
+      await expect(page.locator('main:not([data-prerender-fallback]) a[href="/' + path + '"]').first()).toBeVisible()
+    }
+  }
+})
+
+test('Railway TEST shows a saved receipt without consulting current fares', async ({ page }) => {
+  const calls = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.origin === site && /\/(?:route-prices|campaigns\/quote|bookings)$/.test(url.pathname)) {
+      calls.push(request.method() + ' ' + url.pathname)
+    }
+  })
+  // Browser-only fixture. No booking is created or fetched from the API.
+  await page.addInitScript(() => {
+    sessionStorage.setItem('lastBookingReceipt', JSON.stringify({
+      id: 905, reference: 'OLD0123', status: 'CONFIRMED', savedAt: Date.now(),
+      customerName: 'Fixture Passenger', pickUpLocation: 'Dalaman Airport',
+      dropOffLocation: 'Marmaris', schedule: '2035-06-10 12:00',
+    }))
+  })
+  await page.goto(site + '/booking/confirmation')
+  await expect(page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })).toBeVisible()
+  await expect(page.getByText('OLD0123', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true })).toHaveCount(0)
+  expect(calls).toEqual([])
+})
+
+test('UK landing journey links the right resort and carries a live fare into the first step', async ({ request, page }) => {
+  test.setTimeout(180000)
+  await expect.poll(async () => {
+    const response = await request.get(site + '/routes/marmaris', { timeout: 20000 })
+    return response.ok() && (await response.text()).includes('href="/routes/icmeler"')
+  }, { intervals: [3000, 8000, 12000], timeout: 110000 }).toBe(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.addInitScript(() => {
+    localStorage.setItem('vip-analytics-consent', 'denied')
+    localStorage.setItem('dalamanway-language', 'en')
+  })
+  const catalogue = await request.get(api + '/route-prices')
+  const rows = await catalogue.json()
+  for (const [slug, name] of [['icmeler', 'Icmeler(Any Hotel)'], ['marmaris', destination], ['fethiye', 'Fethiye City Center(Any Hotel)'], ['oludeniz', 'Oludeniz(Any Hotel)']]) {
+    const price = rows.find(row => row.destination === name && row.vehicleId === 'vip-minivan')
+    expect(price.oneWay).toBeGreaterThan(0)
+    await page.goto(site + '/routes/' + slug)
+    await expect(page.locator('main table').first()).toContainText(money(price.roundTrip), { timeout: 20000 })
+    await page.locator('[data-route-landing-hero] a').first().click()
+    await expect(page.locator('#booking-destination')).toHaveValue(name)
+    const preview = page.locator('[data-transfer-preview]')
+    await expect(preview).toContainText(money(price.oneWay), { timeout: 20000 })
+    await expect(preview).toContainText('No deposit')
+    await expect(page.getByLabel(/Pickup Date/)).toHaveValue('')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})
+
+test('Railway serves the original DW search mark at small circular sizes', async ({ page, request }) => {
+  test.setTimeout(150000)
+  const expected = await readFile(new URL('../public/favicon.png', import.meta.url))
+  // The TEST deployment and browser suite start in parallel.
+  await expect.poll(async () => {
+    const response = await request.get(site + '/favicon.png')
+    return response.ok() && response.headers()['content-type']?.startsWith('image/png') &&
+      (await response.body()).equals(expected)
+  }, { timeout: 100000, intervals: [3000, 6000] }).toBe(true)
+  await page.goto(site + '/')
+  const icon = page.locator('link[rel~="icon"]')
+  await expect(icon).toHaveCount(1)
+  await expect(icon).toHaveAttribute('href', '/favicon.png')
+  await expect(icon).toHaveAttribute('sizes', '1024x1024')
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  const results = await page.evaluate(async () => {
+    const img = new Image()
+    img.src = document.querySelector('link[rel~="icon"]').href
+    await img.decode()
+    const samples = [16, 20, 24, 32, 48, 64, 96].map(size => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(img, 0, 0, size, size)
+      const data = ctx.getImageData(0, 0, size, size).data
+      let clipped = 0, white = 0, teal = 0
+      for (let i = 0; i < size * size; i++) {
+        const [r, g, b] = data.subarray(i * 4, i * 4 + 3)
+        if (g < 130) continue
+        if (r > 170 && b > 170) white++
+        if (g - r > 65 && b > 125) teal++
+        const x = i % size + 0.5 - size / 2
+        const y = Math.floor(i / size) + 0.5 - size / 2
+        if (Math.hypot(x, y) > size / 2) clipped++
+      }
+      return { size, white, teal, clipped }
+    })
+    return { width: img.naturalWidth, height: img.naturalHeight, samples }
+  })
+  console.log('DW icon samples', JSON.stringify(results))
+  expect([results.width, results.height]).toEqual([1024, 1024])
+  for (const sample of results.samples) {
+    expect(sample.clipped).toBe(0)
+    expect(sample.white).toBeGreaterThan(0)
+    expect(sample.teal).toBeGreaterThan(0)
+  }
+})
+
+for (const width of [390,1280]) {
+  test('Railway Turkish preview is read-only, persists and preserves current GBP fare at '+width, async ({page,request}) => {
+    test.setTimeout(150000)
+    await page.setViewportSize({width,height:900})
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent','denied'))
+    const errors = [], writes = []
+    page.on('pageerror', err => errors.push(err.message))
+    // Never submit an application, a review or a booking in this deployed check.
+    await page.route('**/api/**', route => ['GET','HEAD','OPTIONS'].includes(route.request().method()) ? route.continue() : (writes.push(route.request().method()),route.abort()))
+    const result = await request.get(api + '/route-prices?origin=DLM',{timeout:60000})
+    expect(result.ok()).toBeTruthy()
+    const rows = await result.json()
+    expect(rows).toHaveLength(531)
+    const minimum = Math.min(...rows.filter(row => row.destination===destination && fleetIds.includes(row.vehicleId)).map(row=>row.oneWay))
+    await page.goto(site + '/')
+    await page.locator('header').getByRole('combobox').selectOption('tr')
+    await expect(page.locator('html')).toHaveAttribute('lang','tr')
+    await expect(page.getByRole('heading',{name:'Dalaman Havalimanı Özel Transferleri'})).toBeVisible()
+    await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('lang','tr')
+    const htmlResponse = await request.get(site + '/tr/routes/marmaris', {timeout:60000})
+    expect(htmlResponse.ok()).toBeTruthy()
+    const firstHtml = await htmlResponse.text()
+    expect(firstHtml).toContain('<html lang="tr">')
+    expect(firstHtml).toContain('<h1>Dalaman Havalimanı – Marmaris Özel Transfer</h1>')
+    expect(firstHtml).toContain('noindex,nofollow')
+    expect(firstHtml).not.toMatch(/rel="canonical"|<link rel="alternate"|property="og:url"/)
+    await page.goto(site + '/tr/routes/marmaris')
+    await expect(page.locator('main h1')).toHaveText('Dalaman Havalimanı – Marmaris Özel Transfer')
+    await expect(page.locator('#route-starting-fare')).toContainText(new Intl.NumberFormat('tr-TR',{style:'currency',currency:'GBP'}).format(minimum), {timeout:30000})
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content',/noindex/)
+    await expect(page.locator('link[rel=canonical]')).toHaveCount(0)
+    await expect(page.locator('link[rel=alternate][hreflang]')).toHaveCount(0)
+    await page.locator('[data-route-landing-hero]').getByRole('link',{name:'Transfer rezervasyonu yap'}).click()
+    await expect(page.getByRole('combobox',{name:'Varış Noktası',exact:true})).toHaveValue(destination)
+    await expect(page.getByRole('combobox',{name:'Varış Noktası',exact:true}).locator('option[value="Marmaris(Any Hotel)"]')).toHaveText('Marmaris (Herhangi bir otel)')
+    await page.goto(site + '/guides/dalaman-airport-to-marmaris')
+    await expect(page.getByText('Ek kaynaklar',{exact:true})).toBeVisible()
+    await page.goto(site + '/vehicles')
+    await expect(page.getByText('Talep üzerine çocuk koltuğu',{exact:true}).first()).toBeVisible()
+    await page.goto(site + '/booking/lookup')
+    await expect(page.locator('main h1')).toHaveText('Rezervasyonumu Yönet')
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy()
+    await page.locator('header').getByRole('combobox').selectOption('en')
+    await expect(page.locator('html')).toHaveAttribute('lang','en')
+    expect(writes).toEqual([])
+    expect(errors).toEqual([])
+  })
+}

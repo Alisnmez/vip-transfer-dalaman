@@ -1,5 +1,7 @@
 # PostgreSQL schema migration plan — booking service
 
+> Current Render targets and database release rules are in the [deployment workflow](DEPLOYMENT_WORKFLOW.md#environments). This document retains the original migration and acceptance evidence.
+
 Status: **PLAN ONLY — not applied to Render database**.
 
 ## Why this is needed

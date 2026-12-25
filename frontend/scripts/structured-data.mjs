@@ -4,8 +4,8 @@
 const brandName = 'DalamanWay'
 
 // "<" is escaped so page text can never close the script element.
-export function jsonLdScript(data) {
-  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
+export function jsonLdScript(data, path) {
+  return `<script type="application/ld+json" data-prerender-path="${path}">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`
 }
 
 // areaServed lists the destinations the site publishes routes for.
@@ -15,7 +15,7 @@ export function organizationData(site, destinationNames = []) {
     '@type': 'Organization',
     name: brandName,
     url: `${site}/`,
-    logo: `${site}/dalamanway-logo.svg`,
+    logo: `${site}/favicon.png`,
     description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz, Göcek, İçmeler, Dalyan and Sarıgerme.',
     ...(destinationNames.length ? { areaServed: destinationNames.map(name => ({ '@type': 'Place', name })) } : {}),
   }

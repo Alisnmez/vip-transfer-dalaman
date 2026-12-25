@@ -55,6 +55,24 @@ const policy = {
     rights: 'Эти правила не ограничивают обязательные права потребителей, предусмотренные применимым законодательством.',
     manage: 'Управление бронированием', book: 'Заказать трансфер',
   },
+  tr: {
+    title: "Değişiklikler, iptaller ve iadeler",
+    intro: "Seyahat planlarınız değiştiğinde ne olacağını bilmenizi istiyoruz. Aşağıdaki süre her ilgili alınış saatinden itibaren Türkiye yerel saatine göre hesaplanır.",
+    freeTitle: "Alınıştan en az 24 saat önce",
+    free: "DalamanWay hizmet bedeli ödemeden iptal veya değişiklik talep edebilirsiniz. Değişiklik, araç ve şoför uygunluğuna bağlıdır. Değişiklik belirtilen ücreti etkiliyorsa farkı size bildirir ve rezervasyonu güncellemeden önce onayınızı alırız.",
+    lateTitle: "Alınışa 24 saatten az kala",
+    late: "Yine de talep gönderebilirsiniz. Özellikle aynı gün transferlerde bizimle mümkün olan en kısa sürede iletişime geçin. Ekibimiz talebin karşılanıp karşılanamayacağını kontrol eder ve karar vermeden önce uygulanabilecek ücreti açıklar. Talep rezervasyonunuzu değiştirmez veya iptal etmez; yazılı onayı bekleyin.",
+    returnsTitle: "Dönüş yolculukları ve uçuş değişiklikleri",
+    returns: "24 saatlik süre, dönüş transferi dahil her ilgili alınış için ayrı değerlendirilir. Havayolu uçuşunuzu değiştirir veya iptal ederse ekibimizin seçenekleri değerlendirebilmesi için rezervasyon kodunuz ve güncel uçuş bilgilerinizle hemen iletişime geçin.",
+    paymentTitle: "Ödeme ve iadeler",
+    refundTitle: "İptal ve iade işlemleri",
+    eurTitle: "Sabit EUR nakit ödeme alternatifi",
+    confirmationTitle: "Değişiklik veya iptal nasıl talep edilir?",
+    confirmation: "Rezervasyonumu Yönet sayfasını açın, rezervasyon kodunuzla kayıtlı e-posta adresinizi girin. Talebi operasyon ekibimiz için kaydederiz. Sonucu yazılı olarak onaylayana kadar asıl rezervasyonunuz geçerliliğini korur.",
+    rights: "Bu operasyonel politika, tüketici mevzuatından doğan zorunlu hakları sınırlamaz.",
+    manage: "Rezervasyonumu Yönet",
+    book: "Rezervasyon Yap",
+  },
 }
 
 export function BookingPolicyPage() {

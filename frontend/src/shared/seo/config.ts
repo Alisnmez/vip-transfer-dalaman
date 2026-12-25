@@ -1,3 +1,4 @@
+import { publicSite } from './publicSite'
 import { matchLocalizedRoute } from '../localization/route-locales'
 import { travelGuides } from '../../content/guides'
 
@@ -7,7 +8,7 @@ import { travelGuides } from '../../content/guides'
  */
 export const seoConfig = {
   brandName: import.meta.env.VITE_SITE_NAME?.trim() || 'Dalaman Airport Transfers',
-  siteUrl: (import.meta.env.VITE_PUBLIC_SITE_URL?.trim() || '').replace(/\/$/, ''),
+  siteUrl: publicSite(import.meta.env.VITE_PUBLIC_SITE_URL),
   defaultLocale: 'en_GB',
   defaultDescription:
     'Book private transfers from Dalaman Airport to Marmaris, Fethiye, Oludeniz and more. Compare vehicle options and prices in GBP.',
@@ -17,9 +18,11 @@ export type SeoPage = {
   title: string
   description: string
   indexable?: boolean
+  openGraphType?: 'article'
 }
 
 export const seoPages: Record<string, SeoPage> = {
+  '/partners': { title: 'DalamanWay Partner Programme | Villa, Hotel & Travel Partners', description: 'Refer guests for private Dalaman airport transfers. Partner discount codes, reservation commissions, campaign bonuses and weekly performance reports.' },
   '/': {
     title: 'Dalaman Airport Transfers | Private Airport Taxi & Transfers',
     description: 'Book private Dalaman Airport transfers to Marmaris, Fethiye, Oludeniz and more. Explore vehicles, routes and transparent GBP prices.',
@@ -55,21 +58,22 @@ export const seoPages: Record<string, SeoPage> = {
   ...Object.fromEntries(travelGuides.map(guide => [guide.path, {
     title: `${guide.title} | DalamanWay`,
     description: guide.description,
+    openGraphType: 'article' as const,
   }])),
   '/booking': { title: 'Book a Dalaman Airport Transfer', description: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.' },
   '/booking/lookup': { title: 'Manage My Booking', description: 'Request a change or cancellation with your booking reference and email address.', indexable: false },
   '/booking-policy': { title: 'Booking and Cancellation Policy', description: 'Read the conditions for changing or cancelling your Dalaman Airport transfer.' },
 }
 
-export function getSeoPage(pathname: string): SeoPage {
-  const localized = matchLocalizedRoute(pathname)?.copy
+export function getSeoPage(pathname: string, allowTurkishPreview = false): SeoPage {
+  const localized = matchLocalizedRoute(pathname, allowTurkishPreview)?.copy
   if (localized) return { title: `${localized.heading} | DalamanWay`, description: localized.intro }
   const normalized = pathname.replace(/\/$/, '') || '/'
   const destinations: Record<string, string> = {
-    marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
+    kas: 'Kaş', kalkan: 'Kalkan', marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
   }
   const slug = normalized.match(/^\/routes\/([a-z]+)$/)?.[1]
-  if (slug && destinations[slug]) {
+  if (slug && Object.hasOwn(destinations, slug)) {
     const name = destinations[slug]
     return {
       title: `Dalaman Airport to ${name} Private Transfer | DalamanWay`,
@@ -84,7 +88,7 @@ export function getSeoPage(pathname: string): SeoPage {
 }
 
 export function getCanonicalUrl(pathname: string): string | null {
-  if (!seoConfig.siteUrl || !/^https:\/\/[^/]+$/i.test(seoConfig.siteUrl) || /onrender\.com|localhost|127\.0\.0\.1/i.test(seoConfig.siteUrl)) return null
+  if (!seoConfig.siteUrl) return null
   const normalized = pathname.replace(/\/$/, '') || '/'
   return `${seoConfig.siteUrl}${normalized === '/' ? '/' : normalized}`
 }
