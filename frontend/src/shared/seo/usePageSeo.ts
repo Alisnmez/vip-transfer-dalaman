@@ -24,7 +24,7 @@ export function usePageSeo() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    const page = getSeoPage(pathname)
+    const page = getSeoPage(pathname, turkishPreviewEnabled())
     const canonical = getCanonicalUrl(pathname)
     const localized = matchLocalizedRoute(pathname, turkishPreviewEnabled())
     const currentPath = pathname.replace(/\/$/, '') || '/'
