@@ -1,6 +1,9 @@
 import { useLanguage, type Language } from './language'
 
-const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
+import { turkishBookingCopy } from './turkishBookingCopy'
+
+const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, string>> = {
+  tr: turkishBookingCopy,
   de: new Map([
     ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Prüfen Sie Ihre britische Nummer. Beispiel: 07700 900982 oder +44 7700 900982."],
     ["We use this number to contact you about your pickup.","Wir nutzen diese Nummer für Rückfragen zu Ihrer Abholung."],
@@ -479,7 +482,11 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
   ]),
 }
 
+export function bookingMessage(language: Language | 'tr', message: string): string {
+  return language === 'en' ? message : bookingCopy[language].get(message) ?? message
+}
+
 export function useBookingCopy() {
   const { language } = useLanguage()
-  return (message: string) => language === 'en' ? message : bookingCopy[language].get(message) ?? message
+  return (message: string) => bookingMessage(language, message)
 }

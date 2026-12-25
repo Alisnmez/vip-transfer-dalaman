@@ -4,7 +4,7 @@ import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
 
 export type FaqEntry = readonly [question: string, answer: string]
 
-export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
+export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
   en: [
     ["How do I book a transfer?", "Choose your route, travel date, vehicle category and passenger details in the online booking form. Review the details before submitting your request."],
     ["Can I book a return transfer?", "Yes. Select Round Trip and enter your return date and time."],
@@ -34,5 +34,15 @@ export const siteFaq: Record<'en' | 'de' | 'ru', readonly FaqEntry[]> = {
     ["Можно ли заказать детское кресло?", "Да. Детские кресла предоставляются бесплатно. Укажите количество детских кресел в форме. Наличие подтвердят при бронировании."],
     ["Как изменить или отменить бронирование?", `Откройте управление бронированием и укажите номер бронирования и электронную почту из заказа. ${paymentCopy.ru.earlyCancellation} Запросы менее чем за 24 часа также рассматриваются; возможную стоимость сообщим до вашего решения. Бронирование не отменено, пока мы письменно это не подтвердим.`],
     ["Как узнать, что бронирование подтверждено?", "Бронирование подтверждается после успешного сохранения. На странице результата указаны сохранённый статус и номер бронирования. Сохраните номер. Доставка письма не влияет на подтверждение бронирования."],
+  ],
+  tr: [
+    ["Nasıl transfer rezervasyonu yaparım?", "Çevrim içi rezervasyon formunda güzergâhınızı, seyahat tarihinizi, araç kategorisini ve yolcu bilgilerinizi seçin. Talebinizi göndermeden önce bilgileri kontrol edin."],
+    ["Gidiş-dönüş transfer rezervasyonu yapabilir miyim?", "Evet. Gidiş-Dönüş seçeneğini seçin ve dönüş tarihinizi ve saatinizi girin."],
+    [paymentCopy.tr.paymentQuestion, `${paymentCopy.tr.cashSummary} ${paymentCopy.tr.eurTerms}`],
+    [paymentCopy.tr.roundTripQuestion, `${paymentCopy.tr.roundTripTerms} ${paymentCopy.tr.reverseTerms} ${paymentCopy.tr.refundHandling}`],
+    ["Uçuşum gecikirse ne olur?", "Uçuşunuzu takip ediyoruz. Uçuş gecikmesi için ek ücret alınmaz. Şoförünüz uçağınızın fiilî iniş saatinden itibaren 60 dakika ücretsiz bekler. Daha fazla zamana ihtiyacınız varsa şoförünüzle iletişime geçin."],
+    ["Çocuk koltuğu talep edebilir miyim?", "Evet. Çocuk koltukları ücretsizdir. Rezervasyon formunda bebek koltuğu sayısını seçin. Uygunluk durumunuz rezervasyonla birlikte onaylanır."],
+    ["Rezervasyonumu nasıl değiştirebilir veya iptal edebilirim?", `Rezervasyon Yönetimi sayfasında rezervasyon kodunuzu ve kayıtlı e-posta adresinizi kullanın. ${paymentCopy.tr.earlyCancellation} 24 saatten daha kısa süre kala gönderilen talepler de değerlendirilir; uygulanabilecek ücret kararınızdan önce bildirilir. Yazılı onayımıza kadar rezervasyonunuz değişmez.`],
+    ["Rezervasyonumun onaylandığını nasıl anlarım?", "Rezervasyonunuz başarıyla kaydedildiğinde onaylanır. Sonuç ekranında kaydedilen rezervasyon durumunu ve kodunu görürsünüz. Kodu saklayın. E-postanın teslimi rezervasyon onayından bağımsızdır."],
   ],
 }
