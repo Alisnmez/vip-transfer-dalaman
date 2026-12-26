@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { supportEmail } from '../../features/booking/support'
 import { useLanguage } from '../../shared/localization/language'
 import { PublicNavbar } from './PublicNavbar'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
@@ -104,6 +105,7 @@ export function BookingPolicyPage() {
           ))}
         </div>
         <p className="mt-5 text-sm text-on-surface-variant">{text.rights}</p>
+        <a className="mt-4 inline-block break-all text-admin-primary underline underline-offset-4" href={`mailto:${supportEmail}`}>{supportEmail}</a>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link to="/booking/lookup" className="rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{text.manage}</Link>
           <Link to="/booking" className="rounded-lg border border-outline bg-white px-5 py-3 font-semibold text-admin-primary">{text.book}</Link>

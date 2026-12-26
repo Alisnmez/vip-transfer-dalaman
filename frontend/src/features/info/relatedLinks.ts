@@ -10,6 +10,8 @@ export const relatedLinks = {
     { path: '/booking-policy', en: 'Booking and cancellation policy', de: 'Buchungs- und Stornobedingungen', ru: 'Условия бронирования и отмены', tr: 'Rezervasyon ve iptal koşulları' },
   ],
   contact: [
+    { path: '/booking/lookup', en: 'Manage my booking', de: 'Buchung verwalten', ru: 'Управление бронированием', tr: 'Rezervasyonumu yönet' },
+    { path: '/booking-policy', en: 'Payment and cancellation terms', de: 'Zahlungs- und Stornierungsbedingungen', ru: 'Условия оплаты и отмены', tr: 'Ödeme ve iptal koşulları' },
     { path: '/partners', en: 'Partner programme for hotels and villa hosts', de: 'Partnerprogramm für Hotels und Villenvermieter', ru: 'Партнёрская программа для отелей и владельцев вилл', tr: 'Oteller ve villa sahipleri için partner programı' },
   ],
 } as const

@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process'
 
 const script = resolve('scripts/prerender-routes.mjs')
 const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/oludeniz',
-  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kas', 'de/routes/kas', 'ru/routes/kas', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'faq', 'reviews',
+  'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kas', 'de/routes/kas', 'ru/routes/kas', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'booking-policy', 'faq', 'reviews',
   'de/routes/marmaris', 'ru/routes/marmaris', 'de/routes/gocek', 'ru/routes/gocek',
   'de/routes/fethiye', 'ru/routes/fethiye', 'de/routes/oludeniz', 'ru/routes/oludeniz',
   'de/routes/icmeler', 'ru/routes/icmeler', 'de/routes/dalyan', 'ru/routes/dalyan', 'de/routes/sarigerme', 'ru/routes/sarigerme',
@@ -15,14 +15,14 @@ const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/
 const turkishPaths = ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme', 'kas', 'kalkan'].map(slug => `tr/routes/${slug}`)
 const template = '<!doctype html><html lang="en"><head><title>Template</title><meta name="description" content="Template" /><meta name="robots" content="noindex,nofollow" /></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>'
 
-async function render(siteUrl) {
+async function render(siteUrl, supportEmail = '') {
   const dir = await mkdtemp(join(tmpdir(), 'vip-prerender-seo-'))
   try {
     await mkdir(join(dir, 'dist'))
     await writeFile(join(dir, 'dist/index.html'), template)
     const result = spawnSync(process.execPath, [script], {
       cwd: dir, encoding: 'utf8',
-      env: { ...process.env, VITE_PUBLIC_SITE_URL: siteUrl },
+      env: { ...process.env, VITE_PUBLIC_SITE_URL: siteUrl, VITE_SUPPORT_EMAIL: supportEmail },
     })
     assert.equal(result.status, 0, result.stderr)
     const pages = new Map(await Promise.all(publicPaths.map(async path => [
@@ -43,7 +43,7 @@ async function render(siteUrl) {
 test('production prerendered route has crawlable title, description, canonical and content', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
-  for (const path of ['services', 'faq', 'reviews', 'partners', 'booking-policy']) {
+  for (const path of ['contact', 'services', 'faq', 'reviews', 'partners', 'booking-policy']) {
     assert.ok(pages.get('').includes(`<a href="/${path}">`), `Missing homepage link to /${path}`)
   }
   const titles = new Set()
@@ -344,5 +344,23 @@ test('production JSON-LD belongs to the page that declares it', async () => {
     const owners = [...html.matchAll(/<script type="application\/ld\+json" data-prerender-path="([^"]+)">/g)]
     assert.ok(owners.length > 0, path)
     assert.ok(owners.every(match => match[1] === '/' + path), path)
+  }
+})
+
+test('contact details and existing transfer terms are available before JavaScript runs', async () => {
+  for (const [site, email] of [['https://dalamanway.com', 'help+uk@example.com'], ['', '']]) {
+    const { pages } = await render(site, email)
+    const address = email || 'dalamanway.booking@gmail.com'
+    for (const path of ['', 'contact', 'booking-policy']) {
+      const html = pages.get(path)
+      assert.ok(html.includes(`<a href="mailto:${address}">${address}</a>`), path)
+      if (path !== '') assert.ok(html.includes('href="/booking/lookup"'), path)
+    }
+    assert.ok(pages.get('contact').includes('href="/booking-policy"'))
+    const terms = pages.get('booking-policy')
+    assert.match(terms, /No online payment. Pay the driver in cash/)
+    assert.match(terms, /at least 24 hours before the affected pickup/)
+    assert.match(terms, /less than 24 hours away/)
+    assert.match(terms, /remains unchanged until our team confirms/)
   }
 })

@@ -334,3 +334,27 @@ for (const width of [390,1280]) {
     expect(errors).toEqual([])
   })
 }
+
+test('public support address and cancellation terms match before and after JavaScript on TEST', async ({ request, page }) => {
+  test.setTimeout(120000)
+  let support = ''
+  for (const path of ['/contact', '/booking-policy']) {
+    const response = await request.get(site + path)
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('name="robots" content="noindex,nofollow"')
+    expect(html).toContain('href="/booking/lookup"')
+    const email = html.match(/href="mailto:([^"]+)"/)?.[1]
+    expect(email).toBeTruthy()
+    if (!support) support = email
+    expect(email).toBe(support)
+    if (path === '/booking-policy') {
+      expect(html).toContain('at least 24 hours before the affected pickup')
+      expect(html).toContain('No online payment. Pay the driver in cash')
+    }
+    await page.goto(site + path)
+    await expect(page.locator('[data-prerender-fallback]')).toHaveCount(0)
+    await expect(page.locator('main a[href="mailto:' + support + '"]').first()).toBeVisible()
+    await expect(page.locator('main a[href="/booking/lookup"]').first()).toBeVisible()
+  }
+})
