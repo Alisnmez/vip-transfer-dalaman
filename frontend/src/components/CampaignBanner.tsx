@@ -313,7 +313,7 @@ export function CampaignBanner(props: {
   return <>
     <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} paused={paused} />)}</div></div>
     {props.motionControlHost && canPause && createPortal(
-      <button type="button" className="dw-campaign-toggle inline-flex min-h-8 items-center px-3 text-xs font-medium text-secondary underline focus-visible:outline-2 focus-visible:outline-offset-2" onClick={() => setPaused(value => !value)}>
+      <button type="button" className="dw-campaign-toggle motion-reduce:hidden block min-h-11 w-full break-words rounded-md px-4 py-3 text-left text-base font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 lg:px-3 lg:py-2 lg:text-sm" onClick={() => setPaused(value => !value)}>
         {paused ? labels.resume : labels.pause}
       </button>, props.motionControlHost,
     )}

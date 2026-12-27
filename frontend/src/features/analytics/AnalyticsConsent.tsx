@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLanguage } from '../../shared/localization/language'
 import { analyticsConsent, setAnalyticsConsent } from './analytics'
 
@@ -33,40 +34,49 @@ const consentCopy = {
   },
 }
 
-export function AnalyticsConsent() {
+function CookieSettings({ choose }: { choose: (allowed: boolean) => void }) {
+  const { language } = useLanguage()
+  const copy = consentCopy[language]
+  const [open, setOpen] = useState(false)
+  function save(allowed: boolean) {
+    choose(allowed)
+    setOpen(false)
+  }
+  return (
+    <>
+      <button type="button" className="block min-h-11 w-full break-words rounded-md px-4 py-3 text-left text-base font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 lg:px-3 lg:py-2 lg:text-sm" aria-expanded={open} onClick={() => setOpen(!open)}>{copy.privacy}</button>
+      {open && <div role="group" aria-label={copy.change} className="rounded-lg bg-slate-50 p-3 text-slate-800">
+    <p className="mb-3 text-sm">{analyticsConsent() ? copy.accepted : copy.declined}</p>
+    <div className="flex flex-wrap gap-2">
+      <button type="button" className="rounded bg-slate-900 px-3 py-2 text-xs text-white" onClick={() => save(true)}>{copy.accept}</button>
+      <button type="button" className="rounded border border-slate-300 px-3 py-2 text-xs" onClick={() => save(false)}>{copy.reject}</button>
+    </div>
+      </div>}
+    </>
+  )
+}
+
+export function AnalyticsConsent({ settingsHost }: { settingsHost: HTMLElement | null }) {
   const { language } = useLanguage()
   const copy = consentCopy[language]
   const [choice, setChoice] = useState(() => {
     try { return localStorage.getItem('vip-analytics-consent') } catch { return 'denied' }
   })
-  const [open, setOpen] = useState(false)
   function choose(allowed: boolean) {
     setAnalyticsConsent(allowed)
     setChoice(allowed ? 'granted' : 'denied')
-    setOpen(false)
+  }
+  if (choice === 'granted' || choice === 'denied') {
+    return settingsHost && createPortal(<CookieSettings choose={choose} />, settingsHost)
   }
   return (
-    <>
-      {choice !== 'granted' && choice !== 'denied' && (
-        <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-5 shadow-xl">
-          <p className="font-semibold text-slate-900">{copy.title}</p>
-          <p className="mt-2 text-sm text-slate-700">{copy.description}</p>
-          <div className="mt-4 flex gap-3">
-            <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
-            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-slate-900" onClick={() => choose(false)}>{copy.reject}</button>
-          </div>
-        </aside>
-      )}
-      <div className="border-t border-slate-200 bg-white px-4 py-4 text-center">
-      <button type="button" className="text-sm text-slate-700 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-expanded={open} onClick={() => setOpen(!open)}>{copy.privacy}</button>
+    <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-5 shadow-xl">
+      <p className="font-semibold text-slate-900">{copy.title}</p>
+      <p className="mt-2 text-sm text-slate-700">{copy.description}</p>
+      <div className="mt-4 flex gap-3">
+        <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
+        <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-slate-900" onClick={() => choose(false)}>{copy.reject}</button>
       </div>
-      {open && <aside aria-label={copy.change} className="fixed bottom-12 right-3 z-50 max-w-xs rounded-lg border border-slate-300 bg-white p-4 shadow-lg">
-        <p className="mb-3 text-sm">{analyticsConsent() ? copy.accepted : copy.declined}</p>
-        <div className="flex gap-2">
-          <button type="button" className="rounded bg-slate-900 px-3 py-2 text-xs text-white" onClick={() => choose(true)}>{copy.accept}</button>
-          <button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => choose(false)}>{copy.reject}</button>
-        </div>
-      </aside>}
-    </>
+    </aside>
   )
 }
