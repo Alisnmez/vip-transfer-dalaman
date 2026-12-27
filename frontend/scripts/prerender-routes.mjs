@@ -76,7 +76,7 @@ for (const [slug, name, intro] of pages) {
       `<tr><th scope="row">${vehicle.name}</th><td>${vehicle.maxPassengers}</td><td>${vehicle.luggage}</td></tr>`,
     ).join('')
     const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта', tr: 'İnişten sonra 60 dakika ücretsiz bekleme' }[language]
-    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="${language === 'tr' ? '/tr/routes' : '/routes'}">${labels.fare}</a></section>`
+    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${escapeHtml(paymentCopy[language].fixedFare)}</p><p>${waiting}</p><a href="${language === 'tr' ? '/tr/routes' : '/routes'}">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
     const alternative = alternativeResort[slug]
     const alternativeLink = alternative ? `<p><a href="${routeLanguagePath(alternative.slug, language)}">Dalaman → ${escapeHtml(alternative.name)}</a></p>` : ''
@@ -114,7 +114,7 @@ const guideLinks = '<a href="/guides">Explore local travel guides</a>'
 const email = escapeHtml(resolveSupportEmail(process.env.VITE_SUPPORT_EMAIL))
 const emailLink = `<a href="mailto:${email}">${email}</a>`
 const payment = paymentCopy.en
-const policySummary = `<h2>Payment</h2><p>${escapeHtml(payment.cashSummary)}</p>
+const policySummary = `<h2>Payment</h2><p>${escapeHtml(payment.fixedFare)}</p><p>${escapeHtml(payment.cashSummary)}</p>
   <h2>Changing or cancelling a transfer</h2><p>${escapeHtml(payment.earlyCancellation)}</p>
   <p>For a pickup less than 24 hours away, contact us as soon as possible. We will check availability and explain any applicable cost before you decide.</p>
   <p>${escapeHtml(payment.refundHandling)}</p><p>${emailLink}</p>`
@@ -144,12 +144,13 @@ for (const page of landingPages) {
   const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq), `/${page.path}`) : ''
   const moreLinks = (Object.hasOwn(relatedLinks, page.path) ? relatedLinks[page.path] : [])
     .map(link => `<a href="${link.path}">${escapeHtml(link.en)}</a>`).join(' ')
+  const fareNote = page.path === '' || page.path === 'routes' ? `<p>${escapeHtml(payment.fixedFare)}</p>` : ''
   const html = (page.path === 'booking' ? bookingTemplate : template)
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${page.description}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
     .replace('</head>', `${canonical}${alternateTags('/' + page.path)}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
-    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links} ${moreLinks}</main></div>`)
+    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}${fareNote}</section>${page.links} ${moreLinks}</main></div>`)
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'index.html'), html)
@@ -213,6 +214,7 @@ for (const base of [...turkishPublicPaths, '/booking/lookup']) {
   } else if (base === '/guides') {
     body += Object.entries(turkishGuides).map(([url, article]) => `<h2><a href="${turkishPath(url)}">${escapeHtml(article.title)}</a></h2><p>${escapeHtml(article.cardDescription)}</p>`).join('')
   } else if (base === '/' || base === '/routes') {
+    body += `<p>${escapeHtml(paymentCopy.tr.fixedFare)}</p>`
     body += Object.entries(localizedRouteCopy).map(([slug, variants]) => `<p><a href="/tr/routes/${slug}">${escapeHtml(variants.tr.heading)}</a></p>`).join('')
   } else if (base === '/faq') {
     body += siteFaq.tr.map(([q, a]) => `<h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p>`).join('')
@@ -220,7 +222,7 @@ for (const base of [...turkishPublicPaths, '/booking/lookup']) {
   } else if (base === '/vehicles') {
     body += fleetCatalogue.map(vehicle => `<h2>${escapeHtml(vehicle.name)}</h2><p>Yolcu kapasitesi: ${vehicle.maxPassengers}</p>`).join('')
   } else if (base === '/booking-policy') {
-    body += [paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
+    body += [paymentCopy.tr.fixedFare, paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
   }
   const html = (base === '/booking' ? bookingTemplate : template)
     .replace('<html lang="en">', '<html lang="tr">')

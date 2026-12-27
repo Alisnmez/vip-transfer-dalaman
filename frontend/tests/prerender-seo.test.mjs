@@ -368,3 +368,13 @@ test('contact details and existing transfer terms are available before JavaScrip
     assert.match(terms, /remains unchanged until our team confirms/)
   }
 })
+
+test('first HTML shows the correct fare condition on each localised route and English pricing pages', async () => {
+  const { paymentCopy } = await import('../src/shared/localization/paymentCopy.ts')
+  const { pages, turkishPages } = await render('https://dalamanway.com')
+  for (const [path, html] of [...pages, ...turkishPages]) {
+    if (!path.includes('routes/') && !['', 'routes', 'booking-policy', 'faq'].includes(path)) continue
+    const language = html.match(/<html lang="([a-z]+)"/)[1]
+    assert.equal(textOf(html).split(paymentCopy[language].fixedFare).length, 2, path)
+  }
+})

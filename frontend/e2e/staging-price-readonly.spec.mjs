@@ -384,3 +384,25 @@ test('all Turkish pages serve Turkish HTML and React without indexing or writes 
   expect(errors).toEqual([])
   console.log('Turkish staging pages checked:', paths.length)
 })
+
+test('Railway shows the same conditional fare wording before and after React in all four languages', async ({ page }) => {
+  const { paymentCopy } = await import('../src/shared/localization/paymentCopy.ts')
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.route('**/*', route => {
+    const req = route.request()
+    return new URL(req.url()).origin === site && ['GET', 'HEAD'].includes(req.method()) ? route.continue() : route.abort()
+  })
+  for (const locale of ['en', 'de', 'ru', 'tr']) {
+    const path = (locale === 'en' ? '' : '/' + locale) + '/routes/marmaris'
+    const response = await page.goto(site + path, { waitUntil: 'domcontentloaded' })
+    expect(response.status(), path).toBe(200)
+    const html = await response.text()
+    expect(html, path).toContain(paymentCopy[locale].fixedFare)
+    expect(html, path).toContain('noindex,nofollow')
+    await expect(page.locator('header select')).toHaveValue(locale)
+    await expect(page.locator('#route-payment-terms strong')).toHaveText(paymentCopy[locale].fixedFare)
+    await expect(page.locator('#route-starting-fare')).toContainText('£')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  }
+})

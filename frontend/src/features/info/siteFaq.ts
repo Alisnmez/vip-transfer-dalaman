@@ -8,6 +8,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
   en: [
     ["How do I book a transfer?", "Choose your route, travel date, vehicle category and passenger details in the online booking form. Review the details before submitting your request."],
     ["Can I book a return transfer?", "Yes. Select Round Trip and enter your return date and time."],
+    ['Can my fare change after I book?', paymentCopy.en.fixedFare],
     [paymentCopy.en.paymentQuestion, `${paymentCopy.en.cashSummary} ${paymentCopy.en.eurTerms}`],
     [paymentCopy.en.roundTripQuestion, `${paymentCopy.en.roundTripTerms} ${paymentCopy.en.reverseTerms} ${paymentCopy.en.refundHandling}`],
     ["What if my flight is delayed?", "We track your flight. If it is delayed, there is no extra charge for the delay. Your driver will wait free of charge for 60 minutes after your actual landing time. Please contact your driver if you need more time."],
@@ -18,6 +19,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
   de: [
     ["Wie buche ich einen Transfer?", "Wählen Sie Strecke, Reisedatum und Fahrzeugkategorie und geben Sie die Fahrgastdaten ein. Prüfen Sie alles vor dem Absenden."],
     ["Kann ich auch die Rückfahrt buchen?", "Ja. Wählen Sie Hin- und Rückfahrt und geben Sie Datum und Uhrzeit der Rückfahrt ein."],
+    ['Kann sich mein Fahrpreis nach der Buchung ändern?', paymentCopy.de.fixedFare],
     [paymentCopy.de.paymentQuestion, `${paymentCopy.de.cashSummary} ${paymentCopy.de.eurTerms}`],
     [paymentCopy.de.roundTripQuestion, `${paymentCopy.de.roundTripTerms} ${paymentCopy.de.reverseTerms} ${paymentCopy.de.refundHandling}`],
     ["Was passiert bei einer Flugverspätung?", "Wir verfolgen Ihren Flug. Bei einer Flugverspätung entstehen keine zusätzlichen Kosten für die Verspätung. Ihr Fahrer wartet ab der tatsächlichen Landung 60 Minuten kostenlos. Kontaktieren Sie Ihren Fahrer, wenn Sie mehr Zeit benötigen."],
@@ -28,6 +30,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
   ru: [
     ["Как забронировать трансфер?", "Укажите маршрут, дату, категорию автомобиля и данные пассажиров в онлайн-форме. Проверьте данные перед отправкой."],
     ["Можно ли заказать обратный трансфер?", "Да. Выберите поездку туда и обратно и укажите дату и время обратного трансфера."],
+    ['Может ли измениться стоимость трансфера после бронирования?', paymentCopy.ru.fixedFare],
     [paymentCopy.ru.paymentQuestion, `${paymentCopy.ru.cashSummary} ${paymentCopy.ru.eurTerms}`],
     [paymentCopy.ru.roundTripQuestion, `${paymentCopy.ru.roundTripTerms} ${paymentCopy.ru.reverseTerms} ${paymentCopy.ru.refundHandling}`],
     ["Что делать, если рейс задерживается?", "Мы отслеживаем ваш рейс. За задержку рейса дополнительная плата не взимается. Водитель бесплатно ждёт 60 минут с момента фактической посадки самолёта. Если вам нужно больше времени, свяжитесь с водителем."],
@@ -38,6 +41,7 @@ export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
   tr: [
     ["Nasıl transfer rezervasyonu yaparım?", "Çevrim içi rezervasyon formunda güzergâhınızı, seyahat tarihinizi, araç kategorisini ve yolcu bilgilerinizi seçin. Talebinizi göndermeden önce bilgileri kontrol edin."],
     ["Gidiş-dönüş transfer rezervasyonu yapabilir miyim?", "Evet. Gidiş-Dönüş seçeneğini seçin ve dönüş tarihinizi ve saatinizi girin."],
+    ['Rezervasyondan sonra transfer ücretim değişebilir mi?', paymentCopy.tr.fixedFare],
     [paymentCopy.tr.paymentQuestion, `${paymentCopy.tr.cashSummary} ${paymentCopy.tr.eurTerms}`],
     [paymentCopy.tr.roundTripQuestion, `${paymentCopy.tr.roundTripTerms} ${paymentCopy.tr.reverseTerms} ${paymentCopy.tr.refundHandling}`],
     ["Uçuşum gecikirse ne olur?", "Uçuşunuzu takip ediyoruz. Uçuş gecikmesi için ek ücret alınmaz. Şoförünüz uçağınızın fiilî iniş saatinden itibaren 60 dakika ücretsiz bekler. Daha fazla zamana ihtiyacınız varsa şoförünüzle iletişime geçin."],

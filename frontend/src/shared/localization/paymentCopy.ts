@@ -1,6 +1,7 @@
 // Shared by booking screens, policy and first-HTML FAQs: one payment policy per locale.
 export const paymentCopy = {
   en: {
+    fixedFare: 'Your fare is fixed once you book, provided your journey details stay the same.',
     title: 'Cash payment',
     cashSummary: 'No online payment. Pay the driver in cash on the transfer service day, in GBP or the stated EUR alternative.',
     roundTripTerms: 'The round-trip fare is exactly twice the one-way fare. Pay 50% of the combined quoted total in cash to the driver on the arrival transfer service day and the remaining 50% on the return transfer service day.',
@@ -24,6 +25,7 @@ export const paymentCopy = {
     roundTripQuestion: 'How does round-trip payment work?',
   },
   de: {
+    fixedFare: 'Nach der Buchung bleibt Ihr Fahrpreis gleich, solange sich Ihre Reisedaten nicht ändern.',
     title: 'Barzahlung',
     cashSummary: 'Keine Online-Zahlung. Bezahlen Sie den Fahrer am Transfertag in bar, in GBP oder zum angegebenen EUR-Alternativpreis.',
     roundTripTerms: 'Der Preis für Hin- und Rückfahrt ist genau das Doppelte des Preises für eine einfache Fahrt. Zahlen Sie 50% des angegebenen Gesamtpreises am Tag des Ankunftstransfers in bar an den Fahrer und die verbleibenden 50% am Tag des Rücktransfers.',
@@ -47,6 +49,7 @@ export const paymentCopy = {
     roundTripQuestion: 'Wie wird eine Hin- und Rückfahrt bezahlt?',
   },
   ru: {
+    fixedFare: 'После бронирования стоимость трансфера не изменится, если условия поездки останутся прежними.',
     title: 'Оплата наличными',
     cashSummary: 'Онлайн-оплаты нет. Оплатите наличными водителю в день трансфера в GBP или по указанной альтернативной цене в EUR.',
     roundTripTerms: 'Стоимость поездки туда и обратно равна удвоенной стоимости поездки в одну сторону. Оплатите наличными водителю 50% указанной общей стоимости в день трансфера по прибытии и оставшиеся 50% в день обратного трансфера.',
@@ -70,6 +73,7 @@ export const paymentCopy = {
     roundTripQuestion: 'Как оплачивается поездка туда и обратно?',
   },
   tr: {
+    fixedFare: 'Yolculuk bilgileriniz değişmediği sürece ücretiniz rezervasyon yaptığınız andan itibaren sabittir.',
     title: "Nakit ödeme",
     cashSummary: "Çevrim içi ödeme yoktur. Transfer hizmetinin verildiği gün şoförünüze GBP veya belirtilen EUR alternatifiyle nakit ödeme yapın.",
     roundTripTerms: "Gidiş-dönüş ücreti, tek yön ücretinin tam iki katıdır. Belirtilen toplam tutarın %50'sini geliş transferinin hizmet gününde, kalan %50'sini dönüş transferinin hizmet gününde şoförünüze nakit ödeyin.",

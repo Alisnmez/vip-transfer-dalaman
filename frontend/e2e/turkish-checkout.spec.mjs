@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { readFileSync } from 'node:fs'
 
 const catalogue = JSON.parse(readFileSync(new URL('../../src/main/resources/transfer-prices.json', import.meta.url), 'utf8')).map(item => ({ ...item, version: -1 }))
@@ -54,6 +55,7 @@ for (const width of [320, 1024, 1440]) {
     await fitsViewport(page)
     await page.getByLabel(/Uçuş Numarası/).press('Enter')
     await expect(page).toHaveURL(/\/booking\/passenger$/)
+    await expect(page.locator('main')).toContainText(paymentCopy.tr.fixedFare)
     await page.getByPlaceholder('Örn. Ahmet').fill('Çağrı')
     await page.getByPlaceholder('Örn. Yılmaz').fill('Şahin')
     await page.getByLabel('Ülke telefon kodu').selectOption('+44')
@@ -71,6 +73,7 @@ for (const width of [320, 1024, 1440]) {
     await continueButton.click()
     await expect(page.getByRole('heading', { name: 'Rezervasyonunuzu Kontrol Edin' })).toBeVisible()
     await expect(page.locator('main')).toContainText('Birleşik Krallık')
+    await expect(page.locator('main')).toContainText(paymentCopy.tr.fixedFare)
     await expect(page.locator('main')).toContainText(localDate)
     await fitsViewport(page)
     await page.getByRole('checkbox', { name: 'Verdiğim tüm bilgilerin doğru olduğunu onaylıyorum.' }).check()
@@ -101,6 +104,7 @@ test('changing booking language keeps the selected route and restores English', 
     await expect(page.locator('html')).toHaveAttribute('lang', locale)
     await expect(page.locator('main h1')).toHaveText(title)
     await expect(destination(page)).toHaveValue('Marmaris(Any Hotel)')
+    await expect(page.locator('aside')).toContainText(paymentCopy[locale].fixedFare)
   }
 })
 
@@ -141,3 +145,27 @@ test('Turkish guide resources, contact details and review form fit a small phone
   await expect(page.locator('article')).not.toContainText('in Turkish')
   await fitsViewport(page)
 })
+
+for (const locale of ['en', 'de', 'ru', 'tr']) {
+  test('fixed fare stays conditional across the public journey in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 })
+    const condition = paymentCopy[locale].fixedFare
+    await page.goto(base + '/')
+    await language(page).selectOption(locale)
+    const prefix = locale === 'tr' ? '/tr' : ''
+    for (const path of ['/', '/routes', '/routes/marmaris', '/faq', '/booking-policy']) {
+      if (path !== '/') {
+        const pathPrefix = path.startsWith('/routes/') && locale !== 'en' ? '/' + locale : prefix
+        await page.goto(base + pathPrefix + path)
+      }
+      await expect(language(page)).toHaveValue(locale)
+      const main = page.locator('main')
+      if (path === '/faq') await main.locator('details').filter({ hasText: condition }).locator('summary').click()
+      const message = main.getByText(condition, { exact: path !== '/booking-policy' })
+      await expect(message).toHaveCount(1)
+      await expect(message).toBeVisible()
+      if (locale !== 'en') await expect(main).not.toContainText(paymentCopy.en.fixedFare)
+      await fitsViewport(page)
+    }
+  })
+}

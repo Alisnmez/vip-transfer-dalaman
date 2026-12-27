@@ -232,7 +232,7 @@ export function FAQPage() {
     <div className="min-h-screen bg-background text-on-surface">
       <PublicNavbar />
       <main className="pt-32 pb-20 px-margin-page max-w-4xl mx-auto">
-        <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">{copy.faqTitle}</h1>
+        <h1 className="font-display-lg text-3xl font-bold leading-tight sm:text-display-lg text-admin-primary mb-4">{copy.faqTitle}</h1>
         <p className="text-on-surface-variant mb-8">{copy.faqIntro}</p>
         <section aria-label={copy.faqLabel} className="space-y-3">
           {siteFaq[language].map(([question, answer]) => (

@@ -84,7 +84,7 @@ export function BookingPolicyPage() {
     [text.freeTitle, `${text.free} ${payment.earlyCancellation}`],
     [text.lateTitle, text.late],
     [text.returnsTitle, text.returns],
-    [text.paymentTitle, `${payment.cashSummary} ${payment.roundTripTerms} ${payment.reverseTerms} ${payment.splitRounding}`],
+    [text.paymentTitle, `${payment.fixedFare} ${payment.cashSummary} ${payment.roundTripTerms} ${payment.reverseTerms} ${payment.splitRounding}`],
     [text.refundTitle, payment.refundHandling],
     [text.eurTitle, payment.eurTerms],
     [text.confirmationTitle, text.confirmation],

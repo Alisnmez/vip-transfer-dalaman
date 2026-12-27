@@ -5,6 +5,7 @@ import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { transferPrices } from '../../features/booking/pricing'
 import { PriceDisplay } from '../../components/PriceDisplay'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
 import type { TransferPriceDisplay } from '../../features/booking/useTransferPrices'
 import { convertGbpToEur } from '../../features/booking/paymentTerms'
 import airportArrivalNotes from '../../features/route-price/airport-arrival-notes.json'
@@ -202,7 +203,7 @@ export function RouteDetailPage() {
               aria-describedby="route-starting-fare route-payment-terms" to={bookingPath}>{copy.request}</Link>
           </div>
           {startingFare !== null && <p className="mt-3 flex flex-wrap items-baseline gap-2 text-sm text-on-surface-variant">{fares.eurCash}: <PriceDisplay amount={convertGbpToEur(startingFare.amount)} currency="EUR" compact /></p>}
-          <p id="route-payment-terms" className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">{fares.payment}</p>
+          <p id="route-payment-terms" className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant"><strong className="block font-semibold text-admin-primary">{paymentCopy[language].fixedFare}</strong>{fares.payment}</p>
         </div>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed">{localized?.copy?.intro ?? route.intro[language]}</p>
         {localized && <nav className="mt-4 flex flex-wrap gap-4 text-sm">
@@ -230,7 +231,7 @@ export function RouteDetailPage() {
           <h2 className="text-2xl font-bold text-admin-primary">{labels.fleet}</h2>
           {showFares && <p className="mt-2 text-sm">{fares.unit}</p>}
           {showFares && (loading || error) && <p role="status" className="mt-2 text-sm">{loading ? fares.loading : fares.error}</p>}
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="my-4 w-full text-left text-sm">
               <thead><tr>{[labels.vehicle, labels.passengers, labels.luggage, ...(showFares ? [fares.oneWay, fares.roundTrip] : [])].map(label => <th scope="col" className="py-2" key={label}>{label}</th>)}</tr></thead>
               <tbody>{fleetCatalogue.map(vehicle => <tr key={vehicle.bookingVehicleId} className="border-t border-outline-variant">
