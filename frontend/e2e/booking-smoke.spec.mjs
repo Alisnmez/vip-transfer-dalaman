@@ -1638,6 +1638,42 @@ for (const width of [390, 1440, 2048]) {
     }
   })
 }
+for (const [width, menuId] of [[390, 'mobile-navigation'], [1440, 'explore-navigation']]) {
+  test(`site preferences live in the navigation without adding rows after the footer at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
+    await page.route('**/campaigns', route => route.fulfill({ json: [decemberStrip] }))
+    await page.goto('http://127.0.0.1:4173/')
+    await page.getByRole('button', { name: 'Reject', exact: true }).click()
+    await expect(page.locator('.dw-campaign')).toBeVisible()
+    const footer = page.locator('footer')
+    await expect(footer).toBeVisible()
+    const checkEnd = async () => {
+      await expect(page.locator('.dw-campaign-toggle')).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Cookie settings' })).toHaveCount(0)
+      await expect.poll(() => footer.evaluate(el =>
+        document.documentElement.scrollHeight - (el.getBoundingClientRect().bottom + scrollY)
+      )).toBeLessThanOrEqual(1)
+    }
+    await checkEnd()
+    const trigger = page.locator('header button[aria-controls="' + menuId + '"]')
+    const menu = page.locator('#' + menuId)
+    await trigger.click()
+    await menu.getByRole('button', { name: 'Pause offer animation' }).click()
+    await expect(page.locator('.dw-campaign-track')).toHaveCSS('animation-play-state', 'paused')
+    const settings = menu.getByRole('button', { name: 'Cookie settings' })
+    await settings.click()
+    await menu.getByRole('button', { name: 'Reject', exact: true }).click()
+    await expect(settings).toHaveAttribute('aria-expanded', 'false')
+    expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBe('denied')
+    await trigger.click()
+    await checkEnd()
+    await trigger.click()
+    await menu.getByRole('button', { name: 'Resume offer animation' }).click()
+    await expect(page.locator('.dw-campaign-track')).toHaveCSS('animation-play-state', 'running')
+  })
+}
+
 for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'], ['ru', 'Узнать цену']]) {
   test(`narrow offer in ${language} remains readable, links to fares, and respects motion preferences`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
@@ -1666,7 +1702,10 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(track).toHaveCSS('animation-name', 'dw-offer-ticker')
     await expect(track).toHaveCSS('animation-timing-function', 'linear')
     await expect(strip.getByRole('button')).toHaveCount(0)
-    const button = page.locator('.dw-campaign-toggle')
+    const menuToggle = page.locator('header button[aria-controls="mobile-navigation"]')
+    await menuToggle.click()
+    const button = page.locator('#mobile-navigation .dw-campaign-toggle')
+    await expect(button).toBeVisible()
     const pause = await button.boundingBox()
     expect(Math.min(pause.width, pause.height)).toBeGreaterThanOrEqual(24)
     await button.click()
@@ -1689,6 +1728,7 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     }
     await button.click()
     await expect(track).toHaveCSS('animation-play-state', 'running')
+    await menuToggle.click()
     const link = strip.getByRole('link', { name: new RegExp(cta) })
     await expect(link).toHaveAttribute('href', '/booking')
     await link.click()
@@ -1696,7 +1736,10 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     await expect(strip.getByRole('link')).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await menuToggle.click()
+    await expect(button).toHaveCount(1)
     await expect(button).toBeHidden()
+    await menuToggle.click()
     await expect(track).toHaveCSS('animation-name', 'none')
     await expect(track.locator('.dw-campaign-group[data-copy]').first()).toBeHidden()
   })

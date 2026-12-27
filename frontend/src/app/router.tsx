@@ -5,7 +5,6 @@ import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate } from 
 import { lazy, Suspense, useEffect, useLayoutEffect } from 'react'
 import { bookingFlowId, isBookingFlowComplete, readReceiptFromStorages, type BookingReceipt } from '../features/booking/receipt'
 import { trackPublicPage } from '../features/analytics/analytics'
-import { AnalyticsConsent } from '../features/analytics/AnalyticsConsent'
 
 import { useLanguage } from '../shared/localization/language'
 // eslint-disable-next-line react-refresh/only-export-components
@@ -57,7 +56,7 @@ function ScrollToTop() {
 // eslint-disable-next-line react-refresh/only-export-components
 function PublicPageLayout() {
   const { pathname } = useLocation()
-  return <LanguageProvider routeLanguage={/^\/tr(?:\/|$)/.test(pathname) ? 'tr' : matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
+  return <LanguageProvider routeLanguage={/^\/tr(?:\/|$)/.test(pathname) ? 'tr' : matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /></LanguageProvider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
