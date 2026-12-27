@@ -1,3 +1,4 @@
+import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
@@ -11,7 +12,7 @@ import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { PriceDisplay } from '../../components/PriceDisplay'
 import { createBooking, request } from '../../features/booking/api'
-import { bookingStatus, bookingStatusMessage } from '../../features/booking/formatters'
+import { bookingScheduleLabel, bookingStatus, bookingStatusMessage, formatCurrency } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
 import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
@@ -61,6 +62,8 @@ function readSavedDetails<T>(key: string): T {
 
 export function BookingConfirmationPage() {
   const t = useBookingCopy()
+  const { language } = useLanguage()
+  const fare = (amount: number) => language === 'tr' ? formatCurrency(amount, 'GBP', language) : '£' + amount.toFixed(2)
   const [detailsAccepted, setDetailsAccepted] = useState(false)
   const { processing, run } = useAsyncAction()
   const { processing: copyingReference, run: runCopy } = useAsyncAction()
@@ -256,7 +259,7 @@ export function BookingConfirmationPage() {
         {receipt === null && pricesLoading && <p role="status">{t("Loading current prices...")}</p>}
         {receipt === null && pricesError && <div role="alert">{t(pricesError)} <button type="button" onClick={refreshPrices}>{t("Refresh prices")}</button></div>}
         {receipt !== null ? (
-          <section role="status" className="mx-auto max-w-2xl rounded-2xl border border-green-200 bg-white p-10 text-center shadow-lg">
+          <section role="status" className="mx-auto max-w-2xl rounded-2xl border border-green-200 bg-white p-4 sm:p-10 break-words text-center shadow-lg">
             <div className="mb-5 text-6xl text-green-600" aria-hidden="true">✓</div>
             <h1 className="text-3xl font-bold text-admin-primary mb-3">{t(receipt.status === 'CONFIRMED' ? "Your Transfer Booking Is Confirmed!" : "Your Booking Has Been Saved!")}</h1>
             <p className="mb-3 text-on-surface-variant">{t(bookingStatusMessage(receipt.status))}</p>
@@ -288,7 +291,7 @@ export function BookingConfirmationPage() {
               </button>
               <a
                 className="rounded-lg bg-admin-primary px-5 py-2 font-semibold text-white"
-                href={`mailto:${supportEmail}?subject=${encodeURIComponent(`Booking ${receipt.reference}`)}&body=${encodeURIComponent(`Hello, I am contacting you about booking ${receipt.reference}.\n\nPlease help with my booking.\n\nThank you.`)}`}
+                href={`mailto:${supportEmail}?subject=${encodeURIComponent(language === 'tr' ? `Rezervasyon ${receipt.reference}` : `Booking ${receipt.reference}`)}&body=${encodeURIComponent(language === 'tr' ? `Merhaba,\n\n${receipt.reference} kodlu rezervasyonumla ilgili yardım rica ediyorum.\n\nTeşekkürler.` : `Hello, I am contacting you about booking ${receipt.reference}.\n\nPlease help with my booking.\n\nThank you.`)}`}
               >
                 {t("Contact About This Booking")}
               </a>
@@ -304,8 +307,8 @@ export function BookingConfirmationPage() {
               <p><strong>{t("Passenger:")}</strong> {display(receipt.customerName)}</p>
               <p><strong>{t("Pickup:")}</strong> {t(display(receipt.pickUpLocation))}</p>
               <p><strong>{t("Destination:")}</strong> {t(display(receipt.dropOffLocation))}</p>
-              {receipt.returnSchedule && <p><strong>{t("Return:")}</strong> {receipt.returnSchedule} ({t(receipt.dropOffLocation)} → {t(receipt.pickUpLocation)})</p>}
-              <p><strong>{t("Schedule:")}</strong> {receipt.schedule}</p>
+              {receipt.returnSchedule && <p><strong>{t("Return:")}</strong> {bookingScheduleLabel(receipt.returnSchedule, language)} ({t(receipt.dropOffLocation)} → {t(receipt.pickUpLocation)})</p>}
+              <p><strong>{t("Schedule:")}</strong> {bookingScheduleLabel(receipt.schedule, language)}</p>
               <p className="text-sm text-on-surface-variant">{t("Keep this reference for your records. Use Manage Booking to view your current booking details.")}</p>
             </div>
             <Link to="/" className="mt-8 inline-block rounded-full bg-admin-primary px-8 py-3 text-white">{t("Back to Home")}</Link>
@@ -350,14 +353,14 @@ export function BookingConfirmationPage() {
                 <SummaryBlock
                   icon="calendar_today"
                   label={t("Outbound Pickup")}
-                  value={schedule}
+                  value={bookingScheduleLabel(schedule, language)}
                 />
                 {transfer.tripType === 'round-trip' && (
                   <>
                     <SummaryBlock
                       icon="event"
                       label={t("Return Pickup")}
-                      value={returnSchedule}
+                      value={bookingScheduleLabel(returnSchedule, language)}
                     />
                     <SummaryBlock
                       icon="sync_alt"
@@ -399,9 +402,9 @@ export function BookingConfirmationPage() {
             </div>
             <div className="py-6 border-y border-on-primary-container/20" aria-live="polite">
               {shownQuote && baseQuote && !quoteLoading && <dl className="space-y-2 mb-4 text-sm">
-                <div className="flex justify-between gap-2"><dt>{t("Published Route Price")}</dt><dd>£{baseQuote.original.toFixed(2)}</dd></div>
-                {baseQuote.discount > 0 && <div className="flex justify-between gap-2"><dt>{t("Campaign discount")}</dt><dd>−£{baseQuote.discount.toFixed(2)}</dd></div>}
-                {couponSaving > 0 && <div className="flex justify-between gap-2"><dt>{t("Coupon discount")}</dt><dd>−£{couponSaving.toFixed(2)}</dd></div>}
+                <div className="flex justify-between gap-2"><dt>{t("Published Route Price")}</dt><dd>{fare(baseQuote.original)}</dd></div>
+                {baseQuote.discount > 0 && <div className="flex justify-between gap-2"><dt>{t("Campaign discount")}</dt><dd>−{fare(baseQuote.discount)}</dd></div>}
+                {couponSaving > 0 && <div className="flex justify-between gap-2"><dt>{t("Coupon discount")}</dt><dd>−{fare(couponSaving)}</dd></div>}
               </dl>}
               <div className="flex flex-wrap justify-between items-center gap-3">
                 <span className="font-body-md text-body-md">{t(quote && !quoteLoading && !quoteError ? "Total to pay" : "Current fare without coupon")}</span>
@@ -570,9 +573,9 @@ function SummaryBlock({
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between items-center gap-4 p-3 rounded-lg bg-slate-100">
+    <div className="flex flex-col gap-1 p-3 rounded-lg bg-slate-100 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       <span className="font-label-sm text-on-surface-variant">{label}</span>
-      <span className="font-body-md font-semibold text-right">{value}</span>
+      <span className="min-w-0 break-words font-body-md font-semibold sm:text-right">{value}</span>
     </div>
   )
 }

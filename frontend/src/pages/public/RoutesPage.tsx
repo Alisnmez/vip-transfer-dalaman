@@ -213,7 +213,7 @@ export function RoutesPage() {
               {copy.intro}
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link className="inline-flex min-h-12 items-center justify-center rounded-lg bg-secondary px-7 py-3 text-base font-bold text-on-secondary transition-colors hover:bg-on-secondary-fixed-variant" to="/booking">
+              <Link className="inline-flex min-h-12 items-center justify-center rounded-lg bg-secondary px-7 py-3 text-base font-bold text-on-secondary transition-colors hover:bg-on-secondary-fixed-variant" to={language === 'tr' ? '/tr/booking' : '/booking'}>
                 {copy.book} <span translate="no" aria-hidden="true" className="material-symbols-outlined ml-2 text-xl">arrow_forward</span>
               </Link>
               <a className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/40 px-7 py-3 font-semibold text-white transition-colors hover:bg-white/10" href="#all-routes">
@@ -305,7 +305,7 @@ export function RoutesPage() {
                         <p className="text-xs text-on-surface-variant">{tripType === 'one-way' ? copy.oneWay : copy.roundTrip}</p>
                         <PriceDisplay amount={tripType === 'one-way' ? route.oneWay : route.roundTrip} original={tripType === 'one-way' ? route.originalOneWay : route.originalRoundTrip} saving={tripType === 'one-way' ? route.savingOneWay : route.savingRoundTrip} compact />
                       </div>
-                      <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90" to={`/booking?${new URLSearchParams({ destination: route.destination, vehicle: selectedVehicle, tripType })}`}>{copy.bookNow}</Link>
+                      <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-bold text-white transition-opacity hover:opacity-90" to={`${language === 'tr' ? '/tr' : ''}/booking?${new URLSearchParams({ destination: route.destination, vehicle: selectedVehicle, tripType })}`}>{copy.bookNow}</Link>
                     </div>
                   </article>
                 ))}
@@ -319,7 +319,7 @@ export function RoutesPage() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-secondary">{copy.comfort}</p>
           <h2 className="mx-auto mt-3 max-w-2xl text-2xl font-bold text-admin-primary sm:text-3xl">{copy.ready}</h2>
           <p className="mx-auto mt-4 max-w-xl text-on-surface-variant">{copy.readyDetails}</p>
-          <Link className="mt-7 inline-flex min-h-12 items-center justify-center rounded-lg bg-admin-primary px-8 py-3 font-bold text-white transition-opacity hover:opacity-90" to="/booking">{copy.start}</Link>
+          <Link className="mt-7 inline-flex min-h-12 items-center justify-center rounded-lg bg-admin-primary px-8 py-3 font-bold text-white transition-opacity hover:opacity-90" to={language === 'tr' ? '/tr/booking' : '/booking'}>{copy.start}</Link>
         </section>
       </main>
     </div>

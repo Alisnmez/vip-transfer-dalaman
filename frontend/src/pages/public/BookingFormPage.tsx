@@ -1,6 +1,7 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
+import { bookingScheduleLabel } from '../../features/booking/formatters'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -67,6 +68,7 @@ function readTransferDraft(): TransferDraft {
 }
 
 export function BookingFormPage() {
+  const { language } = useLanguage()
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
@@ -261,7 +263,7 @@ export function BookingFormPage() {
                     : t("Choose a destination to see the price before entering your travel dates.")}</p>}
                 </div>
                 <p>{t("No deposit. Pay your driver in cash in GBP or the quoted EUR amount.")}{" "}
-                  <a className="underline underline-offset-2" href="/booking-policy" target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
+                  <a className="underline underline-offset-2" href={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
                 </p>
               </div>
             </div>
@@ -710,7 +712,7 @@ function BookingSummary({
             <SummaryRow
               icon="calendar_today"
               label={t("Date & Time")}
-              value={pickUpDate && pickUpTime ? `${pickUpDate} ${pickUpTime}` : t("Select date and time")}
+              value={pickUpDate && pickUpTime ? bookingScheduleLabel(`${pickUpDate} ${pickUpTime}`, language) : t("Select date and time")}
             />
           </div>
 

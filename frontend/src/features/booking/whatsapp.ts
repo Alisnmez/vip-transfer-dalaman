@@ -1,4 +1,4 @@
-const destinations: Record<string, string> = { marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Ölüdeniz', gocek: 'Göcek', icmeler: 'İçmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme' }
+const destinations: Record<string, string> = { marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Ölüdeniz', gocek: 'Göcek', icmeler: 'İçmeler', dalyan: 'Dalyan', sarigerme: 'Sarıgerme', kas: 'Kaş', kalkan: 'Kalkan' }
 
 const whatsappCopy = {
   en: { help: 'Need help? Chat with us', chat: 'Chat on WhatsApp', label: 'Chat with DalamanWay on WhatsApp (opens in a new tab)', route: "Hello DalamanWay! I'd like information about transfers to ", vehicles: "Hello DalamanWay! I'd like to know more about your VIP vehicles.", general: 'Hello DalamanWay! I would like some assistance.' },
@@ -14,10 +14,10 @@ export function whatsappLink(number: string, pathname: string, language: keyof t
   const copy = whatsappCopy[language]
   const slug = /\/routes\/([a-z]+)\/?$/.exec(pathname)?.[1]
   const destination = slug ? destinations[slug] : undefined
-  const message = destination ? copy.route + destination + '.' : pathname === '/vehicles' ? copy.vehicles : copy.general
+  const message = destination ? copy.route + destination + '.' : /^\/(?:tr\/)?vehicles\/?$/.test(pathname) ? copy.vehicles : copy.general
   return 'https://wa.me/' + number + '?text=' + encodeURIComponent(message)
 }
 
 export function showFloatingWhatsApp(pathname: string): boolean {
-  return !/^\/booking(?:\/|$)/.test(pathname)
+  return !/^\/(?:tr\/)?booking(?:\/|$)/.test(pathname)
 }

@@ -238,24 +238,24 @@ function ReviewContent() {
         {totalPages > 1 && <nav aria-label={copy.pages} className="mt-6 flex flex-wrap items-center justify-center gap-4"><button type="button" disabled={page === 0} onClick={() => setPage(p => p - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{copy.previous}</button><span aria-live="polite">{copy.page} {page + 1} {copy.of} {totalPages}</span><button type="button" disabled={page + 1 >= totalPages} onClick={() => setPage(p => p + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{copy.next}</button></nav>}
         <GuestPhotos gallery />
 
-        <section id="share-review" tabIndex={-1} aria-label={copy.share} className="mt-10 scroll-mt-24 rounded-xl border border-outline-variant bg-white p-8">
+        <section id="share-review" tabIndex={-1} aria-label={copy.share} className="mt-10 scroll-mt-24 rounded-xl border border-outline-variant bg-white p-4 sm:p-8">
           <h2 className="mb-2 text-xl font-semibold text-admin-primary">{copy.experience}</h2>
           <p className="mb-6 text-on-surface-variant">
             {copy.guidance}
           </p>
-          <form className="grid max-w-xl gap-5" onSubmit={submitFeedback}>
-            <label className="grid gap-2 font-semibold text-admin-primary" htmlFor="review-name">
+          <form className="grid max-w-xl grid-cols-1 gap-5" onSubmit={submitFeedback}>
+            <label className="grid grid-cols-1 gap-2 font-semibold text-admin-primary" htmlFor="review-name">
               {copy.name} <span className="text-sm font-normal text-red-600">{copy.required}</span>
-              <input className="rounded-lg border border-outline-variant p-3 font-normal text-on-surface" id="review-name" autoComplete="name" maxLength={80} onChange={(event) => setName(sanitizePersonName(event.target.value))} required type="text" value={name} />
+              <input className="min-w-0 rounded-lg border border-outline-variant p-3 font-normal text-on-surface" id="review-name" autoComplete="name" maxLength={80} onChange={(event) => setName(sanitizePersonName(event.target.value))} required type="text" value={name} />
             </label>
-            <fieldset className="grid gap-2">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2">
               <legend className="font-semibold text-admin-primary">{copy.rating} <span className="text-sm font-normal text-red-600">{copy.required}</span></legend>
               <div className="flex items-center gap-1" aria-label={copy.choose}>
                 {[1, 2, 3, 4, 5].map((value) => (
                   <button key={value} type="button"
                     aria-label={value + starLabel(language, value)}
                     aria-pressed={rating === value}
-                    className={'rounded-md p-2 text-3xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-primary ' + (value <= rating ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400')}
+                    className={'rounded-md px-1 py-2 text-3xl sm:px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-admin-primary ' + (value <= rating ? 'text-amber-500' : 'text-slate-300 hover:text-amber-400')}
                     onClick={() => setRating(value)}>
                     <span aria-hidden="true">{value <= rating ? '★' : '☆'}</span>
                   </button>
@@ -263,9 +263,9 @@ function ReviewContent() {
               </div>
               <p aria-live="polite" className="text-sm text-on-surface-variant">{rating ? ratingText(language, rating) : copy.select}</p>
             </fieldset>
-            <label className="grid gap-2 font-semibold text-admin-primary" htmlFor="review-comment">
+            <label className="grid grid-cols-1 gap-2 font-semibold text-admin-primary" htmlFor="review-comment">
               {copy.review} <span className="text-sm font-normal text-red-600">{copy.required}</span>
-              <textarea className="min-h-32 rounded-lg border border-outline-variant p-3 font-normal text-on-surface" id="review-comment" maxLength={1500} minLength={10} onChange={(event) => setComment(event.target.value)} required value={comment} />
+              <textarea className="min-h-32 min-w-0 rounded-lg border border-outline-variant p-3 font-normal text-on-surface" id="review-comment" maxLength={1500} minLength={10} onChange={(event) => setComment(event.target.value)} required value={comment} />
             </label>
             <label className="flex items-start gap-3 text-sm text-on-surface-variant">
               <input checked={permission} className="mt-1" onChange={(event) => setPermission(event.target.checked)} required type="checkbox" />
@@ -274,7 +274,7 @@ function ReviewContent() {
             <button className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white disabled:opacity-50" disabled={!permission || !rating || submitting} type="submit">{submitting ? copy.submitting : copy.submit}</button>
           </form>
           {feedback && <p role={feedbackType === 'error' ? 'alert' : 'status'} className={'mt-5 rounded-lg border p-4 text-sm font-medium ' + (feedbackType === 'success' ? 'border-green-200 bg-green-50 text-green-800' : 'border-red-200 bg-red-50 text-red-800')}>{feedbackKeys[feedback] ? copy[feedbackKeys[feedback]] : feedback}</p>}
-          <Link className="mt-5 inline-block text-admin-primary underline" to="/booking">{copy.book}</Link>
+          <Link className="mt-5 inline-block text-admin-primary underline" to={language === 'tr' ? '/tr/booking' : '/booking'}>{copy.book}</Link>
         </section>
       </main>
     </div>

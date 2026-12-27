@@ -7,7 +7,7 @@ import { isValidEmail } from '../../shared/utils/inputValidation'
 import { BookingApiError } from '../../features/booking/api/errors'
 import { submitBookingManagementRequest, lookupPublicBooking } from '../../features/booking/api'
 import { downloadBookingPdf } from '../../features/booking/bookingPdf'
-import { adminBookingStatusLabel, bookingStatusMessage } from '../../features/booking/formatters'
+import { adminBookingStatusLabel, bookingScheduleLabel, bookingStatusMessage, bookingTripLabel, formatCurrency } from '../../features/booking/formatters'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import type { PublicBookingView } from '../../features/booking/types'
@@ -240,27 +240,30 @@ export function BookingLookupPage() {
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
               <h3 className="text-lg font-bold text-admin-primary">{language === 'tr' ? 'Rezervasyon' : 'Booking'} {bookingDetails.reference}</h3>
-              <p className="mt-1 font-semibold">{t(adminBookingStatusLabel(bookingDetails.status))}</p>
+              <p className="mt-1 font-semibold">{language === 'tr' && !['CONFIRMED', 'COMPLETED', 'CANCELLED', 'PENDING'].includes(bookingDetails.status ?? '')
+                ? t('Unspecified') : t(adminBookingStatusLabel(bookingDetails.status))}</p>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {([
                   ['Passenger', bookingDetails.customerName],
                   ['Passengers', String(bookingDetails.passengerCount)],
                   ['Pickup', bookingDetails.pickUpLocation],
                   ['Destination', bookingDetails.dropOffLocation],
-                  ['Pickup date/time (Türkiye)', bookingDetails.transferDateTime.replace('T', ' ')],
-                  ['Return date/time (Türkiye)', bookingDetails.returnDateTime?.replace('T', ' ')],
+                  ['Pickup date/time (Türkiye)', bookingScheduleLabel(bookingDetails.transferDateTime.replace('T', ' '), language)],
+                  ['Return date/time (Türkiye)', bookingDetails.returnDateTime && bookingScheduleLabel(bookingDetails.returnDateTime.replace('T', ' '), language)],
                   ['Vehicle', bookingDetails.vehicleId ? vehicleLabel(bookingDetails.vehicleId) : undefined],
-                  ['Trip', bookingDetails.tripType],
-                  ['Price', bookingDetails.price == null ? 'To be confirmed' : '£' + bookingDetails.price.toFixed(2)],
+                  ['Trip', bookingTripLabel(bookingDetails.tripType, language)],
+                  ['Price', bookingDetails.price == null
+                    ? (language === 'tr' ? 'Fiyat onaylanacak' : 'To be confirmed')
+                    : (language === 'tr' ? formatCurrency(bookingDetails.price, 'GBP', language) : '£' + bookingDetails.price.toFixed(2))],
                   ['Flight', bookingDetails.flightNumber],
                   ['Hotel', bookingDetails.hotelName],
                   ['Transfer address', bookingDetails.transferAddress],
                 ] as [string, string | null | undefined][]).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="font-semibold">{language === 'tr' && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
+                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="break-words font-semibold">{language === 'tr' && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
                 ))}
               </dl>
               <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>
-              <button type="button" onClick={() => downloadBookingPdf(bookingDetails)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'tr' ? 'Rezervasyon PDF İndir' : 'Download Booking PDF'}</button>
+              <button type="button" onClick={() => downloadBookingPdf(bookingDetails, language)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'tr' ? 'Rezervasyonu PDF olarak indir' : 'Download Booking PDF'}</button>
             </div>
           )}
         </section>
@@ -316,12 +319,12 @@ export function BookingLookupPage() {
         <section className="mt-6 rounded-lg border border-outline-variant bg-slate-50 p-5" aria-label={text.policyTitle}>
           <h2 className="font-bold text-admin-primary">{text.policyTitle}</h2>
           <p className="mt-2 text-sm leading-6 text-on-surface-variant">{text.policy}</p>
-          <Link to="/booking-policy" className="mt-3 inline-block font-semibold text-admin-primary underline">{text.policyLink}</Link>
+          <Link to={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} className="mt-3 inline-block font-semibold text-admin-primary underline">{text.policyLink}</Link>
         </section>
         <p className="mt-5 text-sm text-on-surface-variant">{text.security}</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to="/booking">{text.newBooking}</Link>
-          <Link className="rounded-lg border border-outline bg-white px-6 py-3 font-semibold text-admin-primary" to="/contact">{text.contact}</Link>
+          <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to={language === 'tr' ? '/tr/booking' : '/booking'}>{text.newBooking}</Link>
+          <Link className="rounded-lg border border-outline bg-white px-6 py-3 font-semibold text-admin-primary" to={language === 'tr' ? '/tr/contact' : '/contact'}>{text.contact}</Link>
         </div>
       </main>
     </div>

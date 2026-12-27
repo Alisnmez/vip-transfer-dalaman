@@ -19,11 +19,12 @@ export function CashPaymentSummary({
   const validTotal = isValidCashFare(amountGbp)
   const split = tripType === 'round-trip' && validTotal
     ? getRoundTripPaymentSplit(amountGbp) : null
-  const amounts = (gbp: number, eur: number) => `£${gbp.toFixed(2)} ${text.or} €${eur.toFixed(2)}`
+  const decimal = (amount: number) => language === 'tr' ? amount.toFixed(2).replace('.', ',') : amount.toFixed(2)
+  const amounts = (gbp: number, eur: number) => `£${decimal(gbp)} ${text.or} €${decimal(eur)}`
 
   return (
     <div className="space-y-3 text-sm leading-6">
-      {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{(split ? split.totalEur : convertGbpToEur(amountGbp)).toFixed(2)}</p>}
+      {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{decimal(split ? split.totalEur : convertGbpToEur(amountGbp))}</p>}
       {validTotal && <p className="text-xs leading-5">{text.eurQuoteTerms}</p>}
       <p>{text.cashSummary}</p>
       {tripType === 'round-trip' && (
@@ -48,7 +49,7 @@ export function CashPaymentSummary({
           )}
         </>
       )}
-      <Link to="/booking-policy" className="inline-block underline underline-offset-2">{text.policyLink}</Link>
+      <Link to={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} className="inline-block underline underline-offset-2">{text.policyLink}</Link>
     </div>
   )
 }

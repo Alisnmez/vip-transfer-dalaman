@@ -75,7 +75,7 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       alternativeResort,
       matchLocalizedRoute: () => localized ? { slug, copy: { heading: 'Localized transfer heading', intro: 'Localized introduction' } } : null,
       routeLanguageLabels: Object.fromEntries(Object.keys(locales).map(key => [key, { name: key, fleet: 'Fleet', vehicle: 'Vehicle', passengers: 'Passengers', luggage: 'Luggage', fare: 'Fares' }])),
-      routeLanguages: Object.keys(locales).filter(k => k !== 'tr'), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
+      routeLanguages: Object.keys(locales), routeLanguagePath: (destination, lang) => `/${lang}/${destination}`,
     },
   }
   const priceModule = { exports: {} }

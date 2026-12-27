@@ -334,3 +334,37 @@ export const turkishGuideUi = {
   updated: 'Güncellendi:', checkLocal: 'Ziyaret öncesinde güncel açılış bilgilerini ve yerel duyuruları kontrol edin.', moreTime: 'Tatil planlarınıza daha fazla zaman ayırın:', moreTimeIntro: 'Özel Dalaman Havalimanı transferinizi ayarlayın ve ilk gününüzü görmek istediğiniz yerlere göre planlayın.',
   privateTransfer: 'Özel transferleri inceleyin:', furtherReading: 'Ek kaynaklar', related: 'İlgili sayfalar', allGuides:'Tüm seyahat rehberlerini keşfet', transferDetails: 'transfer ayrıntıları', compareVehicles: 'Özel araçları karşılaştırın',
 } as const
+
+// Source URLs and publication dates remain on the original articles.
+type GuideSourceLabel = (typeof travelGuides)[number]['sources'][number]['label']
+export const turkishGuideSources: Record<GuideSourceLabel, string> = {
+  'GoTürkiye: Marmaris': 'GoTürkiye – Marmaris',
+  'Turkish Museums: Marmaris Castle and Museum': 'Türkiye Müzeleri – Marmaris Kalesi ve Müzesi',
+  'Dalaman Airport public transport and pick-up points': 'Dalaman Havalimanı toplu taşıma ve yolcu alma noktaları',
+  'MUTTAŞ route 48-26 and stops (in Turkish)': 'MUTTAŞ 48-26 hattı ve durakları',
+  'MUTTAŞ fares (in Turkish)': 'MUTTAŞ ücret tarifeleri',
+  'Havaş bus services by date': 'Tarihe göre Havaş otobüs seferleri',
+  'Dalaman Airport taxi information': 'Dalaman Havalimanı taksi bilgileri',
+  'Marmaris beyond the beach, from the old town to the waterfront': 'Plajın ötesinde Marmaris – Eski kentten sahile',
+  'Dalaman Airport: Public transport': 'Dalaman Havalimanı – Toplu taşıma',
+  'MUTTAŞ: Current fares': 'MUTTAŞ – Güncel ücretler',
+  'GoTürkiye: Telmessos and the Amyntas Tomb': 'GoTürkiye – Telmessos ve Amintas Kaya Mezarı',
+  'Turkish Museums: Amyntas Rock Tomb': 'Türkiye Müzeleri – Amintas Kaya Mezarı',
+  'Fethiye Chamber of Commerce: town overview and Paspatur': 'Fethiye Ticaret ve Sanayi Odası – Fethiye ve Paspatur',
+  'Dalaman to Kalkan and Kaş journey estimates': 'Dalaman’dan Kalkan ve Kaş’a tahmini yolculuk süreleri',
+  'GoTürkiye: Ölüdeniz and the Kayaköy pairing': 'GoTürkiye – Ölüdeniz ve Kayaköy',
+  'Turkish Museums: Kayaköy Archaeological Site': 'Türkiye Müzeleri – Kayaköy Ören Yeri',
+  'GoTürkiye: Fethiye destination guide': 'GoTürkiye – Fethiye gezi rehberi',
+  'Turkish Museums: Kaunos Archaeological Site': 'Türkiye Müzeleri – Kaunos Ören Yeri',
+  'GoTürkiye: İztuzu Beach and Kaunos': 'GoTürkiye – İztuzu Plajı ve Kaunos',
+  'GoTürkiye: The Caretta caretta season': 'GoTürkiye – Caretta caretta sezonu',
+}
+
+const guideMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const turkishMonth = new Intl.DateTimeFormat('tr-TR', { month: 'long', timeZone: 'UTC' })
+export function turkishGuideDate(reviewed: string): string {
+  const [day, month, year] = reviewed.split(' ')
+  const index = guideMonths.indexOf(month)
+  if (index < 0 || !year) return reviewed
+  return `${day} ${turkishMonth.format(Date.UTC(2000, index, 1))} ${year}`
+}

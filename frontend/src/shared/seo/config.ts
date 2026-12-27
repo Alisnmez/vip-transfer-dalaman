@@ -1,3 +1,4 @@
+import { turkishPage } from '../localization/turkishPages'
 import { publicSite } from './publicSite'
 import { matchLocalizedRoute } from '../localization/route-locales'
 import { travelGuides } from '../../content/guides'
@@ -65,10 +66,14 @@ export const seoPages: Record<string, SeoPage> = {
   '/booking-policy': { title: 'Booking and Cancellation Policy', description: 'Read the conditions for changing or cancelling your Dalaman Airport transfer.' },
 }
 
-export function getSeoPage(pathname: string, allowTurkishPreview = false): SeoPage {
-  const localized = matchLocalizedRoute(pathname, allowTurkishPreview)?.copy
+export function getSeoPage(pathname: string): SeoPage {
+  const localized = matchLocalizedRoute(pathname)?.copy
   if (localized) return { title: `${localized.heading} | DalamanWay`, description: localized.intro }
   const normalized = pathname.replace(/\/$/, '') || '/'
+  if (/^\/tr(?:\/|$)/.test(normalized)) {
+    const page = turkishPage(normalized)
+    if (page) return page
+  }
   const destinations: Record<string, string> = {
     kas: 'Kaş', kalkan: 'Kalkan', marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
   }

@@ -12,7 +12,7 @@ export function GuidesIndexPage() {
       <PublicNavbar />
       <main className="bg-background">
         <section className="mx-auto max-w-container-max px-gutter pb-12 pt-32 sm:pb-16">
-          <nav aria-label={tr ? turkishGuideUi.breadcrumb : "Breadcrumb"} className="mb-6 text-sm text-on-surface-variant"><Link className="underline" to="/">{tr ? turkishGuideUi.home : "Home"}</Link> <span aria-hidden="true">/</span> {tr ? turkishGuideUi.guides : "Travel Guides"}</nav>
+          <nav aria-label={tr ? turkishGuideUi.breadcrumb : "Breadcrumb"} className="mb-6 text-sm text-on-surface-variant"><Link className="underline" to={tr ? '/tr' : '/'}>{tr ? turkishGuideUi.home : "Home"}</Link> <span aria-hidden="true">/</span> {tr ? turkishGuideUi.guides : "Travel Guides"}</nav>
           <header className="mb-10 max-w-3xl">
             <p className="mb-3 text-sm font-semibold uppercase tracking-wide text-secondary">{tr ? turkishGuideUi.region : "Dalaman & the Turquoise Coast"}</p>
             <h1 className="mb-5 text-4xl font-bold leading-tight text-on-surface sm:text-5xl">{tr ? turkishGuideUi.indexTitle : "Travel Guides for your time on the Turquoise Coast"}</h1>
@@ -26,7 +26,7 @@ export function GuidesIndexPage() {
                 <p className="mb-3 text-xs font-bold uppercase tracking-wide text-secondary">{article.category}</p>
                 <h2 className="mb-3 text-2xl font-bold leading-snug text-on-surface">{article.title}</h2>
                 <p className="mb-6 flex-1 leading-7 text-on-surface-variant">{article.cardDescription}</p>
-                <Link className="font-bold text-secondary underline underline-offset-4" to={guide.path}>{tr ? turkishGuideUi.explore : "Explore this guide"} <span aria-hidden="true">→</span></Link>
+                <Link className="font-bold text-secondary underline underline-offset-4" to={tr ? `/tr${guide.path}` : guide.path}>{tr ? turkishGuideUi.explore : "Explore this guide"} <span aria-hidden="true">→</span></Link>
               </article>
             })}
           </div>
@@ -36,7 +36,7 @@ export function GuidesIndexPage() {
               <h2 className="mb-2 text-2xl font-bold">{tr ? turkishGuideUi.ready : "Ready to explore?"}</h2>
               <p className="max-w-2xl leading-7 text-white/80">{tr ? turkishGuideUi.readyIntro : "Request a private Dalaman Airport transfer and share the destination, flight and group details for your trip."}</p>
             </div>
-            <Link className="shrink-0 rounded-lg bg-secondary px-5 py-3 text-center font-bold text-on-secondary" to="/booking">{tr ? turkishGuideUi.pickup : "Plan your pickup"}</Link>
+            <Link className="shrink-0 rounded-lg bg-secondary px-5 py-3 text-center font-bold text-on-secondary" to={tr ? '/tr/booking' : '/booking'}>{tr ? turkishGuideUi.pickup : "Plan your pickup"}</Link>
           </aside>
         </section>
       </main>

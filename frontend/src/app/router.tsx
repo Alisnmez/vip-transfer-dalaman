@@ -1,4 +1,4 @@
-import { turkishPreviewEnabled } from '../shared/localization/turkishPreview'
+import { turkishPublicPaths } from '../shared/localization/turkishPages'
 import { LanguageProvider } from '../shared/localization/LanguageProvider'
 import { localizedRouteCopy, matchLocalizedRoute, routeLanguages } from '../shared/localization/route-locales'
 import { createBrowserRouter, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -7,7 +7,15 @@ import { bookingFlowId, isBookingFlowComplete, readReceiptFromStorages, type Boo
 import { trackPublicPage } from '../features/analytics/analytics'
 import { AnalyticsConsent } from '../features/analytics/AnalyticsConsent'
 
-import { AdminLayout } from '../layouts/AdminLayout'
+import { useLanguage } from '../shared/localization/language'
+// eslint-disable-next-line react-refresh/only-export-components
+const AdminLayout = lazy(() => import('../layouts/AdminLayout').then(module => ({ default: module.AdminLayout })))
+
+// eslint-disable-next-line react-refresh/only-export-components
+function AdminLoading() {
+  const { language } = useLanguage()
+  return <div role="status">{language === 'tr' ? 'Yükleniyor…' : 'Loading...'}</div>
+}
 import { PublicLayout } from '../layouts/PublicLayout'
 // eslint-disable-next-line react-refresh/only-export-components
 const CalendarPage = lazy(() => import('../pages/admin/CalendarPage').then((module) => ({ default: module.CalendarPage })))
@@ -49,7 +57,7 @@ function ScrollToTop() {
 // eslint-disable-next-line react-refresh/only-export-components
 function PublicPageLayout() {
   const { pathname } = useLocation()
-  return <LanguageProvider routeLanguage={matchLocalizedRoute(pathname, turkishPreviewEnabled())?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
+  return <LanguageProvider routeLanguage={/^\/tr(?:\/|$)/.test(pathname) ? 'tr' : matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /><AnalyticsConsent /></LanguageProvider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -80,52 +88,60 @@ function BookingJourneyLayout() {
   return <Outlet />
 }
 
-const translatedRoutes = [...routeLanguages, ...(turkishPreviewEnabled() ? ['tr' as const] : [])].filter(language => language !== 'en').flatMap(language =>
+const translatedRoutes = routeLanguages.filter(language => language !== 'en').flatMap(language =>
   Object.keys(localizedRouteCopy).map(slug => ({
     path: `${language}/routes/${slug}`, lazy: async () => ({ Component: (await import('../pages/public/RouteDetailPage')).RouteDetailPage }),
   })),
 )
+
+const publicPages: import('react-router-dom').RouteObject[] = [
+  { index: true, lazy: async () => ({ Component: (await import('../pages/public/HomePage')).HomePage }) },
+  { path: 'routes', lazy: async () => ({ Component: (await import('../pages/public/RoutesPage')).RoutesPage }) },
+  { path: 'routes/:slug', lazy: async () => ({ Component: (await import('../pages/public/RouteDetailPage')).RouteDetailPage }) },
+  { path: 'guides', lazy: async () => ({ Component: (await import('../pages/public/GuidesIndexPage')).GuidesIndexPage }) },
+  ...travelGuides.map(guide => ({ path: guide.path.slice(1), element: <TravelGuidePage guide={guide} /> })),
+  { path: 'vehicles', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).VehiclesPage }) },
+  { path: 'services', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ServicesPage }) },
+  { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
+  { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
+  { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
+  { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },
+  { element: <BookingJourneyLayout />, children: [
+    { path: 'booking', element: <BookingFormPage /> },
+    { path: 'booking/passenger', element: <BookingPassengerPage /> },
+    { path: 'booking/confirmation', element: <BookingConfirmationPage /> },
+  ] },
+  { path: 'booking/lookup', element: <BookingLookupPage /> },
+  { path: 'booking-policy', element: <BookingPolicyPage /> },
+]
 
 export const router = createBrowserRouter([
   {
     path: '/',
     element: <PublicPageLayout />,
     children: [
-      { index: true, lazy: async () => ({ Component: (await import('../pages/public/HomePage')).HomePage }) },
-      { path: 'routes', lazy: async () => ({ Component: (await import('../pages/public/RoutesPage')).RoutesPage }) },
-      { path: 'routes/:slug', lazy: async () => ({ Component: (await import('../pages/public/RouteDetailPage')).RouteDetailPage }) },
-      { path: 'guides', lazy: async () => ({ Component: (await import('../pages/public/GuidesIndexPage')).GuidesIndexPage }) },
-      ...travelGuides.map(guide => ({ path: guide.path.slice(1), element: <TravelGuidePage guide={guide} /> })),
+      ...publicPages,
       ...translatedRoutes,
-      { path: 'vehicles', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).VehiclesPage }) },
-      { path: 'services', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ServicesPage }) },
-      { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
-      { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
-      { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
-      { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },
-      { element: <BookingJourneyLayout />, children: [
-        { path: 'booking', element: <BookingFormPage /> },
-        { path: 'booking/passenger', element: <BookingPassengerPage /> },
-        { path: 'booking/confirmation', element: <BookingConfirmationPage /> },
-      ] },
-      { path: 'booking/lookup', element: <BookingLookupPage /> },
-      { path: 'booking-policy', element: <BookingPolicyPage /> },
+      ...publicPages.filter(page => page.index || (page.path && turkishPublicPaths.includes('/' + page.path)))
+        .map(page => ({ path: page.index ? 'tr' : 'tr/' + page.path, lazy: page.lazy, element: page.element })),
+      { element: <BookingJourneyLayout />, children: [{ path: 'tr/booking', element: <BookingFormPage /> }] },
+      { path: 'tr/booking/lookup', element: <BookingLookupPage /> },
     ],
   },
   {
     path: '/admin',
-    element: <AdminLayout />,
+    element: <Suspense fallback={null}><AdminLayout /></Suspense>,
     children: [
-      { index: true, element: <Suspense fallback={<div role="status">Loading...</div>}><DashboardPage /></Suspense> },
-      { path: 'calendar', element: <Suspense fallback={<div role="status">Loading...</div>}><CalendarPage /></Suspense> },
-      { path: 'bookings', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingListPage /></Suspense> },
-      { path: 'reviews', element: <Suspense fallback={<div role="status">Loading...</div>}><ReviewModerationPage /></Suspense> },
-      { path: 'management-requests', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingManagementRequestsPage /></Suspense> },
-      { path: 'bookings/:bookingId', element: <Suspense fallback={<div role="status">Loading...</div>}><BookingDetailPage /></Suspense> },
+      { index: true, element: <Suspense fallback={<AdminLoading />}><DashboardPage /></Suspense> },
+      { path: 'calendar', element: <Suspense fallback={<AdminLoading />}><CalendarPage /></Suspense> },
+      { path: 'bookings', element: <Suspense fallback={<AdminLoading />}><BookingListPage /></Suspense> },
+      { path: 'reviews', element: <Suspense fallback={<AdminLoading />}><ReviewModerationPage /></Suspense> },
+      { path: 'management-requests', element: <Suspense fallback={<AdminLoading />}><BookingManagementRequestsPage /></Suspense> },
+      { path: 'bookings/:bookingId', element: <Suspense fallback={<AdminLoading />}><BookingDetailPage /></Suspense> },
       { path: 'fleet-management', element: <Navigate to="/admin/bookings" replace /> },
-      { path: 'partners', element: <Suspense fallback={<div role="status">Loading...</div>}><PartnersPage /></Suspense> },
-      { path: 'campaigns', element: <Suspense fallback={<div role="status">Loading...</div>}><CampaignsPage /></Suspense> },
-      { path: 'route-prices', element: <Suspense fallback={<div role="status">Loading...</div>}><RoutePricePage /></Suspense> },
+      { path: 'partners', element: <Suspense fallback={<AdminLoading />}><PartnersPage /></Suspense> },
+      { path: 'campaigns', element: <Suspense fallback={<AdminLoading />}><CampaignsPage /></Suspense> },
+      { path: 'route-prices', element: <Suspense fallback={<AdminLoading />}><RoutePricePage /></Suspense> },
       { path: 'dispatch-hub', element: <Navigate to="/admin/bookings" replace /> },
       { path: 'analytics', element: <Navigate to="/admin/bookings" replace /> },
     ],

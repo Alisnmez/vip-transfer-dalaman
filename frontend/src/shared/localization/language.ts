@@ -1,17 +1,16 @@
 import { createContext, useContext } from 'react'
-import { turkishPreviewEnabled } from './turkishPreview.ts'
 
 export const languages = { en: 'English', de: 'Deutsch', ru: 'Русский' } as const
 export type Language = keyof typeof languages | 'tr'
-export function languageOptions(): Partial<Record<Language, string>> {
-  return turkishPreviewEnabled() ? { ...languages, tr: 'Türkçe' } : languages
+export function languageOptions(): Record<Language, string> {
+  return { ...languages, tr: 'Türkçe' }
 }
 export type LocalizedText = Record<Language, string>
 
 export const languageStorageKey = 'dalamanway-language'
 
 export function parseLanguage(value: string | null): Language {
-  return value === 'de' || value === 'ru' || (value === 'tr' && turkishPreviewEnabled()) ? value : 'en'
+  return value === 'de' || value === 'ru' || value === 'tr' ? value : 'en'
 }
 
 export const LanguageContext = createContext<{ language: Language; setLanguage: (language: Language) => void } | null>(null)

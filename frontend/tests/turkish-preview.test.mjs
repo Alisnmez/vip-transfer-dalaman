@@ -1,22 +1,32 @@
-import test from 'node:test'
+import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isTurkishPreviewHost } from '../src/shared/localization/turkishPreview.ts'
-import { matchLocalizedRoute, routeAlternates, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
+import { matchLocalizedRoute, routeAlternates, routeLanguagePath, localizedRouteCopy } from '../src/shared/localization/route-locales.ts'
+import { turkishPath, basePath } from '../src/shared/localization/turkishPreview.ts'
+import { turkishPublicPaths, turkishPage, pageAlternates } from '../src/shared/localization/turkishPages.ts'
 
-test('Turkish preview activates only on existing Railway TEST or local fixture hosts', () => {
-  for (const host of ['dw-test-web-test.up.railway.app','localhost','127.0.0.1']) assert.equal(isTurkishPreviewHost(host), true)
-  for (const host of ['dalamanway.com','www.dalamanway.com','vip-transfer-dalaman-test.onrender.com','dw-test-web-test.up.railway.app.attacker.example','']) assert.equal(isTurkishPreviewHost(host), false)
-})
-test('nine Turkish preview pages resolve without changing existing indexed alternates', () => {
-  for (const slug of ['marmaris','fethiye','oludeniz','icmeler','gocek','dalyan','sarigerme','kas','kalkan']) {
-    assert.equal(routeLanguagePath(slug,'tr'), '/tr/routes/' + slug)
-    assert.equal(matchLocalizedRoute('/tr/routes/' + slug), null)
-    const result = matchLocalizedRoute('/tr/routes/' + slug, true)
-    assert.equal(result.language,'tr')
-    assert.equal(result.slug,slug)
-    assert.match(result.copy.heading,/Dalaman Havalimanı/)
-    assert.deepEqual(routeAlternates(slug).map(x=>x.language), ['en','de','ru','x-default'])
+test('Turkish pages have a stable public address, with private booking steps excluded', () => {
+  assert.equal(turkishPublicPaths.length, 17)
+  for (const path of turkishPublicPaths) {
+    const tr = turkishPath(path)
+    assert.equal(basePath(tr), path)
+    assert.equal(turkishPath(tr), tr)
+    assert.equal(turkishPage(tr).indexable, true)
+    assert.deepEqual(pageAlternates(tr), pageAlternates(path))
+    assert.deepEqual(pageAlternates(tr).map(link => link.path), [path, tr, path])
   }
-  assert.deepEqual(routeLanguages,['en','de','ru'])
-  assert.equal(matchLocalizedRoute('/tr/routes/unknown'),null)
+  for (const path of ['/booking/lookup','/booking/passenger','/booking/confirmation']) {
+    assert.equal(turkishPage(turkishPath(path)).indexable, false)
+    assert.deepEqual(pageAlternates(path), [])
+  }
+})
+test('all Turkish destination links resolve without an environment gate and retain the English default', () => {
+  assert.equal(Object.keys(localizedRouteCopy).length, 9)
+  for (const slug of Object.keys(localizedRouteCopy)) {
+    const result = matchLocalizedRoute(routeLanguagePath(slug, 'tr'))
+    assert.equal(result.language, 'tr')
+    assert.match(result.copy.heading, /Dalaman Havalimanı/)
+    assert.deepEqual(routeAlternates(slug).map(x => x.language), ['en','de','ru','tr','x-default'])
+    assert.equal(routeAlternates(slug).at(-1).path, '/routes/' + slug)
+  }
+  assert.equal(matchLocalizedRoute('/tr/routes/unknown'), null)
 })

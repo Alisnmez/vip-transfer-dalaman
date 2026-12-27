@@ -1,6 +1,5 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { turkishGuides } from '../../content/guides/turkishGuides'
-import { turkishPreviewEnabled } from '../../shared/localization/turkishPreview'
 import { travelGuides } from '../../content/guides'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -139,7 +138,7 @@ export function RouteDetailPage() {
   const copy = routeCopy[language]
   const labels = routeLanguageLabels[language]
   const { slug } = useParams()
-  const localized = matchLocalizedRoute(useLocation().pathname, turkishPreviewEnabled())
+  const localized = matchLocalizedRoute(useLocation().pathname)
   const route = destinations.find((item) => item.slug === (localized?.slug ?? slug))
   const showFares = !!route && ['marmaris', 'icmeler', 'fethiye', 'oludeniz', 'dalyan', 'kalkan', 'kas'].includes(route.slug)
   const { findPriceDisplay, loading, error } = useTransferPrices(!!route)
@@ -147,7 +146,7 @@ export function RouteDetailPage() {
   const available = route ? transferPrices.some((price) => price.destination.toLowerCase().includes(route.match.toLowerCase())) : false
 
   if (!route || !available) {
-    return <><title>Route not available | DalamanWay</title><meta name="robots" content="noindex,nofollow" /><PublicNavbar /><main className="mx-auto max-w-4xl px-6 pb-20 pt-36"><h1 className="text-3xl font-bold">{copy.unavailable}</h1><Link className="mt-6 inline-block underline" to="/routes">{copy.available}</Link></main></>
+    return <><title>{copy.unavailable + ' | DalamanWay'}</title><meta name="robots" content="noindex,nofollow" /><PublicNavbar /><main className="mx-auto max-w-4xl px-6 pb-20 pt-36"><h1 className="text-3xl font-bold">{copy.unavailable}</h1><Link className="mt-6 inline-block underline" to="/routes">{copy.available}</Link></main></>
   }
 
   const heading = localized?.copy?.heading ?? {
@@ -207,7 +206,7 @@ export function RouteDetailPage() {
         </div>
         <p className="mt-6 max-w-3xl text-lg leading-relaxed">{localized?.copy?.intro ?? route.intro[language]}</p>
         {localized && <nav className="mt-4 flex flex-wrap gap-4 text-sm">
-          {[...routeLanguages, ...(turkishPreviewEnabled() ? ['tr' as const] : [])].map(option => <Link key={option} lang={option} hrefLang={option}
+          {routeLanguages.map(option => <Link key={option} lang={option} hrefLang={option}
             className="underline" aria-current={option === language ? 'page' : undefined}
             to={routeLanguagePath(route.slug, option)} onClick={() => setLanguage(option)}>{routeLanguageLabels[option].name}</Link>)}
         </nav>}

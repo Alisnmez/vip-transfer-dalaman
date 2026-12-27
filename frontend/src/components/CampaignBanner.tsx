@@ -250,8 +250,8 @@ export function CampaignBanner(props: {
   const { language: globalLanguage, setLanguage } = useLanguage()
   const { pathname, search } = useLocation()
   const previewTheme = testCampaignTheme(typeof window === 'undefined' ? '' : (window.location?.hostname || ''), pathname, search)
-  const fareHref = /^\/booking(?:\/|$)/i.test(pathname) ? null : '/booking'
   const language = props.language ? parseLanguage(props.language) : globalLanguage
+  const fareHref = /^\/(?:tr\/)?booking(?:\/|$)/i.test(pathname) ? null : language === 'tr' ? '/tr/booking' : '/booking'
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
   const [now, setNow] = useState(() => Date.now())
   const [paused, setPaused] = useState(false)

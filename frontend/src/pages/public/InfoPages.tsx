@@ -219,7 +219,7 @@ function RelatedInformation({ section }: { section: keyof typeof relatedLinks })
   return (
     <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-admin-primary">
       {relatedLinks[section].map(link => <li key={link.path}>
-        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={link.path}>{link[language]}</Link>
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={language === 'tr' ? `/tr${link.path}` : link.path}>{link[language]}</Link>
       </li>)}
     </ul>
   )
@@ -243,7 +243,7 @@ export function FAQPage() {
           ))}
         </section>
         <RelatedInformation section="faq" />
-        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to="/booking">{copy.book}</Link>
+        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to={language === 'tr' ? '/tr/booking' : '/booking'}>{copy.book}</Link>
       </main>
     </div>
   )
@@ -295,7 +295,7 @@ export function VehiclesPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link to={`/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
+                  <Link to={`${language === 'tr' ? '/tr' : ''}/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
                     {copy.bookVehicle}
                   </Link>
                 </div>
@@ -335,6 +335,7 @@ function InfoPage({
     title: string
   }
 }) {
+  const { language } = useLanguage()
   useEffect(() => {
     const previousTitle = document.title
     const description = document.querySelector('meta[name="description"]')
@@ -365,7 +366,7 @@ function InfoPage({
           <p className="font-label-sm text-label-sm uppercase text-secondary mb-4">
             {content.eyebrow}
           </p>
-          <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">
+          <h1 className="mb-4 break-words font-display-lg text-3xl text-admin-primary sm:text-display-lg">
             {content.title}
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
@@ -403,13 +404,13 @@ function InfoPage({
         <div className="mt-12 flex flex-col sm:flex-row gap-stack-md">
           <Link
             className="inline-flex justify-center bg-admin-primary text-white px-8 py-3 rounded-lg font-bold hover:opacity-90 transition-opacity"
-            to="/booking"
+            to={language === 'tr' ? '/tr/booking' : '/booking'}
           >
             {copy.book}
           </Link>
           <Link
             className="inline-flex justify-center bg-white border border-outline-variant text-admin-primary px-8 py-3 rounded-lg font-bold hover:bg-slate-100 transition-colors"
-            to="/"
+            to={language === 'tr' ? '/tr' : '/'}
           >
             {copy.home}
           </Link>

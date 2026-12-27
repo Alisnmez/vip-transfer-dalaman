@@ -6,6 +6,8 @@ import { destinationGroupLabel, destinationLabel } from './destinationLabels'
 const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, string>> = {
   tr: turkishBookingCopy,
   de: new Map([
+    ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Vor- und Nachname müssen jeweils mindestens zwei Buchstaben enthalten. Verwenden Sie keine Zahlen oder Symbole."],
+    ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Ihre Buchungsanfrage ist eingegangen, aber die Buchungsnummer konnte nicht angezeigt werden. Bitte kontaktieren Sie unseren Kundenservice und buchen Sie nicht erneut."],
     ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Prüfen Sie Ihre britische Nummer. Beispiel: 07700 900982 oder +44 7700 900982."],
     ["We use this number to contact you about your pickup.","Wir nutzen diese Nummer für Rückfragen zu Ihrer Abholung."],
     ["Return total per vehicle","Gesamtpreis pro Fahrzeug für Hin- und Rückfahrt"],
@@ -244,6 +246,8 @@ const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, st
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
+    ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Имя и фамилия должны содержать не менее двух букв каждое. Не используйте цифры и специальные символы."],
+    ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Ваш запрос получен, но номер бронирования не отобразился. Обратитесь в службу поддержки и не оформляйте новое бронирование."],
     ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Проверьте британский номер. Например, 07700 900982 или +44 7700 900982."],
     ["We use this number to contact you about your pickup.","Этот номер нужен для связи с вами по поводу встречи."],
     ["Return total per vehicle","За машину туда и обратно"],

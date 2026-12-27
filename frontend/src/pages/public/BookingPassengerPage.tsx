@@ -1,4 +1,6 @@
 import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits, ukNationalNumber } from '../../shared/utils/inputValidation'
+import { bookingScheduleLabel } from '../../features/booking/formatters'
+import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -501,6 +503,7 @@ function FormField({
 }
 
 function PassengerSummary() {
+  const { language } = useLanguage()
   const t = useBookingCopy()
   const { findPriceDisplay } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
@@ -539,7 +542,7 @@ function PassengerSummary() {
               <SummaryPoint
                 icon="location_on"
                 label={t("Pickup")}
-                meta={`${typeof transfer.pickUpDate === 'string' ? transfer.pickUpDate : ''} ${typeof transfer.pickUpTime === 'string' ? transfer.pickUpTime : ''}`}
+                meta={bookingScheduleLabel(`${typeof transfer.pickUpDate === 'string' ? transfer.pickUpDate : ''} ${typeof transfer.pickUpTime === 'string' ? transfer.pickUpTime : ''}`, language)}
                 value={typeof transfer.pickUpLocation === 'string' ? t(transfer.pickUpLocation) : t("Not selected")}
               />
               <SummaryPoint

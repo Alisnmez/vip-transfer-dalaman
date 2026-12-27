@@ -1,3 +1,4 @@
+import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
@@ -52,26 +53,28 @@ const tones: Record<string, string> = {
   archived: 'border-slate-200 bg-slate-100 text-slate-700',
 }
 function StatusTag({ label, tone }: { label: string; tone: string }) {
-  return <span className={'inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ' + (tones[tone] || tones.archived)}>{label}</span>
+  const t = useAdminCopy()
+  return <span className={'inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ' + (tones[tone] || tones.archived)}>{t(label)}</span>
 }
 function TransferSummary({ row, compact = false }: { row: DispatchRow; compact?: boolean }) {
+  const t = useAdminCopy()
   const status = adminBookingStatusLabel(row.status)
   const statusTone = row.status === 'PENDING' ? 'new' : row.status === 'CONFIRMED' ? 'confirmed' : row.status === 'CANCELLED' ? 'critical' : 'archived'
   const badgeList = (
     <div className="flex flex-wrap gap-1.5">
       <StatusTag label={status} tone={statusTone} />
-      {row.priority < 5 && <StatusTag label={row.stage === 'Unassigned' ? 'Driver required' : row.stage === 'In progress' ? 'In progress' : 'Driver assigned'} tone={row.stage === 'Unassigned' ? 'unassigned' : row.stage === 'In progress' ? 'active' : 'confirmed'} />}
+      {row.priority < 5 && <StatusTag label={row.stage === 'Unassigned' ? t("Driver required") : row.stage === 'In progress' ? t("In progress") : t("Driver assigned")} tone={row.stage === 'Unassigned' ? 'unassigned' : row.stage === 'In progress' ? 'active' : 'confirmed'} />}
       {row.priority <= 2 && <StatusTag label={priorities[row.priority]} tone={['critical', 'urgent', 'unread'][row.priority]} />}
-      {row.last_request && <StatusTag label="Customer request" tone="unread" />}
+      {row.last_request && <StatusTag label={t("Customer request")} tone="unread" />}
     </div>
   )
-  const leg = row.leg === 'return' ? 'Return' : 'Outbound'
+  const leg = row.leg === 'return' ? t("Return") : t("Outbound")
   const pickup = row.local_pickup.slice(0, 16).replace('T', ' · ')
   if (compact) return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1.45fr)_minmax(0,1fr)_auto] xl:gap-x-4">
       <div className="min-w-0"><strong className="block break-words text-admin-primary">{row.customer_name}</strong><p className="text-xs text-slate-600">#{row.id} · {leg}</p></div>
       <div className="col-span-2 min-w-0 text-sm xl:col-span-1"><p className="font-semibold tabular-nums text-slate-800">{pickup}</p><p className="break-words text-slate-600">{row.origin} → {row.destination}</p></div>
-      <div className="col-span-2 xl:col-span-1">{badgeList}{row.driver && <p className="mt-1 break-words text-xs text-slate-600">Driver: {row.driver}</p>}</div>
+      <div className="col-span-2 xl:col-span-1">{badgeList}{row.driver && <p className="mt-1 break-words text-xs text-slate-600">{t("Driver:")} {row.driver}</p>}</div>
       <div className="col-start-2 row-start-1 justify-self-end xl:col-start-4"><BookingUnreadBadge id={row.id} /></div>
     </div>
   )
@@ -84,7 +87,7 @@ function TransferSummary({ row, compact = false }: { row: DispatchRow; compact?:
       <p className="font-semibold tabular-nums text-slate-800">{pickup}</p>
       <p className="text-sm text-slate-600">{row.origin} → {row.destination}</p>
       {badgeList}
-      {row.driver && <p className="text-xs text-slate-600">Driver: {row.driver}</p>}
+      {row.driver && <p className="text-xs text-slate-600">{t("Driver:")} {row.driver}</p>}
     </div>
   )
 }
@@ -143,14 +146,15 @@ const loadAttention = () => dispatchQueue('view=all')
 const loadToday = () => dispatchQueue('view=today')
 
 export function DispatchNotices() {
+  const t = useAdminCopy()
   const { data, error } = useDispatchData(sharedDispatchCounts)
   const count = data?.unread ?? 0
   return (
     <Link
       to="/admin/bookings?view=unread"
       className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-      aria-label={error ? 'Unread transfer notices, count unavailable' : 'Unread transfer notices: ' + count}
-      title="Notifications"
+      aria-label={error ? t("Unread transfer notices, count unavailable") : t("Unread transfer notices:") + ' ' + count}
+      title={t("Notifications")}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-6 w-6">
         <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
@@ -162,6 +166,7 @@ export function DispatchNotices() {
 }
 
 export function DashboardWork() {
+  const t = useAdminCopy()
   const attention = useDispatchData(loadAttention)
   const today = useDispatchData(loadToday)
   return (
@@ -181,11 +186,11 @@ export function DashboardWork() {
         return (
           <section key={view} className="min-w-0 rounded-xl border border-outline-variant bg-white p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-xl font-bold text-admin-primary">{title}</h2>
-              {result.data && <span className="text-xs font-medium text-on-surface-variant">{rows.length} shown</span>}
+              <h2 className="text-xl font-bold text-admin-primary">{t(title)}</h2>
+              {result.data && <span className="text-xs font-medium text-on-surface-variant">{rows.length} {t("shown")}</span>}
             </div>
-            {result.error && <p role="alert">{result.error}</p>}
-            {result.data && !rows.length && <p>No transfers in this list.</p>}
+            {result.error && <p role="alert">{t(result.error)}</p>}
+            {result.data && !rows.length && <p>{t("No transfers in this list.")}</p>}
             {rows.map((row) => (
               <Link
                 key={row.id + row.leg}
@@ -195,9 +200,7 @@ export function DashboardWork() {
                 <TransferSummary row={row} />
               </Link>
             ))}
-            <Link className={action} to={`/admin/bookings?view=${view}`}>
-              View transfers
-            </Link>
+            <Link className={action} to={`/admin/bookings?view=${view}`}>{t("View transfers")} </Link>
           </section>
         )
       })}
@@ -206,13 +209,14 @@ export function DashboardWork() {
 }
 
 export function DispatchCards() {
+  const t = useAdminCopy()
   const { data, error } = useDispatchData(sharedDispatchCounts)
   return (
     <section
-      aria-label="Transfer operations"
+      aria-label={t("Transfer operations")}
       className="grid grid-cols-2 gap-3 lg:grid-cols-4"
     >
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {Object.entries(views)
         .filter(([key]) => key !== 'all')
         .map(([key, label]) => (
@@ -221,7 +225,7 @@ export function DispatchCards() {
             className="group flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-outline-variant bg-white p-4 text-admin-primary transition-shadow hover:shadow-sm focus-visible:outline focus-visible:outline-admin-primary"
             to={`/admin/bookings?view=${key}`}
           >
-            <span className="text-sm font-medium leading-snug">{label}</span>
+            <span className="text-sm font-medium leading-snug">{t(label)}</span>
             <span className="flex items-center justify-between gap-2">
               <strong className="text-2xl tabular-nums">{data?.[key] ?? '…'}</strong>
               <span aria-hidden="true" className={'h-2.5 w-2.5 shrink-0 rounded-full border ' + tones[key]} />
@@ -247,6 +251,7 @@ function QueueResults({
   query: string
   apply: (params: URLSearchParams) => void
 }) {
+  const t = useAdminCopy()
   const [loader] = useState(() => () => dispatchQueue(query))
   const { data, error } = useDispatchData(loader)
   const params = new URLSearchParams(query)
@@ -277,17 +282,17 @@ function QueueResults({
   ) {
     return (
       <label>
-        {label}
+        {t(label)}
         <select
-          aria-label={label}
+          aria-label={t(label)}
           name={name}
           defaultValue={params.get(name) || ''}
           className={field}
         >
-          <option value="">Any</option>
+          <option value="">{t("Any")}</option>
           {Object.entries(options).map(([k, v]) => (
             <option key={k} value={k}>
-              {v}
+              {t(v)}
             </option>
           ))}
         </select>
@@ -296,7 +301,7 @@ function QueueResults({
   }
   return (
     <section className="min-w-0 space-y-4 p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">Booking operations</h1>
+      <h1 className="text-2xl font-bold">{t("Booking operations")}</h1>
       <div className="flex flex-wrap gap-2">
         <button
           className={action}
@@ -306,17 +311,15 @@ function QueueResults({
             setOpen(!open)
           }}
         >
-          {open ? 'Hide advanced filters' : 'Advanced filters'}
+          {open ? t("Hide advanced filters") : t("Advanced filters")}
         </button>
-        <Link className={action} to="/admin/management-requests">
-          Customer requests
-        </Link>
+        <Link className={action} to="/admin/management-requests">{t("Customer requests")} </Link>
       </div>
-      <nav aria-label="Transfer queues" className="space-y-3">
+      <nav aria-label={t("Transfer queues")} className="space-y-3">
         {[
           { title: "Transfer overview", keys: ["all", "today", "next24", "active"] },
           { title: "Needs your attention", keys: ["critical", "urgent", "unread", "new", "unassigned"] },
-        ].map(group => <div key={group.title}><h2 className="mb-2 text-sm font-semibold text-slate-700">{group.title}</h2><div className="flex flex-wrap gap-2">{group.keys.map(k => {
+        ].map(group => <div key={group.title}><h2 className="mb-2 text-sm font-semibold text-slate-700">{t(group.title)}</h2><div className="flex flex-wrap gap-2">{group.keys.map(k => {
           const v = views[k as keyof typeof views]
           return (
           <button
@@ -329,16 +332,16 @@ function QueueResults({
               apply(new URLSearchParams({ view: k }))
             }}
           >
-            {v}
+            {t(v)}
           </button>
         )})}</div></div>)}
       </nav>
       {activeFilters.length > 0 && (
-        <div aria-label="Active transfer filters" className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-white p-3 text-sm">
-          <span className="font-semibold text-admin-primary">Active filters:</span>
+        <div aria-label={t("Active transfer filters")} className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-white p-3 text-sm">
+          <span className="font-semibold text-admin-primary">{t("Active filters:")}</span>
           {activeFilters.map(([key, value]) => (
             <span key={key} className="break-all rounded-md bg-surface-container-low px-2 py-1">
-              {filterLabels[key]}: {key === 'status' ? adminBookingStatusLabel(value) : key === 'vehicle' ? bookingVehicles.find(vehicle => vehicle.id === value)?.name || value : value}
+              {t(filterLabels[key])}: {key === 'status' ? t(adminBookingStatusLabel(value)) : key === 'vehicle' ? bookingVehicles.find(vehicle => vehicle.id === value)?.name || value : value}
             </span>
           ))}
         </div>
@@ -417,7 +420,7 @@ function QueueResults({
             ['to', 'Pickup through'],
           ].map(([k, label]) => (
             <label key={k}>
-              {label}
+              {t(label)}
               <input
                 name={k}
                 defaultValue={params.get(k) || ''}
@@ -430,21 +433,15 @@ function QueueResults({
             </label>
           ))}
           {dateRangeError && (
-            <p id="dispatch-date-range-error" role="alert" className="text-sm text-error sm:col-span-3">
-              Pickup through must be on or after Pickup from.
-            </p>
+            <p id="dispatch-date-range-error" role="alert" className="text-sm text-error sm:col-span-3">{t("Pickup through must be on or after Pickup from.")} </p>
           )}
-          <button type="submit" className={action}>
-            Show results
-          </button>
-          <Link to="/admin/bookings?view=all" className={action}>
-            Reset
-          </Link>
+          <button type="submit" className={action}>{t("Show results")} </button>
+          <Link to="/admin/bookings?view=all" className={action}>{t("Reset")} </Link>
         </form>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-semibold">Pickup date (Turkey)</span>
-        <Link className={action} to="/admin/bookings?view=all">Clear filters</Link>
+        <span className="text-sm font-semibold">{t("Pickup date (Turkey)")}</span>
+        <Link className={action} to="/admin/bookings?view=all">{t("Clear filters")}</Link>
         {['Today', 'Tomorrow', 'Next 7 days'].map((label, i) => (
           <button
             key={label}
@@ -463,19 +460,19 @@ function QueueResults({
               apply(params)
             }}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t(error)}</p>}
       {data ? (
         <>
           <div ref={results} className="flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-admin-primary">{data.rows.length ? `${page * pageSize + 1}–${page * pageSize + data.rows.length} of ${data.total} transfer legs` : '0 transfer legs shown'}<span className="mt-0.5 block text-xs font-normal text-slate-600">Sorted by operational priority</span></p>
-            {totalPages > 1 && <BookingPager label="Transfer" top page={page} totalPages={totalPages} onPage={paginate} />}
+            <p className="text-sm font-semibold text-admin-primary">{data.rows.length ? t("[0]–[1] of [2] transfer legs", page * pageSize + 1, page * pageSize + data.rows.length, data.total) : t("0 transfer legs shown")}<span className="mt-0.5 block text-xs font-normal text-slate-600">{t("Sorted by operational priority")}</span></p>
+            {totalPages > 1 && <BookingPager label={t("Transfer")} top page={page} totalPages={totalPages} onPage={paginate} />}
           </div>
-          {data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">No transfers match these filters. Try clearing filters or choosing another view.</p>}
-          {data.rows.length > 0 && <ul aria-label="Transfer results" className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white">
+          {data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">{t("No transfers match these filters. Try clearing filters or choosing another view.")}</p>}
+          {data.rows.length > 0 && <ul aria-label={t("Transfer results")} className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white">
             {data.rows.map((row) => (
               <li key={row.id + row.leg}>
                 <Link
@@ -488,16 +485,17 @@ function QueueResults({
               </li>
             ))}
           </ul>}
-          <div className="flex justify-end"><BookingPager label="Transfer" page={page} totalPages={totalPages} onPage={paginate} /></div>
+          <div className="flex justify-end"><BookingPager label={t("Transfer")} page={page} totalPages={totalPages} onPage={paginate} /></div>
         </>
       ) : (
-        !error && <p>Loading transfers…</p>
+        !error && <p>{t("Loading transfers…")}</p>
       )}
     </section>
   )
 }
 
 export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeLeg?: string }) {
+  const t = useAdminCopy()
   const [loader] = useState(() => () => dispatchDetails(id))
   const { data, error, reload } = useDispatchData(loader)
   const [loadHistory] = useState(() => () => dispatchHistory(id))
@@ -516,10 +514,10 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
   const [busy, setBusy] = useState(false)
   return (
     <section className="mb-5 space-y-3">
-      <h2 className="text-xl font-bold">Driver assignment</h2>
-      <p className="text-sm text-slate-600">Choose a status and save. Driver details are optional.</p>
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      <h2 className="text-xl font-bold">{t("Driver assignment")}</h2>
+      <p className="text-sm text-slate-600">{t("Choose a status and save. Driver details are optional.")}</p>
+      {error && <p role="alert">{t(error)}</p>}
+      {notice && <p role="status">{t(notice)}</p>}
       {data?.map((row) => (
         <form
           key={row.leg + row.revision}
@@ -564,8 +562,8 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
           }}
         >
           <strong className="sm:col-span-2">
-            {row.leg === 'return' ? 'Return' : 'Outbound'} ·{' '}
-            {row.local_pickup.slice(0, 16)} · {row.stage}
+            {row.leg === 'return' ? t("Return") : t("Outbound")} ·{' '}
+            {row.local_pickup.slice(0, 16)} · {t(row.stage)}
           </strong>
           {[
             ['driver', 'Driver name'],
@@ -574,7 +572,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             ['capacity', 'Vehicle seats'],
           ].map(([k, label]) => (
             <label key={k}>
-              {label}
+              {t(label)}
               <input
                 name={k}
                 type={
@@ -585,13 +583,10 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
               />
             </label>
           ))}
-          <label>Driver available after (Turkey)
-            <input name="availableAfter" type="datetime-local" className={field} defaultValue={row.available_local?.slice(0,16).replace(' ','T') || ''} />
-            <small>Leave empty to reserve one hour from pickup.</small>
+          <label>{t("Driver available after (Turkey)")} <input name="availableAfter" type="datetime-local" className={field} defaultValue={row.available_local?.slice(0,16).replace(' ','T') || ''} />
+            <small>{t("Leave empty to reserve one hour from pickup.")}</small>
           </label>
-          <label>
-            Driver status
-            <select name="stage" className={field} defaultValue={row.stage}>
+          <label>{t("Driver status")} <select name="stage" className={field} defaultValue={row.stage}>
               {[
                 'Unassigned',
                 'Assigned',
@@ -599,21 +594,19 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
                 'In progress',
                 'Finished',
               ].map((v) => (
-                <option key={v}>{v}</option>
+                <option key={v} value={v}>{t(v)}</option>
               ))}
             </select>
           </label>
           <button
             className={action}
             disabled={busy || ['COMPLETED', 'CANCELLED'].includes(row.status)}
-          >
-            Save assignment
-          </button>
+          >{t("Save assignment")} </button>
           <p className="text-sm">
             {row.verified_at
-              ? 'Customer information verified'
-              : 'Customer information awaits verification'}{' '}
-            · {row.assigned_at ? 'Driver assigned' : 'No driver assigned'}
+              ? t("Customer information verified")
+              : t("Customer information awaits verification")}{' '}
+            · {row.assigned_at ? t("Driver assigned") : t("No driver assigned")}
           </p>
           {!row.verified_at && (
             <button
@@ -621,9 +614,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
               disabled={busy}
               value="verify"
               formNoValidate
-            >
-              Verify customer information
-            </button>
+            >{t("Verify customer information")} </button>
           )}
           {(!row.reviewed_at ||
             (row.reviewed_priority !== null &&
@@ -635,18 +626,16 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
               disabled={busy}
               value="review"
               formNoValidate
-            >
-              Mark notice as read
-            </button>
+            >{t("Mark notice as read")} </button>
           )}
         </form>
       ))}
-      <h3 className="font-bold">Activity history</h3>
-      {history.error && <p role="alert">{history.error}</p>}
+      <h3 className="font-bold">{t("Activity history")}</h3>
+      {history.error && <p role="alert">{t(history.error)}</p>}
       <ol>
         {history.data?.map((event, i) => (
           <li key={i}>
-            {new Date(event.occurred_at).toLocaleString('en-GB', {
+            {new Date(event.occurred_at).toLocaleString(t("en-GB"), {
               timeZone: 'Europe/Istanbul',
             })}{' '}
             · {event.leg} · {event.description}

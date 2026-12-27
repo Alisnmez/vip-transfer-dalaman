@@ -1,3 +1,4 @@
+import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useState } from 'react'
 import { confirmProgramme2027Cash, getProgramme2027Cash } from '../../features/booking/api'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
@@ -14,6 +15,7 @@ const observedLabels = {
 const field = 'mt-1 block w-full min-w-0 rounded-lg border px-3 py-2'
 
 export function Booking2027CashPanel({ id }: { id: number }) {
+  const t = useAdminCopy()
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getProgramme2027Cash>>>()
   const [amount, setAmount] = useState('')
   const [receivedAt, setReceivedAt] = useState('')
@@ -53,35 +55,35 @@ export function Booking2027CashPanel({ id }: { id: number }) {
     })
   }
 
-  return <section aria-label="2027 DalamanWay cash confirmation" className="mb-5 min-w-0 space-y-3 rounded-xl border border-outline-variant bg-white p-4">
-    <h2 className="font-bold">2027 DalamanWay cash confirmation</h2>
-    <p className="text-sm">Isolated TEST. This records customer cash only and does not send money or a notification.</p>
+  return <section aria-label={t("2027 DalamanWay cash confirmation")} className="mb-5 min-w-0 space-y-3 rounded-xl border border-outline-variant bg-white p-4">
+    <h2 className="font-bold">{t("2027 DalamanWay cash confirmation")}</h2>
+    <p className="text-sm">{t("Isolated TEST. This records customer cash only and does not send money or a notification.")}</p>
     <dl className="grid gap-3 text-sm sm:grid-cols-2">
-      <div><dt>Service status</dt><dd className="font-semibold">Completed</dd></div>
-      <div><dt>Saved expected cash</dt><dd className="font-semibold">{gbp(expected)}</dd></div>
-      <div><dt>Customer cash</dt><dd className="font-semibold">{confirmed ? 'Paid — DalamanWay verified' : observation ? observedLabels[observation.state] : 'No cash observation recorded'}</dd></div>
-      <div><dt>Partner earnings</dt><dd className="font-semibold">{confirmed
-        ? confirmed.earnedPence == null ? 'Under review' : `Earned ${gbp(confirmed.earnedPence)}`
-        : 'No earnings recorded'}</dd></div>
+      <div><dt>{t("Service status")}</dt><dd className="font-semibold">{t("Completed")}</dd></div>
+      <div><dt>{t("Saved expected cash")}</dt><dd className="font-semibold">{gbp(expected)}</dd></div>
+      <div><dt>{t("Customer cash")}</dt><dd className="font-semibold">{confirmed ? t("Paid — DalamanWay verified") : observation ? t(observedLabels[observation.state]) : t("No cash observation recorded")}</dd></div>
+      <div><dt>{t("Partner earnings")}</dt><dd className="font-semibold">{confirmed
+        ? confirmed.earnedPence == null ? t("Under review") : t("Earned [0]", gbp(confirmed.earnedPence))
+        : t("No earnings recorded")}</dd></div>
       {observation && <>
-        <div><dt>Observed amount</dt><dd>{gbp(observation.observedPence)}</dd></div>
-        <div><dt>Cash observed at</dt><dd>{moment(observation.observedAt)}</dd></div>
-        <div><dt>Observation recorded at</dt><dd>{moment(observation.recordedAt)}</dd></div>
+        <div><dt>{t("Observed amount")}</dt><dd>{gbp(observation.observedPence)}</dd></div>
+        <div><dt>{t("Cash observed at")}</dt><dd>{moment(observation.observedAt)}</dd></div>
+        <div><dt>{t("Observation recorded at")}</dt><dd>{moment(observation.recordedAt)}</dd></div>
       </>}
       {confirmed && <>
-        <div><dt>Cash received at</dt><dd>{moment(confirmed.receivedAt)}</dd></div>
-        <div><dt>Verified at</dt><dd>{moment(confirmed.recordedAt)}</dd></div>
+        <div><dt>{t("Cash received at")}</dt><dd>{moment(confirmed.receivedAt)}</dd></div>
+        <div><dt>{t("Verified at")}</dt><dd>{moment(confirmed.recordedAt)}</dd></div>
       </>}
     </dl>
     {!confirmed && <form onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
-      <label className="min-w-0 text-sm font-semibold">GBP cash received by DalamanWay<input className={field}
+      <label className="min-w-0 text-sm font-semibold">{t("GBP cash received by DalamanWay")}<input className={field}
         required inputMode="decimal" disabled={processing} value={amount} onChange={event => setAmount(event.target.value)} /></label>
-      <label className="min-w-0 text-sm font-semibold">Actual cash receipt time (UTC)<input className={field}
+      <label className="min-w-0 text-sm font-semibold">{t("Actual cash receipt time (UTC)")}<input className={field}
         required type="datetime-local" disabled={processing} value={receivedAt} onChange={event => setReceivedAt(event.target.value)} /></label>
       <button type="submit" disabled={processing} className="self-end rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">
-        {processing ? 'Confirming cash…' : 'Confirm DalamanWay cash (Paid)'}
+        {processing ? t("Confirming cash…") : t("Confirm DalamanWay cash (Paid)")}
       </button>
     </form>}
-    {error && <p role="alert" className="text-error">{error}</p>}
+    {error && <p role="alert" className="text-error">{t(error)}</p>}
   </section>
 }

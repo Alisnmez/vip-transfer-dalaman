@@ -1,7 +1,9 @@
-// Explicit TEST-only rollout. Do not expose unfinished translations or advertise hreflang on production.
-export function isTurkishPreviewHost(hostname: string) {
-  return hostname === 'dw-test-web-test.up.railway.app' || hostname === 'localhost' || hostname === '127.0.0.1'
+// Turkish URLs work on both deployments. Only publicSite() can enable indexing.
+// Booking steps share their existing history entries and in-memory form state.
+export function basePath(path: string) {
+  return path.replace(/^\/tr(?=\/|$)/, '').replace(/\/$/, '') || '/'
 }
-export function turkishPreviewEnabled() {
-  return typeof window !== 'undefined' && isTurkishPreviewHost(window.location.hostname)
+export function turkishPath(path: string) {
+  const base = basePath(path)
+  return base === '/' ? '/tr' : '/tr' + base
 }

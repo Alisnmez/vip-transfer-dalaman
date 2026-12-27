@@ -1,3 +1,4 @@
+import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useMemo, useState } from 'react'
 import { listOffers } from '../../features/booking/partnerAdminApi'
 import type { PricingOffer } from '../../features/booking/partnerAdminApi'
@@ -14,6 +15,7 @@ const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacriti
 const pageSize = 25
 
 export function RoutePricePage() {
+  const t = useAdminCopy()
   const { prices: publishedPrices, loading, error, refresh } = useTransferPrices()
   // The public final fare can be discounted; admin edits only the authoritative base tariff.
   const prices = useMemo(() => publishedPrices.filter(item => vehicleNames.has(item.vehicleId)).map(item => ({
@@ -129,7 +131,7 @@ export function RoutePricePage() {
     void run(async () => {
       try {
         const result = await restorePriceHistory(eventId, revision)
-        setHistoryNotice(`Restored ${result.event.rowCount} normal tariffs. Historical bookings are unchanged.`)
+        setHistoryNotice(t("Restored [0] normal tariffs. Historical bookings are unchanged.", result.event.rowCount))
         setHistoryDetail(result)
         window.dispatchEvent(new Event(campaignPricingChangeEvent))
         try { setHistoryPage(await listPriceHistory(0)) }
@@ -143,8 +145,8 @@ export function RoutePricePage() {
   function historyChanges(changes: PriceHistoryChange[]) {
     return <div className="max-h-80 space-y-2 overflow-y-auto">{changes.map(item => <article key={item.rowId} className="min-w-0 rounded-lg border p-3 text-sm">
       <h4 className="break-words font-semibold">{item.destination} · {vehicleNames.get(item.vehicleId) ?? item.vehicleId}</h4>
-      <p className="mt-1 break-words">One-way normal: {formatPrice(item.before)} → {formatPrice(item.after)}</p>
-      <p className="break-words">Round-trip normal: {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p>
+      <p className="mt-1 break-words">{t("One-way normal:")} {formatPrice(item.before)} → {formatPrice(item.after)}</p>
+      <p className="break-words">{t("Round-trip normal:")} {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p>
     </article>)}</div>
   }
   function refreshPage() {
@@ -167,7 +169,7 @@ export function RoutePricePage() {
     void run(async () => {
       try {
         const result = await applyBulkPrices(adjustment, revision)
-        setNotice(`Updated ${result.changes.length} normal tariffs.`)
+        setNotice(t("Updated [0] normal tariffs.", result.changes.length))
         setPercentage('')
         window.dispatchEvent(new Event(campaignPricingChangeEvent))
       } catch { setSaveError('Unable to confirm bulk update. Refresh and preview again before retrying.'); refresh() }
@@ -188,7 +190,7 @@ export function RoutePricePage() {
       setSaveError('')
       try {
         const updated = await updateTransferPrice({ ...editing, oneWay: Number(oneWay), roundTrip: Number(roundTrip) })
-        window.dispatchEvent(new Event(campaignPricingChangeEvent)); setEditing(null); setNotice(`Prices saved for ${updated.destination} · ${vehicleNames.get(updated.vehicleId)}. New bookings use the updated prices.`)
+        window.dispatchEvent(new Event(campaignPricingChangeEvent)); setEditing(null); setNotice(t("Prices saved for [0] · [1]. New bookings use the updated prices.", updated.destination, vehicleNames.get(updated.vehicleId)))
       } catch (error) {
         if (error instanceof BookingApiError && error.status === 409) {
           setEditing(null); refresh(); setSaveError('This price was changed by another admin. The list is being refreshed; reopen the row before editing again.')
@@ -201,157 +203,149 @@ export function RoutePricePage() {
     <section className="min-w-0 space-y-6 p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-title-lg text-title-lg text-on-surface">Pricing Management</h1>
-          <p className="mt-1 text-sm font-medium text-on-surface-variant">Manage transfer rates and promotional pricing.</p>
-          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">
-            Edit current normal transfer tariffs, not historical selling prices. Campaign and coupon discounts are applied separately; the same tariffs apply in the opposite direction.
-          </p>
+          <h1 className="font-title-lg text-title-lg text-on-surface">{t("Pricing Management")}</h1>
+          <p className="mt-1 text-sm font-medium text-on-surface-variant">{t("Manage transfer rates and promotional pricing.")}</p>
+          <p className="mt-2 max-w-2xl text-sm text-on-surface-variant">{t("Edit current normal transfer tariffs, not historical selling prices. Campaign and coupon discounts are applied separately; the same tariffs apply in the opposite direction.")} </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" disabled={processing || loading} onClick={refreshPage} className="rounded-lg border px-4 py-2">Refresh prices</button>
-          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setHistoryOpen(false); setRestorePreview(null); setBulkOpen(value => !value); resetBulkScope() }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Bulk Adjustment</button>
-          <button type="button" disabled={processing || !!editing} aria-expanded={historyOpen} aria-controls={historyOpen ? 'price-history' : undefined} onClick={() => { if (historyOpen) { setHistoryOpen(false); setRestorePreview(null) } else loadHistory() }} className="rounded-lg border px-4 py-2">Price History</button>
+          <button type="button" disabled={processing || loading} onClick={refreshPage} className="rounded-lg border px-4 py-2">{t("Refresh prices")}</button>
+          <button type="button" aria-expanded={bulkOpen} aria-controls={bulkOpen ? 'bulk-adjustment' : undefined} disabled={processing || !!editing || loading || !!error} onClick={() => { setHistoryOpen(false); setRestorePreview(null); setBulkOpen(value => !value); resetBulkScope() }} className="rounded-lg bg-admin-primary px-4 py-2 text-white">{t("Bulk Adjustment")}</button>
+          <button type="button" disabled={processing || !!editing} aria-expanded={historyOpen} aria-controls={historyOpen ? 'price-history' : undefined} onClick={() => { if (historyOpen) { setHistoryOpen(false); setRestorePreview(null) } else loadHistory() }} className="rounded-lg border px-4 py-2">{t("Price History")}</button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Destinations</p>
+          <p className="text-sm text-on-surface-variant">{t("Destinations")}</p>
           <p className="mt-2 text-3xl font-bold text-admin-primary">{destinations.length}</p>
         </div>
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Vehicle Types</p>
+          <p className="text-sm text-on-surface-variant">{t("Vehicle Types")}</p>
           <p className="mt-2 text-3xl font-bold text-admin-primary">{new Set(prices.map(item => item.vehicleId)).size}</p>
         </div>
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Price Records</p>
+          <p className="text-sm text-on-surface-variant">{t("Price Records")}</p>
           <p className="mt-2 text-3xl font-bold text-admin-primary">{prices.length}</p>
         </div>
         <div className="glass-card rounded-xl p-5">
-          <p className="text-sm text-on-surface-variant">Active Campaigns</p>
+          <p className="text-sm text-on-surface-variant">{t("Active Campaigns")}</p>
           <p className="mt-2 text-3xl font-bold text-admin-primary">{activeOffers ?? '—'}</p>
-          <p className="mt-1 text-xs text-on-surface-variant">{offersFailed ? 'Unavailable; refresh to retry' : offers === null ? 'Loading…' : 'Enabled offers in their date window'}</p>
+          <p className="mt-1 text-xs text-on-surface-variant">{offersFailed ? t("Unavailable; refresh to retry") : offers === null ? t("Loading…") : t("Enabled offers in their date window")}</p>
         </div>
       </div>
 
-      {historyOpen && <section id="price-history" aria-label="Price history" className="glass-card min-w-0 space-y-4 rounded-xl p-4 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Price History</h2><button type="button" disabled={processing} onClick={() => loadHistory(historyPage?.page ?? 0)} className="rounded-lg border px-4 py-2">Refresh history</button></div>
-        <p className="text-sm">Only successfully saved normal tariff changes appear here. Restore uses the exact saved tariffs and is rejected if any affected row has changed.</p>
-        {historyError && <p role="alert" className="text-error">{historyError}</p>}{historyNotice && <p role="status" className="text-green-800">{historyNotice}</p>}
-        {processing && <p role="status">Processing history…</p>}
-        {historyPage && !historyPage.entries.length && <p>No price changes recorded yet.</p>}
+      {historyOpen && <section id="price-history" aria-label={t("Price history")} className="glass-card min-w-0 space-y-4 rounded-xl p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">{t("Price History")}</h2><button type="button" disabled={processing} onClick={() => loadHistory(historyPage?.page ?? 0)} className="rounded-lg border px-4 py-2">{t("Refresh history")}</button></div>
+        <p className="text-sm">{t("Only successfully saved normal tariff changes appear here. Restore uses the exact saved tariffs and is rejected if any affected row has changed.")}</p>
+        {historyError && <p role="alert" className="text-error">{t(historyError)}</p>}{historyNotice && <p role="status" className="text-green-800">{t(historyNotice)}</p>}
+        {processing && <p role="status">{t("Processing history…")}</p>}
+        {historyPage && !historyPage.entries.length && <p>{t("No price changes recorded yet.")}</p>}
         <div className="grid min-w-0 gap-3 lg:grid-cols-2">{historyPage?.entries.map(entry => <article key={entry.id} className="min-w-0 rounded-lg border p-3 text-sm">
-          <h3 className="font-semibold">#{entry.id} · {{ SINGLE: 'Single edit', BULK_FIXED: 'Bulk fixed adjustment', BULK_PERCENT: 'Bulk percentage adjustment', RESTORE: 'Restore' }[entry.changeType]}</h3>
-          <p className="break-words">{new Date(entry.createdAt).toLocaleString('en-GB', { timeZone: 'Europe/London' })} UK · {entry.actor}</p>
-          <p>{entry.rowCount} tariff{entry.rowCount === 1 ? '' : 's'}{entry.amount === null ? '' : entry.changeType === 'BULK_PERCENT' ? ` · ${entry.amount}%` : ` · ${formatPrice(entry.amount)}`}{entry.restoredFrom === null ? '' : ` · restored from #${entry.restoredFrom}`}</p>
-          <button type="button" disabled={processing} onClick={() => openHistoryEntry(entry.id)} className="mt-2 rounded-lg border px-3 py-2" aria-label={`View price change ${entry.id}`}>View changes</button>
+          <h3 className="font-semibold">#{entry.id} · {t({ SINGLE: 'Single edit', BULK_FIXED: 'Bulk fixed adjustment', BULK_PERCENT: 'Bulk percentage adjustment', RESTORE: 'Restore' }[entry.changeType])}</h3>
+          <p className="break-words">{new Date(entry.createdAt).toLocaleString(t("en-GB"), { timeZone: 'Europe/London' })} {t("UK ·")} {entry.actor}</p>
+          <p>{entry.rowCount} {t(entry.rowCount === 1 ? 'tariff' : 'tariffs')}{entry.amount === null ? '' : entry.changeType === 'BULK_PERCENT' ? ` · ${entry.amount}%` : ` · ${formatPrice(entry.amount)}`}{entry.restoredFrom === null ? '' : ' ' + t("· restored from #[0]", entry.restoredFrom)}</p>
+          <button type="button" disabled={processing} onClick={() => openHistoryEntry(entry.id)} className="mt-2 rounded-lg border px-3 py-2" aria-label={t("View price change [0]", entry.id)}>{t("View changes")}</button>
         </article>)}</div>
-        {historyPage && historyPage.totalEntries > 20 && <nav aria-label="History pages" className="flex flex-wrap items-center justify-center gap-3">
-          <button type="button" disabled={processing || historyPage.page === 0} onClick={() => loadHistory(historyPage.page - 1)} className="rounded-lg border px-3 py-2">Previous</button>
-          <span>Page {historyPage.page + 1} of {Math.ceil(historyPage.totalEntries / 20)}</span>
-          <button type="button" disabled={processing || (historyPage.page + 1) * 20 >= historyPage.totalEntries} onClick={() => loadHistory(historyPage.page + 1)} className="rounded-lg border px-3 py-2">Next</button>
+        {historyPage && historyPage.totalEntries > 20 && <nav aria-label={t("History pages")} className="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" disabled={processing || historyPage.page === 0} onClick={() => loadHistory(historyPage.page - 1)} className="rounded-lg border px-3 py-2">{t("Previous")}</button>
+          <span>{t("Page")} {historyPage.page + 1} {t("of")} {Math.ceil(historyPage.totalEntries / 20)}</span>
+          <button type="button" disabled={processing || (historyPage.page + 1) * 20 >= historyPage.totalEntries} onClick={() => loadHistory(historyPage.page + 1)} className="rounded-lg border px-3 py-2">{t("Next")}</button>
         </nav>}
         {historyDetail && <div className="space-y-3 rounded-lg border p-3">
-          <h3 className="font-bold">Changes in #{historyDetail.event.id}</h3>{historyChanges(historyDetail.changes)}
-          <button type="button" disabled={processing} onClick={() => requestRestore(historyDetail.event.id)} className="rounded-lg border px-3 py-2">Preview Restore</button>
+          <h3 className="font-bold">{t("Changes in #")}{historyDetail.event.id}</h3>{historyChanges(historyDetail.changes)}
+          <button type="button" disabled={processing} onClick={() => requestRestore(historyDetail.event.id)} className="rounded-lg border px-3 py-2">{t("Preview Restore")}</button>
         </div>}
-        {restorePreview && <div aria-label="Restore confirmation" className="space-y-3 rounded-lg border border-secondary p-3">
-          <h3 className="font-bold">Confirm restore of {restorePreview.changes.length} tariffs</h3>
-          <p className="text-sm">These are the exact normal tariffs to restore. New bookings use the restored tariffs with applicable campaign rules; previous reservations, commissions and payments are unchanged.</p>
+        {restorePreview && <div aria-label={t("Restore confirmation")} className="space-y-3 rounded-lg border border-secondary p-3">
+          <h3 className="font-bold">{t("Confirm restore of")} {restorePreview.changes.length} {t("tariffs")}</h3>
+          <p className="text-sm">{t("These are the exact normal tariffs to restore. New bookings use the restored tariffs with applicable campaign rules; previous reservations, commissions and payments are unchanged.")}</p>
           {historyChanges(restorePreview.changes)}
-          <div className="flex flex-wrap gap-2"><button type="button" disabled={processing} onClick={confirmRestore} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Restore</button><button type="button" disabled={processing} onClick={() => setRestorePreview(null)} className="rounded-lg border px-4 py-2">Cancel restore</button></div>
+          <div className="flex flex-wrap gap-2"><button type="button" disabled={processing} onClick={confirmRestore} className="rounded-lg bg-admin-primary px-4 py-2 text-white">{t("Confirm Restore")}</button><button type="button" disabled={processing} onClick={() => setRestorePreview(null)} className="rounded-lg border px-4 py-2">{t("Cancel restore")}</button></div>
         </div>}
       </section>}
       <div className="glass-card space-y-5 rounded-xl p-4 sm:p-6">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <label className="block space-y-2 text-sm font-semibold text-on-surface">
-            Search route or vehicle
-            <input
+          <label className="block space-y-2 text-sm font-semibold text-on-surface">{t("Search route or vehicle")} <input
               className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal text-on-surface"
               disabled={processing}
               onChange={(event) => { setSearch(event.target.value); setPage(0); resetBulkScope() }}
-              placeholder="Search destinations..."
+              placeholder={t("Search destinations...")}
               type="search"
               value={search}
             />
           </label>
-          <label className="block space-y-2 text-sm font-semibold text-on-surface">
-            Destination
-            <select aria-label="Destination" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setDestination(event.target.value); setPage(0); resetBulkScope() }} value={destination}>
-              <option value="">All destinations</option>
+          <label className="block space-y-2 text-sm font-semibold text-on-surface">{t("Destination")} <select aria-label={t("Destination")} className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setDestination(event.target.value); setPage(0); resetBulkScope() }} value={destination}>
+              <option value="">{t("All destinations")}</option>
               {destinations.map((item) => <option key={item} value={item}>{item}</option>)}
             </select>
           </label>
-          <label className="block space-y-2 text-sm font-semibold text-on-surface">
-            Vehicle
-            <select aria-label="Vehicle" className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setVehicleId(event.target.value); setPage(0); resetBulkScope() }} value={vehicleId}>
-              <option value="">All vehicles</option>
+          <label className="block space-y-2 text-sm font-semibold text-on-surface">{t("Vehicle")} <select aria-label={t("Vehicle")} className="w-full rounded-lg border border-outline-variant bg-white px-4 py-3 text-base font-normal" disabled={processing} onChange={(event) => { setVehicleId(event.target.value); setPage(0); resetBulkScope() }} value={vehicleId}>
+              <option value="">{t("All vehicles")}</option>
               {bookingVehicles.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0); setCollapsed(new Set()); resetBulkScope() }} className="rounded-lg border px-4 py-2">Clear filters</button><p className="text-sm text-on-surface-variant">Matching prices: <strong>{filteredPrices.length}</strong> · GBP per vehicle</p></div>
-        {loading && !notice && <p role="status">Loading current prices...</p>}
-        {error && <p role="alert">{error}</p>}
-        {saveError && <p role="alert">{saveError}</p>}
-        {notice && <p role="status" className="text-green-800">{notice}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3"><button type="button" disabled={processing || loading} onClick={() => { setSearch(''); setDestination(''); setVehicleId(''); setPage(0); setCollapsed(new Set()); resetBulkScope() }} className="rounded-lg border px-4 py-2">{t("Clear filters")}</button><p className="text-sm text-on-surface-variant">{t("Matching prices:")} <strong>{filteredPrices.length}</strong> {t("· GBP per vehicle")}</p></div>
+        {loading && !notice && <p role="status">{t("Loading current prices...")}</p>}
+        {error && <p role="alert">{t(error)}</p>}
+        {saveError && <p role="alert">{t(saveError)}</p>}
+        {notice && <p role="status" className="text-green-800">{t(notice)}</p>}
         {bulkOpen && <div id="bulk-adjustment" className="space-y-4 rounded-lg border p-4">
-          <h2 className="font-bold">Adjust normal tariffs</h2>
-          <p className="text-sm">Choose a direction, method and explicit scope. Active campaigns remain in effect. Prices round up to £0.50.</p>
-          <div className="flex flex-wrap gap-3" role="group" aria-label="Adjustment direction">{(['increase', 'decrease'] as const).map(value => <button key={value} type="button" aria-pressed={direction === value} disabled={processing || !!editing} onClick={() => { setDirection(value); setBulkPreview(null) }} className={`rounded-lg border px-4 py-2 capitalize ${direction === value ? 'bg-admin-primary text-white' : 'bg-white'}`}>{value}</button>)}</div>
+          <h2 className="font-bold">{t("Adjust normal tariffs")}</h2>
+          <p className="text-sm">{t("Choose a direction, method and explicit scope. Active campaigns remain in effect. Prices round up to £0.50.")}</p>
+          <div className="flex flex-wrap gap-3" role="group" aria-label={t("Adjustment direction")}>{(['increase', 'decrease'] as const).map(value => <button key={value} type="button" aria-pressed={direction === value} disabled={processing || !!editing} onClick={() => { setDirection(value); setBulkPreview(null) }} className={`rounded-lg border px-4 py-2 capitalize ${direction === value ? 'bg-admin-primary text-white' : 'bg-white'}`}>{t(value)}</button>)}</div>
           <fieldset disabled={processing || !!editing} className="grid gap-3 sm:grid-cols-2">
-            <label>Adjustment method<select value={method} onChange={event => { setMethod(event.target.value as typeof method); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="percentage">Percentage (%)</option><option value="fixedAmount">Fixed amount (£)</option></select></label>
-            <label>{method === 'percentage' ? 'Percentage change (%)' : 'Amount (£)'}<input type="number" step="0.01" min="0.01" max={method === 'fixedAmount' ? 999999999.99 : direction === 'increase' ? 1000 : 99.99} value={percentage} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block w-full rounded-lg border p-3" /></label>
+            <label>{t("Adjustment method")}<select value={method} onChange={event => { setMethod(event.target.value as typeof method); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="percentage">{t("Percentage (%)")}</option><option value="fixedAmount">{t("Fixed amount (£)")}</option></select></label>
+            <label>{method === 'percentage' ? t("Percentage change (%)") : t("Amount (£)")}<input type="number" step="0.01" min="0.01" max={method === 'fixedAmount' ? 999999999.99 : direction === 'increase' ? 1000 : 99.99} value={percentage} onChange={event => { setPercentage(event.target.value); setBulkPreview(null) }} className="block w-full rounded-lg border p-3" /></label>
             <div className="sm:col-span-2 space-y-2 rounded-lg border border-outline-variant p-3">
-              <label className="block font-semibold">Adjustment scope<select value={scope} onChange={event => { setScope(event.target.value as typeof scope); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="" disabled>Choose scope…</option><option value="all">All prices</option><option value="destinations">Selected destinations</option><option value="vehicles">Selected vehicle types</option><option value="combinations">Selected destination and vehicle combinations</option></select></label>
-              {listFiltered && <p className="text-sm text-on-surface-variant">The list shows {filteredPrices.length} matching tariffs. The adjustment scope is separate; selecting All prices affects every tariff, not just this list.</p>}
-              {canUseListFilters && <button type="button" onClick={useListFilters} className="rounded-lg border px-3 py-2 text-sm font-semibold">Use list filters</button>}
-              {!!search.trim() && <p className="text-sm text-on-surface-variant">Clear the text search and use destination or vehicle filters to copy the list scope.</p>}
-              {scope === 'all' && <p className="rounded-lg border border-amber-500 bg-amber-50 p-2 text-sm font-semibold text-amber-900">All {prices.length} active vehicle tariffs are in scope, including those outside the list filters.</p>}
+              <label className="block font-semibold">{t("Adjustment scope")}<select value={scope} onChange={event => { setScope(event.target.value as typeof scope); setBulkPreview(null) }} className="block w-full rounded-lg border p-3"><option value="" disabled>{t("Choose scope…")}</option><option value="all">{t("All prices")}</option><option value="destinations">{t("Selected destinations")}</option><option value="vehicles">{t("Selected vehicle types")}</option><option value="combinations">{t("Selected destination and vehicle combinations")}</option></select></label>
+              {listFiltered && <p className="text-sm text-on-surface-variant">{t("The list shows")} {filteredPrices.length} {t("matching tariffs. The adjustment scope is separate; selecting All prices affects every tariff, not just this list.")}</p>}
+              {canUseListFilters && <button type="button" onClick={useListFilters} className="rounded-lg border px-3 py-2 text-sm font-semibold">{t("Use list filters")}</button>}
+              {!!search.trim() && <p className="text-sm text-on-surface-variant">{t("Clear the text search and use destination or vehicle filters to copy the list scope.")}</p>}
+              {scope === 'all' && <p className="rounded-lg border border-amber-500 bg-amber-50 p-2 text-sm font-semibold text-amber-900">{t("All")} {prices.length} {t("active vehicle tariffs are in scope, including those outside the list filters.")}</p>}
             </div>
-            {(scope === 'destinations' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Destinations</legend><div className="max-h-44 overflow-y-auto">{destinations.map(value => <label key={value} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkDestinations.includes(value)} onChange={() => { setBulkDestinations(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value]); setBulkPreview(null) }} />{value}</label>)}</div></fieldset>}
-            {(scope === 'vehicles' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>Vehicle types</legend><div className="max-h-44 overflow-y-auto">{bookingVehicles.map(value => <label key={value.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkVehicles.includes(value.id)} onChange={() => { setBulkVehicles(current => current.includes(value.id) ? current.filter(item => item !== value.id) : [...current, value.id]); setBulkPreview(null) }} />{value.name}</label>)}</div></fieldset>}
+            {(scope === 'destinations' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>{t("Destinations")}</legend><div className="max-h-44 overflow-y-auto">{destinations.map(value => <label key={value} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkDestinations.includes(value)} onChange={() => { setBulkDestinations(current => current.includes(value) ? current.filter(item => item !== value) : [...current, value]); setBulkPreview(null) }} />{value}</label>)}</div></fieldset>}
+            {(scope === 'vehicles' || scope === 'combinations') && <fieldset className="min-w-0 rounded-lg border p-3"><legend>{t("Vehicle types")}</legend><div className="max-h-44 overflow-y-auto">{bookingVehicles.map(value => <label key={value.id} className="flex items-center gap-2 py-1"><input type="checkbox" checked={bulkVehicles.includes(value.id)} onChange={() => { setBulkVehicles(current => current.includes(value.id) ? current.filter(item => item !== value.id) : [...current, value.id]); setBulkPreview(null) }} />{value.name}</label>)}</div></fieldset>}
           </fieldset>
-          <p className="text-sm font-medium">{validScope ? `${scopeCount} tariffs in scope (before preview).` : 'Select a scope to continue.'}</p>
-          <button type="button" disabled={processing || loading || !!error || !!editing || !validAmount || !validScope || !scopeCount} onClick={previewBulk} className="rounded-lg border px-4 py-2">Preview changes</button>
+          <p className="text-sm font-medium">{validScope ? t("[0] tariffs in scope (before preview).", scopeCount) : t("Select a scope to continue.")}</p>
+          <button type="button" disabled={processing || loading || !!error || !!editing || !validAmount || !validScope || !scopeCount} onClick={previewBulk} className="rounded-lg border px-4 py-2">{t("Preview changes")}</button>
           {bulkPreview && <div className="space-y-3">
-            <p className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-semibold">{bulkPreview.changes.length} tariffs will change. Existing bookings remain unchanged.</p>
+            <p className="rounded-lg border border-outline-variant bg-surface-container-low p-3 font-semibold">{bulkPreview.changes.length} {t("tariffs will change. Existing bookings remain unchanged.")}</p>
             <div className="max-h-80 overflow-y-auto space-y-3">{bulkPreview.changes.map(item => <article key={item.destination + ':' + item.vehicleId} className="rounded-lg border p-3 text-sm">
               <h3 className="font-semibold">{item.destination} · {vehicleNames.get(item.vehicleId) ?? item.vehicleId}</h3>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2"><p>One-way normal: {formatPrice(item.before)} → {formatPrice(item.after)}</p><p>One-way sale: {formatPrice(item.beforeSaleOneWay)} → {formatPrice(item.afterSaleOneWay)}</p><p>Round-trip normal: {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p><p>Round-trip sale: {formatPrice(item.beforeSaleRoundTrip)} → {formatPrice(item.afterSaleRoundTrip)}</p></div>
-              <p className="mt-1 font-medium">One-way difference: {item.after >= item.before ? '+' : '−'}{formatPrice(Math.abs(item.after - item.before))}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2"><p>{t("One-way normal:")} {formatPrice(item.before)} → {formatPrice(item.after)}</p><p>{t("One-way sale:")} {formatPrice(item.beforeSaleOneWay)} → {formatPrice(item.afterSaleOneWay)}</p><p>{t("Round-trip normal:")} {formatPrice(item.beforeRoundTrip)} → {formatPrice(item.afterRoundTrip)}</p><p>{t("Round-trip sale:")} {formatPrice(item.beforeSaleRoundTrip)} → {formatPrice(item.afterSaleRoundTrip)}</p></div>
+              <p className="mt-1 font-medium">{t("One-way difference:")} {item.after >= item.before ? '+' : '−'}{formatPrice(Math.abs(item.after - item.before))}</p>
             </article>)}</div>
-            <button type="button" disabled={processing || loading || !!error || !validScope || !validAmount || !scopeCount || !bulkPreview.changes.length} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">Confirm Changes</button>
-            <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel</button>
+            <button type="button" disabled={processing || loading || !!error || !validScope || !validAmount || !scopeCount || !bulkPreview.changes.length} onClick={applyBulk} className="rounded-lg bg-admin-primary px-4 py-2 text-white">{t("Confirm Changes")}</button>
+            <button type="button" disabled={processing} onClick={() => setBulkPreview(null)} className="ml-3 rounded-lg border px-4 py-2">{t("Cancel")}</button>
           </div>}
         </div>}
-        {editing && <form onSubmit={savePrice} aria-label="Edit route prices" className="space-y-4 rounded-lg border p-4">
-          <h2 className="font-bold">Edit {editing.destination} · {vehicleNames.get(editing.vehicleId)}</h2>
+        {editing && <form onSubmit={savePrice} aria-label={t("Edit route prices")} className="space-y-4 rounded-lg border p-4">
+          <h2 className="font-bold">{t("Edit")} {editing.destination} · {vehicleNames.get(editing.vehicleId)}</h2>
           <div className="flex flex-wrap gap-4">
-            <label>One-way price (GBP)<input autoFocus required type="number" min="0.01" max="999999999.99" step="0.01" value={oneWay} disabled={processing} onChange={event => setOneWay(event.target.value)} className="block rounded-lg border p-3" /></label>
-            <label>Round-trip price (GBP)<input required type="number" min="0.02" max="1999999999.98" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
+            <label>{t("One-way price (GBP)")}<input autoFocus required type="number" min="0.01" max="999999999.99" step="0.01" value={oneWay} disabled={processing} onChange={event => setOneWay(event.target.value)} className="block rounded-lg border p-3" /></label>
+            <label>{t("Round-trip price (GBP)")}<input required type="number" min="0.02" max="1999999999.98" step="0.01" value={roundTrip} readOnly aria-readonly="true" disabled={processing} className="block rounded-lg border p-3" /></label>
           </div>
-          <p className="text-sm">The base round-trip tariff is always twice the one-way GBP tariff. Additional discounts and final rounding are applied by the server. Existing booking fares stay unchanged.</p>
-          <button type="submit" disabled={processing || loading} className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{processing ? 'Saving...' : 'Save prices'}</button>
-          <button type="button" disabled={processing} onClick={() => setEditing(null)} className="ml-3 rounded-lg border px-4 py-2">Cancel editing</button>
+          <p className="text-sm">{t("The base round-trip tariff is always twice the one-way GBP tariff. Additional discounts and final rounding are applied by the server. Existing booking fares stay unchanged.")}</p>
+          <button type="submit" disabled={processing || loading} className="rounded-lg bg-admin-primary px-4 py-2 text-white disabled:opacity-50">{processing ? t("Saving...") : t("Save prices")}</button>
+          <button type="button" disabled={processing} onClick={() => setEditing(null)} className="ml-3 rounded-lg border px-4 py-2">{t("Cancel editing")}</button>
         </form>}
 
         <div className="w-full overflow-x-auto rounded-lg border border-outline-variant">
           <table className="w-full min-w-[650px] border-collapse text-left text-sm">
             <thead className="bg-admin-primary text-white">
               <tr>
-                <th className="px-4 py-4 font-semibold" scope="col">Destination</th>
-                <th className="px-4 py-4 font-semibold" scope="col">Vehicle</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Normal (one way)</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Normal (round trip)</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (one way)</th>
-                <th className="px-4 py-4 text-right font-semibold" scope="col">Sale price (round trip)</th>
-                <th className="px-4 py-4 font-semibold" scope="col">Actions</th>
+                <th className="px-4 py-4 font-semibold" scope="col">{t("Destination")}</th>
+                <th className="px-4 py-4 font-semibold" scope="col">{t("Vehicle")}</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">{t("Normal (one way)")}</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">{t("Normal (round trip)")}</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">{t("Sale price (one way)")}</th>
+                <th className="px-4 py-4 text-right font-semibold" scope="col">{t("Sale price (round trip)")}</th>
+                <th className="px-4 py-4 font-semibold" scope="col">{t("Actions")}</th>
               </tr>
             </thead>
             {visibleGroups.map(group => <tbody key={group.name}>
-              <tr className="border-t border-outline-variant bg-surface-container-low"><th colSpan={7} scope="rowgroup" className="p-3 text-left"><button type="button" aria-expanded={!collapsed.has(group.name)} onClick={() => toggleDestination(group.name)} className="flex w-full items-center justify-between gap-3 rounded p-1 text-left font-semibold text-admin-primary"><span>{group.name} — {group.count} prices</span><span aria-hidden="true">{collapsed.has(group.name) ? '+' : '−'}</span></button></th></tr>
+              <tr className="border-t border-outline-variant bg-surface-container-low"><th colSpan={7} scope="rowgroup" className="p-3 text-left"><button type="button" aria-expanded={!collapsed.has(group.name)} onClick={() => toggleDestination(group.name)} className="flex w-full items-center justify-between gap-3 rounded p-1 text-left font-semibold text-admin-primary"><span>{group.name} — {group.count} {t("prices")}</span><span aria-hidden="true">{collapsed.has(group.name) ? '+' : '−'}</span></button></th></tr>
               {!collapsed.has(group.name) && group.rows.map((item) => (
                 <tr className="border-t border-outline-variant hover:bg-surface-container-low" key={`${item.destination}-${item.vehicleId}`}>
                   <td className="px-4 py-4 font-medium text-on-surface">{item.destination}</td>
@@ -360,14 +354,14 @@ export function RoutePricePage() {
                   <td className="px-4 py-4 text-right font-semibold tabular-nums text-on-surface">{formatPrice(item.roundTrip)}</td>
                   <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = saleByRoute.get(JSON.stringify([item.destination, item.vehicleId]))?.oneWay; return sale !== undefined && sale < item.oneWay ? formatPrice(sale) : '—' })()}</td>
                   <td className="px-4 py-4 text-right tabular-nums">{(() => { const sale = saleByRoute.get(JSON.stringify([item.destination, item.vehicleId]))?.roundTrip; return sale !== undefined && sale < item.roundTrip ? formatPrice(sale) : '—' })()}</td>
-                  <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={`Edit ${item.destination} ${vehicleNames.get(item.vehicleId)}`} className="rounded-lg border px-4 py-2">Edit</button></td>
+                  <td className="px-4 py-4"><button type="button" disabled={processing || loading} onClick={() => editPrice(item)} aria-label={t("Edit [0] [1]", item.destination, vehicleNames.get(item.vehicleId))} className="rounded-lg border px-4 py-2">{t("Edit")}</button></td>
                 </tr>
               ))}
             </tbody>)}
-            {filteredPrices.length === 0 && <tbody><tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={7}>{loading ? 'Loading prices...' : error ? 'Prices are unavailable.' : 'No prices match your filters.'}</td></tr></tbody>}
+            {filteredPrices.length === 0 && <tbody><tr><td className="px-4 py-10 text-center text-on-surface-variant" colSpan={7}>{loading ? t("Loading prices...") : error ? t("Prices are unavailable.") : t("No prices match your filters.")}</td></tr></tbody>}
           </table>
         </div>
-        {totalPages > 1 && <nav aria-label="Price pages" className="flex items-center justify-center gap-4"><button type="button" disabled={page === 0 || processing} onClick={() => setPage(value => value - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">Previous</button><span>Page {page + 1} of {totalPages}</span><button type="button" disabled={page + 1 >= totalPages || processing} onClick={() => setPage(value => value + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">Next</button></nav>}
+        {totalPages > 1 && <nav aria-label={t("Price pages")} className="flex items-center justify-center gap-4"><button type="button" disabled={page === 0 || processing} onClick={() => setPage(value => value - 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{t("Previous")}</button><span>{t("Page")} {page + 1} {t("of")} {totalPages}</span><button type="button" disabled={page + 1 >= totalPages || processing} onClick={() => setPage(value => value + 1)} className="rounded-lg border px-4 py-2 disabled:opacity-40">{t("Next")}</button></nav>}
       </div>
     </section>
   )

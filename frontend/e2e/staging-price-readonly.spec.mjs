@@ -358,3 +358,29 @@ test('public support address and cancellation terms match before and after JavaS
     await expect(page.locator('main a[href="/booking/lookup"]').first()).toBeVisible()
   }
 })
+
+test('all Turkish pages serve Turkish HTML and React without indexing or writes on Railway', async ({ request, page }) => {
+  test.setTimeout(180000)
+  const { turkishPublicPaths } = await import('../src/shared/localization/turkishPages.ts')
+  const { turkishPath } = await import('../src/shared/localization/turkishPreview.ts')
+  const { localizedRouteCopy } = await import('../src/shared/localization/route-locales.ts')
+  const paths = [...turkishPublicPaths.map(turkishPath), ...Object.keys(localizedRouteCopy).map(slug => '/tr/routes/' + slug), '/tr/booking/lookup']
+  const errors = []
+  page.on('pageerror', err => errors.push(err.message))
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.route('**/*', route => ['GET','HEAD','OPTIONS'].includes(route.request().method()) ? route.continue() : route.abort())
+  for (const path of paths) {
+    const response = await request.get(site + path, {timeout: 30000})
+    expect(response.status(),path).toBe(200)
+    const body = await response.text()
+    expect(body,path).toContain('<html lang="tr">')
+    expect(body,path).toContain('noindex,nofollow')
+    expect(body,path).not.toMatch(/rel="canonical"|<link rel="alternate"|property="og:url"/)
+    await page.goto(site + path, {waitUntil:'domcontentloaded'})
+    await expect(page.locator('header select'),path).toHaveValue('tr')
+    await expect(page.locator('main h1').first(),path).toBeVisible()
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  }
+  expect(errors).toEqual([])
+  console.log('Turkish staging pages checked:', paths.length)
+})

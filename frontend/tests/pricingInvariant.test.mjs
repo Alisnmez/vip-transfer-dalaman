@@ -1,3 +1,4 @@
+import { adminText } from '../src/shared/localization/adminTranslations.ts'
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -198,6 +199,7 @@ test('price lookup preserves server final numeric fares and optional per-journey
   const writes = []
   let hookIndex = 0
   const { RoutePricePage } = loadPriceModule('../src/pages/admin/RoutePricePage.tsx', {
+    '../../shared/localization/adminCopy': { useAdminCopy: () => adminText.bind(null, 'en') },
     react: { useMemo: fn => fn(), useState: value => { const slot = hookIndex++; return [typeof value === 'function' ? value() : value, next => writes.push({ slot, next })] }, useEffect: () => {} },
     '../../features/booking/partnerAdminApi': { listOffers: () => Promise.resolve([]) },
     '../../features/booking/useTransferPrices': { useTransferPrices: () => ({ ...current, loading: false, refresh: () => {}, replacePrice: () => {} }) },

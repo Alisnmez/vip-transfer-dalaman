@@ -46,8 +46,8 @@ export function BookingPolicyLinks() {
       <details className="px-4 py-3">
         <summary className="cursor-pointer font-semibold text-admin-primary">{copy.changes}</summary>
         <p className="mt-2">{copy.changesText}</p>
-        <Link to="/booking/lookup" className="mt-2 inline-block font-semibold text-admin-primary underline">{copy.manage}</Link>
-        <span className="mx-2">·</span><Link to="/booking-policy" className="inline-block font-semibold text-admin-primary underline">{copy.fullPolicy}</Link>
+        <Link to={language === 'tr' ? '/tr/booking/lookup' : '/booking/lookup'} className="mt-2 inline-block font-semibold text-admin-primary underline">{copy.manage}</Link>
+        <span className="mx-2">·</span><Link to={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} className="inline-block font-semibold text-admin-primary underline">{copy.fullPolicy}</Link>
       </details>
       <details className="px-4 py-3">
         <summary className="cursor-pointer font-semibold text-admin-primary">{copy.privacy}</summary>

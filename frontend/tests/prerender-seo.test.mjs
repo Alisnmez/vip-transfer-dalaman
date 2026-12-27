@@ -119,7 +119,7 @@ test('all staging pages remain noindex without production canonicals', async () 
   }
 })
 
-test('Turkish initial HTML exists only on Railway TEST or local fixtures, without indexing metadata', async () => {
+test('Turkish initial HTML is public only on production and noindex on TEST', async () => {
   for (const url of ['', 'https://dw-test-web-test.up.railway.app']) {
     const { turkishPages, pages } = await render(url)
     assert.equal(turkishPages.size, 9)
@@ -129,14 +129,18 @@ test('Turkish initial HTML exists only on Railway TEST or local fixtures, withou
       assert.match(html, /İnişten sonra 60 dakika ücretsiz bekleme/, path)
       assert.match(html, /<meta name="robots" content="noindex,nofollow"/, path)
       assert.doesNotMatch(html, /rel="canonical"|<link rel="alternate"|property="og:url"|application\/ld\+json|undefined/, path)
-      assert.match(html, /<a href="\/booking\?destination=/, path)
+      assert.match(html, /<a href="\/tr\/booking\?destination=/, path)
     }
     assert.match(pages.get('routes/marmaris'), /href="\/tr\/routes\/marmaris"/)
   }
   for (const url of ['https://dalamanway.com', 'https://preview.dalamanway.com']) {
     const { turkishPages, pages } = await render(url)
-    assert.equal(turkishPages.size, 0)
-    assert.doesNotMatch(pages.get('routes/marmaris'), /href="[^"]*\/tr\/routes\/marmaris"/)
+    assert.equal(turkishPages.size, 9)
+    assert.match(pages.get('routes/marmaris'), /href="[^"]*\/tr\/routes\/marmaris"/)
+    for (const [path, html] of turkishPages) {
+      assert.equal(html.includes('rel="canonical" href="' + url + '/' + path + '"'), url === 'https://dalamanway.com')
+      assert.equal(html.includes('hreflang="tr" href="' + url + '/' + path + '"'), url === 'https://dalamanway.com')
+    }
   }
 })
 
@@ -322,7 +326,7 @@ test('the client retains indexable metadata on every English and translated rout
   const js = ts.transpileModule(source.replaceAll('import.meta.env', 'env'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
   }).outputText
-  const mocks = { './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
+  const mocks = { '../localization/turkishPages': await import('../src/shared/localization/turkishPages.ts'), './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
   for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
     const seo = {}
     new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })

@@ -1,0 +1,143 @@
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const catalogue = JSON.parse(readFileSync(new URL('../../src/main/resources/transfer-prices.json', import.meta.url), 'utf8')).map(item => ({ ...item, version: -1 }))
+
+const base = 'http://127.0.0.1:4173'
+const language = page => page.locator('header').getByRole('combobox')
+const destination = page => page.locator('#booking-destination')
+const fitsViewport = async page => {
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  // The only allowed network traffic is for local static files. API fixtures take priority.
+  await page.route('**/*', route => {
+    const request = route.request()
+    if (new URL(request.url()).origin === base && request.method() === 'GET') return route.continue()
+    return route.abort()
+  })
+  await page.route('**/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = catalogue.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
+  await page.route('**/route-prices', route => route.request().method() === 'GET' && !route.request().isNavigationRequest()
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogue) })
+    : route.continue())
+})
+
+for (const width of [320, 1024, 1440]) {
+  test('Turkish checkout preserves booking data and confirmation after reload at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const submitted = []
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.route('**/bookings', route => {
+      expect(route.request().method()).toBe('POST')
+      submitted.push(route.request().postDataJSON())
+      return route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
+    })
+    await page.goto(base + '/booking')
+    await language(page).selectOption('tr')
+    const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+      .format(new Date(Date.now() + 86_400_000))
+    const localDate = tomorrow.split('-').reverse().join('.') + ' 15:30'
+    await page.getByLabel('Varış Noktası', { exact: true }).selectOption('Marmaris(Any Hotel)')
+    await page.getByLabel(/Alınış Tarihi/).fill(tomorrow)
+    await page.getByLabel(/Alınış Saati/).fill('15:30')
+    await fitsViewport(page)
+    await page.getByLabel(/Uçuş Numarası/).press('Enter')
+    await expect(page).toHaveURL(/\/booking\/passenger$/)
+    await page.getByPlaceholder('Örn. Ahmet').fill('Çağrı')
+    await page.getByPlaceholder('Örn. Yılmaz').fill('Şahin')
+    await page.getByLabel('Ülke telefon kodu').selectOption('+44')
+    await page.getByPlaceholder('Telefon numarası', { exact: true }).fill('07700 900123')
+    await page.getByLabel(/E-posta Adresi/).fill('booking@example.invalid')
+    await page.getByLabel(/İkamet Ülkesi/).selectOption('United Kingdom')
+    await page.locator('#passenger-transfer-address').fill('Example Hotel, Marmaris')
+    await fitsViewport(page)
+    const continueButton = page.getByRole('button', { name: 'Onay Adımına Geç' })
+    await page.getByPlaceholder('Örn. Ahmet').fill('Ç')
+    await continueButton.click()
+    await expect(page.getByRole('alert')).toContainText('Ad ve soyad en az ikişer harf içermelidir.')
+    expect(submitted).toHaveLength(0)
+    await page.getByPlaceholder('Örn. Ahmet').fill('Çağrı')
+    await continueButton.click()
+    await expect(page.getByRole('heading', { name: 'Rezervasyonunuzu Kontrol Edin' })).toBeVisible()
+    await expect(page.locator('main')).toContainText('Birleşik Krallık')
+    await expect(page.locator('main')).toContainText(localDate)
+    await fitsViewport(page)
+    await page.getByRole('checkbox', { name: 'Verdiğim tüm bilgilerin doğru olduğunu onaylıyorum.' }).check()
+    await page.getByRole('button', { name: 'REZERVASYONU ONAYLA', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Transfer Rezervasyonunuz Onaylandı!' })).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+    await expect(page.locator('main')).toContainText(localDate)
+    await fitsViewport(page)
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]).toMatchObject({
+      customerName: 'Çağrı Şahin', pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris(Any Hotel)',
+      email: 'booking@example.invalid', phoneNumber: '+447700900123', countryOfResidence: 'United Kingdom',
+      transferDateTime: tomorrow + 'T15:30:00',
+    })
+    expect(errors).toEqual([])
+  })
+}
+
+test('changing booking language keeps the selected route and restores English', async ({ page }) => {
+  await page.goto(base + '/booking')
+  await destination(page).selectOption('Marmaris(Any Hotel)')
+  for (const [locale, title] of [
+    ['en', 'Transfer Information'], ['de', 'Transferdaten'], ['ru', 'Данные трансфера'],
+    ['tr', 'Transfer Bilgileri'], ['en', 'Transfer Information'],
+  ]) {
+    await language(page).selectOption(locale)
+    await expect(page.locator('html')).toHaveAttribute('lang', locale)
+    await expect(page.locator('main h1')).toHaveText(title)
+    await expect(destination(page)).toHaveValue('Marmaris(Any Hotel)')
+  }
+})
+
+test('Turkish lookup localises trip, fare, status and both local dates without translating customer text', async ({ page }) => {
+  await page.route('**/bookings/public-lookup', route => route.fulfill({ json: {
+    reference: 'QA12345', status: 'COMPLETED', customerName: 'Çağrı Şahin', passengerCount: 2,
+    pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Marmaris(Any Hotel)', transferDateTime: '2027-06-01T23:30:00',
+    returnDateTime: '2027-06-08T01:15:00', tripType: 'round-trip', hotelName: 'One Way', price: 99.5,
+  } }))
+  await page.goto(base + '/tr/booking/lookup')
+  const view = page.getByRole('region', { name: 'Rezervasyonu görüntüle' })
+  await view.locator('input[type="text"]').fill('qa12345')
+  await view.locator('input[type="email"]').fill('fixture@example.invalid')
+  await view.locator('input[type="email"]').press('Enter')
+  for (const value of ['Tamamlandı', 'Gidiş-Dönüş', '01.06.2027 23:30', '08.06.2027 01:15', 'One Way', '99,50']) {
+    await expect(view).toContainText(value)
+  }
+  await expect(view).not.toContainText('round-trip')
+})
+
+test('Turkish guide resources, contact details and review form fit a small phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.goto(base + '/tr/contact')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'tr')
+  await expect(page.locator('main a[href^="mailto:"]')).toBeVisible()
+  await expect(page.locator('main a[href="/tr/booking/lookup"]')).toBeVisible()
+  await fitsViewport(page)
+  await page.goto(base + '/tr/reviews')
+  await expect(page.locator('#review-comment')).toBeVisible()
+  await fitsViewport(page)
+  await page.goto(base + '/tr/guides')
+  await page.locator('main a[href="/tr/guides/dalaman-airport-to-marmaris"]').click()
+  await expect(page).toHaveURL(/\/tr\/guides\/dalaman-airport-to-marmaris$/)
+  await expect(page.locator('article a[href="/tr/booking?destination=Marmaris"]')).toBeVisible()
+  await expect(page.locator('article a[href="/tr/guides/marmaris-beyond-the-beach"]')).toBeVisible()
+  await expect(page.locator('article')).toContainText('22 Aralık 2026')
+  await expect(page.getByRole('link', { name: 'MUTTAŞ 48-26 hattı ve durakları' })).toBeVisible()
+  await expect(page.locator('article')).not.toContainText('in Turkish')
+  await fitsViewport(page)
+})

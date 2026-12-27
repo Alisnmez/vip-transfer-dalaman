@@ -1,3 +1,4 @@
+import { useAdminCopy } from '../../../shared/localization/adminCopy'
 import { adminBookingStatusLabel } from '../formatters'
 
 const colors: Record<string, string> = {
@@ -8,6 +9,7 @@ const colors: Record<string, string> = {
 }
 
 export function BookingStatusBadge({ status }: { status?: string | null }) {
+  const t = useAdminCopy()
   const label = adminBookingStatusLabel(status)
-  return <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-bold ${colors[label] ?? 'bg-slate-100 text-slate-800'}`}>{label}</span>
+  return <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-bold ${colors[label] ?? 'bg-slate-100 text-slate-800'}`}>{t(label)}</span>
 }

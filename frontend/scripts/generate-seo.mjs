@@ -1,3 +1,5 @@
+import { turkishPublicPaths } from '../src/shared/localization/turkishPages.ts'
+import { turkishPath } from '../src/shared/localization/turkishPreview.ts'
 import { destinationRoutes } from './destination-routes.mjs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { localizedRouteCopy, routeLanguagePath, routeLanguages } from '../src/shared/localization/route-locales.ts'
@@ -9,6 +11,7 @@ const siteUrl = publicSite(process.env.VITE_PUBLIC_SITE_URL)
 const isProductionSite = Boolean(siteUrl)
 // /booking/lookup is a noindex utility page, so it is intentionally not listed.
 const routes = ['/', '/partners', '/booking', '/booking-policy', '/routes', ...destinationRoutes.map(({ slug }) => `/routes/${slug}`), '/vehicles', '/services', '/contact', '/faq', '/reviews', '/guides', ...travelGuides.map(({ path }) => path)]
+routes.push(...turkishPublicPaths.map(turkishPath))
 routes.push(...Object.keys(localizedRouteCopy).flatMap(slug =>
   routeLanguages.filter(language => language !== 'en').map(language => routeLanguagePath(slug, language)),
 ))

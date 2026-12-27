@@ -21,6 +21,22 @@ export function turkeyNowLocal(): string {
   return turkeyClock.format(new Date()).replace(' ', 'T')
 }
 
+// Presentation only. Preserve local wall-clock values in the API, drafts and receipts.
+export function bookingScheduleLabel(value: string, language: Language): string {
+  return language === 'tr'
+    ? value.replace(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/, '$3.$2.$1 $4')
+    : value
+}
+
+export function bookingTripLabel(value: string | null | undefined, language: Language) {
+  if (!value || language !== 'tr') return value
+  switch (value.trim().toLowerCase().replace(/[_ ]/g, '-')) {
+    case 'one-way': return 'Tek Yön'
+    case 'round-trip': return 'Gidiş-Dönüş'
+    default: return value
+  }
+}
+
 export function formatTransferDateTime(value: string): string {
   return value ? value.replace('T', ' ').slice(0, 16) : 'Not provided'
 }

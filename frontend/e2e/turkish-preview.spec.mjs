@@ -51,3 +51,42 @@ for (const width of [390, 1280]) {
     expect(errors).toEqual([])
   })
 }
+
+import { turkishPublicPaths, turkishPage } from '../src/shared/localization/turkishPages.ts'
+import { turkishPath } from '../src/shared/localization/turkishPreview.ts'
+import { localizedRouteCopy } from '../src/shared/localization/route-locales.ts'
+const allPaths = [...turkishPublicPaths.map(turkishPath), ...Object.keys(localizedRouteCopy).map(slug => '/tr/routes/' + slug), '/tr/booking/lookup']
+for (const width of [320, 1024, 1440]) {
+  test('Turkish direct links, responsive layout and metadata at ' + width, async ({page}) => {
+    test.setTimeout(120000)
+    const errors = []
+    page.on('pageerror', err => errors.push(err.message))
+    await page.setViewportSize({width,height:900})
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent','denied'))
+    for (const path of allPaths) {
+      await page.goto('http://127.0.0.1:4173' + path, { waitUntil: 'domcontentloaded' })
+      await expect(page.locator('header select'), path).toHaveValue('tr')
+      await expect(page.locator('html'), path).toHaveAttribute('lang', 'tr')
+      await expect(page.locator('main h1').first(), path).toBeVisible()
+      const title = turkishPage(path)?.title || localizedRouteCopy[path.split('/').pop()].tr.heading + ' | DalamanWay'
+      await expect(page, path).toHaveTitle(title)
+      await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+      await expect(page.locator('link[rel=canonical]')).toHaveCount(0)
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBeTruthy()
+    }
+    expect(errors).toEqual([])
+  })
+  test('language changes preserve the query, fragment and the header layout at ' + width, async ({page}) => {
+    await page.setViewportSize({width,height:900})
+    await page.goto('http://127.0.0.1:4173/routes?vehicle=vito#all-routes')
+    for (const lang of ['tr', 'de', 'ru', 'en']) {
+      await page.locator('header select').selectOption(lang)
+      await expect(page.locator('html')).toHaveAttribute('lang',lang)
+      await expect(page).toHaveURL('http://127.0.0.1:4173' + (lang === 'tr' ? '/tr' : '') + '/routes?vehicle=vito#all-routes')
+      expect.soft(await page.evaluate(() => {
+        const elements = [...document.querySelectorAll('header > div > *')].map(e => e.getBoundingClientRect()).filter(r => r.width)
+        return elements.every((r,i) => r.left >= 0 && r.right <= innerWidth && (!i || r.left >= elements[i-1].right))
+      }), lang).toBeTruthy()
+    }
+  })
+}
