@@ -1,8 +1,8 @@
 import type { Language } from '../../shared/localization/language'
 
 /** Shared public currency format; GBP remains the server's canonical fare currency. */
-export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language = 'en'): string {
-  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU' }[language]
+export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language | 'tr' = 'en'): string {
+  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }[language]
   return new Intl.NumberFormat(locale, {
     style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(price)
@@ -19,6 +19,22 @@ const turkeyClock = new Intl.DateTimeFormat('sv-SE', {
 
 export function turkeyNowLocal(): string {
   return turkeyClock.format(new Date()).replace(' ', 'T')
+}
+
+// Presentation only. Preserve local wall-clock values in the API, drafts and receipts.
+export function bookingScheduleLabel(value: string, language: Language): string {
+  return language === 'tr'
+    ? value.replace(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/, '$3.$2.$1 $4')
+    : value
+}
+
+export function bookingTripLabel(value: string | null | undefined, language: Language) {
+  if (!value || language !== 'tr') return value
+  switch (value.trim().toLowerCase().replace(/[_ ]/g, '-')) {
+    case 'one-way': return 'Tek Yön'
+    case 'round-trip': return 'Gidiş-Dönüş'
+    default: return value
+  }
 }
 
 export function formatTransferDateTime(value: string): string {

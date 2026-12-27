@@ -1,3 +1,4 @@
+import { turkishPage } from '../localization/turkishPages'
 import { publicSite } from './publicSite'
 import { matchLocalizedRoute } from '../localization/route-locales'
 import { travelGuides } from '../../content/guides'
@@ -69,6 +70,10 @@ export function getSeoPage(pathname: string): SeoPage {
   const localized = matchLocalizedRoute(pathname)?.copy
   if (localized) return { title: `${localized.heading} | DalamanWay`, description: localized.intro }
   const normalized = pathname.replace(/\/$/, '') || '/'
+  if (/^\/tr(?:\/|$)/.test(normalized)) {
+    const page = turkishPage(normalized)
+    if (page) return page
+  }
   const destinations: Record<string, string> = {
     kas: 'Kaş', kalkan: 'Kalkan', marmaris: 'Marmaris', fethiye: 'Fethiye', oludeniz: 'Oludeniz', gocek: 'Gocek', icmeler: 'Icmeler', dalyan: 'Dalyan', sarigerme: 'Sarigerme',
   }

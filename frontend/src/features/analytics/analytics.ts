@@ -72,7 +72,8 @@ const trackedPublicPattern = /^\/(?:(?:de|ru)\/)?routes\/(?:marmaris|fethiye|olu
 export function trackPublicPage(pathname: string): void {
   if (!analyticsConsent() || !validId) return
   const path = pathname.replace(/\/$/, '') || '/'
-  if (!trackedPublicPaths.includes(path) && !trackedPublicPattern.test(path)) return
+  const publicPath = path.replace(/^\/tr(?=\/|$)/, '') || '/'
+  if (!trackedPublicPaths.includes(publicPath) && !trackedPublicPattern.test(publicPath)) return
   initializeAnalytics()
   ;(window as AnalyticsWindow).gtag?.('event', 'page_view', { page_path: path })
 }

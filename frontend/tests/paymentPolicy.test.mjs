@@ -53,13 +53,13 @@ test('homepage shows a concise payment summary and links to full payment policy'
   const home = source('pages/public/HomePage.tsx')
   assert.match(home, /copy\.paymentHighlight/)
   assert.match(home, /copy\.returnHighlight/)
-  assert.match(home, /to="\/booking-policy">\{paymentCopy\[language\]\.policyLink\}/)
+  assert.match(home, /to=\{href\('\/booking-policy'\)\}>\{paymentCopy\[language\]\.policyLink\}/)
   assert.doesNotMatch(home, /paymentCopy\[language\]\.(roundTripTerms|reverseTerms)/)
   const summaries = [...home.matchAll(/paymentHighlight: "([^"]+)",\s*returnHighlight: "([^"]+)"/g)]
-  assert.equal(summaries.length, 3)
+  assert.equal(summaries.length, 4)
   for (const [, cash, split] of summaries) {
     assert.match(cash, /GBP.*EUR/)
-    assert.match(split, /50%/)
+    assert.match(split, /50%|%50/)
     assert.ok(cash.length + split.length < 180)
   }
   assert.match(summaries[0][1], /No online payment.*cash/)

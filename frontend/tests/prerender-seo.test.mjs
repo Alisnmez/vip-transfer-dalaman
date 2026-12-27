@@ -12,6 +12,7 @@ const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/
   'de/routes/fethiye', 'ru/routes/fethiye', 'de/routes/oludeniz', 'ru/routes/oludeniz',
   'de/routes/icmeler', 'ru/routes/icmeler', 'de/routes/dalyan', 'ru/routes/dalyan', 'de/routes/sarigerme', 'ru/routes/sarigerme',
   'guides', 'guides/dalaman-airport-to-kalkan', 'guides/dalaman-airport-to-marmaris', 'guides/dalaman-airport-to-fethiye', 'guides/kayakoy-oludeniz-day-plan', 'guides/dalyan-kaunos-iztuzu']
+const turkishPaths = ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme', 'kas', 'kalkan'].map(slug => `tr/routes/${slug}`)
 const template = '<!doctype html><html lang="en"><head><title>Template</title><meta name="description" content="Template" /><meta name="robots" content="noindex,nofollow" /></head><body><div id="root"></div><script type="module" src="/assets/app.js"></script></body></html>'
 
 async function render(siteUrl) {
@@ -28,7 +29,12 @@ async function render(siteUrl) {
       path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8'),
     ])))
     const lookup = await readFile(join(dir, 'dist/booking/lookup/index.html'), 'utf8')
-    return { pages, lookup, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
+    const turkishPages = new Map()
+    for (const path of turkishPaths) {
+      try { turkishPages.set(path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8')) }
+      catch (err) { if (err.code !== 'ENOENT') throw err }
+    }
+    return { pages, lookup, turkishPages, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -109,6 +115,31 @@ test('all staging pages remain noindex without production canonicals', async () 
     for (const [path, html] of pages) {
       assert.match(html, /<meta name="robots" content="noindex,nofollow"/, path)
       assert.doesNotMatch(html, /rel="canonical"|<link rel="alternate"|property="og:url"|application\/ld\+json/, path)
+    }
+  }
+})
+
+test('Turkish initial HTML is public only on production and noindex on TEST', async () => {
+  for (const url of ['', 'https://dw-test-web-test.up.railway.app']) {
+    const { turkishPages, pages } = await render(url)
+    assert.equal(turkishPages.size, 9)
+    for (const [path, html] of turkishPages) {
+      assert.match(html, /<html lang="tr">/, path)
+      assert.match(html, /<h1>Dalaman Havalimanı – .+ Özel Transfer<\/h1>/, path)
+      assert.match(html, /İnişten sonra 60 dakika ücretsiz bekleme/, path)
+      assert.match(html, /<meta name="robots" content="noindex,nofollow"/, path)
+      assert.doesNotMatch(html, /rel="canonical"|<link rel="alternate"|property="og:url"|application\/ld\+json|undefined/, path)
+      assert.match(html, /<a href="\/tr\/booking\?destination=/, path)
+    }
+    assert.match(pages.get('routes/marmaris'), /href="\/tr\/routes\/marmaris"/)
+  }
+  for (const url of ['https://dalamanway.com', 'https://preview.dalamanway.com']) {
+    const { turkishPages, pages } = await render(url)
+    assert.equal(turkishPages.size, 9)
+    assert.match(pages.get('routes/marmaris'), /href="[^"]*\/tr\/routes\/marmaris"/)
+    for (const [path, html] of turkishPages) {
+      assert.equal(html.includes('rel="canonical" href="' + url + '/' + path + '"'), url === 'https://dalamanway.com')
+      assert.equal(html.includes('hreflang="tr" href="' + url + '/' + path + '"'), url === 'https://dalamanway.com')
     }
   }
 })
@@ -295,7 +326,7 @@ test('the client retains indexable metadata on every English and translated rout
   const js = ts.transpileModule(source.replaceAll('import.meta.env', 'env'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2023 },
   }).outputText
-  const mocks = { './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
+  const mocks = { '../localization/turkishPages': await import('../src/shared/localization/turkishPages.ts'), './publicSite': { publicSite }, '../localization/route-locales': locales, '../../content/guides': { travelGuides: [] } }
   for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
     const seo = {}
     new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })

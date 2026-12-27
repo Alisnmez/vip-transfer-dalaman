@@ -1,6 +1,7 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
+import { bookingScheduleLabel } from '../../features/booking/formatters'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -67,6 +68,7 @@ function readTransferDraft(): TransferDraft {
 }
 
 export function BookingFormPage() {
+  const { language } = useLanguage()
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
   useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
@@ -261,7 +263,7 @@ export function BookingFormPage() {
                     : t("Choose a destination to see the price before entering your travel dates.")}</p>}
                 </div>
                 <p>{t("No deposit. Pay your driver in cash in GBP or the quoted EUR amount.")}{" "}
-                  <a className="underline underline-offset-2" href="/booking-policy" target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
+                  <a className="underline underline-offset-2" href={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
                 </p>
               </div>
             </div>
@@ -304,8 +306,8 @@ export function BookingFormPage() {
                   <select id="booking-pickup" aria-label={t("Pickup Location")} className="w-full px-4 py-3 border border-outline-variant rounded-lg" value={pickUpLocation} onChange={(event) => { const next = event.target.value; setPickUpLocation(next); setDropOffLocation(next === 'Dalaman Airport' ? '' : 'Dalaman Airport'); setFormError('') }}>
                     <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>
                     {groupedDestinationOptions.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.names.map((destination) => <option key={destination} value={destination}>{destination}</option>)}
+                      <optgroup key={group.label} label={t(group.label)}>
+                        {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
                       </optgroup>
                     ))}
                   </select>
@@ -316,8 +318,8 @@ export function BookingFormPage() {
                     <option value="">{t("Select destination")}</option>
                     {availableDestinations.includes("Dalaman Airport") && <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>}
                     {pickUpLocation === "Dalaman Airport" && groupedDestinationOptions.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.names.map((destination) => <option key={destination} value={destination}>{destination}</option>)}
+                      <optgroup key={group.label} label={t(group.label)}>
+                        {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
                       </optgroup>
                     ))}
                   </select>
@@ -358,7 +360,7 @@ export function BookingFormPage() {
 
               {tripType === 'round-trip' && (
                 <div className="space-y-3 rounded-lg border border-outline-variant bg-slate-50 p-4">
-                  <p className="font-semibold">{t("Return journey:")} {dropOffLocation || t("Destination")} → {pickUpLocation}</p>
+                  <p className="font-semibold">{t("Return journey:")} {dropOffLocation ? t(dropOffLocation) : t("Destination")} → {t(pickUpLocation)}</p>
                   <p className="text-sm text-slate-600">{t("Choose when you want to travel back. Your return does not have to be on the same day or at the same time.")}</p>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                     <TextField icon="calendar_today" label={t("Return Date")} required type="date"
@@ -710,7 +712,7 @@ function BookingSummary({
             <SummaryRow
               icon="calendar_today"
               label={t("Date & Time")}
-              value={pickUpDate && pickUpTime ? `${pickUpDate} ${pickUpTime}` : t("Select date and time")}
+              value={pickUpDate && pickUpTime ? bookingScheduleLabel(`${pickUpDate} ${pickUpTime}`, language) : t("Select date and time")}
             />
           </div>
 

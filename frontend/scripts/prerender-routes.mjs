@@ -1,4 +1,8 @@
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { publicSite } from '../src/shared/seo/publicSite.ts'
+import { turkishPath } from '../src/shared/localization/turkishPreview.ts'
+import { pageAlternates, turkishPublicPaths, turkishPage } from '../src/shared/localization/turkishPages.ts'
+import { turkishGuides } from '../src/content/guides/turkishGuides.ts'
 import { relatedLinks } from '../src/features/info/relatedLinks.ts'
 import { fleetCatalogue } from '../src/features/vehicle-type/fleetCatalogue.ts'
 import { destinationRoutes } from './destination-routes.mjs'
@@ -15,6 +19,9 @@ import { breadcrumbData, faqPageData, guideArticleData, jsonLdScript, organizati
 const escapeHtml = (value) => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
 const site = publicSite(process.env.VITE_PUBLIC_SITE_URL)
 const production = Boolean(site)
+const buildRouteLanguages = routeLanguages
+const alternateTags = path => production ? pageAlternates(path).map(item =>
+  `<link rel="alternate" hreflang="${item.language}" href="${site}${item.path}" />`).join('') : ''
 const pages = destinationRoutes.map(({ slug, name, intro }) => [slug, name, intro])
 const template = await readFile('dist/index.html', 'utf8')
  
@@ -43,18 +50,20 @@ for (const [slug, name, intro] of pages) {
   const alternates = production && pilot
     ? routeAlternates(slug).map(({ language, path }) => `<link rel="alternate" hreflang="${language}" href="${site}${path}" />`).join('')
     : ''
-  const languageLinks = pilot ? routeLanguages.map(language =>
+  const languageLinks = pilot ? buildRouteLanguages.map(language =>
     `<a href="${routeLanguagePath(slug, language)}" lang="${language}" hreflang="${language}">${routeLanguageLabels[language].name}</a>`,
   ).join(' ') : ''
   const robots = production ? 'index,follow' : 'noindex,nofollow'
-  for (const language of pilot ? routeLanguages : ['en']) {
+  for (const language of pilot ? buildRouteLanguages : ['en']) {
     const copy = language === 'en' ? undefined : pilot[language]
     const heading = copy?.heading ?? `Dalaman Airport to ${name} Private Transfer`
     const title = `${heading} | DalamanWay`
     const description = copy?.intro ?? `Plan a private Dalaman Airport to ${name} transfer. Compare available vehicles and request a one-way or return journey.`
     const path = routeLanguagePath(slug, language)
     const canonical = production ? `<link rel="canonical" href="${site}${path}" />` : ''
-    const breadcrumbs = language === 'en'
+    const breadcrumbs = language === 'tr'
+      ? [{ name: 'Ana Sayfa', path: '/tr' }, { name: 'Güzergâhlar', path: '/tr/routes' }, { name: heading, path }]
+      : language === 'en'
       ? [{ name: 'Home', path: '/' }, { name: 'Routes', path: '/routes' }, { name, path }]
       : [{ name: 'Home', path: '/' }, { name: heading, path }]
     const journey = routeJourneyContent(slug, language)
@@ -65,8 +74,8 @@ for (const [slug, name, intro] of pages) {
     const vehicleRows = fleetCatalogue.map(vehicle =>
       `<tr><th scope="row">${vehicle.name}</th><td>${vehicle.maxPassengers}</td><td>${vehicle.luggage}</td></tr>`,
     ).join('')
-    const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта' }[language]
-    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="/routes">${labels.fare}</a></section>`
+    const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта', tr: 'İnişten sonra 60 dakika ücretsiz bekleme' }[language]
+    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="${language === 'tr' ? '/tr/routes' : '/routes'}">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
     const alternative = alternativeResort[slug]
     const alternativeLink = alternative ? `<p><a href="${routeLanguagePath(alternative.slug, language)}">Dalaman → ${escapeHtml(alternative.name)}</a></p>` : ''
@@ -87,7 +96,7 @@ for (const [slug, name, intro] of pages) {
       .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
       .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
       .replace('</head>', `${canonical}${alternates}<meta property="og:type" content="website" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${production ? `<meta property="og:url" content="${site}${path}" />` : ''}<meta name="twitter:card" content="summary" />${structuredData}</head>`)
-      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${escapeHtml(airportArrivalNotes[slug][language])}</p>${alternativeLink}${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
+      .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${heading}</h1><p>${copy?.intro ?? intro}</p><h2>${slug === 'marmaris' ? labels.pickupAndDropoff : labels.arrival}</h2><p>${escapeHtml(airportArrivalNotes[slug][language])}</p>${alternativeLink}${aboutSection}${journeySection}${fleet}${faqSection}${relatedGuideLinks}<a href="${language === 'tr' ? '/tr' : ''}${booking}">${labels.booking}</a>${routeLink}${neighbourLink} ${languageLinks}</main></div>`)
     const folder = join('dist', path.slice(1))
     await mkdir(folder, { recursive: true })
     await writeFile(join(folder, 'index.html'), html)
@@ -131,7 +140,7 @@ for (const page of landingPages) {
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${page.description}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
-    .replace('</head>', `${canonical}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
+    .replace('</head>', `${canonical}${alternateTags('/' + page.path)}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
     .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links} ${moreLinks}</main></div>`)
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
@@ -142,14 +151,18 @@ for (const page of landingPages) {
 }
 console.log(`Generated ${landingPages.length} landing HTML pages`)
 
-for (const guide of travelGuides) {
-  const guideSections = guide.sections.map((section) => {
+function renderSections(sections) {
+  return sections.map((section) => {
     let content = `<h2>${escapeHtml(section.heading)}</h2>`
     if ('paragraphs' in section) content += section.paragraphs.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('')
     if ('bullets' in section) content += `<ul>${section.bullets.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>`
     if ('faqs' in section) content += section.faqs.map((faq) => `<div><h3>${escapeHtml(faq.question)}</h3><p>${escapeHtml(faq.answer)}</p></div>`).join('')
     return `<section>${content}</section>`
   }).join('')
+}
+
+for (const guide of travelGuides) {
+  const guideSections = renderSections(guide.sections)
   const guideTitle = `${guide.title} | DalamanWay`
   const guideCanonical = production ? `<link rel="canonical" href="${site}${guide.path}" />` : ''
   const guideRobots = production ? 'index,follow' : 'noindex,nofollow'
@@ -164,10 +177,51 @@ for (const guide of travelGuides) {
     .replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(guideTitle)}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${escapeHtml(guide.description)}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${guideRobots}" />`)
-    .replace('</head>', `${guideCanonical}<meta property="og:type" content="article" /><meta property="og:title" content="${escapeHtml(guideTitle)}" /><meta property="og:description" content="${escapeHtml(guide.description)}" />${production ? `<meta property="og:url" content="${site}${guide.path}" />` : ''}<meta name="twitter:card" content="summary" />${guideStructuredData}</head>`)
+    .replace('</head>', `${guideCanonical}${alternateTags(guide.path)}<meta property="og:type" content="article" /><meta property="og:title" content="${escapeHtml(guideTitle)}" /><meta property="og:description" content="${escapeHtml(guide.description)}" />${production ? `<meta property="og:url" content="${site}${guide.path}" />` : ''}<meta name="twitter:card" content="summary" />${guideStructuredData}</head>`)
     .replace('<div id="root"></div>', `<div id="root">${guideBody}</div>`)
   const guideFolder = join('dist', guide.path.slice(1))
   await mkdir(guideFolder, { recursive: true })
   await writeFile(join(guideFolder, 'index.html'), guideHtml)
 }
 console.log(`Generated ${travelGuides.length} travel guide pages (${production ? 'indexable production' : 'noindex staging'})`)
+
+// Use the same path list, metadata and article copy as the client.
+const navigation = turkishPublicPaths.filter(path => !path.startsWith('/guides/')).map(path =>
+  `<a href="${turkishPath(path)}">${escapeHtml(turkishPage(path).heading)}</a>`).join(' ')
+for (const base of [...turkishPublicPaths, '/booking/lookup']) {
+  const path = turkishPath(base)
+  const page = turkishPage(path)
+  const guide = turkishGuides[base]
+  const indexable = production && page.indexable
+  const title = escapeHtml(page.title)
+  const description = escapeHtml(page.description)
+  const canonical = indexable ? `<link rel="canonical" href="${site}${path}" /><meta property="og:url" content="${site}${path}" />` : ''
+  let body = `<p>${description}</p>`
+  let schema = ''
+  if (guide) {
+    const original = travelGuides.find(record => record.path === base)
+    body = `<article><p>${escapeHtml(guide.intro)}</p>${renderSections(guide.sections)}<a href="/tr/routes/${original.destinationSlug}">Transfer seçenekleri</a></article>`
+    if (indexable) schema = jsonLdScript({ ...guideArticleData(site, { ...original, ...guide, path }), inLanguage: 'tr' }, path)
+  } else if (base === '/guides') {
+    body += Object.entries(turkishGuides).map(([url, article]) => `<h2><a href="${turkishPath(url)}">${escapeHtml(article.title)}</a></h2><p>${escapeHtml(article.cardDescription)}</p>`).join('')
+  } else if (base === '/' || base === '/routes') {
+    body += Object.entries(localizedRouteCopy).map(([slug, variants]) => `<p><a href="/tr/routes/${slug}">${escapeHtml(variants.tr.heading)}</a></p>`).join('')
+  } else if (base === '/faq') {
+    body += siteFaq.tr.map(([q, a]) => `<h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p>`).join('')
+    if (indexable) schema = jsonLdScript(faqPageData(siteFaq.tr), path)
+  } else if (base === '/vehicles') {
+    body += fleetCatalogue.map(vehicle => `<h2>${escapeHtml(vehicle.name)}</h2><p>Yolcu kapasitesi: ${vehicle.maxPassengers}</p>`).join('')
+  } else if (base === '/booking-policy') {
+    body += [paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
+  }
+  const html = (base === '/booking' ? bookingTemplate : template)
+    .replace('<html lang="en">', '<html lang="tr">')
+    .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
+    .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${description}" />`)
+    .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${indexable ? 'index,follow' : 'noindex,nofollow'}" />`)
+    .replace('</head>', `${canonical}${alternateTags(base)}<meta property="og:type" content="${guide ? 'article' : 'website'}" /><meta property="og:locale" content="tr_TR" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${description}" />${schema}</head>`)
+    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${escapeHtml(page.heading)}</h1>${body}<nav aria-label="Ana menü">${navigation}</nav></main></div>`)
+  const folder = join('dist', path.slice(1))
+  await mkdir(folder, { recursive: true })
+  await writeFile(join(folder, 'index.html'), html)
+}

@@ -44,6 +44,13 @@ const copy = {
     note: 'Нужна помощь или не получили инструкцию по встрече? Напишите нашей команде в WhatsApp. Если вы не пользуетесь WhatsApp, укажите другой способ связи при бронировании.',
     manage: 'Управление бронированием',
   },
+  tr: {
+    title: "Rezervasyondan varışa transferiniz",
+    intro: "Rezervasyondan havalimanında karşılanmaya ve varışa kadar özel transferinizin nasıl gerçekleştiğini öğrenin.",
+    steps: [["1. Rezervasyonunuzu gönderin","Güzergâhınızı, aracınızı, alınış saatinizi ve iletişim bilgilerinizi seçin. Yayımlanan ücreti kontrol edip gönderin. Rezervasyonunuz başarıyla kaydedildiğinde onaylanır."],["2. Onay bilgilerinizi saklayın","Sonuç ekranı kaydedilen rezervasyon durumunu ve kodunu gösterir. Rezervasyon e-postanız kaydedilen bilgileri doğrular; e-posta teslimi rezervasyon durumunu belirlemez. Kodunuzu elinizin altında tutun."],["3. WhatsApp üzerinden alınışınızı doğrulayın","Alınıştan yaklaşık 24 saat önce WhatsApp üzerinden seyahatinizin planlandığı gibi devam edip etmediğini sorarız. Onaylamak veya değişiklikleri bildirmek için yanıt verin."],["4. Uçuş takibi ve havalimanında karşılama","Havalimanı transferlerinde şoförünüz uçuşunuzu takip eder ve varışınıza hazırlanır. İnişten sonra 60 dakika ücretsiz bekler. Alınış talimatlarınız buluşma yerini açıklar."],["5. Şoförünüzle buluşun","Şoförünüz alınış talimatlarınızda belirtilen havalimanı buluşma noktasında sizi karşılar. İnişten sonra buluşma yerini bulmak için yardıma ihtiyacınız varsa verilen iletişim bilgileriyle şoförünüze doğrudan ulaşın. Otelden alınış için onaylanmış alınış talimatlarını izleyin."],["6. Özel transferinizin keyfini çıkarın","Şoförünüzle buluştuktan sonra onaylanan rezervasyonunuzdaki varış noktasına özel araçla seyahat edin. Uçuş bilgileriniz veya seyahat planlarınız değişirse bize mümkün olan en kısa sürede bildirin."]],
+    note: "Yardıma mı ihtiyacınız var veya alınış talimatları gelmedi mi? WhatsApp üzerinden ekibimize yazın. WhatsApp kullanmıyorsanız farklı bir iletişim yöntemi belirleyebilmemiz için rezervasyon sırasında bize bildirin.",
+    manage: "Mevcut rezervasyonu yönet",
+  },
 } as const
 
 export function TransferJourneyGuide() {

@@ -27,6 +27,14 @@ const policyCopy = {
     privacy: 'Как мы используем данные бронирования',
     privacyText: 'Мы используем ваше имя, контактные данные и сведения о поездке, чтобы рассмотреть заявку, организовать трансфер и связаться с вами по поводу бронирования. С вопросами об этих данных пишите на',
   },
+  tr: {
+    changes: "Değişiklikler ve iptaller",
+    changesText: "Rezervasyon kodunuz varsa bizimle iletişime geçmek için Rezervasyon Yönetimi sayfasını kullanın. Talebinizi rezervasyonda kayıtlı iletişim bilgileriyle doğrularız. Transferinizin değiştiğini veya iptal edildiğini kabul etmeden önce yazılı onayı bekleyin. Ekibimiz talebiniz için geçerli koşulları açıklar.",
+    manage: "Rezervasyon Yönetimi",
+    fullPolicy: "24 saatlik koşulları oku",
+    privacy: "Rezervasyon bilgilerinizi nasıl kullanıyoruz?",
+    privacyText: "Adınızı, iletişim ve seyahat bilgilerinizi talebinizi incelemek, transferi düzenlemek ve rezervasyonunuz hakkında size ulaşmak için kullanıyoruz. Rezervasyon verilerinizle ilgili sorular için bize şu adresten yazın:",
+  },
 }
 
 export function BookingPolicyLinks() {
@@ -38,8 +46,8 @@ export function BookingPolicyLinks() {
       <details className="px-4 py-3">
         <summary className="cursor-pointer font-semibold text-admin-primary">{copy.changes}</summary>
         <p className="mt-2">{copy.changesText}</p>
-        <Link to="/booking/lookup" className="mt-2 inline-block font-semibold text-admin-primary underline">{copy.manage}</Link>
-        <span className="mx-2">·</span><Link to="/booking-policy" className="inline-block font-semibold text-admin-primary underline">{copy.fullPolicy}</Link>
+        <Link to={language === 'tr' ? '/tr/booking/lookup' : '/booking/lookup'} className="mt-2 inline-block font-semibold text-admin-primary underline">{copy.manage}</Link>
+        <span className="mx-2">·</span><Link to={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} className="inline-block font-semibold text-admin-primary underline">{copy.fullPolicy}</Link>
       </details>
       <details className="px-4 py-3">
         <summary className="cursor-pointer font-semibold text-admin-primary">{copy.privacy}</summary>

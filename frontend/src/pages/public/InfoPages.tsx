@@ -132,6 +132,45 @@ const infoCopy = {
     email: "Эл. почта:",
     home: "На главную",
   },
+  tr: {
+    services: "Hizmetler",
+    servicesTitle: "Güvenilir Havalimanı Transfer Hizmetleri",
+    servicesIntro: "Özel havalimanı transferinizi ayırtın ve göndermeden önce yayımlanan ücreti kontrol edin. Rezervasyonunuz başarıyla kaydedildiğinde onaylanır.",
+    pickup: "Havalimanında Karşılama",
+    pickupDetails: "Dalaman Havalimanı'ndan alınmayı talep edin ve uçuş bilgilerinizi belirtin.",
+    hotel: "Otel Transferi",
+    hotelDetails: "Rezervasyon talebinizde otelinizin veya konaklama yerinizin adresini belirtin.",
+    returnTrip: "Dönüş Transferi",
+    returnDetails: "Dönüş yolculuğunuzu önceden planlayın.",
+    flight: "Uçuş Bilgileri",
+    flightDetails: "Rezervasyon talebi gönderirken uçuş numaranızı ekleyin.",
+    change: "Değişiklikler ve İptaller",
+    changeDetails: "Rezervasyon Yönetimi sayfasında rezervasyon kodunuzu ve kayıtlı e-posta adresinizi kullanın. İlgili alınıştan en az 24 saat önce (Türkiye yerel saatiyle) ek DalamanWay hizmet bedeli olmadan değişiklik veya iptal talep edin. 24 saatten kısa süre kala gönderilen talepler de değerlendirilir; uygunluk ve uygulanabilecek ücret kararınızdan önce doğrulanır. Yazılı onaya kadar rezervasyonunuz değişmez.",
+    contact: "İletişim",
+    contactTitle: "DalamanWay ile İletişime Geçin",
+    contactIntro: "Güzergâhınızı, seyahat tarihinizi, yolcu sayısını ve uçuş numaranızı rezervasyon formuyla paylaşın.",
+    area: "Hizmet Bölgemiz",
+    destinations: "Dalaman, Fethiye, Göcek, Marmaris, Ölüdeniz",
+    requests: "Rezervasyon Talepleri",
+    requestDetails: "Transfer bilgilerinizi göndermek için çevrim içi rezervasyon formunu kullanın.",
+    existing: "Mevcut Rezervasyon",
+    existingDetails: "Rezervasyon kodunuz ve kayıtlı e-posta adresinizle Rezervasyon Yönetimi sayfasını kullanın. İnceleme sürerken aynı değişiklik veya iptal talebini tekrar göndermeyin.",
+    faqTitle: "Sıkça Sorulan Sorular",
+    faqLabel: "Sıkça sorulan sorular",
+    faqIntro: "Dalaman havalimanı transferi rezervasyonu hakkında sık sorulan soruların yanıtları.",
+    book: "Transfer Rezervasyonu Yap",
+    bookVehicle: "Transfer Rezervasyonu Yap",
+    fleet: "Araçlarımız",
+    fleetTitle: "Profesyonel Transfer Araçları",
+    fleetIntro: "Araç kategorilerimizi inceleyin ve transferiniz için uygun seçeneği belirleyin. Modeller örnektir; benzer bir araç görevlendirilebilir. Araç ve bagaj kapasitesi seyahatten önce doğrulanır. Bagaj sınırları seçilen araca bağlıdır.",
+    category: "Araç kategorileri",
+    passengers: "yolcu",
+    bags: "bagaj",
+    contactLabel: "İletişim bilgileri",
+    contactUs: "İletişime geçin",
+    email: "E-posta:",
+    home: "Ana sayfaya dön",
+  },
 }
 
 type InfoCopy = typeof infoCopy.en
@@ -164,6 +203,7 @@ function pageContent(copy: InfoCopy) {
 }
 
 const fleetCopy = {
+  tr: { feature: (count: number) => `En fazla ${count} yolcu için özel transfer.`, amenities: ['Klima', 'Şişe su', 'Talep üzerine çocuk koltuğu'] },
   de: {
     feature: (count: number) => `Privater Transfer für bis zu ${count} Fahrgäste.`,
     amenities: ['Klimaanlage', 'Wasser in Flaschen', 'Kindersitze auf Anfrage'],
@@ -179,7 +219,7 @@ function RelatedInformation({ section }: { section: keyof typeof relatedLinks })
   return (
     <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-admin-primary">
       {relatedLinks[section].map(link => <li key={link.path}>
-        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={link.path}>{link[language]}</Link>
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={language === 'tr' ? `/tr${link.path}` : link.path}>{link[language]}</Link>
       </li>)}
     </ul>
   )
@@ -203,13 +243,14 @@ export function FAQPage() {
           ))}
         </section>
         <RelatedInformation section="faq" />
-        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to="/booking">{copy.book}</Link>
+        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to={language === 'tr' ? '/tr/booking' : '/booking'}>{copy.book}</Link>
       </main>
     </div>
   )
 }
 
 const confirmedAmenities = {
+  tr: ['Ücretsiz Wi-Fi', 'Klima', 'USB şarj', 'Ücretsiz su ve içecekler', 'TV ve eğlence', 'Deri koltuklar', 'Talep üzerine çocuk koltuğu'],
   en: ['Free Wi-Fi', 'Air conditioning', 'USB charging', 'Complimentary water & drinks', 'TV & entertainment', 'Leather seating', 'Child seats on request'],
   de: ['Kostenloses WLAN', 'Klimaanlage', 'USB-Lademöglichkeit', 'Kostenloses Wasser & Getränke', 'TV & Unterhaltung', 'Ledersitze', 'Kindersitze auf Anfrage'],
   ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', 'Бесплатная вода и напитки', 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'],
@@ -254,7 +295,7 @@ export function VehiclesPage() {
                       </li>
                     ))}
                   </ul>
-                  <Link to={`/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
+                  <Link to={`${language === 'tr' ? '/tr' : ''}/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
                     {copy.bookVehicle}
                   </Link>
                 </div>
@@ -294,6 +335,7 @@ function InfoPage({
     title: string
   }
 }) {
+  const { language } = useLanguage()
   useEffect(() => {
     const previousTitle = document.title
     const description = document.querySelector('meta[name="description"]')
@@ -324,7 +366,7 @@ function InfoPage({
           <p className="font-label-sm text-label-sm uppercase text-secondary mb-4">
             {content.eyebrow}
           </p>
-          <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">
+          <h1 className="mb-4 break-words font-display-lg text-3xl text-admin-primary sm:text-display-lg">
             {content.title}
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
@@ -362,13 +404,13 @@ function InfoPage({
         <div className="mt-12 flex flex-col sm:flex-row gap-stack-md">
           <Link
             className="inline-flex justify-center bg-admin-primary text-white px-8 py-3 rounded-lg font-bold hover:opacity-90 transition-opacity"
-            to="/booking"
+            to={language === 'tr' ? '/tr/booking' : '/booking'}
           >
             {copy.book}
           </Link>
           <Link
             className="inline-flex justify-center bg-white border border-outline-variant text-admin-primary px-8 py-3 rounded-lg font-bold hover:bg-slate-100 transition-colors"
-            to="/"
+            to={language === 'tr' ? '/tr' : '/'}
           >
             {copy.home}
           </Link>

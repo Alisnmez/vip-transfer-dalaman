@@ -3,53 +3,62 @@
 // elsewhere on the site are used (drive times, waiting time, included items).
 import type { FaqEntry } from '../info/siteFaq.ts'
 import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
-export type RouteJourneyLanguage = 'en' | 'de' | 'ru'
+export type RouteJourneyLanguage = 'en' | 'de' | 'ru' | 'tr'
 
 const destinations = {
   kas: {
     minutes: '135–165',
-    names: { en: 'Kaş', de: 'Kaş', ru: 'Каш' },
+    names: { en: 'Kaş', de: 'Kaş', ru: 'Каш', tr: 'Kaş' },
     about: 'The harbour and the old town are close together, but a hotel on the Çukurbağ Peninsula is a separate drive from the centre. If you are joining a boat, ask the skipper for the name of the harbour and the meeting point. For a late villa arrival, agree how to collect the keys before leaving Dalaman.',
+    aboutTr: "Liman ve eski şehir birbirine yakındır; Çukurbağ Yarımadası'ndaki bir otel ise merkezden ayrı bir yolculuk gerektirir. Tekneye katılacaksanız kaptanınızdan limanın adını ve buluşma noktasını öğrenin. Villanıza geç saatte varacaksanız Dalaman'dan ayrılmadan önce anahtar teslimini planlayın.",
   },
   kalkan: {
     minutes: '110',
-    names: { en: 'Kalkan', de: 'Kalkan', ru: 'Калкан' },
+    names: { en: 'Kalkan', de: 'Kalkan', ru: 'Калкан', tr: 'Kalkan' },
     about: 'Kalkan is a hillside coastal town with villas, apartments and hotels overlooking the Mediterranean. Give your accommodation name, full address and any access instructions from your host, especially if the property is on a steep or narrow road.',
+    aboutTr: "Kalkan, Akdeniz manzaralı villaları, daireleri ve otelleriyle yamaçta yer alan bir kıyı beldesidir. Özellikle konaklama yeriniz dik veya dar bir yoldaysa adını, tam adresini ve ev sahibinizin ulaşım talimatlarını belirtin.",
   },
   marmaris: {
     minutes: '90–115',
-    names: { en: 'Marmaris', de: 'Marmaris', ru: 'Мармарис' },
+    names: { en: 'Marmaris', de: 'Marmaris', ru: 'Мармарис', tr: 'Marmaris' },
     about: 'Marmaris is one of the busiest resorts on the Turquoise Coast, built around a large natural harbour and marina, with a castle above the old quarter and a long waterfront promenade. Hotels are spread along the main bay and the neighbouring resorts of İçmeler and Turunç, so the exact drop-off matters: enter the full hotel name and address when you request your transfer.',
+    aboutTr: "Marmaris, büyük doğal limanı, yat limanı, eski mahallesinin üzerindeki kalesi ve uzun sahil yürüyüş yolu ile Turkuaz Kıyıların en hareketli tatil beldelerindendir. Oteller ana koy ile komşu İçmeler ve Turunç'a yayılır; doğru varış noktası önemlidir. Transfer talebinizde otelin tam adını ve adresini girin.",
   },
   fethiye: {
     minutes: '50',
-    names: { en: 'Fethiye', de: 'Fethiye', ru: 'Фетхие' },
+    names: { en: 'Fethiye', de: 'Fethiye', ru: 'Фетхие', tr: 'Fethiye' },
     about: 'Fethiye is a harbour town on the Gulf of Fethiye. The harbour front and the old quarter, Paspatur, form the town centre, while the beach areas of Çalış and Ölüdeniz are separate drop-offs. Choose Fethiye city centre only if your hotel is in town. Ölüdeniz is listed separately and can be selected for that destination. If your hotel or resort is not listed, including Çalış, contact the team for the correct route and fare; do not assume the Fethiye city-centre fare applies.',
+    aboutTr: "Fethiye, Fethiye Körfezi'nde bir liman şehridir. Liman kıyısı ve Paspatur eski mahallesi şehir merkezini oluşturur; Çalış ve Ölüdeniz plaj bölgeleri ise ayrı varış noktalarıdır. Yalnızca oteliniz merkezdeyse Fethiye şehir merkezini seçin. Ölüdeniz ayrı listelenir ve o varış noktası için seçilebilir. Çalış dahil otel veya tatil beldeniz listelenmiyorsa doğru güzergâh ve ücret için ekibimize ulaşın; Fethiye şehir merkezi ücretinin geçerli olduğunu varsaymayın.",
   },
   oludeniz: {
     minutes: '65–75',
-    names: { en: 'Ölüdeniz', de: 'Ölüdeniz', ru: 'Олюдениз' },
+    names: { en: 'Ölüdeniz', de: 'Ölüdeniz', ru: 'Олюдениз', tr: 'Ölüdeniz' },
     about: 'Ölüdeniz is known for its sheltered lagoon and beach, with the Babadağ mountain rising behind the coast. The area includes the beachfront, Belcekız, Hisarönü and Ovacık, which are different drop-offs, and many villas sit on narrow roads. Send your hotel address or the villa map pin so your driver can find the entrance.',
+    aboutTr: "Ölüdeniz, korunaklı lagünü ve plajının yanı sıra kıyının arkasında yükselen Babadağ ile tanınır. Sahil bölgesi, Belcekız, Hisarönü ve Ovacık farklı varış noktalarıdır; birçok villaya dar yollardan ulaşılır. Şoförünüzün girişi bulabilmesi için otel adresinizi veya villanın harita konumunu gönderin.",
   },
   gocek: {
     minutes: '30',
-    names: { en: 'Göcek', de: 'Göcek', ru: 'Гёджек' },
+    names: { en: 'Göcek', de: 'Göcek', ru: 'Гёджек', tr: 'Göcek' },
     about: 'Göcek is a small marina town on the Gulf of Fethiye, popular as a starting point for boat and yacht holidays. It lies on the main road between Dalaman and Fethiye. If you are joining a yacht, give the marina name and your agreed meeting point; if you are staying at a hotel first, give its address as the drop-off.',
+    aboutTr: "Göcek, Fethiye Körfezi'nde küçük bir yat limanı beldesidir ve tekne ve yat tatillerinin popüler başlangıç noktasıdır. Dalaman ile Fethiye arasındaki ana yol üzerinde bulunur. Bir yata katılacaksanız yat limanını ve kararlaştırılan buluşma noktasını belirtin; önce otelde konaklayacaksanız varış noktası olarak otelin adresini verin.",
   },
   icmeler: {
     minutes: '95–115',
-    names: { en: 'İçmeler', de: 'İçmeler', ru: 'Ичмелер' },
+    names: { en: 'İçmeler', de: 'İçmeler', ru: 'Ичмелер', tr: 'İçmeler' },
     about: 'İçmeler is a resort bay close to Marmaris, with a long beach and hotels along the waterfront. Holiday listings often mention Marmaris as well, but choose İçmeler when that is where your accommodation is, so the transfer ends at the right door.',
+    aboutTr: "İçmeler, Marmaris'e yakın, uzun plajı ve sahil boyunca otelleri bulunan bir tatil koyudur. Tatil ilanlarında çoğu zaman Marmaris de geçer; ancak konaklama yeriniz İçmeler'deyse doğru kapıya ulaşmak için İçmeler'i seçin.",
   },
   dalyan: {
     minutes: '35–45',
-    names: { en: 'Dalyan', de: 'Dalyan', ru: 'Дальян' },
+    names: { en: 'Dalyan', de: 'Dalyan', ru: 'Дальян', tr: 'Dalyan' },
     about: 'Dalyan is a riverside town in the Ortaca district, known for the Dalyan river channel, the rock tombs of ancient Kaunos and the nearby İztuzu beach. Many guests stay in small hotels, apartments and villas along the river, where access roads can be narrow, so give the full address and any access instructions from your host.',
+    aboutTr: "Dalyan, Ortaca ilçesinde Dalyan kanalı, antik Kaunos kaya mezarları ve yakınındaki İztuzu Plajı ile tanınan bir nehir beldesidir. Pek çok ziyaretçi nehir boyunca dar ulaşım yollarına sahip küçük otellerde, dairelerde ve villalarda konaklar; tam adresi ve ev sahibinizin ulaşım talimatlarını belirtin.",
   },
   sarigerme: {
     minutes: '20–30',
-    names: { en: 'Sarıgerme', de: 'Sarıgerme', ru: 'Сарыгерме' },
+    names: { en: 'Sarıgerme', de: 'Sarıgerme', ru: 'Сарыгерме', tr: 'Sarıgerme' },
     about: 'Sarıgerme is a coastal resort area in the Ortaca district, close to Dalaman Airport, with a long beach and a mix of resort hotels and smaller properties. Check whether your confirmation gives a resort entrance or a village address, and enter the property name together with the pickup point for the return trip.',
+    aboutTr: "Sarıgerme, Dalaman Havalimanı'na yakın, Ortaca ilçesinde uzun plajı, tatil otelleri ve daha küçük konaklama yerleri olan bir kıyı bölgesidir. Onay belgenizde tesis girişi mi yoksa belde adresi mi yer aldığını kontrol edin; dönüş için tesis adını ve alınış noktasını girin.",
   },
 } as const
 
@@ -115,6 +124,26 @@ const labels = {
       ['Можно ли заказать детское кресло для трансфера в пункт «{name}»?', 'Да. Детские кресла бесплатны. Укажите количество детских кресел в форме бронирования; наличие подтверждается вместе с бронированием.'],
     ],
   },
+  tr: {
+    faqHeading: 'Sıkça sorulan sorular',
+    journeyHeading: 'Yolculuk süresi ve fiyata dahil olanlar',
+    driveTime: "Dalaman Havalimanı'ndan yaklaşık yolculuk süresi: trafik ve tam varış adresinize bağlı olarak {minutes} dakika.",
+    included: [
+      'Yalnızca grubunuza özel araç; transfer başka yolcularla paylaşılmaz.',
+      'Şoförünüz uçuşunuzu takip eder ve uçağınızın fiilî inişinden itibaren 60 dakika ücretsiz bekler.',
+      'Talep üzerine çocuk koltuğu ücretsizdir; uygunluk rezervasyonla birlikte onaylanır.',
+      'Gece transferleri, otopark ve yol geçiş ücretleri listelenen fiyatlara dahildir.',
+      'Bagajınızı aldıktan sonra uçuşunuza ait buluşma talimatlarını izleyin. Buluşma noktasını bulamazsanız yer değiştirmeden önce şoförünüzle iletişime geçin.',
+      paymentCopy.tr.earlyCancellation,
+    ],
+    faq: [
+      ["Dalaman Havalimanı – {name} transferi ne kadar sürer?", "{minutes} dakika civarında yolculuk süresi öngörün. Trafik, günün saati ve {name} bölgesindeki tam varış adresiniz süreyi değiştirebilir."],
+      ["{name} bölgesinden Dalaman Havalimanı'na dönüş transferi ayırtabilir miyim?", 'Evet. Rezervasyon formunda Gidiş-Dönüş seçin ve dönüş tarih ve saatini girin.'],
+      ["Dalaman'a uçuşum gecikirse ne olur?", 'Uçuşunuzu takip ediyoruz. Gecikme için ek ücret alınmaz. Şoförünüz uçağınızın fiilî inişinden itibaren 60 dakika ücretsiz bekler.'],
+      ['Bagajlı bir aile için hangi aracı seçmeliyim?', 'Çocuklar dahil tüm yolcuları sayın. Araç tablosundaki hem koltuk hem bagaj sınırlarını kontrol edin. Bebek arabası, seyahat yatağı veya büyük boy valiz için rezervasyondan önce gereken alanı bize doğrulatın.'],
+      ['{name} transferi için çocuk koltuğu talep edebilir miyim?', 'Evet. Çocuk koltukları ücretsizdir. Rezervasyon formunda bebek koltuğu sayısını seçin; uygunluk rezervasyonla birlikte onaylanır.'],
+    ],
+  },
 } as const
 
 // Destination-specific questions that already existed on the route pages.
@@ -123,21 +152,25 @@ const destinationFaq: Partial<Record<RouteJourneySlug, Record<RouteJourneyLangua
     en: ['My address says Kalkan, Kaş. Which fare should I choose?', 'Choose Kalkan if you are staying in Kalkan. Kaş can appear as the district in a postal address. For a stay in Kaş town, select Kas in the booking form and enter the full address.'],
     de: ['Meine Adresse lautet Kalkan, Kaş. Welchen Tarif wähle ich?', 'Wählen Sie für einen Aufenthalt in Kalkan den Tarif Kalkan. Kaş kann als Bezirk in der Adresse stehen. Für das Zentrum von Kaş wählen Sie Kas und geben die vollständige Adresse an.'],
     ru: ['В адресе указано Калкан, Каш. Какой тариф выбрать?', 'Если вы остановились в Калкане, выберите Kalkan. Каш может быть указан как район. Для поездки в город Каш выберите Kas и укажите полный адрес.'],
+    tr: ["Adresimde Kalkan, Kaş yazıyor. Hangi tarifeyi seçmeliyim?","Konaklama yeriniz Kalkan'daysa Kalkan tarifesini seçin. Kaş, posta adresinde ilçe olarak geçebilir. Kaş merkezi için rezervasyon formunda Kas seçeneğini seçin ve tam adresi girin."],
   },
   fethiye: {
     en: ['Can I book a transfer to my hotel in Fethiye?', 'Yes. Enter your hotel or exact address in Fethiye city centre when requesting your transfer.'],
     de: ['Kann ich einen Transfer zu meinem Hotel in Fethiye buchen?', 'Ja. Geben Sie bei der Anfrage Ihr Hotel oder die genaue Adresse im Stadtzentrum von Fethiye an.'],
     ru: ['Можно ли заказать трансфер до отеля в Фетхие?', 'Да. Укажите отель или точный адрес в центре Фетхие при оформлении заявки.'],
+    tr: ["Fethiye'deki otelime transfer ayırtabilir miyim?","Evet. Transfer talebinizde Fethiye şehir merkezindeki otelinizi veya tam adresinizi belirtin."],
   },
   oludeniz: {
     en: ['Can I request a transfer to my accommodation in Ölüdeniz?', 'Enter your accommodation name and address so our team can confirm the pickup or drop-off location.'],
     de: ['Kann ich einen Transfer zu meiner Unterkunft in Ölüdeniz anfragen?', 'Geben Sie Name und Adresse Ihrer Unterkunft an, damit unser Team den Abhol- oder Zielort bestätigen kann.'],
     ru: ['Можно ли заказать трансфер до жилья в Олюденизе?', 'Укажите название и адрес жилья, чтобы наша команда могла подтвердить место посадки или высадки.'],
+    tr: ["Ölüdeniz'deki konaklama yerime transfer talep edebilir miyim?","Ekibimizin alınış veya varış noktasını doğrulayabilmesi için konaklama yerinizin adını ve adresini girin."],
   },
   dalyan: {
     en: ['Can I request a private transfer to a villa in Dalyan?', 'Provide the villa name and exact address so our team can review your requested drop-off.'],
     de: ['Kann ich einen privaten Transfer zu einer Villa in Dalyan anfragen?', 'Geben Sie den Namen und die genaue Adresse der Villa an, damit unser Team den Zielort prüfen kann.'],
     ru: ['Можно ли заказать индивидуальный трансфер до виллы в Дальяне?', 'Укажите название и точный адрес виллы, чтобы наша команда могла проверить место высадки.'],
+    tr: ["Dalyan'daki villaya özel transfer talep edebilir miyim?","Ekibimizin varış noktanızı inceleyebilmesi için villanın adını ve tam adresini belirtin."],
   },
 }
 
@@ -152,9 +185,9 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
   const payment = paymentCopy[language]
   return {
     minutes: destination.minutes,
-    // The descriptive paragraph is written in English only.
-    aboutHeading: language === 'en' ? `About ${values.name}` : undefined,
-    about: language === 'en' ? destination.about : undefined,
+    // The descriptive paragraph is available in English and Turkish.
+    aboutHeading: language === 'en' ? `About ${values.name}` : language === 'tr' ? `${values.name} hakkında` : undefined,
+    about: language === 'en' ? destination.about : language === 'tr' ? destination.aboutTr : undefined,
     faqHeading: copy.faqHeading,
     journeyHeading: copy.journeyHeading,
     driveTime: fill(copy.driveTime, values),
@@ -165,6 +198,10 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
       ...(slug === 'oludeniz' && language === 'en' ? [[
         'Should I take an airport taxi or pre-book a transfer to Ölüdeniz?',
         'The Dalaman Airport Taxi Cooperative provides taxis at the airport. For a pre-booked private transfer, compare the price for your whole group and check how many bags each vehicle takes. If you choose the Havaş shuttle to Fethiye bus station, plan a separate journey from there to your accommodation in Ölüdeniz.',
+      ] as FaqEntry] : []),
+      ...(slug === 'oludeniz' && language === 'tr' ? [[
+        "Ölüdeniz'e havalimanı taksisiyle mi yoksa önceden ayırtılmış transferle mi gitmeliyim?",
+        "Dalaman Havalimanı Taksi Kooperatifi havalimanından taksi hizmeti sunar. Önceden ayırtılan özel transfer için tüm grubunuzun ücretini karşılaştırın ve araçların bagaj kapasitesini kontrol edin. Fethiye otogarına Havaş servisini seçerseniz Ölüdeniz'deki konaklama yerinize oradan ayrıca ulaşım planlayın.",
       ] as FaqEntry] : []),
       ...copy.faq.map(([question, answer]): FaqEntry => [fill(question, values), fill(answer, values)]),
       [payment.paymentQuestion, `${payment.cashSummary} ${payment.eurTerms}`] as FaqEntry,

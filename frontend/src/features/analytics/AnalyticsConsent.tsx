@@ -24,6 +24,13 @@ const consentCopy = {
     change: 'Изменить настройки аналитики', accepted: 'Аналитика разрешена. Вы можете изменить выбор.',
     declined: 'Аналитика не разрешена. Вы можете изменить выбор.', accept: 'Разрешить',
   },
+  tr: {
+    preference: 'Analitik tercihi', title: 'İsteğe bağlı site analitiği',
+    description: 'Ziyaretleri ve rezervasyon adımlarını anlamak için Google Analytics kullanmamıza izin verir misiniz? Bu isteğe bağlıdır. Ad, iletişim bilgisi veya rezervasyon kodu göndermiyoruz.',
+    acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet', privacy: 'Çerez ayarları',
+    change: 'Analitik tercihini değiştir', accepted: 'Analitik: izin verildi. Tercihinizi değiştirebilirsiniz.',
+    declined: 'Analitik: izin verilmedi. Tercihinizi değiştirebilirsiniz.', accept: 'İzin ver',
+  },
 }
 
 export function AnalyticsConsent() {

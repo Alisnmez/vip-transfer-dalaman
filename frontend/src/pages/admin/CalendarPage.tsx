@@ -1,3 +1,4 @@
+import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCalendarBookings } from '../../features/booking/api'
@@ -22,6 +23,7 @@ const statusColors: Record<string, string> = {
 }
 
 export function CalendarPage() {
+  const t = useAdminCopy()
   const today = turkeyToday()
   const [selectedView, setSelectedView] = useState<View>('Week')
   const [selectedDay, setSelectedDay] = useState(today)
@@ -95,7 +97,7 @@ export function CalendarPage() {
   }
 
   const periodTitle = selectedView === 'Month'
-    ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(parseDay(start))
+    ? new Intl.DateTimeFormat(t('en-GB'), { month: 'long', year: 'numeric' }).format(parseDay(start))
     : selectedView === 'Week'
       ? `${start} — ${addDays(start, 6)}`
       : anchor
@@ -111,33 +113,33 @@ export function CalendarPage() {
                   if (view === 'Day') setAnchor(selectedDay)
                   setSelectedView(view)
                 }}
-                className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{view}</button>
+                className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{t(view)}</button>
             ))}
           </div>
-          <button type="button" onClick={() => navigate(-1)} aria-label="Previous period" className="rounded-lg border px-3 py-2">‹</button>
+          <button type="button" onClick={() => navigate(-1)} aria-label={t("Previous period")} className="rounded-lg border px-3 py-2">‹</button>
           <h2 className="min-w-40 text-center font-bold text-primary">{periodTitle}</h2>
-          <button type="button" onClick={() => navigate(1)} aria-label="Next period" className="rounded-lg border px-3 py-2">›</button>
-          <button type="button" onClick={() => { setAnchor(today); setSelectedDay(today) }} className="rounded-lg border px-3 py-2 text-sm">Today</button>
+          <button type="button" onClick={() => navigate(1)} aria-label={t("Next period")} className="rounded-lg border px-3 py-2">›</button>
+          <button type="button" onClick={() => { setAnchor(today); setSelectedDay(today) }} className="rounded-lg border px-3 py-2 text-sm">{t("Today")}</button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Booking status" value={filter} onChange={event => setFilter(event.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm">
-            <option value="ALL">All statuses</option><option value="ACTIVE">Active transfers</option>
-            <option value="CONFIRMED">Confirmed</option><option value="PENDING">Legacy pending</option>
-            <option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+          <select aria-label={t("Booking status")} value={filter} onChange={event => setFilter(event.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm">
+            <option value="ALL">{t("All statuses")}</option><option value="ACTIVE">{t("Active transfers")}</option>
+            <option value="CONFIRMED">{t("Confirmed")}</option><option value="PENDING">{t("Legacy pending")}</option>
+            <option value="COMPLETED">{t("Completed")}</option><option value="CANCELLED">{t("Cancelled")}</option>
           </select>
-          <ProcessingButton type="button" processing={loading} processingLabel="Refreshing..." onClick={() => setRefreshKey(value => value + 1)} className="rounded-lg border px-3 py-2 text-sm">Refresh</ProcessingButton>
-          <Link to="/admin/bookings" className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white">Booking list</Link>
+          <ProcessingButton type="button" processing={loading} processingLabel={t("Refreshing...")} onClick={() => setRefreshKey(value => value + 1)} className="rounded-lg border px-3 py-2 text-sm">{t("Refresh")}</ProcessingButton>
+          <Link to="/admin/bookings" className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white">{t("Booking list")}</Link>
         </div>
       </header>
 
-      {error && <p role="alert" className="border-b bg-rose-50 p-4 text-error">{error}</p>}
-      {loading && <p role="status" className="border-b p-3 text-sm text-on-surface-variant">Loading transfer calendar...</p>}
+      {error && <p role="alert" className="border-b bg-rose-50 p-4 text-error">{t(error)}</p>}
+      {loading && <p role="status" className="border-b p-3 text-sm text-on-surface-variant">{t("Loading transfer calendar...")}</p>}
 
       <div className="min-h-0 flex-1 overflow-auto">
         <div className={`grid ${selectedView === 'Day' ? 'grid-cols-1' : 'min-w-[1050px] grid-cols-7'} border-b bg-white`}>
           {(selectedView === 'Day' ? [selectedDay] : weekdays).map((day, index) => (
             <div key={day} className="border-r p-3 text-center text-sm font-semibold text-on-surface-variant">
-              {selectedView === 'Day' ? selectedDay : day}
+              {selectedView === 'Day' ? selectedDay : t(day)}
               {selectedView === 'Week' && <span className="ml-2 text-lg text-primary">{parseDay(visibleDays[index]).getDate()}</span>}
             </div>
           ))}
@@ -159,14 +161,14 @@ export function CalendarPage() {
                       className={`event-card block rounded-lg border border-l-4 p-2 shadow-sm transition-shadow hover:shadow-md ${statusColors[status] ?? 'border-l-primary bg-white'}`}>
                       <div className="mb-1 flex items-center justify-between gap-1">
                         <strong className="text-xs">{booking.transferDateTime.slice(11, 16)}</strong>
-                        <span className="truncate text-[10px] font-semibold">{adminBookingStatusLabel(status)}</span>
+                        <span className="truncate text-[10px] font-semibold">{t(adminBookingStatusLabel(status))}</span>
                       </div>
                       <p className="truncate text-xs font-bold" title={booking.customerName}>{booking.customerName}</p>
                       <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                      <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} pax</p>
+                      <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} {t("pax")}</p>
                     </Link>
                   })}
-                  {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">View day</button>}
+                  {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">{t("View day")}</button>}
                 </div>
               </div>
             )
@@ -175,11 +177,11 @@ export function CalendarPage() {
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t bg-white px-4 py-3 text-xs text-on-surface-variant">
-        <div className="flex flex-wrap gap-4"><span>🟠 Legacy pending</span><span>🟢 Confirmed</span><span>⚪ Completed</span><span>🔴 Cancelled</span></div>
-        <span>Turkey time (UTC+3) · {visibleCount} transfers in selected period</span>
+        <div className="flex flex-wrap gap-4"><span>{t("🟠 Legacy pending")}</span><span>{t("🟢 Confirmed")}</span><span>{t("⚪ Completed")}</span><span>{t("🔴 Cancelled")}</span></div>
+        <span>{t("Turkey time (UTC+3) ·")} {visibleCount} {t("transfers in selected period")}</span>
       </footer>
 
-      <dialog ref={agendaRef} aria-label="Daily transfer agenda"
+      <dialog ref={agendaRef} aria-label={t("Daily transfer agenda")}
         onClick={event => {
           if (event.target === event.currentTarget) event.currentTarget.close()
         }}
@@ -200,22 +202,22 @@ export function CalendarPage() {
         className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden border-l bg-white p-0 text-on-surface shadow-2xl backdrop:bg-black/30">
         <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b p-5">
-            <div><h3 className="text-xl font-bold text-primary">Daily Agenda</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} transfers</p></div>
-            <button type="button" aria-label="Close agenda" onClick={() => agendaRef.current?.close()} className="rounded-lg border px-3 py-2">Close</button>
+            <div><h3 className="text-xl font-bold text-primary">{t("Daily Agenda")}</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} {t("transfers")}</p></div>
+            <button type="button" aria-label={t("Close agenda")} onClick={() => agendaRef.current?.close()} className="rounded-lg border px-3 py-2">{t("Close")}</button>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4">
-            {selectedBookings.length === 0 && <p className="text-on-surface-variant">No matching transfers on this day.</p>}
+            {selectedBookings.length === 0 && <p className="text-on-surface-variant">{t("No matching transfers on this day.")}</p>}
             {selectedBookings.map(booking => {
               const status = bookingStatus(booking.status)
               return <Link key={booking.id} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
-                <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{adminBookingStatusLabel(status)}</span></div>
+                <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{t(adminBookingStatusLabel(status))}</span></div>
                 <p className="mt-2 text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                <p className="mt-2 text-xs text-on-surface">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
-                <p className="mt-2 text-xs font-semibold text-primary">Open booking details</p>
+                <p className="mt-2 text-xs text-on-surface">{t("Booking #")}{booking.id} · {booking.passengerCount} {t("passengers · £")}{Number(booking.price).toFixed(2)}</p>
+                <p className="mt-2 text-xs font-semibold text-primary">{t("Open booking details")}</p>
               </Link>
             })}
           </div>
-          <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">View all bookings</Link></div>
+          <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">{t("View all bookings")}</Link></div>
         </div>
       </dialog>
     </div>

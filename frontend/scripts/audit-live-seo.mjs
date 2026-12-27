@@ -44,10 +44,13 @@ const hreflangLinks = (html) => tags(html, 'link')
   .map(tag => ({ language: attribute(tag, 'hreflang').toLowerCase(), href: attribute(tag, 'href') }))
 const localizedSlugs = new Set(['marmaris', 'fethiye', 'oludeniz', 'icmeler', 'dalyan', 'sarigerme', 'gocek', 'kalkan'])
 function checkHreflang(path, body) {
-  const match = path.match(/^\/(?:de\/|ru\/)?routes\/([^/]+)$/)
-  if (!match || !localizedSlugs.has(match[1])) return
-  const base = '/routes/' + match[1]
-  const expected = { en: base, de: '/de' + base, ru: '/ru' + base, 'x-default': base }
+  const match = path.match(/^\/(?:de\/|ru\/|tr\/)?routes\/([^/]+)$/)
+  const base = match ? '/routes/' + match[1] : path.replace(/^\/tr(?=\/|$)/, '') || '/'
+  const tr = base === '/' ? '/tr' : '/tr' + base
+  if (match ? !localizedSlugs.has(match[1]) : !hasTurkish) return
+  const expected = { en: base, 'x-default': base }
+  if (match) Object.assign(expected, { de: '/de' + base, ru: '/ru' + base })
+  if (hasTurkish) expected.tr = tr
   const links = hreflangLinks(body)
   const ok = links.length === Object.keys(expected).length &&
     Object.entries(expected).every(([language, target]) =>
@@ -175,10 +178,11 @@ try {
 } catch (error) {
   report({ path: '/sitemap.xml', kind: 'sitemap', ok: false, error: String(error) })
 }
+const hasTurkish = sitemapPaths.some(path => path === '/tr' || path.startsWith('/tr/'))
 // The candidate is tested before it is released. Once Kaş is present, require all its languages.
 if (sitemapPaths.some(path => path.endsWith('/routes/kas'))) localizedSlugs.add('kas')
 for (const slug of localizedSlugs) {
-  for (const prefix of ['', '/de', '/ru']) {
+  for (const prefix of ['', '/de', '/ru', ...(hasTurkish ? ['/tr'] : [])]) {
     const path = prefix + '/routes/' + slug
     if (!sitemapPaths.includes(path)) report({ path, kind: 'hreflang-sitemap', ok: false })
   }
