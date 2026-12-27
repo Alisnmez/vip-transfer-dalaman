@@ -196,7 +196,7 @@ export function RoutesPage() {
   }, [search, selectedVehicle, transferPrices, language])
 
   return (
-    <div className="min-h-screen bg-background text-on-surface">
+    <div className="min-h-screen min-w-0 bg-background text-on-surface [overflow-wrap:anywhere]">
       <PublicNavbar />
       <main>
         {loading && <span className="sr-only" role="status">{copy.loading}</span>}
@@ -214,7 +214,7 @@ export function RoutesPage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link className="inline-flex min-h-12 items-center justify-center rounded-lg bg-secondary px-7 py-3 text-base font-bold text-on-secondary transition-colors hover:bg-on-secondary-fixed-variant" to={language === 'tr' ? '/tr/booking' : '/booking'}>
-                {copy.book} <span translate="no" aria-hidden="true" className="material-symbols-outlined ml-2 text-xl">arrow_forward</span>
+                {copy.book} <span translate="no" aria-hidden="true" className="material-symbols-outlined ml-2 w-5 shrink-0 overflow-hidden text-xl">arrow_forward</span>
               </Link>
               <a className="inline-flex min-h-12 items-center justify-center rounded-lg border border-white/40 px-7 py-3 font-semibold text-white transition-colors hover:bg-white/10" href="#all-routes">
                 {copy.explore}
@@ -231,10 +231,10 @@ export function RoutesPage() {
               <p className="mt-2 text-sm text-on-surface-variant">{copy.starting}</p>
             </div>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {loading && featuredDestinations.map(({ slug }) => <div aria-hidden="true" className="min-h-48 animate-pulse rounded-2xl border border-outline-variant bg-slate-100" data-testid="popular-destination-placeholder" key={slug} />)}
             {featuredRoutes.map((route, index) => (
-              <article className="group relative flex min-h-48 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
+              <article className="group relative flex min-h-48 min-w-0 flex-col justify-between rounded-2xl border border-outline-variant bg-white p-6 shadow-sm transition-shadow hover:shadow-lg" key={route.destination}>
                 <HomeCampaignArt theme={campaignTheme} slot="card" />
                 <div className="flex items-start justify-between gap-4">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-admin-primary/5 text-admin-primary">
@@ -246,11 +246,11 @@ export function RoutesPage() {
                   <div className="min-w-0">
                     <h3 className="text-lg font-bold text-admin-primary">{destinationLabel(route.destination, language)}</h3>
                     <p className="mt-1 text-xs text-on-surface-variant">{copy.airport}</p>
-                    <div className="mt-3 flex items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
+                    <div className="mt-3 flex flex-wrap items-baseline gap-2"><span className="text-xs text-on-surface-variant">{copy.from}</span><PriceDisplay amount={route.from.oneWay} original={route.from.originalOneWay} saving={route.from.savingOneWay} compact /></div>
                     <p className="mt-1 text-sm text-on-surface-variant">{copy.drive} {route.minutes} {language === 'ru' ? 'мин' : language === 'tr' ? 'dk' : 'min'}</p>
                   </div>
                   <Link className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-primary bg-white text-admin-primary transition-colors hover:bg-primary hover:text-white focus-visible:bg-primary focus-visible:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary" to={routeLanguagePath(route.slug, language)} aria-label={`${copy.compare} ${destinationLabel(route.destination, language)}`}>
-                    <span translate="no" aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>
+                    <span translate="no" aria-hidden="true" className="material-symbols-outlined w-6 overflow-hidden">arrow_forward</span>
                   </Link>
                 </div>
               </article>
@@ -272,18 +272,18 @@ export function RoutesPage() {
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">{copy.findDetails}</p>
             </div>
             <div className="rounded-2xl border border-outline-variant bg-white p-4 shadow-sm sm:p-6">
-              <div className="grid gap-4 md:grid-cols-3">
-                <label className="space-y-2 text-sm font-semibold text-admin-primary">
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <label className="min-w-0 space-y-2 text-sm font-semibold text-admin-primary">
                   <span className="block">{copy.destination}</span>
                   <input className="min-h-12 w-full min-w-0 rounded-lg border border-outline-variant bg-white px-4 text-base font-normal text-on-surface outline-offset-2" onChange={(event) => setSearch(event.target.value)} placeholder={copy.search} type="search" value={search} />
                 </label>
-                <label className="space-y-2 text-sm font-semibold text-admin-primary">
+                <label className="min-w-0 space-y-2 text-sm font-semibold text-admin-primary">
                   <span className="block">{copy.vehicle}</span>
                   <select aria-label={copy.vehicle} className="min-h-12 w-full min-w-0 rounded-lg border border-outline-variant bg-white px-4 text-base font-normal text-on-surface" onChange={(event) => setSelectedVehicle(event.target.value)} value={selectedVehicle}>
                     {bookingVehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}</option>)}
                   </select>
                 </label>
-                <label className="space-y-2 text-sm font-semibold text-admin-primary">
+                <label className="min-w-0 space-y-2 text-sm font-semibold text-admin-primary">
                   <span className="block">{copy.journey}</span>
                   <select aria-label={copy.journey} className="min-h-12 w-full min-w-0 rounded-lg border border-outline-variant bg-white px-4 text-base font-normal text-on-surface" onChange={(event) => setTripType(event.target.value as 'one-way' | 'round-trip')} value={tripType}>
                     <option value="one-way">{copy.oneWay}</option>
@@ -292,15 +292,15 @@ export function RoutesPage() {
                 </label>
               </div>
               <p aria-live="polite" className="mt-5 text-sm text-on-surface-variant">{routes.length} {copy.found}</p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {routes.map((route) => (
-                  <article className="dw-compact-theme-card relative flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
+                  <article className="dw-compact-theme-card relative flex min-w-0 flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-background p-4 sm:p-5" key={route.destination}>
                     <HomeCampaignArt theme={campaignTheme} slot="card" />
                     <div>
                       <p className="text-xs text-on-surface-variant">{copy.airport} ↔</p>
                       <h3 className="mt-1 font-semibold text-admin-primary">{destinationLabel(route.destination, language)}</h3>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-outline-variant pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant pt-4">
                       <div>
                         <p className="text-xs text-on-surface-variant">{tripType === 'one-way' ? copy.oneWay : copy.roundTrip}</p>
                         <PriceDisplay amount={tripType === 'one-way' ? route.oneWay : route.roundTrip} original={tripType === 'one-way' ? route.originalOneWay : route.originalRoundTrip} saving={tripType === 'one-way' ? route.savingOneWay : route.savingRoundTrip} compact />

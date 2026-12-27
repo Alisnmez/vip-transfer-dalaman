@@ -72,7 +72,13 @@ for (const width of [320, 1024, 1440]) {
       await expect(page, path).toHaveTitle(title)
       await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
       await expect(page.locator('link[rel=canonical]')).toHaveCount(0)
-      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), path).toBeTruthy()
+      if (path === '/tr/routes') {
+        await expect(page.locator('#all-routes article')).toHaveCount(59)
+        await page.evaluate(() => document.fonts.ready)
+        expect(await page.locator('#all-routes article a').evaluateAll(links =>
+          links.every(link => link.getBoundingClientRect().right <= innerWidth)), path).toBeTruthy()
+      }
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(width)
     }
     expect(errors).toEqual([])
   })
