@@ -146,7 +146,7 @@ const fareCopy = {
     oneWay: "Į vieną pusę", roundTrip: "Į abi puses", unit: "Kainos GBP už automobilį",
     loading: "Įkeliamos kainos…", error: "Nepavyko įkelti kainų.", missing: "Nėra",
     quote: "Dėl kainos susisiekite su mumis.", eurCash: "Galima mokėti eurais",
-    payment: "Kelionės dieną mokėkite grynaisiais svarais arba eurais. Prieš užsakydami patikrinkite kainą. Užsakymas patvirtinamas jį sėkmingai įrašius.",
+    payment: "Kelionės dieną mokėkite grynaisiais GBP arba EUR. Prieš užsakydami patikrinkite kainą. Užsakymas patvirtinamas jį sėkmingai įrašius.",
   },
 }
 

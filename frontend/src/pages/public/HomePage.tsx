@@ -217,7 +217,7 @@ const homeCopy = {
     assistance: "Pagalba užsakant",
     assistanceDetail: "Kartu su užsakymu pateikite kelionės duomenis.",
     estimates: "Aiškios kainos",
-    paymentHighlight: "Internetu mokėti nereikia. Vairuotojui mokėkite grynaisiais svarais arba nurodytą sumą eurais.",
+    paymentHighlight: "Internetu mokėti nereikia. Vairuotojui mokėkite grynaisiais GBP arba nurodytą sumą EUR.",
     returnHighlight: "Į abi puses – po 50 % kiekvienos kelionės dieną.",
     drivers: "Profesionalūs vairuotojai",
     driversDetail: "Stebime skrydį ir nemokamai laukiame 60 min. po nusileidimo.",

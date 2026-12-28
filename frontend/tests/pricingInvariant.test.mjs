@@ -256,6 +256,7 @@ test('public price minima retain comparison metadata from the same winning backe
   ]
   const PriceDisplay = () => null
   const commonMocks = {
+    '../../content/guides/lithuanianGuides': { lithuanianGuides: {} },
     '../../content/guides/turkishGuides': { turkishGuides: {} },
     '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => false },
     '../../shared/localization/destinationSearch': { normalizeDestinationSearch },
