@@ -14,6 +14,7 @@ import { CampaignBannerView, bannerPattern, bannerPalettes, campaignBannerAppear
 import type { BannerCampaign } from '../../components/CampaignBanner'
 import type { BannerTemplate } from '../../features/booking/partnerAdminApi'
 import { languages } from '../../shared/localization/language'
+// Custom banner overrides are stored only for the existing server-supported languages.
 type CampaignMessageLanguage = keyof typeof languages
 
 const empty: OfferChange = { partnerId: null, code: null, name: '', active: false, startsAt: null, endsAt: null, dateBasis: 'BOOKING', discountType: 'PERCENTAGE', discountValue: 10, commissionType: null, commissionValue: null, usageLimit: null, destinations: [], vehicles: [], bannerEnabled: false, bannerTemplate: 'CLEAN_TRAVEL', bannerBackground: null, bannerTextColor: null, bannerMessage: {}, bannerSpeed: 24, priceIncludesDiscount: false }

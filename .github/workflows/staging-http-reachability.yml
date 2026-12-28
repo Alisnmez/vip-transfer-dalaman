@@ -3,7 +3,9 @@ name: Staging HTTP reachability (read-only)
 on:
   push:
     branches:
-      - feature/booking-integration
+      - feature/seo-phase2-20261202
+    paths:
+      - '.github/workflows/staging-http-reachability.yml'
   workflow_dispatch:
 
 permissions:
@@ -11,8 +13,9 @@ permissions:
 
 jobs:
   check:
+    if: github.ref == 'refs/heads/feature/seo-phase2-20261202'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - name: Verify the Railway TEST route page and Dalaman fare catalogue
         shell: bash

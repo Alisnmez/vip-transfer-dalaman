@@ -1,6 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- Admin preview and scoped tests share the banner's pure helpers. */
 import { useEffect, useId, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { request } from '../features/booking/api'
@@ -119,10 +118,10 @@ const themeHeadlines: Record<BannerTemplate, Record<Language | 'tr', string>> = 
 }
 
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver in cash.', fare: 'See transfer prices', routeFares: 'See transfer prices', pause: 'Pause offer animation', resume: 'Resume offer animation' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Bar beim Fahrer zahlen.', fare: 'Transferpreise ansehen', routeFares: 'Transferpreise ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю наличными.', fare: 'Посмотреть цены на трансфер', routeFares: 'Посмотреть цены на трансфер', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
-  tr: { offer: 'Özel fırsat', region: 'Güncel transfer fırsatı', included: 'Fiyata zaten dahil', payment: 'Ön ödeme yok. Şoförünüze nakit ödeyin.', fare: 'Transfer fiyatlarını görün', routeFares: 'Güzergâhınızın fiyatlarını görün', pause: 'Fırsat animasyonunu duraklat', resume: 'Fırsat animasyonunu sürdür' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver in cash.', fare: 'See transfer prices', routeFares: 'See transfer prices' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Bar beim Fahrer zahlen.', fare: 'Transferpreise ansehen', routeFares: 'Transferpreise ansehen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю наличными.', fare: 'Посмотреть цены на трансфер', routeFares: 'Посмотреть цены на трансфер' },
+  tr: { offer: 'Özel fırsat', region: 'Güncel transfer fırsatı', included: 'Fiyata zaten dahil', payment: 'Ön ödeme yok. Şoförünüze nakit ödeyin.', fare: 'Transfer fiyatlarını görün', routeFares: 'Güzergâhınızın fiyatlarını görün' },
 }
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
 const ukTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -189,7 +188,7 @@ a.dw-campaign-main:focus-visible { outline:2px solid currentColor; outline-offse
 .dw-campaign-cta { text-decoration:underline; text-underline-offset:3px; font-weight:700; }
 a.dw-campaign-main:hover .dw-campaign-cta { text-decoration-thickness:2px; }
 .dw-campaign[data-moving=true] .dw-campaign-track { animation:dw-offer-ticker var(--banner-speed) linear infinite; }
-.dw-campaign[data-paused=true] .dw-campaign-track,
+.dw-campaign-main:hover .dw-campaign-track,
 a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:paused; }
 .dw-campaign[data-static=true] .dw-campaign-track { width:100%; min-width:0; }
 .dw-campaign[data-static=true] .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
@@ -205,12 +204,12 @@ a.dw-campaign-main:focus-visible .dw-campaign-track { animation-play-state:pause
  .dw-campaign-group { width:100%; min-width:0; flex-wrap:wrap; justify-content:center; gap:4px 14px; padding:6px 10px; white-space:normal; overflow-wrap:anywhere; }
  .dw-campaign-item { display:inline; }
  .dw-campaign-item::after { content:none; }
- .dw-campaign-group[data-copy],.dw-campaign-toggle { display:none; }
+ .dw-campaign-group[data-copy] { display:none; }
 }
 `
 
-export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now, paused = false }: {
-  campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number; paused?: boolean;
+export function CampaignBannerView({ campaign, language, fareHref, onFareClick, now }: {
+  campaign: BannerCampaign; language: Language; fareHref?: string | null; onFareClick?: () => void; now?: number;
 }) {
   const descriptionId = useId()
   const [previewNow] = useState(Date.now)
@@ -234,7 +233,7 @@ export function CampaignBannerView({ campaign, language, fareHref, onFareClick, 
         {deadline && hasFareAction && <span className="dw-campaign-item dw-campaign-secondary dw-campaign-cta">{labels.fare} →</span>}
       </span>)}
   </span>
-  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} data-paused={paused} aria-label={labels.region}>
+  return <section className={`dw-campaign dw-campaign--${appearance.template}`} style={style} data-static={!moving} data-moving={moving} aria-label={labels.region}>
     <style>{bannerCss}</style>
     <span className="sr-only" id={descriptionId}>{[headline, included, deadline || routeFares, payment].filter(Boolean).join(' · ')}</span>
     {fareHref ? <Link className="dw-campaign-main" aria-label={labels.fare} aria-describedby={descriptionId} to={fareHref} onClick={onFareClick}>{content}</Link> : <div className="dw-campaign-main">{content}</div>}
@@ -245,7 +244,6 @@ export type VisibleCampaignTheme = Pick<ReturnType<typeof campaignBannerAppearan
 
 export function CampaignBanner(props: {
   language?: string
-  motionControlHost?: HTMLElement | null
   onThemeChange?: (theme: VisibleCampaignTheme | null) => void
 } = {}) {
   const { language: globalLanguage, setLanguage } = useLanguage()
@@ -258,7 +256,6 @@ export function CampaignBanner(props: {
     : route ? `${bookingPath}?destination=${encodeURIComponent(localizedRouteCopy[route.slug].destination)}` : bookingPath
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
   const [now, setNow] = useState(() => Date.now())
-  const [paused, setPaused] = useState(false)
   useEffect(() => {
     let live = true
     let sequence = 0
@@ -312,14 +309,7 @@ export function CampaignBanner(props: {
     onThemeChange?.(template && background && text ? { template, background, text } : null)
   }, [onThemeChange, template, background, text])
   if (!active.length) return null
-  const labels = copy[language]
-  const canPause = active.some(campaign => campaign.bannerSpeed !== 0)
   return <>
-    <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} paused={paused} />)}</div></div>
-    {props.motionControlHost && canPause && createPortal(
-      <button type="button" className="dw-campaign-toggle motion-reduce:hidden block min-h-11 w-full break-words rounded-md px-4 py-3 text-left text-base font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 lg:px-3 lg:py-2 lg:text-sm" onClick={() => setPaused(value => !value)}>
-        {paused ? labels.resume : labels.pause}
-      </button>, props.motionControlHost,
-    )}
+    <div className="relative top-20 z-30 min-w-0" style={{ container: 'campaign-strip / inline-size' }}><div className={campaignStripWidthClass}>{active.map(campaign => <CampaignBannerView key={campaign.id} campaign={campaign} language={language} now={now} fareHref={fareHref} onFareClick={() => setLanguage(language)} />)}</div></div>
   </>
 }
