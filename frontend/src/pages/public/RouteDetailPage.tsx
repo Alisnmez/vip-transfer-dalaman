@@ -164,7 +164,7 @@ export function RouteDetailPage() {
   const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению', tr: 'İlgili seyahat rehberleri' }[language]
   const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.slug === 'kas' ? route.match : route.name)}#all-routes` : '/routes'
   const alternative = alternativeResort[route.slug]
-  const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
+  const bookingPath = `${language === 'de' ? '/de' : ''}/booking?destination=${encodeURIComponent(route.match)}`
   const oneWayFares = !loading && !error
     ? fleetCatalogue.map(vehicle => findPriceDisplay(route.match, vehicle.bookingVehicleId, 'one-way'))
       .filter((value): value is TransferPriceDisplay => value !== null && Number.isFinite(value.amount) && value.amount > 0)

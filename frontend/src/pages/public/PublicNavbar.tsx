@@ -30,7 +30,8 @@ export function PublicNavbar() {
 function PublicNavbarContent() {
   const { language, setLanguage } = useLanguage()
   const { pathname, search, hash, state } = useLocation()
-  const pagePath = (path: string) => language === 'tr' ? turkishPath(path) : path
+  const pagePath = (path: string) => language === 'tr' ? turkishPath(path)
+    : language === 'de' && path === '/booking' ? '/de/booking' : path
   const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   const navigate = useNavigate()
   const localized = matchLocalizedRoute(pathname)
@@ -116,7 +117,9 @@ function PublicNavbarContent() {
                 setLanguage(next)
                 const target = localized ? routeLanguagePath(localized.slug, next)
                   : /^\/booking\/(passenger|confirmation)$/.test(pathname) ? pathname
-                  : next === 'tr' ? turkishPath(pathname) : basePath(pathname)
+                  : /^\/(?:(?:de|tr)\/)?booking\/?$/.test(pathname)
+                    ? (next === 'de' || next === 'tr' ? '/' + next + '/booking' : '/booking')
+                    : next === 'tr' ? turkishPath(pathname) : basePath(pathname)
                 if (target !== pathname) void navigate({ pathname: target, search, hash }, { replace: true, state })
               }}
             >

@@ -56,7 +56,7 @@ function ScrollToTop() {
 // eslint-disable-next-line react-refresh/only-export-components
 function PublicPageLayout() {
   const { pathname } = useLocation()
-  return <LanguageProvider routeLanguage={/^\/tr(?:\/|$)/.test(pathname) ? 'tr' : matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /></LanguageProvider>
+  return <LanguageProvider routeLanguage={/^\/tr(?:\/|$)/.test(pathname) ? 'tr' : /^\/de\/booking\/?$/.test(pathname) ? 'de' : matchLocalizedRoute(pathname)?.language}><ScrollToTop /><PublicLayout /></LanguageProvider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
@@ -109,6 +109,7 @@ const publicPages: import('react-router-dom').RouteObject[] = [
   { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },
   { element: <BookingJourneyLayout />, children: [
     { path: 'booking', element: <BookingFormPage /> },
+    { path: 'de/booking', element: <BookingFormPage /> },
     { path: 'booking/passenger', element: <BookingPassengerPage /> },
     { path: 'booking/confirmation', element: <BookingConfirmationPage /> },
   ] },

@@ -229,3 +229,38 @@ test('unrecognised UTM and click-only visits never report paid source or campaig
     assert.ok(!JSON.stringify(window.dataLayer).includes('PRIVATE'))
   } finally { await cleanup() }
 })
+
+test('paid pilots keep only the consented category from route to booking and clear on opt-out', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    for (const [label, expected] of [['uk-dlm-exact','uk_exact'], ['uk-dlm-generic','uk_generic'], ['de-dlm','de'], ['tr-dlm','tr']]) {
+      window.location = { hostname: 'dalamanway.com', pathname: '/de/routes/fethiye', search: '?utm_source=google&utm_medium=cpc&utm_campaign=dw-' + label + '-pilot&gclid=PRIVATE' }
+      analytics.trackPublicPage('/de/routes/fethiye')
+      assert.equal(sessionStorage.length, 0)
+      analytics.setAnalyticsConsent(true)
+      window.location = { hostname: 'dalamanway.com', pathname: '/de/booking', search: '?destination=Fethiye' }
+      analytics.trackPublicPage('/de/booking')
+      for (const stage of funnel) assert.ok(analytics.trackBookingStage(stage, flowA))
+      assert.ok(events().slice(-8).every(e => e[2].dw_campaign === expected))
+      assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+      analytics.setAnalyticsConsent(false)
+      assert.equal(sessionStorage.length, 0)
+    }
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|gclid|utm_|dw-.*-pilot|12345678-|destination=/)
+  } finally { await cleanup() }
+})
+
+test('unknown, repeated and forged categories never become campaign dimensions', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true)
+    for (const tag of ['PRIVATE', 'dw-de-dlm-pilot&utm_campaign=dw-de-dlm-pilot', 'constructor', '']) {
+      window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '?utm_source=google&utm_medium=cpc&utm_campaign=' + tag }
+      analytics.trackAnalyticsEvent('booking_started')
+    }
+    sessionStorage.setItem('vip-analytics-flow:' + flowA, JSON.stringify({ seen: [], source: 'google_paid', campaign: 'PRIVATE' }))
+    analytics.trackBookingStage('booking_started', flowA)
+    assert.ok(events().every(e => !('dw_campaign' in e[2])))
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|utm_|constructor|pilot/)
+  } finally { await cleanup() }
+})

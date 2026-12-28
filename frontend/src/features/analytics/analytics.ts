@@ -14,12 +14,21 @@ const fixtureId = 'G-DWFIXTURE1'
 const flowPrefix = 'vip-analytics-flow:'
 const sourceKey = 'vip-analytics-source'
 const listeners = new Set<() => void>()
-const memory = new Map<string, { seen: Set<BookingEvent>; source: Traffic }>()
+const campaignKey = 'vip-analytics-category'
+const campaigns = new Map([
+  ['dw-uk-dlm-exact-pilot', 'uk_exact'], ['dw-uk-dlm-generic-pilot', 'uk_generic'],
+  ['dw-de-dlm-pilot', 'de'], ['dw-tr-dlm-pilot', 'tr'],
+])
+const categories = new Set(campaigns.values())
+const category = (value: unknown) => typeof value === 'string' && categories.has(value) ? value : undefined
+type Attribution = { source: Traffic; campaign?: string }
+const memory = new Map<string, Attribution & { seen: Set<BookingEvent> }>()
 const bookingEvents: BookingEvent[] = ['booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid', 'booking_passenger_step', 'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']
 let initialized = false
 let deniedInPage = false
 let lastPage: string | null = null
 let traffic: Traffic = 'unattributed'
+let campaign: string | undefined
 
 function allowedHost(): boolean {
   const host = window.location?.hostname
@@ -41,6 +50,7 @@ const trackedPublicPaths = ['/', '/routes', '/vehicles', '/services', '/contact'
 const trackedPublicPattern = /^\/(?:(?:de|ru)\/)?routes\/(?:marmaris|fethiye|oludeniz|gocek|icmeler|dalyan|sarigerme|kalkan|kas)$|^\/guides\/[a-z0-9-]+$/
 function safePath(pathname: string): string | null {
   const path = pathname.replace(/\/$/, '') || '/'
+  if (path === '/de/booking') return path
   const publicPath = path.replace(/^\/tr(?=\/|$)/, '') || '/'
   return trackedPublicPaths.includes(publicPath) || trackedPublicPattern.test(publicPath) ? path : null
 }
@@ -49,20 +59,32 @@ function pageParams(path: string) {
 }
 // An allowlisted UTM pair is a coarse source hint, not proof of an Ads click.
 // Never retrieve or store gclid, gbraid, wbraid, campaign strings or raw URLs.
-function readTraffic(): Traffic {
-  if (!canMeasure()) return 'unattributed'
+function readTraffic(): Attribution {
+  if (!canMeasure()) return { source: 'unattributed' }
   try {
-    if (sessionStorage.getItem(sourceKey) === 'google_paid') traffic = 'google_paid'
+    if (sessionStorage.getItem(sourceKey) === 'google_paid') {
+      traffic = 'google_paid'
+      campaign = category(sessionStorage.getItem(campaignKey))
+    }
   } catch { /* Optional storage. */ }
   if (safePath(window.location?.pathname ?? '')) {
     const params = new URLSearchParams(window.location?.search ?? '')
     if (params.getAll('utm_source').length === 1 && params.get('utm_source') === 'google' &&
         params.getAll('utm_medium').length === 1 && params.get('utm_medium') === 'cpc') {
       traffic = 'google_paid'
-      try { sessionStorage.setItem(sourceKey, traffic) } catch { /* Optional storage. */ }
+      const tags = params.getAll('utm_campaign')
+      campaign = tags.length === 1 ? campaigns.get(tags[0]) : undefined
+      try {
+        sessionStorage.setItem(sourceKey, traffic)
+        sessionStorage.removeItem(campaignKey)
+        if (campaign) sessionStorage.setItem(campaignKey, campaign)
+      } catch { /* Optional storage. */ }
     }
   }
-  return traffic
+  return { source: traffic, campaign }
+}
+function parameters({ source, campaign }: Attribution) {
+  return { dw_traffic_source: source, ...(source === 'google_paid' && category(campaign) ? { dw_campaign: campaign } : {}) }
 }
 
 export function initializeAnalytics(): void {
@@ -103,7 +125,9 @@ export function setAnalyticsConsent(allowed: boolean): void {
       lastPage = null
       memory.clear()
       traffic = 'unattributed'
+      campaign = undefined
       try {
+        sessionStorage.removeItem(campaignKey)
         sessionStorage.removeItem(sourceKey)
         for (let i = sessionStorage.length - 1; i >= 0; i--) {
           const key = sessionStorage.key(i)
@@ -129,12 +153,12 @@ export function setAnalyticsConsent(allowed: boolean): void {
 export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {
   return emitEvent(event, readTraffic())
 }
-function emitEvent(event: AnalyticsEvent, source: Traffic): boolean {
+function emitEvent(event: AnalyticsEvent, attribution: Attribution): boolean {
   if (!canMeasure() || (event !== 'whatsapp_click' && !bookingEvents.includes(event))) return false
   initializeAnalytics()
   const gtag = (window as AnalyticsWindow).gtag
   if (!gtag) return false
-  gtag('event', event, { ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'), dw_traffic_source: source })
+  gtag('event', event, { ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'), ...parameters(attribution) })
   return true
 }
 
@@ -143,20 +167,21 @@ export function trackBookingStage(event: BookingEvent, flow: string | null): boo
   const key = flowPrefix + flow
   let state = memory.get(key)
   if (!state) {
-    state = { seen: new Set<BookingEvent>(), source: readTraffic() }
+    state = { seen: new Set<BookingEvent>(), ...readTraffic() }
     try {
       const previous = JSON.parse(sessionStorage.getItem(key) ?? 'null')
       if (previous && Array.isArray(previous.seen)) {
         for (const name of previous.seen) if (bookingEvents.includes(name)) state.seen.add(name)
         state.source = previous.source === 'google_paid' ? 'google_paid' : 'unattributed'
+        state.campaign = state.source === 'google_paid' ? category(previous.campaign) : undefined
       }
     } catch { /* In-memory fallback. */ }
     memory.set(key, state)
   }
   if (state.seen.has(event)) return false
-  if (!emitEvent(event, state.source)) return false
+  if (!emitEvent(event, state)) return false
   state.seen.add(event)
-  try { sessionStorage.setItem(key, JSON.stringify({ seen: [...state.seen], source: state.source })) } catch { /* In-memory fallback. */ }
+  try { sessionStorage.setItem(key, JSON.stringify({ seen: [...state.seen], source: state.source, campaign: state.campaign })) } catch { /* In-memory fallback. */ }
   return true
 }
 
@@ -171,5 +196,5 @@ export function trackPublicPage(pathname: string): void {
   const gtag = (window as AnalyticsWindow).gtag
   if (!gtag) return
   lastPage = path
-  gtag('event', 'page_view', { ...pageParams(path), dw_traffic_source: readTraffic() })
+  gtag('event', 'page_view', { ...pageParams(path), ...parameters(readTraffic()) })
 }
