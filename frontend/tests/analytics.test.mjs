@@ -15,7 +15,15 @@ async function setup() {
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, value),
   }
-  globalThis.window = { dataLayer: [] }
+  const sessionValues = new Map()
+  globalThis.sessionStorage = {
+    getItem: key => sessionValues.get(key) ?? null,
+    setItem: (key, value) => sessionValues.set(key, value),
+    removeItem: key => sessionValues.delete(key),
+    key: index => [...sessionValues.keys()][index] ?? null,
+    get length() { return sessionValues.size },
+  }
+  globalThis.window = { dataLayer: [], location: { hostname: 'dalamanway.com', pathname: '/admin' } }
   globalThis.document = {
     createElement: () => ({}),
     head: { appendChild: script => scripts.push(script) },
@@ -39,7 +47,8 @@ test('analytics requires consent and never sends private page paths', async () =
     analytics.trackAnalyticsEvent('booking_request_submitted')
     const events = window.dataLayer.filter(args => args[0] === 'event')
     assert.deepEqual(events.map(args => args[1]), ['page_view', 'booking_request_submitted'])
-    assert.deepEqual(events[0][2], { page_path: '/routes/fethiye' })
+    assert.equal(events[0][2].page_path, '/routes/fethiye')
+    assert.equal(events[0][2].page_location, 'https://dalamanway.com/routes/fethiye')
     assert.equal(JSON.stringify(events).includes('42'), false)
 
     analytics.setAnalyticsConsent(false)
@@ -49,15 +58,15 @@ test('analytics requires consent and never sends private page paths', async () =
     await cleanup()
   }
 })
-test('analytics reports guides, FAQ and translated routes but never booking or admin pages', async () => {
+test('analytics reports guides, FAQ and translated routes and booking opening, never private booking or admin pages', async () => {
   const { analytics, cleanup } = await setup()
   try {
     analytics.setAnalyticsConsent(true)
-    const reported = ['/guides', '/guides/dalaman-airport-to-fethiye/', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek']
-    const notReported = ['/booking', '/booking/lookup', '/booking/confirmation', '/admin', '/guides/Some_Page', '/de/routes/unknown']
+    const reported = ['/guides', '/guides/dalaman-airport-to-fethiye/', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek', '/booking', '/tr/booking']
+    const notReported = [ '/booking/lookup', '/booking/confirmation', '/admin', '/guides/Some_Page', '/de/routes/unknown']
     for (const path of [...reported, ...notReported]) analytics.trackPublicPage(path)
     const pages = window.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view').map(args => args[2].page_path)
-    assert.deepEqual(pages, ['/guides', '/guides/dalaman-airport-to-fethiye', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek'])
+    assert.deepEqual(pages, ['/guides', '/guides/dalaman-airport-to-fethiye', '/faq', '/reviews', '/de/routes/marmaris', '/ru/routes/gocek', '/booking', '/tr/booking'])
   } finally {
     await cleanup()
   }
@@ -77,7 +86,8 @@ test('granting consent reports the current public page once without query parame
     analytics.setAnalyticsConsent(true)
     const pages = window.dataLayer.filter(args => args[0] === 'event' && args[1] === 'page_view')
     assert.equal(pages.length, 1)
-    assert.deepEqual(pages[0][2], { page_path: '/de/routes/marmaris' })
+    assert.equal(pages[0][2].page_path, '/de/routes/marmaris')
+    assert.equal(pages[0][2].page_location, 'https://dalamanway.com/de/routes/marmaris')
     assert.equal(JSON.stringify(pages).includes('PRIVATE'), false)
   } finally {
     await cleanup()
@@ -126,7 +136,7 @@ test('only consented public Kaş and Kalkan routes count as page views, never as
     analytics.setAnalyticsConsent(false)
     analytics.trackPublicPage('/routes/kalkan')
     const events = window.dataLayer.filter(args => args[0] === 'event')
-    assert.deepEqual(events.map(args => [args[1], args[2]]), paths.map(page_path => ['page_view', { page_path }]))
+    assert.deepEqual(events.map(args => [args[1], args[2].page_path]), paths.map(path => ['page_view', path]))
   } finally {
     await cleanup()
   }
@@ -143,6 +153,79 @@ test('first interaction and blocked-step signals require consent and send no for
     analytics.setAnalyticsConsent(false)
     for (const event of signals) assert.equal(analytics.trackAnalyticsEvent(event), false)
     const events = window.dataLayer.filter(args => args[0] === 'event')
-    assert.deepEqual(events.map(args => [...args]), signals.map(name => ['event', name]))
+    assert.deepEqual(events.map(args => args[1]), ['page_view', ...signals])
+    assert.ok(!JSON.stringify(events).includes('PRIVATE'))
+  } finally { await cleanup() }
+})
+
+const flowA = '12345678-1234-1234-1234-123456789abc'
+const flowB = 'abcdef12-1234-1234-1234-123456789abc'
+const funnel = ['booking_started', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed', 'booking_passenger_step', 'booking_request_submitted']
+const events = () => window.dataLayer.filter(args => args[0] === 'event')
+
+test('consented UTM classification and all booking stages are bounded and emitted once, not click or booking IDs', async () => {
+  const { analytics, cleanup, scripts } = await setup()
+  try {
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '?utm_source=google&utm_medium=cpc&gclid=SYNTHETIC_CLICK&email=PRIVATE' }
+    for (const stage of funnel) assert.equal(analytics.trackBookingStage(stage, flowA), false)
+    assert.equal(scripts.length, 0)
+    analytics.setAnalyticsConsent(true)
+    for (const stage of funnel) {
+      assert.equal(analytics.trackBookingStage(stage, flowA), true)
+      assert.equal(analytics.trackBookingStage(stage, flowA), false)
+    }
+    assert.deepEqual(events().map(e => e[1]), ['page_view', ...funnel])
+    assert.ok(events().every(e => e[2].dw_traffic_source === 'google_paid'))
+    const serialized = JSON.stringify(window.dataLayer)
+    for (const secret of ['SYNTHETIC_CLICK', 'PRIVATE', flowA, 'gclid=', 'utm_source=']) assert.ok(!serialized.includes(secret))
+    assert.ok(serialized.includes('"ad_storage":"denied"'))
+    assert.ok(serialized.includes('"ad_user_data":"denied"'))
+    assert.ok(serialized.includes('"allow_google_signals":false'))
+    assert.ok(window.dataLayer.some(e => e[0] === 'set' && e[1] === 'ads_data_redaction' && e[2] === true))
+    assert.ok(window.dataLayer.some(e => e[0] === 'set' && e[1] === 'url_passthrough' && e[2] === false))
+    assert.equal(scripts[0].referrerPolicy, 'no-referrer')
+    assert.equal(analytics.trackBookingStage('booking_started', flowB), true)
+  } finally { await cleanup() }
+})
+
+test('flow markers recover after reload, storage is cleared on withdrawal', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking' }
+    analytics.setAnalyticsConsent(true)
+    sessionStorage.setItem('vip-analytics-flow:' + flowA, JSON.stringify({ seen: ['booking_started', 'booking_route_selected'], source: 'google_paid' }))
+    assert.equal(analytics.trackBookingStage('booking_started', flowA), false)
+    assert.equal(analytics.trackBookingStage('booking_route_selected', flowA), false)
+    assert.equal(analytics.trackBookingStage('booking_fare_viewed', flowA), true)
+    analytics.setAnalyticsConsent(false)
+    assert.equal(sessionStorage.length, 0)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+    assert.equal(events().filter(e => e[1] === 'booking_request_submitted').length, 0)
+  } finally { await cleanup() }
+})
+
+test('Railway and arbitrary hosts never initialize real analytics even with consent', async () => {
+  const { analytics, cleanup, scripts } = await setup()
+  try {
+    for (const hostname of ['dw-test-web-test.up.railway.app', 'localhost', 'dalamanway.com.invalid']) {
+      window.location = { hostname, pathname: '/booking', search: '?utm_source=google&utm_medium=cpc' }
+      analytics.setAnalyticsConsent(true)
+      analytics.trackPublicPage('/booking')
+      assert.equal(analytics.trackBookingStage('booking_started', flowA), false)
+    }
+    assert.equal(scripts.length, 0)
+    assert.equal(events().length, 0)
+    assert.equal(sessionStorage.length, 0)
+  } finally { await cleanup() }
+})
+
+test('unrecognised UTM and click-only visits never report paid source or campaign strings', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '?gclid=SYNTHETIC&utm_campaign=PRIVATE&utm_source=google&utm_source=other&utm_medium=cpc' }
+    analytics.setAnalyticsConsent(true)
+    analytics.trackBookingStage('booking_started', flowA)
+    assert.ok(events().every(e => e[2].dw_traffic_source === 'unattributed'))
+    assert.ok(!JSON.stringify(window.dataLayer).includes('PRIVATE'))
   } finally { await cleanup() }
 })

@@ -1,0 +1,108 @@
+import { test, expect } from '@playwright/test'
+import { readFileSync } from 'node:fs'
+
+const catalogue = JSON.parse(readFileSync(new URL('../../src/main/resources/transfer-prices.json', import.meta.url), 'utf8')).map(item => ({ ...item, version: -1 }))
+
+const base = 'http://127.0.0.1:4173'
+
+test.beforeEach(async ({ page }) => {
+  // The only allowed network traffic is for local static files. API fixtures take priority.
+  await page.route('**/*', route => {
+    const request = route.request()
+    if (new URL(request.url()).origin === base && request.method() === 'GET') return route.continue()
+    return route.abort()
+  })
+  // No Google request leaves the fixture. The fake gtag script does nothing.
+  await page.route('https://www.googletagmanager.com/gtag/js?id=G-DWFIXTURE1', route => route.fulfill({ contentType: 'application/javascript', body: '/* fixture */' }))
+  await page.route('**/campaigns', route => route.fulfill({ json: [] }))
+  await page.route('**/campaigns/quote?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const destination = params.get('pickup') === 'Dalaman Airport' ? params.get('destination') : params.get('pickup')
+    const fare = catalogue.find(row => row.destination === destination && row.vehicleId === params.get('vehicle'))
+    if (!fare) return route.fulfill({ status: 400, json: { message: 'Unknown fixture route' } })
+    const total = params.get('trip') === 'round-trip' ? fare.roundTrip : fare.oneWay
+    return route.fulfill({ json: { original: total, discount: 0, total } })
+  })
+  await page.route('**/route-prices', route => route.request().method() === 'GET' && !route.request().isNavigationRequest()
+    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(catalogue) })
+    : route.continue())
+})
+
+
+const stages = page => page.evaluate(() => (window.dataLayer ?? []).filter(e => e[0] === 'event').map(e => ({ name: e[1], params: e[2] })))
+const count = async (page, name) => (await stages(page)).filter(e => e.name === name).length
+
+test('consented direct paid booking: stages, reload, validation, failed request and one successful request', async ({ page }) => {
+  const submitted = []
+  await page.route('**/bookings', route => {
+    expect(route.request().method()).toBe('POST')
+    submitted.push(route.request().postDataJSON())
+    if (submitted.length === 1) return route.fulfill({ status: 400, json: { message: 'Fixture rejection' } })
+    return route.fulfill({ json: { id: 902, reference: 'ABCD123', status: 'CONFIRMED' } })
+  })
+  await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&gclid=SYNTHETIC_CLICK&email=PRIVATE')
+  await page.locator('header').getByRole('combobox').selectOption('tr')
+  await expect(page.getByLabel('Varış Noktası', { exact: true })).toHaveValue('Marmaris(Any Hotel)')
+  expect(await stages(page)).toEqual([])
+  await page.getByRole('button', { name: 'Analitiğe izin ver' }).click()
+  for (const stage of ['page_view', 'booking_started', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']) {
+    await expect.poll(() => count(page, stage)).toBe(1)
+  }
+  expect((await stages(page)).every(e => e.params.dw_traffic_source === 'google_paid')).toBe(true)
+  expect(JSON.stringify(await stages(page))).not.toMatch(/SYNTHETIC_CLICK|PRIVATE|Marmaris/)
+  await page.reload()
+  await expect(page.getByLabel('Varış Noktası', { exact: true })).toHaveValue('Marmaris(Any Hotel)')
+  await expect.poll(() => count(page, 'page_view')).toBe(1)
+  expect(await count(page, 'booking_started')).toBe(0)
+  expect(await count(page, 'booking_fare_viewed')).toBe(0)
+  const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() + 86_400_000))
+  await page.getByLabel(/Alınış Tarihi/).fill(tomorrow)
+  await page.getByLabel(/Alınış Saati/).fill('15:30')
+  await page.getByLabel(/Uçuş Numarası/).press('Enter')
+  await expect(page).toHaveURL(/\/booking\/passenger$/)
+  await expect.poll(() => count(page, 'booking_passenger_step')).toBe(1)
+  await page.getByPlaceholder('Örn. Ahmet').fill('Ç')
+  await page.getByPlaceholder('Örn. Yılmaz').fill('Şahin')
+  await page.getByLabel('Ülke telefon kodu').selectOption('+44')
+  await page.getByPlaceholder('Telefon numarası', { exact: true }).fill('07700 900123')
+  await page.getByLabel(/E-posta Adresi/).fill('booking@example.invalid')
+  await page.getByLabel(/İkamet Ülkesi/).selectOption('United Kingdom')
+  await page.locator('#passenger-transfer-address').fill('Example Hotel, Marmaris')
+  const continueButton = page.getByRole('button', { name: 'Onay Adımına Geç' })
+  await continueButton.click()
+  await expect(page.getByRole('alert')).toContainText('Ad ve soyad en az ikişer harf içermelidir.')
+  await continueButton.click()
+  expect(await count(page, 'booking_passenger_invalid')).toBe(1)
+  expect(submitted).toHaveLength(0)
+  await page.getByPlaceholder('Örn. Ahmet').fill('Çağrı')
+  await continueButton.click()
+  await expect(page.getByRole('heading', { name: 'Rezervasyonunuzu Kontrol Edin' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Verdiğim tüm bilgilerin doğru olduğunu onaylıyorum.' }).check()
+  const confirm = page.getByRole('button', { name: 'REZERVASYONU ONAYLA', exact: true })
+  await confirm.click()
+  await expect.poll(() => submitted.length).toBe(1)
+  await expect(confirm).toBeEnabled()
+  expect(await count(page, 'booking_request_submitted')).toBe(0)
+  await confirm.click()
+  await expect(page.getByRole('heading', { name: 'Transfer Rezervasyonunuz Onaylandı!' })).toBeVisible()
+  expect(submitted).toHaveLength(2)
+  expect(await count(page, 'booking_request_submitted')).toBe(1)
+  expect(JSON.stringify(await stages(page))).not.toMatch(/ABCD123|booking@example|07700|Çağrı|Marmaris|SYNTHETIC_CLICK/)
+  await page.reload()
+  await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
+  expect(await count(page, 'booking_request_submitted')).toBe(0)
+  expect(submitted).toHaveLength(2)
+})
+
+test('rejected consent never emits an analytics event or loads Google', async ({ page }) => {
+  let googleRequests = 0
+  page.on('request', request => { if (request.url().includes('googletagmanager.com')) googleRequests++ })
+  await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&gclid=SYNTHETIC_CLICK')
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await page.locator('#booking-destination').selectOption('Fethiye City Center(Any Hotel)')
+  await page.reload()
+  await expect(page.locator('#booking-destination')).toBeVisible()
+  expect(await stages(page)).toEqual([])
+  expect(googleRequests).toBe(0)
+})

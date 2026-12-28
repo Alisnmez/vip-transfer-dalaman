@@ -2,13 +2,15 @@ import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigit
 import { bookingScheduleLabel } from '../../features/booking/formatters'
 import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
-import { trackAnalyticsEvent } from '../../features/analytics/analytics'
+import { trackBookingStage } from '../../features/analytics/analytics'
+import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
+import { bookingFlowId } from '../../features/booking/receipt'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
@@ -71,9 +73,13 @@ function isAirportPickup(): boolean {
 
 export function BookingPassengerPage() {
   const t = useBookingCopy()
-  useEffect(() => { trackAnalyticsEvent('booking_passenger_step') }, [])
   const navigate = useNavigate()
   const { state: journeyState } = useLocation()
+  const flow = bookingFlowId(journeyState)
+  const analyticsAllowed = useAnalyticsConsent()
+  useEffect(() => {
+    if (analyticsAllowed) trackBookingStage('booking_passenger_step', flow)
+  }, [analyticsAllowed, flow])
   const { processing, run } = useAsyncAction()
   const [draft] = useState(readPassengerDraft)
   const [firstName, setFirstName] = useState(() => draft.customerName?.trim().split(/\s+/)[0] ?? '')
@@ -93,7 +99,6 @@ export function BookingPassengerPage() {
   const [emailError, setEmailError] = useState('')
   const [phoneError, setPhoneError] = useState('')
 
-  const reportedInvalid = useRef(false)
   function handleSubmit() {
     setError('')
     setEmailError('')
@@ -219,7 +224,7 @@ export function BookingPassengerPage() {
                   // Let React paint the shared processing state before client-side navigation.
                   await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
                   const advanced = handleSubmit()
-                  if (!advanced && !reportedInvalid.current) reportedInvalid.current = trackAnalyticsEvent('booking_passenger_invalid')
+                  if (!advanced) trackBookingStage('booking_passenger_invalid', flow)
                 })
               }}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">

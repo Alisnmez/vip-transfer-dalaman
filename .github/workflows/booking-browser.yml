@@ -41,6 +41,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+        env:
+          VITE_GA_MEASUREMENT_ID: G-DWFIXTURE1
       - run: npm install --no-save --package-lock=false @playwright/test@1.58.2
       - name: Verify preinstalled Chrome
         run: google-chrome --version
