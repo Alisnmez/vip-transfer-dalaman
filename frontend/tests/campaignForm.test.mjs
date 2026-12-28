@@ -86,6 +86,7 @@ async function loadBanner(harness = false) {
     .replace("from './testCampaignTheme'", `from '${new URL('../src/components/testCampaignTheme.ts', import.meta.url).href}'`)
     .replace("from '../features/booking/londonTime'", `from '${new URL('../src/features/booking/londonTime.ts', import.meta.url).href}'`)
     .replace("from '../features/booking/formatters'", `from '${new URL('../src/features/booking/formatters.ts', import.meta.url).href}'`)
+    .replace("from '../shared/localization/route-locales'", `from '${new URL('../src/shared/localization/route-locales.ts', import.meta.url).href}'`)
     .replace("from '../shared/localization/language'", `from '${new URL('../src/shared/localization/language.ts', import.meta.url).href}'`)
     .replaceAll('import.meta.env.VITE_API_BASE_URL', "''")
   source = source
@@ -144,21 +145,21 @@ const decemberNow = Date.parse('2026-12-08T12:00:00Z')
 test('all 26 templates have translated headlines and keep the booking deadline separate', () => {
   const designs = Object.keys(banner.bannerPalettes)
   assert.equal(designs.length, 26)
-  const expected = { en: 'Book by 31 December', de: 'Bis 31. Dezember buchen', ru: 'Бронируйте по 31 декабря' }
-  for (const language of ['en', 'de', 'ru']) {
+  const expected = { en: 'Book by 31 December', de: 'Bis 31. Dezember buchen', ru: 'Бронируйте по 31 декабря', tr: 'Son rezervasyon: 31 Aralık' }
+  for (const language of ['en', 'de', 'ru', 'tr']) {
     const headlines = new Set()
     for (const template of designs) {
       const offer = banner.campaignBannerContent({ ...december, bannerTemplate: template, bannerBackground: '#17262D' }, language, decemberNow)
       headlines.add(offer.headline)
       assert.doesNotMatch(offer.headline, /5\s*%/)
       assert.equal(offer.deadline, expected[language])
-      assert.match(offer.included, /already included|bereits.*enthalten|уже включена/i)
+      assert.match(offer.included, /already included|bereits.*enthalten|уже включена|fiyata zaten dahil/i)
       if (language !== 'en') assert.notEqual(offer.headline, banner.campaignBannerContent({ ...december, bannerTemplate: template, bannerBackground: '#17262D' }, 'en', decemberNow).headline)
     }
     assert.equal(headlines.size, 25) // Classic and Premium Christmas share the same offer.
   }
-  assert.equal(banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_CLASSIC' }, 'en', decemberNow).headline, 'Christmas sale on Dalaman airport transfers')
-  assert.equal(banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_PREMIUM', restricted: true }, 'en', decemberNow).headline, 'Christmas savings on selected Dalaman transfers')
+  assert.equal(banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_CLASSIC' }, 'en', decemberNow).headline, 'Christmas offer on Dalaman airport transfers')
+  assert.equal(banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_PREMIUM', restricted: true }, 'en', decemberNow).headline, 'Christmas offer on selected Dalaman transfers')
   assert.match(banner.campaignBannerContent({ ...december, type: 'FIXED', value: 5.5, restricted: true }, 'en', decemberNow).headline, /£5\.50 off selected transfers$/)
   assert.equal(banner.campaignBannerContent({ ...december, bannerTemplate: 'SPRING', restricted: true }, 'en', decemberNow).headline, 'Spring savings on Dalaman airport transfers · Selected transfers only')
   assert.match(banner.campaignBannerContent({ ...december, value: 12, bannerTemplate: 'PEAK_SUMMER' }, 'en', decemberNow).headline, /12% off transfers/)
@@ -167,7 +168,7 @@ test('all 26 templates have translated headlines and keep the booking deadline s
 test('deadline follows the real UK cutoff, including open-ended offers and next-year BST', () => {
   const content = endsAt => banner.campaignBannerContent({ ...december, endsAt }, 'en', decemberNow)
   assert.equal(content(null).deadline, '')
-  assert.equal(content(null).routeFares, 'See fares for your route')
+  assert.equal(content(null).routeFares, 'See transfer prices')
   assert.equal(content('2027-07-01T15:30:00Z').deadline, 'Book by 1 July 2027 · 16:30 UK time')
   assert.equal(content('2027-07-01T23:00:00Z').deadline, 'Book by 1 July 2027')
 })
@@ -192,7 +193,7 @@ test('shared renderer continuously scrolls the three messages and honours reduce
     assert.equal((html.match(/class="dw-campaign-group"/g) || []).length, 10)
     assert.match(html, /data-message="1"><strong[^>]*>Book by 31 December/)
     assert.equal((html.match(/data-message="[012]"/g) || []).length, 30)
-    assert.match(html, /No deposit\. Pay your driver\./)
+    assert.match(html, /No deposit\. Pay your driver in cash\./)
     assert.doesNotMatch(html, /<button\b/)
   }
 })
@@ -201,7 +202,7 @@ test('an open-ended offer uses the second segment for fares without a duplicate 
   const html = renderToStaticMarkup(createElement(banner.CampaignBannerView, {
     campaign: { ...december, endsAt: null, bannerSpeed: 0 }, language: 'en', now: decemberNow,
   }))
-  assert.match(html, /data-message="1"><strong[^>]*>See fares for your route →/)
+  assert.match(html, /data-message="1"><strong[^>]*>See transfer prices →/)
   assert.equal((html.match(/dw-campaign-slide-text dw-campaign-cta"/g) || []).length, 1)
   assert.doesNotMatch(html, /dw-campaign-secondary dw-campaign-cta"/)
 })
@@ -281,4 +282,19 @@ test('Turkish defaults cover every banner theme without exposing the hidden five
   assert.match(exact.headline, /Seçili transferlerde %12 indirim/)
   assert.match(exact.deadline, /31 Aralık.*21:15 Birleşik Krallık saati/)
   assert.equal(banner.campaignBannerActive({ ...december, endsAt: '2027-01-01T00:00:00Z' }, Date.parse('2027-01-01T00:00:00Z')), false)
+})
+
+test('campaign trust and fare CTA use four-language cash and price wording without a price promise', () => {
+  const expected = {
+    en: ['No deposit. Pay your driver in cash.', 'See transfer prices'],
+    de: ['Keine Anzahlung. Bar beim Fahrer zahlen.', 'Transferpreise ansehen'],
+    ru: ['Без предоплаты. Оплата водителю наличными.', 'Посмотреть цены на трансфер'],
+    tr: ['Ön ödeme yok. Şoförünüze nakit ödeyin.', 'Güzergâhınızın fiyatlarını görün'],
+  }
+  for (const [locale, [payment, routeFares]] of Object.entries(expected)) {
+    const content = banner.campaignBannerContent({ ...december, bannerTemplate: 'XMAS_CLASSIC', restricted: true }, locale, decemberNow)
+    assert.equal(content.payment, payment)
+    assert.equal(content.routeFares, routeFares)
+    assert.doesNotMatch(content.headline, /5\s*%|best price/)
+  }
 })
