@@ -1,5 +1,4 @@
-import { useContext, useEffect, useRef, useState } from 'react'
-import { SettingsHost } from '../../layouts/settingsHost'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
@@ -36,7 +35,6 @@ function PublicNavbarContent() {
   const navigate = useNavigate()
   const localized = matchLocalizedRoute(pathname)
   const copy = navigationCopy[language]
-  const settingsHost = useContext(SettingsHost)
   const [menuOpen, setMenuOpen] = useState(false)
   const [exploreOpen, setExploreOpen] = useState(false)
   const exploreRef = useRef<HTMLDivElement>(null)
@@ -98,7 +96,6 @@ function PublicNavbarContent() {
                     {item.translations[language]}
                   </NavLink>
                 ))}
-                <div ref={settingsHost} className="mt-1 border-t border-slate-200 pt-1 empty:hidden" />
               </div>
             )}
           </div>
@@ -156,7 +153,6 @@ function PublicNavbarContent() {
                 {item.translations[language]}
               </NavLink>
             ))}
-            <div ref={settingsHost} className="mt-1 border-t border-slate-200 pt-1 empty:hidden" />
             <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking')}>
               {copy.book}
             </Link>

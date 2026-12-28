@@ -485,3 +485,16 @@ test('Railway displays the approved DW assets on small and desktop layouts', asy
     }
   }
 })
+
+for (const [width, menu] of [[390, 'mobile-navigation'], [1440, 'explore-navigation']]) {
+  test('Railway TEST keeps the initial analytics choice out of navigation at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(site + '/tr')
+    await page.getByRole('button', { name: 'Reddet', exact: true }).click()
+    await page.reload()
+    await page.locator('header button[aria-controls="' + menu + '"]').click()
+    await expect(page.locator('#' + menu)).toBeVisible()
+    await expect(page.getByRole('button', { name: /Çerez ayarları|Fırsat animasyonunu|Analitiğe izin ver|Reddet/ })).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBe('denied')
+  })
+}
