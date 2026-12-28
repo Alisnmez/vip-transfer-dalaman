@@ -428,3 +428,24 @@ test('Railway never initializes analytics even when a visitor grants consent on 
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('vip-analytics-')))).toEqual([])
   expect(unexpected).toEqual([])
 })
+
+test('Railway displays the approved DW assets on small and desktop layouts', async ({ page, request }) => {
+  test.setTimeout(120000)
+  for (const name of ['dalamanway-logo', 'dalamanway-logo-light', 'dalamanway-mark', 'vip-transfer-logo']) {
+    const expected = await readFile(new URL('../public/' + name + '.svg', import.meta.url))
+    await expect.poll(async () => {
+      const response = await request.get(site + '/' + name + '.svg?v=dw-307c59f2')
+      return response.ok() && response.headers()['content-type']?.startsWith('image/svg+xml') &&
+        (await response.body()).equals(expected)
+    }, { timeout: 90000, intervals: [3000, 6000] }).toBe(true)
+  }
+  for (const [width, path] of [[320, '/'], [1280, '/tr']]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(site + path)
+    for (const [tag, name] of [['header', 'dalamanway-logo'], ['footer', 'dalamanway-logo-light']]) {
+      const logo = page.locator(tag + ' img[src="/' + name + '.svg?v=dw-307c59f2"]')
+      await expect(logo).toBeVisible()
+      await logo.evaluate(img => img.decode())
+    }
+  }
+})

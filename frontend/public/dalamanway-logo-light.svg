@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 102" role="img" aria-labelledby="title"><title>DalamanWay Private Airport Transfers white logo</title><svg x="0" y="3" width="119" height="85" viewBox="0 0 116 84"><g><path d="M8 10h38c23 0 34 12 34 29 0 16-11 28-32 28H8l9-17h29c10 0 16-5 16-12S56 27 45 27H8z" fill="#fff"/><path d="M57 21h13l10 25 12-25h15L86 67H74L64 42 51 67H38z" fill="#2A9D8F"/><path d="M5 75C31 48 60 41 110 37" fill="none" stroke="#fff" stroke-width="4"/></g></svg><text x="127" y="57" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="48" font-weight="700" letter-spacing="-2">DalamanWay</text><text x="129" y="85" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="14" letter-spacing="4">PRIVATE AIRPORT TRANSFERS</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="408" height="88" viewBox="0 0 408 88" role="img" aria-labelledby="title">
+  <title id="title">DalamanWay — Private Airport Transfers</title>
+  <g transform="translate(0 2) scale(1.3125)">
+    <path fill="#1E3A5F" d="M0 0h64v64H0z"/>
+    <path fill="#FFF" fill-rule="evenodd" d="M5 19h9c8.3 0 13 5 13 13S22.3 45 14 45H5zm6 5.5v15h3c4.5 0 6.9-2.7 6.9-7.5s-2.4-7.5-6.9-7.5z"/>
+    <path fill="#5AD4C0" d="M28 19h6.2l3.2 16.3L41 19h5l3.6 16.3L52.8 19H59l-6.25 26h-5.8L43.5 30l-3.45 15h-5.8z"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#FFFFFF">
+    <text x="100" y="49" font-size="52" font-weight="700" letter-spacing="-1.8" textLength="303" lengthAdjust="spacingAndGlyphs">Dalaman<tspan fill="#5AD4C0">Way</tspan></text>
+    <text x="103" y="77" font-size="15" letter-spacing="3.1" textLength="298" lengthAdjust="spacing">PRIVATE AIRPORT TRANSFERS</text>
+  </g>
+</svg>
