@@ -18,7 +18,13 @@ test('all nine Turkish route journeys preserve travel times, payment terms and a
     assert.equal(tr.minutes, en.minutes)
     assert.match(tr.driveTime, /dakika/)
     assert.match(tr.included.join(' '), /60 dakika ücretsiz/)
-    assert.ok(tr.included.includes(paymentCopy.tr.earlyCancellation))
+    const terms = paymentCopy.tr
+    assert.ok(tr.included.includes(terms.changeDeadline), slug)
+    const changes = tr.faqs.find(([question]) => question === terms.changeQuestion)
+    assert.equal(changes?.[1], terms.refundHandling, slug)
+    assert.match(terms.changeDeadline, /24 saat.*Türkiye yerel saatiyle.*ek hizmet bedeli alınmaz/)
+    assert.match(changes[1], /onaylayana kadar rezervasyonunuz değişmez/)
+    assert.match(changes[1], /zorunlu tüketici hakları saklıdır/)
     assert.ok(tr.faqs.some(([q,a]) => q === paymentCopy.tr.paymentQuestion && a.includes(paymentCopy.tr.cashSummary)))
     assert.ok(notes[slug].tr.trim())
   }

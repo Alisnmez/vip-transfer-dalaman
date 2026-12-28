@@ -43,12 +43,17 @@ test('TR cash policy has full key parity, original rate, return split and cancel
   assert.match(tr.refundHandling, /onaylayana kadar rezervasyonunuz değişmez/)
 })
 
-test('TR FAQ has the same eight entries and uses the same shared payment text', () => {
+test('TR FAQ matches EN coverage and separates payment from booking changes', () => {
   assert.equal(siteFaq.tr.length, siteFaq.en.length)
   const answers = siteFaq.tr.map(([, answer]) => answer).join(' ')
-  for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'earlyCancellation', 'eurTerms', 'refundHandling']) {
+  for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'changeDeadline', 'eurTerms', 'refundHandling']) {
     assert.ok(answers.includes(paymentCopy.tr[key]), key)
   }
+  const changes = siteFaq.tr.find(([question]) => question === paymentCopy.tr.changeQuestion)?.[1]
+  assert.ok(changes?.includes(paymentCopy.tr.changeDeadline))
+  assert.ok(changes.includes(paymentCopy.tr.refundHandling))
+  assert.match(changes, /24 saatten az.*ücreti.*yazılı onay/i)
+  assert.equal(answers.split('Geçerli zorunlu tüketici hakları saklıdır.').length, 2)
   assert.match(answers, /60 dakika ücretsiz/)
 })
 
