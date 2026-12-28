@@ -69,7 +69,7 @@ test('homepage shows a concise payment summary and links to full payment policy'
 test('shared site FAQ covers cash, combined 50/50, reverse starts and neutral cancellation in all locales', () => {
   for (const locale of ['en', 'de', 'ru']) {
     const answers = siteFaq[locale].map(([, answer]) => answer).join(' ')
-    for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'earlyCancellation', 'refundHandling']) {
+    for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'changeDeadline', 'refundHandling']) {
       assert.ok(answers.includes(paymentCopy[locale][key]), `${locale}:${key}`)
     }
     assert.doesNotMatch(answers, obsolete)
@@ -92,7 +92,7 @@ test('shared route first-HTML FAQs use cash 50/50 and neutral refund handling wi
   const { routeJourneyContent } = await import('../src/features/route-price/routeJourney.ts')
   for (const locale of ['en', 'de', 'ru']) {
     const route = routeJourneyContent('fethiye', locale)
-    assert.ok(route.included.includes(paymentCopy[locale].earlyCancellation))
+    assert.ok(route.included.includes(paymentCopy[locale].changeDeadline))
     const answers = route.faqs.map(([, answer]) => answer).join(' ')
     for (const key of ['cashSummary', 'roundTripTerms', 'reverseTerms', 'refundHandling']) {
       assert.ok(answers.includes(paymentCopy[locale][key]), `${locale}:${key}`)
@@ -115,5 +115,26 @@ test('fixed fare depends on unchanged journey details in each customer language'
     const message = paymentCopy[locale].fixedFare
     assert.ok(message.includes(condition), locale)
     assert.equal(siteFaq[locale].filter(([, answer]) => answer === message).length, 1)
+  }
+})
+
+test('routes and general FAQs show the full deadline and consumer rights once, with standalone notices intact', async () => {
+  const { routeJourneyContent } = await import('../src/features/route-price/routeJourney.ts')
+  const { destinationRoutes } = await import('../scripts/destination-routes.mjs')
+  for (const [locale, text] of Object.entries(paymentCopy)) {
+    assert.ok(text.earlyCancellation.startsWith(text.changeDeadline + ' '))
+    const rights = text.earlyCancellation.slice(0, -1).split('. ').at(-1) + '.'
+    assert.ok(text.changeDeadline.includes('24'))
+    assert.ok(rights.length > 10 && text.refundHandling.endsWith(rights))
+    const check = (body, key) => {
+      assert.equal(body.split(text.changeDeadline).length, 2, key)
+      assert.equal(body.split(rights).length, 2, key)
+      assert.ok(body.includes(text.refundHandling), key)
+    }
+    check(siteFaq[locale].map(([, answer]) => answer).join(' '), locale)
+    for (const { slug } of destinationRoutes) {
+      const route = routeJourneyContent(slug, locale)
+      check([...route.included, ...route.faqs.map(([, answer]) => answer)].join(' '), locale + '/' + slug)
+    }
   }
 })

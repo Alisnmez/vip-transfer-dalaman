@@ -132,6 +132,11 @@ test('Turkish guide resources, contact details and review form fit a small phone
   await expect(page.locator('main a[href^="mailto:"]')).toBeVisible()
   await expect(page.locator('main a[href="/tr/booking/lookup"]')).toBeVisible()
   await fitsViewport(page)
+  await page.goto(base + '/tr/booking-policy')
+  await expect(page.locator('main a[href^="mailto:"]')).toBeVisible()
+  await expect(page.locator('main a[href="/tr/booking/lookup"]')).toBeVisible()
+  await expect(page.locator('main')).toContainText(paymentCopy.tr.changeDeadline)
+  await fitsViewport(page)
   await page.goto(base + '/tr/reviews')
   await expect(page.locator('#review-comment')).toBeVisible()
   await fitsViewport(page)
@@ -169,3 +174,22 @@ for (const locale of ['en', 'de', 'ru', 'tr']) {
     }
   })
 }
+
+test('homepage retains the brand and matching metadata after a route visit', async ({ page }) => {
+  await page.goto(base + '/')
+  const title = 'Private Dalaman Airport Transfers | DalamanWay'
+  const checkHome = async () => {
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
+    const description = await page.locator('meta[name="description"]').getAttribute('content')
+    expect(description).toContain('GBP')
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', description)
+    await expect(page.locator('a[href^="mailto:"]').first()).toBeVisible()
+  }
+  await checkHome()
+  await page.locator('a[href="/routes/marmaris"]:visible').first().click()
+  await expect(page).toHaveURL(/\/routes\/marmaris$/)
+  await page.goBack()
+  await expect(page).toHaveURL(base + '/')
+  await checkHome()
+})

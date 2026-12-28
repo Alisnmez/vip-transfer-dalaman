@@ -1,4 +1,12 @@
 // Shared by booking screens, policy and first-HTML FAQs: one payment policy per locale.
+// When refundHandling is shown alongside the deadline, it already states consumer rights.
+const changeDeadlines = {
+  en: 'Requests at least 24 hours before the affected pickup (Türkiye local time) incur no additional DalamanWay service charge.',
+  de: 'Anfragen mindestens 24 Stunden vor der betroffenen Abholung (Ortszeit Türkiye) verursachen keine zusätzliche DalamanWay-Servicegebühr.',
+  ru: 'За запросы не позднее чем за 24 часа до затронутой подачи (местное время Турции) дополнительный сервисный сбор DalamanWay не взимается.',
+  tr: "İlgili alınış saatinden en az 24 saat önce (Türkiye yerel saatiyle) yapılan talepler için DalamanWay ek hizmet bedeli alınmaz.",
+} as const
+
 export const paymentCopy = {
   en: {
     fixedFare: 'Your fare is fixed once you book, provided your journey details stay the same.',
@@ -7,7 +15,9 @@ export const paymentCopy = {
     roundTripTerms: 'The round-trip fare is exactly twice the one-way fare. Pay 50% of the combined quoted total in cash to the driver on the arrival transfer service day and the remaining 50% on the return transfer service day.',
     reverseTerms: 'If the round trip starts away from Dalaman Airport, pay 50% of the combined quoted total on the first transfer service day and the remaining 50% on the second transfer service day.',
     refundHandling: 'For changes or cancellations, use Manage My Booking or contact us. Your booking remains unchanged until our team confirms the outcome. Applicable mandatory consumer rights remain unaffected.',
-    earlyCancellation: 'Requests at least 24 hours before the affected pickup (Türkiye local time) incur no additional DalamanWay service charge. Sending a request does not change or cancel the booking; our team confirms the outcome. Applicable mandatory consumer rights remain unaffected.',
+    changeDeadline: changeDeadlines.en,
+    changeQuestion: 'How can I change or cancel my booking?',
+    earlyCancellation: `${changeDeadlines.en} Sending a request does not change or cancel the booking; our team confirms the outcome. Applicable mandatory consumer rights remain unaffected.`,
     eurTerms: 'EUR is a fixed cash alternative, not a live exchange rate: GBP × 106/85 (£42.50 → €53.00). One-way EUR fares round up to the next €0.50; the round-trip EUR fare is exactly twice that one-way EUR fare. This disclosed rounding is included in the fare, not a separate fee. Each service day pays half the combined quoted total, with no further uplift of either payment.',
     totalFare: 'Combined quoted total',
     paymentSchedule: 'Round-trip payment · 50% / 50%',
@@ -31,7 +41,9 @@ export const paymentCopy = {
     roundTripTerms: 'Der Preis für Hin- und Rückfahrt ist genau das Doppelte des Preises für eine einfache Fahrt. Zahlen Sie 50% des angegebenen Gesamtpreises am Tag des Ankunftstransfers in bar an den Fahrer und die verbleibenden 50% am Tag des Rücktransfers.',
     reverseTerms: 'Beginnt die Hin- und Rückfahrt nicht am Flughafen Dalaman, zahlen Sie 50% des angegebenen Gesamtpreises am Tag des ersten Transfers und die verbleibenden 50% am Tag des zweiten Transfers.',
     refundHandling: 'Nutzen Sie für Änderungen oder Stornierungen „Meine Buchung verwalten“ oder kontaktieren Sie uns. Ihre Buchung bleibt unverändert, bis unser Team das Ergebnis bestätigt. Anwendbare zwingende Verbraucherrechte bleiben unberührt.',
-    earlyCancellation: 'Anfragen mindestens 24 Stunden vor der betroffenen Abholung (Ortszeit Türkiye) verursachen keine zusätzliche DalamanWay-Servicegebühr. Eine Anfrage ändert oder storniert die Buchung nicht; unser Team bestätigt das Ergebnis. Anwendbare zwingende Verbraucherrechte bleiben unberührt.',
+    changeDeadline: changeDeadlines.de,
+    changeQuestion: 'Wie kann ich meine Buchung ändern oder stornieren?',
+    earlyCancellation: `${changeDeadlines.de} Eine Anfrage ändert oder storniert die Buchung nicht; unser Team bestätigt das Ergebnis. Anwendbare zwingende Verbraucherrechte bleiben unberührt.`,
     eurTerms: 'EUR ist eine feste Barzahlungsalternative, kein aktueller Wechselkurs: GBP × 106/85 (£42,50 → €53,00). EUR-Preise für einfache Fahrten werden auf die nächsten €0,50 aufgerundet; der EUR-Preis für Hin- und Rückfahrt ist genau das Doppelte dieses Preises. Diese offengelegte Rundung ist im Fahrpreis enthalten, keine separate Gebühr. An jedem Transfertag wird die Hälfte des angegebenen Gesamtpreises bezahlt, ohne weitere Aufrundung der Zahlungen.',
     totalFare: 'Angegebener Gesamtpreis',
     paymentSchedule: 'Zahlung für Hin- und Rückfahrt · 50% / 50%',
@@ -55,7 +67,9 @@ export const paymentCopy = {
     roundTripTerms: 'Стоимость поездки туда и обратно равна удвоенной стоимости поездки в одну сторону. Оплатите наличными водителю 50% указанной общей стоимости в день трансфера по прибытии и оставшиеся 50% в день обратного трансфера.',
     reverseTerms: 'Если поездка туда и обратно начинается не в аэропорту Даламан, оплатите 50% указанной общей стоимости в день первого трансфера и оставшиеся 50% в день второго трансфера.',
     refundHandling: 'Для изменения или отмены используйте раздел управления бронированием или свяжитесь с нами. Бронирование остаётся без изменений, пока наша команда не подтвердит результат. Применимые обязательные права потребителей сохраняются.',
-    earlyCancellation: 'За запросы не позднее чем за 24 часа до затронутой подачи (местное время Турции) дополнительный сервисный сбор DalamanWay не взимается. Отправка запроса не изменяет и не отменяет бронирование; наша команда подтверждает результат. Применимые обязательные права потребителей сохраняются.',
+    changeDeadline: changeDeadlines.ru,
+    changeQuestion: 'Как изменить или отменить бронирование?',
+    earlyCancellation: `${changeDeadlines.ru} Отправка запроса не изменяет и не отменяет бронирование; наша команда подтверждает результат. Применимые обязательные права потребителей сохраняются.`,
     eurTerms: 'EUR — фиксированный вариант оплаты наличными, а не текущий обменный курс: GBP × 106/85 (£42,50 → €53,00). Цены в EUR за поездку в одну сторону округляются вверх до ближайших €0,50; поездка туда и обратно стоит ровно вдвое больше. Это открыто указанное округление включено в цену, а не является отдельным сбором. В каждый день трансфера оплачивается половина указанной общей стоимости, без дополнительного округления платежей вверх.',
     totalFare: 'Указанная общая стоимость',
     paymentSchedule: 'Оплата поездки туда и обратно · 50% / 50%',
@@ -79,7 +93,9 @@ export const paymentCopy = {
     roundTripTerms: "Gidiş-dönüş ücreti, tek yön ücretinin tam iki katıdır. Belirtilen toplam tutarın %50'sini geliş transferinin hizmet gününde, kalan %50'sini dönüş transferinin hizmet gününde şoförünüze nakit ödeyin.",
     reverseTerms: "Gidiş-dönüş yolculuğu Dalaman Havalimanı dışında başlıyorsa, belirtilen toplam tutarın %50'sini ilk transferin hizmet gününde, kalan %50'sini ikinci transferin hizmet gününde ödeyin.",
     refundHandling: "Değişiklik veya iptaller için Rezervasyonumu Yönet sayfasını kullanın ya da bizimle iletişime geçin. Ekibimiz sonucu onaylayana kadar rezervasyonunuz değişmez. Geçerli zorunlu tüketici hakları saklıdır.",
-    earlyCancellation: "İlgili alınış saatinden en az 24 saat önce (Türkiye yerel saatiyle) yapılan talepler için DalamanWay ek hizmet bedeli alınmaz. Talep göndermek rezervasyonu değiştirmez veya iptal etmez; sonucu ekibimiz onaylar. Geçerli zorunlu tüketici hakları saklıdır.",
+    changeDeadline: changeDeadlines.tr,
+    changeQuestion: 'Rezervasyonumu nasıl değiştirebilir veya iptal edebilirim?',
+    earlyCancellation: `${changeDeadlines.tr} Talep göndermek rezervasyonu değiştirmez veya iptal etmez; sonucu ekibimiz onaylar. Geçerli zorunlu tüketici hakları saklıdır.`,
     eurTerms: "EUR, canlı döviz kuru değil, sabit bir nakit ödeme alternatifidir: GBP × 106/85 (£42,50 → €53,00). Tek yön EUR ücretleri bir sonraki €0,50 katına yukarı yuvarlanır; gidiş-dönüş EUR ücreti tek yön EUR ücretinin tam iki katıdır. Açıklanan yuvarlama fiyata dahildir ve ayrı bir ücret değildir. Her transfer hizmeti gününde belirtilen toplam tutarın yarısı ödenir; iki ödemenin hiçbirine ek artış uygulanmaz.",
     totalFare: "Belirtilen toplam tutar",
     paymentSchedule: "Gidiş-dönüş ödemesi · %50 / %50",

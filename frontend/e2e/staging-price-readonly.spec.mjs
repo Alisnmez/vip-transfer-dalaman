@@ -338,12 +338,13 @@ for (const width of [390,1280]) {
 test('public support address and cancellation terms match before and after JavaScript on TEST', async ({ request, page }) => {
   test.setTimeout(120000)
   let support = ''
-  for (const path of ['/contact', '/booking-policy']) {
+  for (const path of ['/contact', '/booking-policy', '/tr/contact', '/tr/booking-policy']) {
+    const lookup = path.startsWith('/tr/') ? '/tr/booking/lookup' : '/booking/lookup'
     const response = await request.get(site + path)
     expect(response.status()).toBe(200)
     const html = await response.text()
     expect(html).toContain('name="robots" content="noindex,nofollow"')
-    expect(html).toContain('href="/booking/lookup"')
+    expect(html).toContain(`href="${lookup}"`)
     const email = html.match(/href="mailto:([^"]+)"/)?.[1]
     expect(email).toBeTruthy()
     if (!support) support = email
@@ -352,11 +353,46 @@ test('public support address and cancellation terms match before and after JavaS
       expect(html).toContain('at least 24 hours before the affected pickup')
       expect(html).toContain('No online payment. Pay the driver in cash')
     }
+    if (path === '/tr/booking-policy') {
+      expect(html).toContain('24 saat')
+      expect(html).toMatch(/nakit/i)
+    }
     await page.goto(site + path)
     await expect(page.locator('[data-prerender-fallback]')).toHaveCount(0)
     await expect(page.locator('main a[href="mailto:' + support + '"]').first()).toBeVisible()
-    await expect(page.locator('main a[href="/booking/lookup"]').first()).toBeVisible()
+    await expect(page.locator(`main a[href="${lookup}"]`).first()).toBeVisible()
   }
+})
+
+
+test('Railway homepage keeps one branded title, description and visible contact on return', async ({ request, page }) => {
+  const response = await request.get(site + '/')
+  expect(response.status()).toBe(200)
+  const html = await response.text()
+  const title = 'Private Dalaman Airport Transfers | DalamanWay'
+  const description = html.match(/<meta name="description" content="([^"]+)"/)?.[1]
+  expect(description).toContain('GBP')
+  expect(html).toContain(`<title>${title}</title>`)
+  expect(html).toContain(`property="og:title" content="${title}"`)
+  expect(html).toContain(`property="og:description" content="${description}"`)
+  expect(html).toContain('noindex,nofollow')
+  const email = html.match(/href="mailto:([^"]+)"/)?.[1]
+  expect(email).toBeTruthy()
+  const verify = async () => {
+    await expect(page.locator('[data-prerender-fallback]')).toHaveCount(0)
+    await expect(page).toHaveTitle(title)
+    await expect(page.locator('meta[name=description]')).toHaveAttribute('content', description)
+    await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', title)
+    await expect(page.locator('meta[property="og:description"]')).toHaveAttribute('content', description)
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+    await expect(page.locator(`a[href="mailto:${email}"]`).first()).toBeVisible()
+  }
+  await page.goto(site + '/')
+  await verify()
+  await page.locator('a[href="/routes/marmaris"]:visible').first().click()
+  await expect(page).toHaveURL(/\/routes\/marmaris$/)
+  await page.goBack()
+  await verify()
 })
 
 test('all Turkish pages serve Turkish HTML and React without indexing or writes on Railway', async ({ request, page }) => {

@@ -111,11 +111,12 @@ const destinationLinks = destinationRoutes
   .map(({ slug, name }) => `<a href="/routes/${slug}">${name}</a>`)
   .join(' ')
 const guideLinks = '<a href="/guides">Explore local travel guides</a>'
-const email = escapeHtml(resolveSupportEmail(process.env.VITE_SUPPORT_EMAIL))
+const supportEmail = resolveSupportEmail(process.env.VITE_SUPPORT_EMAIL)
+const email = escapeHtml(supportEmail)
 const emailLink = `<a href="mailto:${email}">${email}</a>`
 const payment = paymentCopy.en
 const policySummary = `<h2>Payment</h2><p>${escapeHtml(payment.fixedFare)}</p><p>${escapeHtml(payment.cashSummary)}</p>
-  <h2>Changing or cancelling a transfer</h2><p>${escapeHtml(payment.earlyCancellation)}</p>
+  <h2>Changing or cancelling a transfer</h2><p>${escapeHtml(payment.changeDeadline)}</p>
   <p>For a pickup less than 24 hours away, contact us as soon as possible. We will check availability and explain any applicable cost before you decide.</p>
   <p>${escapeHtml(payment.refundHandling)}</p><p>${emailLink}</p>`
 const homeInformationLinks = '<nav aria-label="Transfer information"><a href="/contact">Contact DalamanWay</a> <a href="/services">Transfer services</a> <a href="/faq">Frequently asked questions</a> <a href="/reviews">Customer reviews</a> <a href="/partners">Partner programme</a> <a href="/booking-policy">Booking and cancellation policy</a></nav>'
@@ -139,7 +140,7 @@ for (const page of landingPages) {
   const canonical = indexable ? `<link rel="canonical" href="${site}/${page.path}" />` : ''
   const robots = indexable ? 'index,follow' : 'noindex,nofollow'
   const organization = production && page.path === ''
-    ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en'))), '/')
+    ? jsonLdScript(organizationData(site, destinationRoutes.map(({ slug }) => routeDestinationName(slug, 'en')), supportEmail), '/')
     : ''
   const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq), `/${page.path}`) : ''
   const moreLinks = (Object.hasOwn(relatedLinks, page.path) ? relatedLinks[page.path] : [])
@@ -223,6 +224,10 @@ for (const base of [...turkishPublicPaths, '/booking/lookup']) {
     body += fleetCatalogue.map(vehicle => `<h2>${escapeHtml(vehicle.name)}</h2><p>Yolcu kapasitesi: ${vehicle.maxPassengers}</p>`).join('')
   } else if (base === '/booking-policy') {
     body += [paymentCopy.tr.fixedFare, paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
+  }
+  if (base === '/contact' || base === '/booking-policy') {
+    body += `<p>Transferinizle ilgili destek için ${emailLink} adresine yazabilirsiniz.</p>
+      <p>Değişiklik veya iptal talebi için <a href="${turkishPath('/booking/lookup')}">Rezervasyonumu Yönet</a> sayfasını kullanın.</p>`
   }
   const html = (base === '/booking' ? bookingTemplate : template)
     .replace('<html lang="en">', '<html lang="tr">')
