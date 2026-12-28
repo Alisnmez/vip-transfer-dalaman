@@ -2351,7 +2351,7 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
 
   await page.goto(site + '/?theme-preview=XMAS_CLASSIC')
   await expect(strip).toHaveClass(/dw-campaign--XMAS_CLASSIC/)
-  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Christmas sale on Dalaman airport transfers')
+  await expect(strip.locator('.dw-campaign-headline')).toHaveText('Christmas offer on Dalaman airport transfers')
   await expect(home.getByRole('heading', { level: 1 })).toHaveText(normalHeading)
   await expect(home.locator('[data-home-art-motif="sleigh-team"]')).toHaveCount(1)
   const cardArt = page.locator('article .dw-home-art--card')
@@ -2406,8 +2406,8 @@ test('the active Gold Line is visible on TEST and the preview never changes the 
   await expect(decoration).toHaveCount(0)
 })
 
-const stripHeadlines = /Christmas sale on Dalaman airport transfers|Weihnachtsrabatt auf Flughafentransfers in Dalaman|Рождественские скидки на трансферы из аэропорта Даламана/
-const restrictedStripHeadlines = /Christmas savings on selected Dalaman transfers|Weihnachtsrabatt auf ausgewählte Dalaman-Transfers|Рождественские скидки на отдельные трансферы из Даламана/
+const stripHeadlines = /Christmas offer on Dalaman airport transfers|Weihnachtsangebot für Flughafentransfers in Dalaman|Рождественское предложение на трансферы из аэропорта Даламана|Dalaman havalimanı transferlerinde Noel fırsatları/
+const restrictedStripHeadlines = /Christmas offer on selected Dalaman transfers|Weihnachtsangebot für ausgewählte Dalaman-Transfers|Рождественское предложение на отдельные трансферы из Даламана|Seçili Dalaman transferlerinde Noel fırsatları/
 for (const width of [390, 1440, 2048]) {
   test(`offer strip fits below navigation across public and booking pages at ${width}px`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
@@ -2480,7 +2480,7 @@ for (const [width, menuId] of [[390, 'mobile-navigation'], [1440, 'explore-navig
   })
 }
 
-for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'], ['ru', 'Узнать цену']]) {
+for (const [language, cta] of [['en', 'See transfer prices'], ['de', 'Transferpreise ansehen'], ['ru', 'Посмотреть цены на трансфер'], ['tr', 'Transfer fiyatlarını görün']]) {
   test(`narrow offer in ${language} remains readable, links to fares, and respects motion preferences`, async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-08T09:00:00Z'))
     await page.setViewportSize({ width: 320, height: 900 })
@@ -2498,9 +2498,10 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     const group = track.locator('.dw-campaign-group:not([data-copy])')
     expect(await strip.evaluate(el => el.scrollWidth === el.clientWidth)).toBe(true)
     const expected = {
-      en: ['Book by 31 December', 'No deposit. Pay your driver.'],
-      de: ['Bis 31. Dezember buchen', 'Keine Anzahlung. Beim Fahrer zahlen.'],
-      ru: ['Бронируйте по 31 декабря', 'Без предоплаты. Оплата водителю.'],
+      en: ['Book by 31 December', 'No deposit. Pay your driver in cash.'],
+      de: ['Bis 31. Dezember buchen', 'Keine Anzahlung. Bar beim Fahrer zahlen.'],
+      ru: ['Бронируйте по 31 декабря', 'Без предоплаты. Оплата водителю наличными.'],
+      tr: ['Son rezervasyon: 31 Aralık', 'Ön ödeme yok. Şoförünüze nakit ödeyin.'],
     }[language]
     await expect(group.locator('[data-message]')).toHaveCount(3)
     await expect(group.locator('[data-message="1"]')).toHaveText(expected[0])
@@ -2536,9 +2537,11 @@ for (const [language, cta] of [['en', 'Check your fare'], ['de', 'Preis ansehen'
     await expect(track).toHaveCSS('animation-play-state', 'running')
     await menuToggle.click()
     const link = strip.getByRole('link', { name: new RegExp(cta) })
-    await expect(link).toHaveAttribute('href', '/booking')
+    const expectedHref = language === 'en' ? '/booking' : (language === 'tr' ? '/tr/booking' : '/booking') + '?destination=' + encodeURIComponent('Marmaris(Any Hotel)')
+    await expect(link).toHaveAttribute('href', expectedHref)
     await link.click()
-    await expect(page).toHaveURL(/\/booking$/)
+    await expect(page).toHaveURL(url => url.pathname === (language === 'tr' ? '/tr/booking' : '/booking') && (language === 'en' || url.searchParams.get('destination') === 'Marmaris(Any Hotel)'))
+    if (language !== 'en') await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
     await expect(page.locator('html')).toHaveAttribute('lang', language)
     await expect(strip.getByRole('link')).toHaveCount(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })

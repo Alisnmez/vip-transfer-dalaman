@@ -7,6 +7,7 @@ import { request } from '../features/booking/api'
 import type { BannerTemplate, CampaignBannerSettings } from '../features/booking/partnerAdminApi'
 import { londonCampaignEndDate } from '../features/booking/londonTime'
 import { parseLanguage, useLanguage } from '../shared/localization/language'
+import { localizedRouteCopy, matchLocalizedRoute } from '../shared/localization/route-locales'
 import type { Language } from '../shared/localization/language'
 import { formatCurrency } from '../features/booking/formatters'
 import { campaignPricingChangeEvent } from '../features/booking/useTransferPrices'
@@ -89,7 +90,7 @@ export function campaignBannerDiscount(campaign: BannerCampaign, language: Langu
     : formatCurrency(value, 'GBP', language)
 }
 const themeHeadlines: Record<BannerTemplate, Record<Language | 'tr', string>> = {
-  MINIMAL: { en: "Dalaman airport transfer sale", de: "Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transfer fırsatları" },
+  MINIMAL: { en: "Start your holiday with a private Dalaman transfer", de: "Starten Sie Ihren Urlaub mit einem privaten Dalaman-Transfer", ru: "Начните отдых с частного трансфера из Даламана", tr: "Tatilinize Dalaman’dan özel transferle başlayın" },
   LUXURY: { en: "Private transfers to your resort for less", de: "Private Transfers zum Urlaubsort zum Sparpreis", ru: "Частный трансфер до курорта со скидкой", tr: "Tatil beldenize özel transfer fırsatı" },
   SEASONAL: { en: "This season’s Dalaman transfer offers", de: "Saisonangebote für Dalaman-Transfers", ru: "Сезонные предложения на трансферы из Даламана", tr: "Dalaman transferlerinde sezon fırsatları" },
   MODERN: { en: "Your Dalaman transfer, now for less", de: "Ihr Dalaman-Transfer jetzt günstiger", ru: "Ваш трансфер из Даламана теперь дешевле", tr: "Dalaman transferinizde tasarruf fırsatı" },
@@ -106,8 +107,8 @@ const themeHeadlines: Record<BannerTemplate, Record<Language | 'tr', string>> = 
   HALLOWEEN: { en: "Halloween sale on Dalaman airport transfers", de: "Halloween-Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки к Хэллоуину на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Cadılar Bayramı fırsatları" },
   BLACK_FRIDAY: { en: "Black Friday deals on Dalaman airport transfers", de: "Black-Friday-Angebote für Flughafentransfers in Dalaman", ru: "Чёрная пятница: скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Black Friday fırsatları" },
   WINTER: { en: "Winter transfer savings from Dalaman Airport", de: "Winterrabatt auf Transfers ab Flughafen Dalaman", ru: "Зимние скидки на трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan kış transfer fırsatları" },
-  XMAS_CLASSIC: { en: "Christmas sale on Dalaman airport transfers", de: "Weihnachtsrabatt auf Flughafentransfers in Dalaman", ru: "Рождественские скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
-  XMAS_PREMIUM: { en: "Christmas sale on Dalaman airport transfers", de: "Weihnachtsrabatt auf Flughafentransfers in Dalaman", ru: "Рождественские скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
+  XMAS_CLASSIC: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
+  XMAS_PREMIUM: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
   EARLY_BOOKING: { en: "Book ahead and save on your Dalaman transfer", de: "Dalaman-Transfer früh buchen und sparen", ru: "Бронируйте трансфер из Даламана заранее и экономьте", tr: "Dalaman transferinizi erken ayırtın, fırsatlardan yararlanın" },
   LAST_MINUTE: { en: "Last-minute plans? Check our transfer offers", de: "Kurzfristige Reise? Entdecken Sie unsere Transferangebote", ru: "Поездка в последний момент? Посмотрите предложения на трансферы", tr: "Son dakika transfer fırsatlarını inceleyin" },
   CLEAN_TRAVEL: { en: "Private airport transfers at discounted fares", de: "Private Flughafentransfers zum Sparpreis", ru: "Частные трансферы из аэропорта со скидкой", tr: "Özel havalimanı transferlerinde fiyat fırsatları" },
@@ -118,9 +119,9 @@ const themeHeadlines: Record<BannerTemplate, Record<Language | 'tr', string>> = 
 }
 
 const copy = {
-  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver.', fare: 'Check your fare', routeFares: 'See fares for your route', pause: 'Pause offer animation', resume: 'Resume offer animation' },
-  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Beim Fahrer zahlen.', fare: 'Preis ansehen', routeFares: 'Preise für Ihre Strecke ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
-  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю.', fare: 'Узнать цену', routeFares: 'Посмотрите цены для вашего маршрута', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
+  en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver in cash.', fare: 'See transfer prices', routeFares: 'See transfer prices', pause: 'Pause offer animation', resume: 'Resume offer animation' },
+  de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Bar beim Fahrer zahlen.', fare: 'Transferpreise ansehen', routeFares: 'Transferpreise ansehen', pause: 'Angebotsanimation pausieren', resume: 'Angebotsanimation fortsetzen' },
+  ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю наличными.', fare: 'Посмотреть цены на трансфер', routeFares: 'Посмотреть цены на трансфер', pause: 'Приостановить анимацию предложения', resume: 'Продолжить анимацию предложения' },
   tr: { offer: 'Özel fırsat', region: 'Güncel transfer fırsatı', included: 'Fiyata zaten dahil', payment: 'Ön ödeme yok. Şoförünüze nakit ödeyin.', fare: 'Transfer fiyatlarını görün', routeFares: 'Güzergâhınızın fiyatlarını görün', pause: 'Fırsat animasyonunu duraklat', resume: 'Fırsat animasyonunu sürdür' },
 }
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
@@ -161,9 +162,9 @@ export function campaignBannerContent(campaign: BannerCampaign, language: Langua
     tr: 'Yalnızca seçili transferlerde',
   }[language]
   const themedHeadline = christmas && campaign.restricted && small ? {
-    en: 'Christmas savings on selected Dalaman transfers',
-    de: 'Weihnachtsrabatt auf ausgewählte Dalaman-Transfers',
-    ru: 'Рождественские скидки на отдельные трансферы из Даламана',
+    en: 'Christmas offer on selected Dalaman transfers',
+    de: 'Weihnachtsangebot für ausgewählte Dalaman-Transfers',
+    ru: 'Рождественское предложение на отдельные трансферы из Даламана',
     tr: 'Seçili Dalaman transferlerinde Noel fırsatları',
   }[language] : themeHeadlines[template][language]
   const showExact = !small && (!override?.includes('{discount}') || campaign.restricted)
@@ -251,7 +252,10 @@ export function CampaignBanner(props: {
   const { pathname, search } = useLocation()
   const previewTheme = testCampaignTheme(typeof window === 'undefined' ? '' : (window.location?.hostname || ''), pathname, search)
   const language = props.language ? parseLanguage(props.language) : globalLanguage
-  const fareHref = /^\/(?:tr\/)?booking(?:\/|$)/i.test(pathname) ? null : language === 'tr' ? '/tr/booking' : '/booking'
+  const route = matchLocalizedRoute(pathname)
+  const bookingPath = language === 'tr' ? '/tr/booking' : '/booking'
+  const fareHref = /^\/(?:tr\/)?booking(?:\/|$)/i.test(pathname) ? null
+    : route ? `${bookingPath}?destination=${encodeURIComponent(localizedRouteCopy[route.slug].destination)}` : bookingPath
   const [campaigns, setCampaigns] = useState<BannerCampaign[]>([])
   const [now, setNow] = useState(() => Date.now())
   const [paused, setPaused] = useState(false)
