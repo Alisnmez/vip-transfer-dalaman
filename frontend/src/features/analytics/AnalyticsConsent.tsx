@@ -5,22 +5,22 @@ import { setAnalyticsConsent } from './analytics'
 const consentCopy = {
   en: {
     preference: 'Analytics preference', title: 'Optional website analytics',
-    description: 'May we use Google Analytics to understand visits and booking steps? This is optional. We do not send names, contact details or booking references. To change your choice later, visit /#analytics-choice.',
+    description: 'May Google Analytics measure visits and booking steps? We exclude names, contact details and booking references. Change later at /#analytics-choice.',
     acceptAnalytics: 'Accept analytics', reject: 'Reject',
   },
   de: {
     preference: 'Analyse-Einstellungen', title: 'Optionale Website-Analyse',
-    description: 'Dürfen wir Google Analytics verwenden, um Besuche und Buchungsschritte besser zu verstehen? Dies ist freiwillig. Wir übermitteln keine Namen, Kontaktdaten oder Buchungsnummern. Ihre Auswahl können Sie unter /#analytics-choice ändern.',
+    description: 'Darf Google Analytics Besuche und Buchungsschritte messen? Ohne Namen, Kontaktdaten oder Buchungsnummern. Änderung unter /#analytics-choice.',
     acceptAnalytics: 'Analyse zulassen', reject: 'Ablehnen',
   },
   ru: {
     preference: 'Настройки аналитики', title: 'Необязательная аналитика сайта',
-    description: 'Можно ли использовать Google Analytics, чтобы изучать посещения и этапы бронирования? Это необязательно. Мы не передаём имена, контактные данные и номера бронирований. Изменить выбор можно на /#analytics-choice.',
+    description: 'Разрешить Google Analytics учитывать визиты и этапы бронирования без имён, контактов и номеров брони? Изменить выбор: /#analytics-choice.',
     acceptAnalytics: 'Разрешить аналитику', reject: 'Отклонить',
   },
   tr: {
     preference: 'Analitik tercihi', title: 'İsteğe bağlı site analitiği',
-    description: 'Ziyaretleri ve rezervasyon adımlarını anlamak için Google Analytics kullanmamıza izin verir misiniz? Bu isteğe bağlıdır. Ad, iletişim bilgisi veya rezervasyon kodu göndermiyoruz. Tercihinizi daha sonra /#analytics-choice adresinde değiştirebilirsiniz.',
+    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını ölçebilir mi? İsim, iletişim bilgisi ve rezervasyon kodu paylaşılmaz. Tercih değişikliği için /#analytics-choice.',
     acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet',
   },
 }
@@ -44,10 +44,10 @@ export function AnalyticsConsent() {
     return null
   }
   return (
-    <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-5 shadow-xl">
+    <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-4 shadow-xl">
       <p className="font-semibold text-slate-900">{copy.title}</p>
-      <p className="mt-2 text-sm text-slate-700">{copy.description}</p>
-      <div className="mt-4 flex gap-3">
+      <p className="mt-1 text-sm text-slate-700">{copy.description}</p>
+      <div className="mt-3 flex flex-wrap gap-3">
         <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
         <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-slate-900" onClick={() => choose(false)}>{copy.reject}</button>
       </div>
