@@ -1,9 +1,10 @@
 import { createContext, useContext } from 'react'
 
-export const languages = { en: 'English', de: 'Deutsch', ru: 'Русский', lt: "Lietuvių" } as const
-export type Language = keyof typeof languages | 'tr'
+// Custom campaign messages accepted by the API. Public locales also use built-in translations.
+export const languages = { en: 'English', de: 'Deutsch', ru: 'Русский' } as const
+export type Language = keyof typeof languages | 'tr' | 'lt'
 export function languageOptions(): Record<Language, string> {
-  return { ...languages, tr: 'Türkçe' }
+  return { ...languages, tr: 'Türkçe', lt: 'Lietuvių' }
 }
 export type LocalizedText = Record<Language, string>
 
