@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
-import { trackAnalyticsEvent } from '../../features/analytics/analytics'
+import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { PriceDisplay } from '../../components/PriceDisplay'
@@ -230,7 +230,7 @@ export function BookingConfirmationPage() {
       saveReceiptToStorages(savedReceipt, availableReceiptStorages())
       if (flow) markBookingFlowComplete(flow)
       setReceipt(savedReceipt)
-      trackAnalyticsEvent('booking_request_submitted')
+      trackBookingStage('booking_request_submitted', flow)
       try {
         sessionStorage.removeItem('bookingTransferInfo')
         sessionStorage.removeItem('bookingPassengerInfo')

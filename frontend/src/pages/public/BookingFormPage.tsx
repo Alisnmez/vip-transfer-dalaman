@@ -11,7 +11,9 @@ import type { Ref } from 'react'
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
-import { trackAnalyticsEvent } from '../../features/analytics/analytics'
+import { trackBookingStage } from '../../features/analytics/analytics'
+import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
+import { bookingFlowId } from '../../features/booking/receipt'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -71,14 +73,16 @@ export function BookingFormPage() {
   const { language } = useLanguage()
   const t = useBookingCopy()
   const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
-  useEffect(() => { trackAnalyticsEvent('booking_started') }, [])
-  const engaged = useRef(false)
-  const invalidAttempt = useRef(false)
-  function trackInteraction() {
-    if (!engaged.current) engaged.current = trackAnalyticsEvent('booking_transfer_engaged')
-  }
   const navigate = useNavigate()
   const { state: journeyState } = useLocation()
+  const flow = bookingFlowId(journeyState)
+  const analyticsAllowed = useAnalyticsConsent()
+  useEffect(() => {
+    if (analyticsAllowed) trackBookingStage('booking_started', flow)
+  }, [analyticsAllowed, flow])
+  function trackInteraction() {
+    trackBookingStage('booking_transfer_engaged', flow)
+  }
   const [searchParams] = useSearchParams()
   const [draft] = useState(readTransferDraft)
   const requestedVehicleId = searchParams.get('vehicle')
@@ -130,6 +134,16 @@ export function BookingFormPage() {
   const effectiveVehicleId = availableVehicles.some((vehicle) => vehicle.id === selectedVehicleId) ? selectedVehicleId : availableVehicles[0]?.id ?? selectedVehicleId
   const price = findTransferPrice(routeDestination, effectiveVehicleId, tripType)
   const priceDisplay = findPriceDisplay(routeDestination, effectiveVehicleId, tripType)
+  // Report only the presently valid selection/visible price, without their values.
+  const routeReady = !!routeDestination && destinations.includes(routeDestination)
+  const vehicleReady = routeReady && availableVehicles.some(vehicle => vehicle.id === effectiveVehicleId)
+  const fareReady = vehicleReady && !pricesLoading && !pricesError && !!priceDisplay && priceDisplay.amount > 0
+  useEffect(() => {
+    if (!analyticsAllowed) return
+    if (routeReady) trackBookingStage('booking_route_selected', flow)
+    if (vehicleReady) trackBookingStage('booking_vehicle_selected', flow)
+    if (fareReady) trackBookingStage('booking_fare_viewed', flow)
+  }, [analyticsAllowed, flow, routeReady, vehicleReady, fareReady])
   const selectedVehicle = bookingVehicles.find((vehicle) => vehicle.id === effectiveVehicleId) ?? bookingVehicles[0]
   const maxAllowedPassengers = selectedVehicle.maxPassengers
   const maxAllowedLuggage = selectedVehicle.maxLuggage
@@ -142,7 +156,7 @@ export function BookingFormPage() {
     event.preventDefault()
     trackInteraction()
     const advanced = advanceTransfer()
-    if (!advanced && !invalidAttempt.current) invalidAttempt.current = trackAnalyticsEvent('booking_transfer_invalid')
+    if (!advanced) trackBookingStage('booking_transfer_invalid', flow)
   }
 
   function advanceTransfer() {
