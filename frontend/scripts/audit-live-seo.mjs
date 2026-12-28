@@ -117,16 +117,16 @@ async function checkSearchIcon(html) {
   const height = png ? bytes.readUInt32BE(20) : 0
   const mime = res.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
   const xRobots = res.headers.get('x-robots-tag') || ''
-  const pixelData = width === height && [192, 1024].includes(width) ? iconPixels(bytes, width) : null
+  const pixelData = width === 1024 && height === 1024 ? iconPixels(bytes, width) : null
   const pixelCrc = pixelData ? crc32(pixelData) : null
   // Both npm test (including Render's build) and the initial CI run check the
   // previous release before deploy. Standalone audits and rechecks stay strict.
   const building = process.env.npm_lifecycle_event === 'test' ||
     (['push', 'pull_request'].includes(process.env.GITHUB_EVENT_NAME) && process.env.GITHUB_RUN_ATTEMPT === '1')
-  const preDeploy = building && width === 192 && height === 192 && pixelCrc === 1445107091 &&
-    logo === new URL('/dalamanway-logo.svg', origin).href
-  const exactMatch = width === 1024 && height === 1024 && pixelData.equals(iconPixels(expected, 1024)) &&
-    logo === new URL(path, origin).href
+  const logoMatches = logo === new URL(path, origin).href
+  const exactMatch = logoMatches && pixelData !== null && pixelData.equals(iconPixels(expected, 1024))
+  // Only the outgoing 1024px navy emblem may still be served before deployment.
+  const preDeploy = building && logoMatches && pixelCrc === 1921648790
   const ok = declared && res.status === 200 && mime === 'image/png' && (preDeploy || exactMatch) &&
     attribute(links[0], 'sizes') === width + 'x' + height &&
     !/\b(?:noindex|none|noimageindex)\b/i.test(xRobots)
