@@ -181,6 +181,7 @@ export function CampaignsPage() {
         <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="break-words font-semibold text-admin-primary">{offer.name}</h3><p className="text-sm">{offer.discountValue}{offer.discountType === 'PERCENTAGE' ? '%' : ' ' + t("GBP / transfer")} · {t(status(offer))}</p></div>
           <button type="button" role="switch" aria-label={t("Enable [0]", offer.name)} aria-checked={offer.active} disabled={processing || loading || !!loadError || editorOpen} onClick={() => toggle(offer)} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 ${offer.active ? 'bg-green-700' : 'bg-slate-400'}`}><span aria-hidden="true" className={`absolute left-1 top-1 h-5 w-5 rounded-full bg-white shadow transition-transform ${offer.active ? 'translate-x-5' : ''}`} /></button>
         </div>
+        {!group.affiliate && offer.code && <p className="break-words text-sm">{t("Coupon:")} {offer.code}</p>}
         {group.affiliate && <dl className="grid gap-3 rounded-lg bg-teal-50 p-3 text-sm sm:grid-cols-2">
           <div><dt className="text-teal-800">{t("Partner")}</dt><dd className="break-words font-semibold">{partners.find(item => item.id === offer.partnerId)?.name ?? t("Partner #[0]", offer.partnerId)}</dd></div>
           <div><dt className="text-teal-800">{t("Coupon code")}</dt><dd className="break-all font-mono font-bold">{offer.code || '—'}</dd></div>
