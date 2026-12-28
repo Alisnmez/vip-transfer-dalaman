@@ -130,9 +130,16 @@ class PartnerLegacySchemaTest {
 
             // Remove only the synthetic conflicting override; retry the verified migration.
             jdbc.update("DELETE FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'");
-            latest.migrate();
+            // Rehearse the deployed V22 boundary, then the isolated portal migration.
+            var deployed = org.flywaydb.core.Flyway.configure().dataSource(fixture).target("22").load();
+            deployed.migrate();
+            assertEquals("22", deployed.info().current().getVersion().getVersion());
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.partner_portal_access')::text", String.class));
+            assertEquals(1, latest.migrate().migrationsExecuted);
             latest.validate();
-            assertEquals("22", latest.info().current().getVersion().getVersion());
+            assertEquals("23", latest.info().current().getVersion().getVersion());
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM partner_portal_access", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM pg_trigger WHERE tgrelid='partners'::regclass AND tgname='partner_portal_deactivated'", Integer.class));
             assertEquals(0, latest.migrate().migrationsExecuted);
             assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE round_trip_price IS DISTINCT FROM price*2", Integer.class));
