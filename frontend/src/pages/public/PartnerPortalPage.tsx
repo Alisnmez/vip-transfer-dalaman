@@ -101,7 +101,7 @@ export function PartnerPortalPage() {
       {preview ? <>
         <p className="mx-auto mb-4 max-w-6xl rounded-lg bg-teal-50 p-4 font-semibold text-teal-900">
           {{ tr: 'Örnek hesap · Tüm tutarlar ve kayıtlar temsilidir.', en: 'Sample account · All amounts and records are fictional.',
-            de: 'Beispielkonto · Alle Beträge und Einträge sind fiktiv.', ru: 'Демо-счёт · Все суммы и записи вымышлены.' }[language]}
+            de: 'Beispielkonto · Alle Beträge und Einträge sind fiktiv.', ru: 'Демо-счёт · Все суммы и записи вымышлены.', lt: "Pavyzdinė paskyra · Visos sumos ir įrašai išgalvoti." }[language]}
         </p>
         <StatementView data={previewStatement} close={() => window.location.replace(window.location.pathname)} />
       </> : data ? <StatementView data={data} close={() => { setData(null); setIssue(null) }} /> :

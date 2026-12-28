@@ -10,8 +10,9 @@ function savedLanguage(): Language {
 }
 
 export function LanguageProvider({ children, routeLanguage }: { children: ReactNode; routeLanguage?: Language }) {
-  const [preferredLanguage, setLanguage] = useState(() => routeLanguage ?? savedLanguage())
-  const language = routeLanguage ?? preferredLanguage
+  const [preferredLanguage, setLanguage] = useState(() => routeLanguage && routeLanguage !== 'en' ? routeLanguage : savedLanguage())
+  // Lithuanian uses the default public URLs. Explicit translated paths take precedence.
+  const language = routeLanguage === 'en' && preferredLanguage === 'lt' ? preferredLanguage : routeLanguage ?? preferredLanguage
 
   useEffect(() => {
     const previousLanguage = document.documentElement.lang

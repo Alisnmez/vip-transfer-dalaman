@@ -35,6 +35,14 @@ const policyCopy = {
     privacy: "Rezervasyon bilgilerinizi nasıl kullanıyoruz?",
     privacyText: "Adınızı, iletişim ve seyahat bilgilerinizi talebinizi incelemek, transferi düzenlemek ve rezervasyonunuz hakkında size ulaşmak için kullanıyoruz. Rezervasyon verilerinizle ilgili sorular için bize şu adresten yazın:",
   },
+  lt: {
+    changes: "Keitimas ir atšaukimas",
+    changesText: "Jei turite kodą, susisiekite per „Mano užsakymas“. Prašymą patikrinsime pagal užsakymo kontaktinius duomenis. Paaiškinsime sąlygas. Pakeitimas ar atšaukimas galioja tik patvirtinus raštu.",
+    manage: "Mano užsakymas",
+    fullPolicy: "24 valandų taisyklė",
+    privacy: "Kaip naudojame jūsų duomenis",
+    privacyText: "Vardą, kontaktus ir kelionės duomenis naudojame prašymui peržiūrėti, pervežimui organizuoti ir su jumis susisiekti. Jei kilo klausimų dėl duomenų, rašykite adresu",
+  },
 }
 
 export function BookingPolicyLinks() {

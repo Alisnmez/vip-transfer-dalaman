@@ -82,46 +82,46 @@ export function campaignBannerActive(campaign: BannerCampaign, now: number) {
   return start <= now && now < end
 }
 export function campaignBannerDiscount(campaign: BannerCampaign, language: Language | 'tr') {
-  const locale = language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : language === 'tr' ? 'tr-TR' : 'en-GB'
+  const locale = language === 'lt' ? 'lt-LT' : language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : language === 'tr' ? 'tr-TR' : 'en-GB'
   const value = Number.isFinite(campaign.value) ? campaign.value : 0
   return campaign.type === 'PERCENTAGE'
     ? language === 'tr' ? `%${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)}` : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)}%`
     : formatCurrency(value, 'GBP', language)
 }
 const themeHeadlines: Record<BannerTemplate, Record<Language | 'tr', string>> = {
-  MINIMAL: { en: "Start your holiday with a private Dalaman transfer", de: "Starten Sie Ihren Urlaub mit einem privaten Dalaman-Transfer", ru: "Начните отдых с частного трансфера из Даламана", tr: "Tatilinize Dalaman’dan özel transferle başlayın" },
-  LUXURY: { en: "Private transfers to your resort for less", de: "Private Transfers zum Urlaubsort zum Sparpreis", ru: "Частный трансфер до курорта со скидкой", tr: "Tatil beldenize özel transfer fırsatı" },
-  SEASONAL: { en: "This season’s Dalaman transfer offers", de: "Saisonangebote für Dalaman-Transfers", ru: "Сезонные предложения на трансферы из Даламана", tr: "Dalaman transferlerinde sezon fırsatları" },
-  MODERN: { en: "Your Dalaman transfer, now for less", de: "Ihr Dalaman-Transfer jetzt günstiger", ru: "Ваш трансфер из Даламана теперь дешевле", tr: "Dalaman transferinizde tasarruf fırsatı" },
-  NEW_YEAR: { en: "New Year sale on Dalaman airport transfers", de: "Neujahrsrabatt auf Flughafentransfers in Dalaman", ru: "Новогодние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde yılbaşı fırsatları" },
-  VALENTINE: { en: "A getaway for two? Save on your airport transfer", de: "Urlaub zu zweit? Sparen Sie beim Flughafentransfer", ru: "Поездка вдвоём? Сэкономьте на трансфере из аэропорта", tr: "İki kişilik tatiliniz için transfer fırsatları" },
-  SPRING: { en: "Spring savings on Dalaman airport transfers", de: "Frühlingsrabatt auf Flughafentransfers in Dalaman", ru: "Весенние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde bahar fırsatları" },
-  EASTER: { en: "Planning an Easter break? Save on your transfer", de: "Osterurlaub geplant? Sparen Sie beim Transfer", ru: "Планируете отдых на Пасху? Сэкономьте на трансфере", tr: "Paskalya tatiliniz için transfer fırsatları" },
-  EARLY_SUMMER: { en: "Early summer deals on Dalaman transfers", de: "Zum Sommerstart beim Dalaman-Transfer sparen", ru: "Скидки на трансферы из Даламана к началу лета", tr: "Yaz başına özel Dalaman transfer fırsatları" },
-  MED_TRAVEL: { en: "Heading to the Turkish coast? Save on your transfer", de: "An die türkische Küste? Sparen Sie beim Transfer", ru: "На побережье Турции? Сэкономьте на трансфере", tr: "Türkiye kıyılarına özel transfer fırsatları" },
-  PEAK_SUMMER: { en: "Summer sale on Dalaman airport transfers", de: "Sommerrabatt auf Flughafentransfers in Dalaman", ru: "Летние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde yaz fırsatları" },
-  LUX_HOLIDAY: { en: "Save on a private transfer to your hotel or villa", de: "Sparen Sie beim Privattransfer zum Hotel oder zur Villa", ru: "Скидка на частный трансфер до отеля или виллы", tr: "Otelinize veya villanıza özel transfer fırsatları" },
-  LATE_SUMMER: { en: "Late summer escape? Save on your Dalaman transfer", de: "Urlaub im Spätsommer? Sparen Sie beim Dalaman-Transfer", ru: "Отдых в конце лета? Сэкономьте на трансфере из Даламана", tr: "Yaz sonu Dalaman transfer fırsatları" },
-  AUTUMN: { en: "Autumn transfer offers from Dalaman Airport", de: "Herbstangebote für Transfers ab Flughafen Dalaman", ru: "Осенние предложения на трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan sonbahar transfer fırsatları" },
-  HALLOWEEN: { en: "Halloween sale on Dalaman airport transfers", de: "Halloween-Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки к Хэллоуину на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Cadılar Bayramı fırsatları" },
-  BLACK_FRIDAY: { en: "Black Friday deals on Dalaman airport transfers", de: "Black-Friday-Angebote für Flughafentransfers in Dalaman", ru: "Чёрная пятница: скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Black Friday fırsatları" },
-  WINTER: { en: "Winter transfer savings from Dalaman Airport", de: "Winterrabatt auf Transfers ab Flughafen Dalaman", ru: "Зимние скидки на трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan kış transfer fırsatları" },
-  XMAS_CLASSIC: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
-  XMAS_PREMIUM: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları" },
-  EARLY_BOOKING: { en: "Book ahead and save on your Dalaman transfer", de: "Dalaman-Transfer früh buchen und sparen", ru: "Бронируйте трансфер из Даламана заранее и экономьте", tr: "Dalaman transferinizi erken ayırtın, fırsatlardan yararlanın" },
-  LAST_MINUTE: { en: "Last-minute plans? Check our transfer offers", de: "Kurzfristige Reise? Entdecken Sie unsere Transferangebote", ru: "Поездка в последний момент? Посмотрите предложения на трансферы", tr: "Son dakika transfer fırsatlarını inceleyin" },
-  CLEAN_TRAVEL: { en: "Private airport transfers at discounted fares", de: "Private Flughafentransfers zum Sparpreis", ru: "Частные трансферы из аэропорта со скидкой", tr: "Özel havalimanı transferlerinde fiyat fırsatları" },
-  GOLD_LINE: { en: "Save on private transfers from Dalaman Airport", de: "Sparen Sie bei Privattransfers ab Flughafen Dalaman", ru: "Скидки на частные трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan özel transfer fırsatları" },
-  MED_BREEZE: { en: "From Dalaman to the coast for less", de: "Von Dalaman günstiger an die Küste", ru: "Из Даламана на побережье со скидкой", tr: "Dalaman'dan sahil beldelerine transfer fırsatları" },
-  SOFT_NEUTRAL: { en: "Save on the ride to your hotel or villa", de: "Sparen Sie bei der Fahrt zum Hotel oder zur Villa", ru: "Поездка до отеля или виллы со скидкой", tr: "Otelinize veya villanıza transfer fırsatları" },
-  AIRPORT_MOTION: { en: "Landing at Dalaman? Save on your onward transfer", de: "Landung in Dalaman? Sparen Sie beim Transfer", ru: "Прилетаете в Даламан? Сэкономьте на трансфере", tr: "Dalaman'a mı geliyorsunuz? Transfer fırsatlarını inceleyin" },
+  MINIMAL: { en: "Start your holiday with a private Dalaman transfer", de: "Starten Sie Ihren Urlaub mit einem privaten Dalaman-Transfer", ru: "Начните отдых с частного трансфера из Даламана", tr: "Tatilinize Dalaman’dan özel transferle başlayın", lt: "Pradėkite atostogas privačiu pervežimu iš Dalamano" },
+  LUXURY: { en: "Private transfers to your resort for less", de: "Private Transfers zum Urlaubsort zum Sparpreis", ru: "Частный трансфер до курорта со скидкой", tr: "Tatil beldenize özel transfer fırsatı", lt: "Privatus pervežimas į kurortą pigiau" },
+  SEASONAL: { en: "This season’s Dalaman transfer offers", de: "Saisonangebote für Dalaman-Transfers", ru: "Сезонные предложения на трансферы из Даламана", tr: "Dalaman transferlerinde sezon fırsatları", lt: "Šio sezono pervežimų iš Dalamano pasiūlymai" },
+  MODERN: { en: "Your Dalaman transfer, now for less", de: "Ihr Dalaman-Transfer jetzt günstiger", ru: "Ваш трансфер из Даламана теперь дешевле", tr: "Dalaman transferinizde tasarruf fırsatı", lt: "Pervežimas iš Dalamano dabar pigesnis" },
+  NEW_YEAR: { en: "New Year sale on Dalaman airport transfers", de: "Neujahrsrabatt auf Flughafentransfers in Dalaman", ru: "Новогодние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde yılbaşı fırsatları", lt: "Naujametinė nuolaida pervežimams iš Dalamano oro uosto" },
+  VALENTINE: { en: "A getaway for two? Save on your airport transfer", de: "Urlaub zu zweit? Sparen Sie beim Flughafentransfer", ru: "Поездка вдвоём? Сэкономьте на трансфере из аэропорта", tr: "İki kişilik tatiliniz için transfer fırsatları", lt: "Kelionė dviese? Sutaupykite keliaudami iš oro uosto" },
+  SPRING: { en: "Spring savings on Dalaman airport transfers", de: "Frühlingsrabatt auf Flughafentransfers in Dalaman", ru: "Весенние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde bahar fırsatları", lt: "Pavasario nuolaidos pervežimams iš Dalamano oro uosto" },
+  EASTER: { en: "Planning an Easter break? Save on your transfer", de: "Osterurlaub geplant? Sparen Sie beim Transfer", ru: "Планируете отдых на Пасху? Сэкономьте на трансфере", tr: "Paskalya tatiliniz için transfer fırsatları", lt: "Planuojate Velykų atostogas? Sutaupykite kelionei" },
+  EARLY_SUMMER: { en: "Early summer deals on Dalaman transfers", de: "Zum Sommerstart beim Dalaman-Transfer sparen", ru: "Скидки на трансферы из Даламана к началу лета", tr: "Yaz başına özel Dalaman transfer fırsatları", lt: "Vasaros pradžios pasiūlymai keliaujantiems iš Dalamano" },
+  MED_TRAVEL: { en: "Heading to the Turkish coast? Save on your transfer", de: "An die türkische Küste? Sparen Sie beim Transfer", ru: "На побережье Турции? Сэкономьте на трансфере", tr: "Türkiye kıyılarına özel transfer fırsatları", lt: "Vykstate į Turkijos pakrantę? Sutaupykite kelionei" },
+  PEAK_SUMMER: { en: "Summer sale on Dalaman airport transfers", de: "Sommerrabatt auf Flughafentransfers in Dalaman", ru: "Летние скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde yaz fırsatları", lt: "Vasaros nuolaidos pervežimams iš Dalamano oro uosto" },
+  LUX_HOLIDAY: { en: "Save on a private transfer to your hotel or villa", de: "Sparen Sie beim Privattransfer zum Hotel oder zur Villa", ru: "Скидка на частный трансфер до отеля или виллы", tr: "Otelinize veya villanıza özel transfer fırsatları", lt: "Sutaupykite vykdami privačiu automobiliu į viešbutį ar vilą" },
+  LATE_SUMMER: { en: "Late summer escape? Save on your Dalaman transfer", de: "Urlaub im Spätsommer? Sparen Sie beim Dalaman-Transfer", ru: "Отдых в конце лета? Сэкономьте на трансфере из Даламана", tr: "Yaz sonu Dalaman transfer fırsatları", lt: "Vasaros pabaigos atostogos? Iš Dalamano keliaukite pigiau" },
+  AUTUMN: { en: "Autumn transfer offers from Dalaman Airport", de: "Herbstangebote für Transfers ab Flughafen Dalaman", ru: "Осенние предложения на трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan sonbahar transfer fırsatları", lt: "Rudens pasiūlymai pervežimams iš Dalamano oro uosto" },
+  HALLOWEEN: { en: "Halloween sale on Dalaman airport transfers", de: "Halloween-Rabatt auf Flughafentransfers in Dalaman", ru: "Скидки к Хэллоуину на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Cadılar Bayramı fırsatları", lt: "Helovino nuolaidos pervežimams iš Dalamano oro uosto" },
+  BLACK_FRIDAY: { en: "Black Friday deals on Dalaman airport transfers", de: "Black-Friday-Angebote für Flughafentransfers in Dalaman", ru: "Чёрная пятница: скидки на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Black Friday fırsatları", lt: "Juodojo penktadienio pasiūlymai pervežimams iš Dalamano oro uosto" },
+  WINTER: { en: "Winter transfer savings from Dalaman Airport", de: "Winterrabatt auf Transfers ab Flughafen Dalaman", ru: "Зимние скидки на трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan kış transfer fırsatları", lt: "Žiemą iš Dalamano oro uosto keliaukite pigiau" },
+  XMAS_CLASSIC: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları", lt: "Kalėdinis pervežimų iš Dalamano oro uosto pasiūlymas" },
+  XMAS_PREMIUM: { en: "Christmas offer on Dalaman airport transfers", de: "Weihnachtsangebot für Flughafentransfers in Dalaman", ru: "Рождественское предложение на трансферы из аэропорта Даламана", tr: "Dalaman havalimanı transferlerinde Noel fırsatları", lt: "Kalėdinis pervežimų iš Dalamano oro uosto pasiūlymas" },
+  EARLY_BOOKING: { en: "Book ahead and save on your Dalaman transfer", de: "Dalaman-Transfer früh buchen und sparen", ru: "Бронируйте трансфер из Даламана заранее и экономьте", tr: "Dalaman transferinizi erken ayırtın, fırsatlardan yararlanın", lt: "Užsisakykite pervežimą iš Dalamano iš anksto ir sutaupykite" },
+  LAST_MINUTE: { en: "Last-minute plans? Check our transfer offers", de: "Kurzfristige Reise? Entdecken Sie unsere Transferangebote", ru: "Поездка в последний момент? Посмотрите предложения на трансферы", tr: "Son dakika transfer fırsatlarını inceleyin", lt: "Paskutinės minutės planai? Peržiūrėkite pasiūlymus" },
+  CLEAN_TRAVEL: { en: "Private airport transfers at discounted fares", de: "Private Flughafentransfers zum Sparpreis", ru: "Частные трансферы из аэропорта со скидкой", tr: "Özel havalimanı transferlerinde fiyat fırsatları", lt: "Privatūs pervežimai iš oro uosto su nuolaida" },
+  GOLD_LINE: { en: "Save on private transfers from Dalaman Airport", de: "Sparen Sie bei Privattransfers ab Flughafen Dalaman", ru: "Скидки на частные трансферы из аэропорта Даламана", tr: "Dalaman Havalimanı'ndan özel transfer fırsatları", lt: "Sutaupykite keliaudami iš Dalamano oro uosto" },
+  MED_BREEZE: { en: "From Dalaman to the coast for less", de: "Von Dalaman günstiger an die Küste", ru: "Из Даламана на побережье со скидкой", tr: "Dalaman'dan sahil beldelerine transfer fırsatları", lt: "Iš Dalamano į pakrantę pigiau" },
+  SOFT_NEUTRAL: { en: "Save on the ride to your hotel or villa", de: "Sparen Sie bei der Fahrt zum Hotel oder zur Villa", ru: "Поездка до отеля или виллы со скидкой", tr: "Otelinize veya villanıza transfer fırsatları", lt: "Į viešbutį ar vilą vykite pigiau" },
+  AIRPORT_MOTION: { en: "Landing at Dalaman? Save on your onward transfer", de: "Landung in Dalaman? Sparen Sie beim Transfer", ru: "Прилетаете в Даламан? Сэкономьте на трансфере", tr: "Dalaman'a mı geliyorsunuz? Transfer fırsatlarını inceleyin", lt: "Leidžiatės Dalamane? Sutaupykite tęsdami kelionę" },
 }
 
 const copy = {
   en: { offer: 'Special offer', region: 'Current transfer offer', included: 'Already included in the fare', payment: 'No deposit. Pay your driver in cash.', fare: 'See transfer prices', routeFares: 'See transfer prices' },
   de: { offer: 'Aktuelles Angebot', region: 'Aktuelles Transferangebot', included: 'Bereits im Fahrpreis enthalten', payment: 'Keine Anzahlung. Bar beim Fahrer zahlen.', fare: 'Transferpreise ansehen', routeFares: 'Transferpreise ansehen' },
   ru: { offer: 'Спецпредложение', region: 'Текущее предложение на трансфер', included: 'Скидка уже включена в стоимость', payment: 'Без предоплаты. Оплата водителю наличными.', fare: 'Посмотреть цены на трансфер', routeFares: 'Посмотреть цены на трансфер' },
-  tr: { offer: 'Özel fırsat', region: 'Güncel transfer fırsatı', included: 'Fiyata zaten dahil', payment: 'Ön ödeme yok. Şoförünüze nakit ödeyin.', fare: 'Transfer fiyatlarını görün', routeFares: 'Güzergâhınızın fiyatlarını görün' },
+  tr: { offer: 'Özel fırsat', region: 'Güncel transfer fırsatı', included: 'Fiyata zaten dahil', payment: 'Ön ödeme yok. Şoförünüze nakit ödeyin.', fare: 'Transfer fiyatlarını görün', routeFares: 'Güzergâhınızın fiyatlarını görün' }, lt: { offer: "Specialus pasiūlymas", region: "Aktualus pervežimo pasiūlymas", included: "Jau įskaičiuota į kainą", payment: "Be avanso. Mokėkite vairuotojui grynaisiais.", fare: "Peržiūrėti kainas", routeFares: "Peržiūrėti kainas" },
 }
 const ukYear = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric' })
 const ukTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -132,7 +132,7 @@ export function campaignBannerContent(campaign: BannerCampaign, language: Langua
   const template = campaignBannerAppearance(campaign).template
   const fullDate = londonCampaignEndDate(campaign.endsAt, language)
   const expiry = Date.parse(campaign.endsAt ?? '')
-  const locale = language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : language === 'tr' ? 'tr-TR' : 'en-GB'
+  const locale = language === 'lt' ? 'lt-LT' : language === 'de' ? 'de-DE' : language === 'ru' ? 'ru-RU' : language === 'tr' ? 'tr-TR' : 'en-GB'
   const date = fullDate && ukYear.format(expiry - 1) === ukYear.format(now)
     ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/London', day: 'numeric', month: 'long' }).format(expiry - 1)
     : fullDate
@@ -141,30 +141,30 @@ export function campaignBannerContent(campaign: BannerCampaign, language: Langua
     en: `Book by ${date}${time !== '00:00' ? ` · ${time} UK time` : ''}`,
     de: `Bis ${date}${time !== '00:00' ? `, ${time} Uhr (UK-Zeit)` : ''} buchen`,
     ru: `Бронируйте по ${date}${time !== '00:00' ? ` до ${time} по времени Великобритании` : ''}`,
-    tr: `Son rezervasyon: ${date}${time !== '00:00' ? ` · ${time} Birleşik Krallık saati` : ''}`,
+    tr: `Son rezervasyon: ${date}${time !== '00:00' ? ` · ${time} Birleşik Krallık saati` : ''}`, lt: `Užsisakykite iki ${date}${time !== '00:00' ? ` · ${time} JK laiku` : ''}`,
   }[language] : ''
   const values: Record<string, string> = { name: campaign.name?.trim() || labels.offer, discount, endDate: fullDate }
-  const override = language === 'tr' ? undefined : campaign.bannerMessage?.[language]?.trim()
+  const override = language === 'tr' || language === 'lt' ? undefined : campaign.bannerMessage?.[language]?.trim()
   const custom = override?.replace(/\{(name|discount|endDate)\}/g, (_, key: string) => values[key])
   const small = campaign.type === 'PERCENTAGE' && campaign.value === 5
   const exact = {
     en: `${discount} off ${campaign.restricted ? 'selected transfers' : 'transfers'}`,
     de: `${discount} Rabatt auf ${campaign.restricted ? 'ausgewählte Transfers' : 'Transfers'}`,
     ru: `Скидка ${discount} на ${campaign.restricted ? 'некоторые трансферы' : 'трансферы'}`,
-    tr: `${campaign.restricted ? 'Seçili transferlerde' : 'Transferlerde'} ${discount} indirim`,
+    tr: `${campaign.restricted ? 'Seçili transferlerde' : 'Transferlerde'} ${discount} indirim`, lt: `${discount} nuolaida ${campaign.restricted ? 'atrinktiems pervežimams' : 'pervežimams'}`,
   }[language]
   const christmas = template === 'XMAS_CLASSIC' || template === 'XMAS_PREMIUM'
   const restrictedScope = {
     en: 'Selected transfers only',
     de: 'Nur ausgewählte Transfers',
     ru: 'Только на отдельные трансферы',
-    tr: 'Yalnızca seçili transferlerde',
+    tr: 'Yalnızca seçili transferlerde', lt: "Tik atrinktiems pervežimams",
   }[language]
   const themedHeadline = christmas && campaign.restricted && small ? {
     en: 'Christmas offer on selected Dalaman transfers',
     de: 'Weihnachtsangebot für ausgewählte Dalaman-Transfers',
     ru: 'Рождественское предложение на отдельные трансферы из Даламана',
-    tr: 'Seçili Dalaman transferlerinde Noel fırsatları',
+    tr: 'Seçili Dalaman transferlerinde Noel fırsatları', lt: "Kalėdinis pasiūlymas atrinktiems pervežimams iš Dalamano",
   }[language] : themeHeadlines[template][language]
   const showExact = !small && (!override?.includes('{discount}') || campaign.restricted)
   const showScope = small && campaign.restricted && (!christmas || !!custom)

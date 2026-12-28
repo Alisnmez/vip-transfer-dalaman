@@ -21,7 +21,7 @@ const translations = {
     resume: "Yolcu fotoğraflarını oynat",
     more: "Yolcu galerisine bak",
     alt: "Özel transfer aracının içinde oturan yolcular",
-  },
+  }, lt: { heading: "Mūsų keleiviai", pause: "Pristabdyti nuotraukas", resume: "Tęsti nuotraukų peržiūrą", more: "Žiūrėti galeriją", alt: "Keleiviai privačiame automobilyje" },
 }
 
 export function GuestPhotos({ gallery = false }: { gallery?: boolean }) {

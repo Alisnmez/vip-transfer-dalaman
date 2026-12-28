@@ -82,3 +82,12 @@ test('Turkish is selectable independently from the legacy campaign input languag
   assert.doesNotMatch(source('shared/localization/language.ts').match(/export const languages =[^\n]*/)[0], /tr:/)
   assert.match(source('shared/localization/language.ts'), /tr: 'Türkçe'/)
 })
+
+test('Lithuanian supports every checkout message and keeps route prices keyed by the original destination', async () => {
+  const { lithuanianBookingCopy } = await import('../src/shared/localization/lithuanianBookingCopy.ts')
+  const { destinationLabel } = await import('../src/shared/localization/destinationLabels.ts')
+  assert.deepEqual([...lithuanianBookingCopy.keys()].sort(), [...turkishBookingCopy.keys()].sort())
+  for (const [key, value] of lithuanianBookingCopy) assert.ok(value.trim(), key)
+  assert.equal(destinationLabel('Marmaris(Any Hotel)', 'lt'), 'Marmaris (bet kuris viešbutis)')
+  assert.equal(destinationLabel('Marmaris(Any Hotel)', 'en'), 'Marmaris(Any Hotel)')
+})

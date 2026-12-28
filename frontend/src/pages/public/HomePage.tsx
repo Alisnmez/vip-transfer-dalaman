@@ -1,3 +1,4 @@
+import { lithuanianGuides } from '../../content/guides/lithuanianGuides'
 import { supportEmail } from '../../features/booking/support'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
@@ -208,6 +209,54 @@ const homeCopy = {
     gocekAlt: "Göcek",
     lagoonAlt: "Türkiye'nin Ölüdeniz lagününün havadan görünümü",
   },
+  lt: {
+    hero: "Privatūs pervežimai iš Dalamano oro uosto",
+    intro: "Iš Dalamano oro uosto privačiu automobiliu nuvyksite į viešbutį, vilą ar prieplauką. Palyginkite kainas svarais sterlingų į vieną ar abi puses vykstant į Marmarį, Fetiją, Ölüdeniz ir kitus kurortus.",
+    book: "Užsisakyti",
+    routes: "Maršrutai ir kainos",
+    assistance: "Pagalba užsakant",
+    assistanceDetail: "Kartu su užsakymu pateikite kelionės duomenis.",
+    estimates: "Aiškios kainos",
+    paymentHighlight: "Internetu mokėti nereikia. Vairuotojui mokėkite grynaisiais svarais arba nurodytą sumą eurais.",
+    returnHighlight: "Į abi puses – po 50 % kiekvienos kelionės dieną.",
+    drivers: "Profesionalūs vairuotojai",
+    driversDetail: "Stebime skrydį ir nemokamai laukiame 60 min. po nusileidimo.",
+    vehicles: "Mūsų automobiliai",
+    vehiclesIntro: "Pasirinkite kelionei tinkamą automobilį.",
+    allVehicles: "Visi automobiliai",
+    options: "Variantai ir kainos",
+    popular: "Populiarūs maršrutai",
+    badge: "MARŠRUTAS IŠ DALAMANO",
+    fethiye: "Dalamanas – Fetija",
+    fethiyeDetail: "Užsisakykite privatų pervežimą į Fetiją ir patikrinkite kainą.",
+    viewPrice: "Peržiūrėti kainas",
+    gocek: "Dalamanas – Göcek",
+    marmaris: "Marmaris",
+    oludeniz: "Ölüdeniz",
+    cta: "Pasiruošę kelionei?",
+    ctaDetail: "Užsisakykite internetu. Prieš pateikdami užsakymą patikrinkite kainą.",
+    request: "Užsisakyti pervežimą",
+    contact: "Susisiekite",
+    homeLabel: "„DalamanWay“ pradžia",
+    logo: "DalamanWay – privatūs pervežimai iš oro uosto",
+    services: "Paslaugos",
+    fleet: "Automobiliai",
+    faq: "DUK",
+    reviews: "Keleivių atsiliepimai",
+    rights: "DalamanWay. Visos teisės saugomos.",
+    tagline: "Privatūs pervežimai iš Dalamano į Turkio pakrantę.",
+    explore: "Daugiau",
+    help: "Klientų aptarnavimas",
+    routesLabel: "Maršrutai ir kainos",
+    guidesLabel: "Kelionių vadovai",
+    manage: "Mano užsakymas",
+    booking: "Užsisakyti pervežimą",
+    note: "Rūpinamės jūsų kelione.",
+    photo: "Ölüdeniz nuotrauka",
+    marinaAlt: "Fetijos prieplauka",
+    gocekAlt: "Göcek",
+    lagoonAlt: "Žydrosios lagūnos vaizdas iš oro, Ölüdeniz, Turkija",
+  },
 }
 
 export function HomePage() {
@@ -327,15 +376,15 @@ export function HomePage() {
                 <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
-                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label={language === 'tr' ? 'Araç konfor özellikleri' : 'Vehicle comfort features'}>
+                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label={language === 'lt' ? 'Automobilio patogumai' : language === 'tr' ? 'Araç konfor özellikleri' : 'Vehicle comfort features'}>
                   {[
                     ['wifi', 'Wi-Fi'],
-                    ['ac_unit', language === 'tr' ? 'Klima' : 'A/C'],
+                    ['ac_unit', language === 'lt' ? 'Oro kondicionierius' : language === 'tr' ? 'Klima' : 'A/C'],
                     ['usb', 'USB'],
-                    ['water_drop', language === 'tr' ? 'Ücretsiz su ve içecekler' : language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
+                    ['water_drop', language === 'lt' ? 'Nemokamas vanduo ir gėrimai' : language === 'tr' ? 'Ücretsiz su ve içecekler' : language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
                     ['tv', 'TV'],
-                    ['airline_seat_recline_extra', language === 'tr' ? 'Deri koltuklar' : 'Leather seats'],
-                    ['child_care', language === 'tr' ? 'Talep üzerine çocuk koltuğu' : 'Child seats on request'],
+                    ['airline_seat_recline_extra', language === 'lt' ? 'Odinės sėdynės' : language === 'tr' ? 'Deri koltuklar' : 'Leather seats'],
+                    ['child_care', language === 'lt' ? 'Vaikiškos kėdutės pagal pageidavimą' : language === 'tr' ? 'Talep üzerine çocuk koltuğu' : 'Child seats on request'],
                   ].map(([icon, label]) => (
                     <span key={label} className="inline-flex items-center gap-1 rounded-md border border-outline-variant bg-white px-2 py-1 text-on-surface-variant">
                       <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base text-secondary">{icon}</span>{label}
@@ -436,26 +485,26 @@ export function HomePage() {
         </div>
       </section>
 
-      {(language === 'en' || language === 'tr') && (
+      {(language === 'en' || language === 'tr' || language === 'lt') && (
         <section aria-labelledby="travel-guides-title" className="border-b border-outline bg-background py-16 sm:py-20">
           <div className="mx-auto max-w-container-max px-gutter">
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">{language === 'tr' ? 'Dalaman transfer ve seyahat rehberleri' : 'Dalaman transfer and travel guides'}</h2>
-                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">{language === 'tr' ? 'Dalaman Havalimanı’ndan Fethiye ve Marmaris’e ulaşım seçeneklerini karşılaştırın veya Dalyan, Kayaköy ve Ölüdeniz gezilerinizi planlayın.' : 'Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.'}</p>
+                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">{language === 'lt' ? 'Pervežimai ir kelionių vadovai' : language === 'tr' ? 'Dalaman transfer ve seyahat rehberleri' : 'Dalaman transfer and travel guides'}</h2>
+                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">{language === 'lt' ? 'Palyginkite keliones iš Dalamano oro uosto į Fetiją ir Marmarį arba suplanuokite dieną Daljane.' : language === 'tr' ? 'Dalaman Havalimanı’ndan Fethiye ve Marmaris’e ulaşım seçeneklerini karşılaştırın veya Dalyan, Kayaköy ve Ölüdeniz gezilerinizi planlayın.' : 'Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.'}</p>
               </div>
               <Link className="shrink-0 self-start rounded-lg border border-outline bg-white px-5 py-3 font-bold text-primary hover:border-secondary sm:self-auto" to={href('/guides')}>
-                {language === 'tr' ? 'Tüm seyahat rehberleri' : 'View all travel guides'}
+                {language === 'lt' ? 'Visi kelionių vadovai' : language === 'tr' ? 'Tüm seyahat rehberleri' : 'View all travel guides'}
               </Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {travelGuides.map((guide) => (
                 <article key={guide.path} className="flex min-w-0 flex-col rounded-2xl border border-outline bg-white p-6 shadow-sm">
-                  <p className="mb-2 text-sm font-semibold text-secondary">{language === 'tr' ? turkishGuides[guide.path].category : guide.category}</p>
+                  <p className="mb-2 text-sm font-semibold text-secondary">{language === 'lt' ? lithuanianGuides[guide.path].category : language === 'tr' ? turkishGuides[guide.path].category : guide.category}</p>
                   <h3 className="mb-3 text-xl font-bold leading-snug text-on-surface">
-                    <Link className="hover:underline focus-visible:underline" to={href(guide.path)}>{language === 'tr' ? turkishGuides[guide.path].title : guide.title}</Link>
+                    <Link className="hover:underline focus-visible:underline" to={href(guide.path)}>{language === 'lt' ? lithuanianGuides[guide.path].title : language === 'tr' ? turkishGuides[guide.path].title : guide.title}</Link>
                   </h3>
-                  <p className="leading-7 text-on-surface-variant">{language === 'tr' ? turkishGuides[guide.path].cardDescription : guide.cardDescription}</p>
+                  <p className="leading-7 text-on-surface-variant">{language === 'lt' ? lithuanianGuides[guide.path].cardDescription : language === 'tr' ? turkishGuides[guide.path].cardDescription : guide.cardDescription}</p>
                 </article>
               ))}
             </div>

@@ -2,7 +2,7 @@ import type { Language } from '../../shared/localization/language'
 
 /** Shared public currency format; GBP remains the server's canonical fare currency. */
 export function formatCurrency(price: number, currency: 'GBP' | 'EUR' = 'GBP', language: Language | 'tr' = 'en'): string {
-  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }[language]
+  const locale = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR', lt: "lt-LT" }[language]
   return new Intl.NumberFormat(locale, {
     style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(price)
@@ -23,16 +23,17 @@ export function turkeyNowLocal(): string {
 
 // Presentation only. Preserve local wall-clock values in the API, drafts and receipts.
 export function bookingScheduleLabel(value: string, language: Language): string {
+  if (language === 'lt') return value.replace('T', ' ').slice(0, 16)
   return language === 'tr'
     ? value.replace(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?$/, '$3.$2.$1 $4')
     : value
 }
 
 export function bookingTripLabel(value: string | null | undefined, language: Language) {
-  if (!value || language !== 'tr') return value
+  if (!value || (language !== 'tr' && language !== 'lt')) return value
   switch (value.trim().toLowerCase().replace(/[_ ]/g, '-')) {
-    case 'one-way': return 'Tek Yön'
-    case 'round-trip': return 'Gidiş-Dönüş'
+    case 'one-way': return language === 'lt' ? 'Į vieną pusę' : 'Tek Yön'
+    case 'round-trip': return language === 'lt' ? 'Į abi puses' : 'Gidiş-Dönüş'
     default: return value
   }
 }

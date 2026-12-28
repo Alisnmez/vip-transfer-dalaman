@@ -1,10 +1,12 @@
 import { useLanguage, type Language } from './language'
 
+import { lithuanianBookingCopy } from './lithuanianBookingCopy'
 import { turkishBookingCopy } from './turkishBookingCopy'
 import { destinationGroupLabel, destinationLabel } from './destinationLabels'
 
 const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, string>> = {
   tr: turkishBookingCopy,
+  lt: lithuanianBookingCopy,
   de: new Map([
     ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Vor- und Nachname müssen jeweils mindestens zwei Buchstaben enthalten. Verwenden Sie keine Zahlen oder Symbole."],
     ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Ihre Buchungsanfrage ist eingegangen, aber die Buchungsnummer konnte nicht angezeigt werden. Bitte kontaktieren Sie unseren Kundenservice und buchen Sie nicht erneut."],

@@ -133,6 +133,37 @@ const reviewsCopy = {
     loadError: "Yorumlar yüklenemedi. Tekrar deneyin.",
     submitError: "Yorumunuz gönderilemedi. Daha sonra tekrar deneyin.",
   },
+  lt: {
+    eyebrow: "Jūsų patirtis",
+    title: "Keleivių atsiliepimai",
+    intro: "Vertiname keleivių nuomonę. Čia skelbsime tikrus klientų atsiliepimus.",
+    published: "Paskelbti klientų atsiliepimai",
+    pages: "Atsiliepimų puslapiai",
+    previous: "Ankstesnis",
+    page: "Puslapis",
+    of: "iš",
+    next: "Kitas",
+    share: "Palikti atsiliepimą",
+    experience: "Pasidalykite įspūdžiais",
+    guidance: "Papasakokite apie kelionę. Prieš paskelbdami peržiūrėsime atsiliepimą.",
+    name: "Jūsų vardas",
+    required: "* privaloma",
+    rating: "Įvertinimas",
+    choose: "Skirkite nuo 1 iki 5 žvaigždučių",
+    select: "Pasirinkite įvertinimą",
+    review: "Jūsų atsiliepimas",
+    permission: "Sutinku, kad po peržiūros mano vardas ir atsiliepimas būtų paskelbti šioje svetainėje.",
+    submitting: "Siunčiama…",
+    submit: "Pateikti atsiliepimą",
+    success: "Ačiū! Atsiliepimą gavome. Jis bus paskelbtas po patvirtinimo.",
+    book: "Užsisakykite pervežimą",
+    unauthorized: "Administratoriaus sesija negalioja. Prisijunkite iš naujo.",
+    conflict: "Atsiliepimo būsena pasikeitė. Atnaujinkite puslapį.",
+    limit: "Per daug užklausų. Palaukite ir bandykite dar kartą.",
+    invalid: "Patikrinkite atsiliepimo formą.",
+    loadError: "Nepavyko įkelti atsiliepimų. Bandykite dar kartą.",
+    submitError: "Nepavyko pateikti atsiliepimo. Bandykite vėliau.",
+  },
 }
 
 const feedbackKeys: Record<string, keyof typeof reviewsCopy.en> = {
@@ -145,22 +176,22 @@ const feedbackKeys: Record<string, keyof typeof reviewsCopy.en> = {
   ["Unable to submit your review. Please try again later."]: "submitError",
 }
 
-function ratingText(language: 'en' | 'de' | 'ru' | 'tr', value: number) {
+function ratingText(language: 'en' | 'de' | 'ru' | 'tr' | 'lt', value: number) {
   return {
     en: `${value} out of 5 stars`,
     de: `${value} von 5 Sternen`,
     ru: `${value} из 5 звёзд`,
-    tr: `5 üzerinden ${value} yıldız`,
+    tr: `5 üzerinden ${value} yıldız`, lt: `${value} iš 5 žvaigždučių`,
   }[language]
 }
 
-function starLabel(language: 'en' | 'de' | 'ru' | 'tr', count: number) {
+function starLabel(language: 'en' | 'de' | 'ru' | 'tr' | 'lt', count: number) {
   const plural = count !== 1
   return {
     en: plural ? ' stars' : ' star',
     de: plural ? ' Sterne' : ' Stern',
     ru: count === 5 ? ' звёзд' : plural ? ' звезды' : ' звезда',
-    tr: ' yıldız',
+    tr: ' yıldız', lt: plural ? " žvaigždutės" : " žvaigždutė",
   }[language]
 }
 

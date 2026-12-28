@@ -553,3 +553,42 @@ for (const [slug, value] of [['marmaris', destination], ['fethiye', 'Fethiye Cit
     expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingTransferInfo')).dropOffLocation)).toBe(value)
   })
 }
+
+async function verifyLithuanianBooking(page, origin, width) {
+  await page.setViewportSize({ width, height: 900 })
+  const errors = []
+  page.on('pageerror', err => errors.push(err.message))
+  await page.goto(origin + '/')
+  const languages = page.locator('header select').first()
+  await expect(languages.locator('option[value="lt"]')).toHaveText('Lietuvių')
+  await languages.selectOption('lt')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'lt')
+  await expect(page.getByRole('heading', { name: 'Privatūs pervežimai iš Dalamano oro uosto', exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Atmesti', exact: true }).click()
+  await page.goto(origin + '/routes/marmaris')
+  await expect(page.getByRole('heading', { name: /Privatus pervežimas iš Dalamano oro uosto.*Marmaris/ }).first()).toBeVisible()
+  await page.goto(origin + '/booking?destination=Marmaris')
+  await page.reload()
+  await expect(languages).toHaveValue('lt')
+  await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
+  const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+  await page.getByLabel(/Paėmimo data/).first().fill(day)
+  await page.locator('input[type=time]').first().fill('15:30')
+  const card = page.getByRole('button').filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })
+  await expect(card).toContainText(/£|GBP/, { timeout: 30000 })
+  await card.click()
+  for (const lang of ['tr', 'lt']) {
+    await languages.selectOption(lang)
+    await expect(page.locator('html')).toHaveAttribute('lang', lang)
+    await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
+    await expect(page.locator('input[type=date]').first()).toHaveValue(day)
+    await expect(page.locator('input[type=time]').first()).toHaveValue('15:30')
+  }
+  await page.getByRole('button', { name: 'Toliau – keleivio duomenys' }).click()
+  await expect(page.getByLabel(/Vardas/).first()).toBeVisible()
+  expect(errors).toEqual([])
+}
+
+test('Railway mobile Lithuanian and Turkish preserve the route and dates', async ({ page }) => {
+  await verifyLithuanianBooking(page, site, 390)
+})

@@ -74,6 +74,23 @@ const policy = {
     manage: "Rezervasyonumu Yönet",
     book: "Rezervasyon Yap",
   },
+  lt: {
+    title: "Keitimas, atšaukimas ir pinigų grąžinimas",
+    intro: "Pasikeitus planams, terminas skaičiuojamas nuo kiekvienos kelionės paėmimo laiko Turkijos vietos laiku.",
+    freeTitle: "Likus bent 24 valandoms",
+    free: "Galite prašyti atšaukti ar pakeisti kelionę be „DalamanWay“ aptarnavimo mokesčio. Galimybė pakeisti priklauso nuo automobilio ir vairuotojo užimtumo. Jei kaina keisis, nurodysime skirtumą ir paprašysime sutikimo.",
+    lateTitle: "Likus mažiau nei 24 valandoms",
+    late: "Prašymą vis dar galite pateikti. Susisiekite kuo greičiau, ypač jei keliaujate tą pačią dieną. Patikrinsime galimybes ir paaiškinsime išlaidas prieš jums apsisprendžiant. Prašymas užsakymo nekeičia ir neatšaukia. Sulaukite patvirtinimo raštu.",
+    returnsTitle: "Kelionės atgal ir skrydžių pokyčiai",
+    returns: "24 valandų terminas taikomas atskirai kiekvienai kelionei, įskaitant grįžimą. Jei oro linijos pakeitė arba atšaukė skrydį, nedelsdami praneškite užsakymo kodą ir naujus skrydžio duomenis.",
+    paymentTitle: "Mokėjimas ir pinigų grąžinimas",
+    refundTitle: "Atšaukimas ir pinigų grąžinimo tvarka",
+    eurTitle: "Fiksuota suma grynaisiais eurais",
+    confirmationTitle: "Kaip prašyti pakeisti ar atšaukti užsakymą",
+    confirmation: "Atverkite „Mano užsakymas“, įveskite kodą ir el. paštą. Užregistruosime prašymą. Pradinis užsakymas galioja, kol raštu patvirtinsime sprendimą.",
+    rights: "Šios taisyklės neriboja įstatymų nustatytų vartotojų teisių.",
+    manage: "Mano užsakymas", book: "Užsisakyti",
+  },
 }
 
 export function BookingPolicyPage() {

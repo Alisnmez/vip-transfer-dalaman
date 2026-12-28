@@ -73,8 +73,14 @@ export const turkishDestinationGroupLabels = new Map<string, string>([
   ["AYDIN DESTINATIONS","AYDIN BÖLGESİ"],
 ])
 export function destinationLabel(value: string, language: string) {
+  if (language === 'lt') {
+    if (value === 'Dalaman Airport') return 'Dalamano oro uostas'
+    if (value === 'Marmaris Cruise Port') return 'Marmario kruizinių laivų uostas'
+    return value.replace('City Center', 'centras').replace(/\s*\(Any Hotel\)/, ' (bet kuris viešbutis)')
+  }
   return language === 'tr' ? turkishDestinationLabels.get(value) ?? value : value
 }
 export function destinationGroupLabel(value: string, language: string) {
+  if (language === 'lt') return value.replace(/ DESTINATIONS$/, ' – KRYPTYS')
   return language === 'tr' ? turkishDestinationGroupLabels.get(value) ?? value : value
 }
