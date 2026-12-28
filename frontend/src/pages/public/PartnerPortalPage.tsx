@@ -27,9 +27,34 @@ const panel = 'min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-s
 const button = 'rounded-xl bg-primary px-5 py-3 font-bold text-white disabled:opacity-60'
 const endpoint = (import.meta.env.VITE_API_BASE_URL || '') + '/partner-portal/statement'
 
+// Visual sample for the isolated Railway environment. Never submit a key or fetch a statement.
+const previewStatement: Statement = {
+  name: 'DEMO · Villa Mavi',
+  totals: { earned: 6, bonus: 0, pending: 1.5, paid: 3, outstanding: 3, credit: 0 },
+  codes: [
+    { code: 'DEMO-MAVI', active: true, starts_at: '2026-10-01', ends_at: null },
+    { code: 'DEMO-SEA', active: false, starts_at: '2026-10-01', ends_at: '2026-11-30' },
+  ],
+  payments: [
+    { payment_month: '2026-11-01', paid_at: '2026-12-03T11:00:00Z', amount: 1.5 },
+    { payment_month: '2026-10-01', paid_at: '2026-11-04T11:00:00Z', amount: 1.5 },
+  ],
+  bonuses: [],
+  referrals: [
+    { status: 'CONFIRMED', state: 'PENDING', booked_at: '2026-12-23', passenger_count: 2, code: 'DEMO-MAVI', amount: 1.5 },
+    { status: 'COMPLETED', state: 'EARNED', booked_at: '2026-12-16', passenger_count: 4, code: 'DEMO-MAVI', amount: 1.5 },
+    { status: 'CANCELLED', state: 'INELIGIBLE', booked_at: '2026-12-11', passenger_count: 2, code: 'DEMO-MAVI', amount: 0 },
+    { status: 'COMPLETED', state: 'EARNED', booked_at: '2026-12-08', passenger_count: 3, code: 'DEMO-MAVI', amount: 1.5 },
+    { status: 'COMPLETED', state: 'EARNED', booked_at: '2026-11-13', passenger_count: 2, code: 'DEMO-SEA', amount: 1.5 },
+    { status: 'COMPLETED', state: 'EARNED', booked_at: '2026-10-20', passenger_count: 1, code: 'DEMO-SEA', amount: 1.5 },
+  ],
+}
+
 export function PartnerPortalPage() {
   const { language } = useLanguage()
   const t = partnerText(language)
+  const preview = window.location.origin === 'https://dw-test-web-test.up.railway.app'
+    && new URLSearchParams(window.location.search).get('preview') === 'demo'
   const [data, setData] = useState<Statement | null>(null)
   const [issue, setIssue] = useState<'invalid' | 'retry' | 'expired' | null>(null)
   const [busy, setBusy] = useState(false)
@@ -73,7 +98,13 @@ export function PartnerPortalPage() {
   return <>
     <PublicNavbar />
     <main className="min-h-screen bg-slate-50 px-4 pb-20 pt-32 text-slate-900">
-      {data ? <StatementView data={data} close={() => { setData(null); setIssue(null) }} /> :
+      {preview ? <>
+        <p className="mx-auto mb-4 max-w-6xl rounded-lg bg-teal-50 p-4 font-semibold text-teal-900">
+          {{ tr: 'Örnek hesap · Tüm tutarlar ve kayıtlar temsilidir.', en: 'Sample account · All amounts and records are fictional.',
+            de: 'Beispielkonto · Alle Beträge und Einträge sind fiktiv.', ru: 'Демо-счёт · Все суммы и записи вымышлены.' }[language]}
+        </p>
+        <StatementView data={previewStatement} close={() => window.location.replace(window.location.pathname)} />
+      </> : data ? <StatementView data={data} close={() => { setData(null); setIssue(null) }} /> :
         <form method="post" className={panel + ' mx-auto max-w-md space-y-5'} onSubmit={e => void signIn(e)}>
           <h1 className="text-2xl font-bold text-primary">{t('login')}</h1>
           <p className="text-slate-700">{t('intro')}</p>

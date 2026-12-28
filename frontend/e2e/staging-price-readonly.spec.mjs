@@ -507,3 +507,20 @@ test('Railway exposes the partner entry page without financial data or a session
   await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
   await expect(page.getByText('Ödeme geçmişi')).toHaveCount(0)
 })
+
+test('TEST partner preview has sample data only and returns to a blank login', async ({ page }) => {
+  const calls = []
+  page.on('request', req => { if (req.url().includes('/partner-portal/')) calls.push(req.method()) })
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.goto(site + '/tr/partners/account?preview=demo')
+  await page.getByRole('button', { name: 'Reddet', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'DEMO · Villa Mavi' })).toBeVisible()
+  await expect(page.getByText('Ödeme geçmişi', { exact: true })).toBeVisible()
+  await expect(page.locator('main')).toContainText('DEMO-MAVI')
+  await expect(page.locator('main dt').filter({ hasText: 'Yolcu sayısı' }).first().locator('..').locator('dd')).toHaveText('10')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Çıkış yap' }).click()
+  await expect(page.getByLabel('Giriş anahtarı')).toHaveValue('')
+  await expect(page.getByText('DEMO · Villa Mavi')).toHaveCount(0)
+  expect(calls).toEqual([])
+})
