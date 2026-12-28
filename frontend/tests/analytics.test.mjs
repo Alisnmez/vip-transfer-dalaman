@@ -181,6 +181,8 @@ test('consented UTM classification and all booking stages are bounded and emitte
     assert.ok(serialized.includes('"ad_storage":"denied"'))
     assert.ok(serialized.includes('"ad_user_data":"denied"'))
     assert.ok(serialized.includes('"allow_google_signals":false'))
+    assert.ok(window.dataLayer.some(e => e[0] === 'set' && e[1] === 'ads_data_redaction' && e[2] === true))
+    assert.ok(window.dataLayer.some(e => e[0] === 'set' && e[1] === 'url_passthrough' && e[2] === false))
     assert.equal(scripts[0].referrerPolicy, 'no-referrer')
     assert.equal(analytics.trackBookingStage('booking_started', flowB), true)
   } finally { await cleanup() }

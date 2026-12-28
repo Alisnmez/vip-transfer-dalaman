@@ -406,3 +406,25 @@ test('Railway shows the same conditional fare wording before and after React in 
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })
+
+test('Railway never initializes analytics even when a visitor grants consent on a campaign landing', async ({ page }) => {
+  const unexpected = []
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/*', route => {
+    const req = route.request()
+    const host = new URL(req.url()).hostname
+    if (/googletagmanager|google-analytics|doubleclick/.test(host)) unexpected.push(host)
+    return new URL(req.url()).origin === site && ['GET', 'HEAD'].includes(req.method()) ? route.continue() : route.abort()
+  })
+  const response = await page.goto(site + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&gclid=SYNTHETIC_CLICK', { waitUntil: 'domcontentloaded' })
+  expect(response.status()).toBe(200)
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/)
+  await expect(page.locator('#booking-destination')).toHaveValue(destination)
+  await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+  expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBe('granted')
+  await page.reload()
+  await expect(page.locator('#booking-destination')).toHaveValue(destination)
+  expect(await page.evaluate(() => (window.dataLayer ?? []).length)).toBe(0)
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('vip-analytics-')))).toEqual([])
+  expect(unexpected).toEqual([])
+})

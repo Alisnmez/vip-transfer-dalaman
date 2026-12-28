@@ -74,6 +74,8 @@ export function initializeAnalytics(): void {
   // eslint-disable-next-line prefer-rest-params
   analyticsWindow.gtag = function () { analyticsWindow.dataLayer?.push(arguments) }
   analyticsWindow.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
+  analyticsWindow.gtag('set', 'ads_data_redaction', true)
+  analyticsWindow.gtag('set', 'url_passthrough', false)
   analyticsWindow.gtag('js', new Date())
   analyticsWindow.gtag('config', measurementId, {
     send_page_view: false, anonymize_ip: true, allow_google_signals: false,
