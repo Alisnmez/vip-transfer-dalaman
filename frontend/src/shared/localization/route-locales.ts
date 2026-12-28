@@ -59,6 +59,7 @@ export const localizedRouteCopy = {
 } as const
 
 export const routeLanguageLabels = {
+  lt: { name: 'Lietuvių', fleet: 'Kuris automobilis tinka jūsų grupei?', vehicle: 'Automobilis', passengers: 'Daugiausia keleivių', luggage: 'Bagažo vnt.', fare: 'Palyginkite kainas GBP už automobilį', pickupAndDropoff: 'Pasitikimas oro uoste ir išlaipinimas', arrival: 'Kur jus nuvežti?', booking: 'Užsisakyti pervežimą' },
   en: { name: 'English', fleet: 'Which vehicle fits your group?', vehicle: 'Vehicle', passengers: 'Max. passengers', luggage: 'Max. bags', fare: 'Compare current fares in GBP per vehicle', pickupAndDropoff: 'Airport pickup and drop-off', arrival: 'Where should we drop you off?', booking: 'Request a transfer' },
   de: { name: 'Deutsch', fleet: 'Welches Fahrzeug passt zu Ihrer Gruppe?', vehicle: 'Fahrzeug', passengers: 'Max. Fahrgäste', luggage: 'Max. Gepäckstücke', fare: 'Aktuelle Preise in GBP pro Fahrzeug vergleichen', pickupAndDropoff: 'Abholung am Flughafen und Zieladresse', arrival: 'Wo sollen wir Sie absetzen?', booking: 'Transfer anfragen' },
   ru: { name: 'Русский', fleet: 'Какой автомобиль подойдёт вашей группе?', vehicle: 'Автомобиль', passengers: 'Макс. пассажиров', luggage: 'Макс. мест багажа', fare: 'Сравнить актуальные цены в фунтах за автомобиль', pickupAndDropoff: 'Встреча в аэропорту и адрес прибытия', arrival: 'Где вас высадить?', booking: 'Заказать трансфер' },
@@ -69,8 +70,8 @@ export function isLocalizedRoute(slug: string): slug is keyof typeof localizedRo
   return Object.hasOwn(localizedRouteCopy, slug)
 }
 
-export function routeLanguagePath(slug: string, language: RouteLanguage): string {
-  const prefix = language !== 'en' && isLocalizedRoute(slug) ? `/${language}` : ''
+export function routeLanguagePath(slug: string, language: RouteLanguage | 'lt'): string {
+  const prefix = language !== 'en' && language !== 'lt' && isLocalizedRoute(slug) ? `/${language}` : ''
   return `${prefix}/routes/${slug}`
 }
 

@@ -171,6 +171,45 @@ const infoCopy = {
     email: "E-posta:",
     home: "Ana sayfaya dön",
   },
+  lt: {
+    services: "Paslaugos",
+    servicesTitle: "Patikimi pervežimai iš oro uosto",
+    servicesIntro: "Prieš užsakydami privatų pervežimą patikrinkite kainą. Užsakymas patvirtinamas jį sėkmingai įrašius.",
+    pickup: "Pasitikimas oro uoste",
+    pickupDetails: "Užsisakykite pasitikimą Dalamano oro uoste ir nurodykite skrydžio duomenis.",
+    hotel: "Kelionė į viešbutį",
+    hotelDetails: "Įrašykite viešbučio ar kitos nakvynės vietos adresą.",
+    returnTrip: "Kelionė atgal",
+    returnDetails: "Iš anksto suplanuokite grįžimą.",
+    flight: "Skrydžio duomenys",
+    flightDetails: "Užsakydami nurodykite skrydžio numerį.",
+    change: "Keitimas ir atšaukimas",
+    changeDetails: "Skiltyje „Mano užsakymas“ įveskite kodą ir el. paštą. Likus bent 24 valandoms iki paėmimo Turkijos laiku, galite prašyti keisti ar atšaukti be papildomo „DalamanWay“ aptarnavimo mokesčio. Likus mažiau laiko, peržiūrėsime prašymą ir pranešime galimybes bei kainą prieš jums apsisprendžiant. Kol nepatvirtinsime raštu, užsakymas lieka nepakeistas.",
+    contact: "Kontaktai",
+    contactTitle: "Susisiekite su „DalamanWay“",
+    contactIntro: "Užsakymo formoje nurodykite maršrutą, datą, keleivių skaičių ir skrydžio numerį.",
+    area: "Aptarnaujamos vietovės",
+    destinations: "Dalamanas, Fetija, Göcek, Marmaris, Ölüdeniz",
+    requests: "Užsakymai",
+    requestDetails: "Kelionės duomenis pateikite internetinėje formoje.",
+    existing: "Esamas užsakymas",
+    existingDetails: "Skiltyje „Mano užsakymas“ įveskite kodą ir el. paštą. Kol nagrinėjame prašymą, nesiųskite jo pakartotinai.",
+    faqTitle: "Dažniausiai užduodami klausimai",
+    faqLabel: "Dažniausiai užduodami klausimai",
+    faqIntro: "Atsakymai į klausimus apie pervežimus iš Dalamano oro uosto.",
+    book: "Užsisakykite pervežimą",
+    bookVehicle: "Užsisakyti pervežimą",
+    fleet: "Mūsų automobiliai",
+    fleetTitle: "Automobiliai pervežimams",
+    fleetIntro: "Pasirinkite tinkamą kategoriją. Nurodyti modeliai yra pavyzdžiai, galime skirti panašų automobilį. Automobilį ir vietą bagažui patvirtinsime prieš kelionę. Leidžiamas bagažo kiekis priklauso nuo automobilio.",
+    category: "Automobilių kategorijos",
+    passengers: "keleiviai",
+    bags: "bagažo vnt.",
+    contactLabel: "Kontaktiniai duomenys",
+    contactUs: "Susisiekite su mumis",
+    email: "El. paštas",
+    home: "Grįžti į pradžią",
+  },
 }
 
 type InfoCopy = typeof infoCopy.en
@@ -211,6 +250,10 @@ const fleetCopy = {
   ru: {
     feature: (count: number) => `Индивидуальный трансфер до ${count} пассажиров.`,
     amenities: ['Кондиционер', 'Бутилированная вода', 'Детские кресла по запросу'],
+  },
+  lt: {
+    feature: (count: number) => `Privatus pervežimas. Keleivių skaičius – iki ${count}.`,
+    amenities: ["Oro kondicionierius", "Vanduo buteliuose", "Vaikiškos kėdutės pagal pageidavimą"],
   },
 }
 
@@ -253,7 +296,7 @@ const confirmedAmenities = {
   tr: ['Ücretsiz Wi-Fi', 'Klima', 'USB şarj', 'Ücretsiz su ve içecekler', 'TV ve eğlence', 'Deri koltuklar', 'Talep üzerine çocuk koltuğu'],
   en: ['Free Wi-Fi', 'Air conditioning', 'USB charging', 'Complimentary water & drinks', 'TV & entertainment', 'Leather seating', 'Child seats on request'],
   de: ['Kostenloses WLAN', 'Klimaanlage', 'USB-Lademöglichkeit', 'Kostenloses Wasser & Getränke', 'TV & Unterhaltung', 'Ledersitze', 'Kindersitze auf Anfrage'],
-  ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', 'Бесплатная вода и напитки', 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'],
+  ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', 'Бесплатная вода и напитки', 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'], lt: ["Nemokamas belaidis internetas", "Oro kondicionierius", "USB įkrovimas", "Nemokamas vanduo ir gėrimai", "Televizija ir pramogos", "Odinės sėdynės", "Vaikiškos kėdutės pagal pageidavimą"],
 } as const
 
 const amenityIcons = ['wifi', 'ac_unit', 'usb', 'water_drop', 'tv', 'airline_seat_recline_extra', 'child_care'] as const

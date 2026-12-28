@@ -26,8 +26,8 @@ const routes = {
   oludeniz: 'Oludeniz(Any Hotel)', gocek: 'Gocek', icmeler: 'Icmeler(Any Hotel)',
   dalyan: 'Dalyan', sarigerme: 'Sarigerme', kalkan: 'Kalkan', kas: 'Kas',
 }
-const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }
-const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер', tr: 'Transfer rezervasyonu yap' }
+const locales = { en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR', lt: 'lt-LT' }
+const requests = { en: 'Request a transfer', de: 'Transfer anfragen', ru: 'Запросить трансфер', tr: 'Transfer rezervasyonu yap', lt: 'Užsisakyti pervežimą' }
 const currency = (value, language, code) => new Intl.NumberFormat(locales[language], {
   style: 'currency', currency: code, minimumFractionDigits: 2, maximumFractionDigits: 2,
 }).format(value)
@@ -44,6 +44,7 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
       useLocation: () => ({ pathname: localized ? `/${language}/dalaman-${slug}-transfer` : `/routes/${slug}` }),
     },
     '../../content/guides': { travelGuides: [] },
+    '../../content/guides/lithuanianGuides': { lithuanianGuides: {} },
     '../../content/guides/turkishGuides': { turkishGuides: {} },
     '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => true },
     '../../features/vehicle-type/fleetCatalogue': { fleetCatalogue },
@@ -107,7 +108,7 @@ function assertRequest(hero, slug, language) {
   }
 }
 
-test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE, RU and TR', () => {
+test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE, RU, TR and LT', () => {
   for (const [slug, destination] of Object.entries(routes)) {
     for (const language of Object.keys(locales)) {
       const { html, hero, conversionInputs } = renderRoute({ slug, language })
@@ -174,6 +175,7 @@ test('localized route resolution retains the same destination CTA and translated
     de: /Barzahlung in GBP oder EUR am Tag der Fahrt\. Prüfen Sie vor dem Absenden den veröffentlichten Preis\. Ihre Buchung wird nach erfolgreicher Speicherung bestätigt\./,
     ru: /Оплата наличными в GBP или EUR в день поездки\. Проверьте опубликованную цену перед отправкой\. Бронирование подтверждается после успешного сохранения\./,
     tr: /GBP veya EUR.*nakit/i,
+    lt: /grynaisiais GBP arba EUR.*patvirtinamas/,
   }
   for (const language of Object.keys(locales)) {
     const { hero, html } = renderRoute({ language, localized: true })

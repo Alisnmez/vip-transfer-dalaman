@@ -17,7 +17,7 @@ const reviewCopy = {
     more: "Yorumun tamamını oku",
     less: "Daha az göster",
     rating: (value: number) => `5 üzerinden ${value} yıldız`,
-  },
+  }, lt: { heading: "Keleivių atsiliepimai", all: "Visi atsiliepimai", pause: "Pristabdyti atsiliepimus", resume: "Tęsti peržiūrą", more: "Skaityti visą atsiliepimą", less: "Rodyti mažiau", rating: (value: number) => `${value} iš 5 žvaigždučių` },
 }
 
 export function HomeReviewStrip() {

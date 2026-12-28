@@ -1,3 +1,4 @@
+import { lithuanianGuides } from '../../content/guides/lithuanianGuides'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { turkishGuides } from '../../content/guides/turkishGuides'
 import { travelGuides } from '../../content/guides'
@@ -15,15 +16,15 @@ import { PublicNavbar } from './PublicNavbar'
 import { alternativeResort, matchLocalizedRoute, routeLanguageLabels, routeLanguagePath, routeLanguages } from '../../shared/localization/route-locales'
 
 const destinations = [
-  { slug: 'kas', name: 'Kaş', match: 'Kas', russianName: 'Каш', intro: { en: 'Landing late and staying in Kaş? Check when you can collect your keys, especially if your villa is on the Çukurbağ Peninsula. Kalkan has a separate fare.', de: 'Fahren Sie ins Zentrum von Kaş oder auf die Halbinsel Çukurbağ? Prüfen Sie die Adresse Ihrer Unterkunft. Für Kalkan gilt ein eigener Tarif.', ru: 'Едете в центр Каша или на полуостров Чукурбаг? Проверьте адрес в подтверждении бронирования. Для Калкана действует отдельный тариф.', tr: "Kaş merkezine veya Çukurbağ Yarımadası'na mı gideceksiniz? Konaklama adresinizi kontrol edin. Kalkan için ayrı tarife geçerlidir." } },
-  { slug: 'kalkan', name: 'Kalkan', match: 'Kalkan', russianName: 'Калкан', intro: { en: 'Staying in a hillside villa in Kalkan? Ask your host where your driver can pull up to unload your bags. The journey from Dalaman takes about 1 hour 50 minutes.', de: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse an.', ru: 'Запланируйте поездку до виллы или отеля в Калкане. Укажите точный адрес.', tr: "Kalkan'daki villanıza veya otelinize transferinizi planlayın. Tam adresi ve ulaşım talimatlarını belirtin." } },
-  { slug: 'marmaris', name: 'Marmaris', match: 'Marmaris(Any Hotel)', russianName: "Мармарис", intro: { en: 'For a Marmaris waterfront hotel, use the entrance on your booking confirmation. Joining a boat instead? Ask your skipper which marina gate to meet at.', de: "Marmaris ist ein Badeort mit Hotels, Jachthafen und belebter Uferpromenade. Wählen Sie Ihr Fahrzeug, bevor Sie die Abholung am Flughafen anfragen.", ru: "Мармарис — курорт с отелями, яхтенной гаванью и оживлённой набережной. Выберите автомобиль перед бронированием трансфера из аэропорта.", tr: "Marmaris otelleri, yat limanı ve hareketli sahil şeridiyle öne çıkan bir tatil beldesidir. Talebinizde tam varış adresinizi belirtin." } },
-  { slug: 'fethiye', name: 'Fethiye', match: 'Fethiye City Center(Any Hotel)', russianName: "Фетхие", intro: { en: 'This route takes you to Fethiye town centre, including the harbour and the old quarter of Paspatur. The drive from Dalaman usually takes about 50 minutes.', de: "Fethiye bietet einen Hafen, ein Stadtzentrum und Zugang zur umliegenden Küste. Geben Sie bei der Buchungsanfrage Ihr Hotel oder die genaue Adresse an.", ru: "В Фетхие есть порт, центр города и удобный доступ к побережью. Укажите в заявке отель или точный адрес.", tr: "Fethiye'deki konaklama yerinize havalimanından transferinizi planlayın. Şehir merkezindeki oteller için varış noktası önceden seçilmiştir. Oteliniz merkez dışındaysa formda uygun varış noktasını seçin." } },
-  { slug: 'oludeniz', name: 'Oludeniz', match: 'Oludeniz(Any Hotel)', russianName: "Олюдениз", intro: { en: 'Staying near the beach in Ölüdeniz? Allow around 65–75 minutes from Dalaman. A map pin for the villa entrance helps your driver find the right lane.', de: "Ölüdeniz ist für seine Lagune und seinen Strand bekannt. Geben Sie Ihre Unterkunft an, damit das Transferteam die Abholung oder Rückfahrt prüfen kann.", ru: "Олюдениз известен лагуной и пляжем. Укажите адрес проживания, чтобы команда уточнила место посадки или высадки.", tr: "Ölüdeniz'e tek yön transfer veya havalimanına dönüş transferi de talep edebilirsiniz. Rezervasyon için konaklama yerinizin adını ve uçuş numaranızı hazır bulundurun." } },
-  { slug: 'gocek', name: 'Gocek', match: 'Gocek', russianName: "Гёджек", intro: { en: 'The drive to Göcek takes about 30 minutes. If you are boarding a yacht on arrival, ask your skipper where to meet before you leave the airport.', de: "Göcek liegt am Golf von Fethiye und ist für seine Jachthäfen bekannt. Geben Sie bei der Anfrage den Jachthafen oder das Hotel an.", ru: "Гёджек расположен в заливе Фетхие и известен яхтенными гаванями. Укажите название гавани или отеля в заявке.", tr: "Fethiye Körfezi'ndeki Göcek, yat limanlarıyla tanınır. Talebinizde yat limanının veya otelinizin adını belirtin." } },
-  { slug: 'icmeler', name: 'Icmeler', match: 'Icmeler(Any Hotel)', russianName: "Ичмелер", intro: { en: 'Some hotels in İçmeler list Marmaris in their postal address. Select İçmeler for the correct fare if that is where your hotel is.', de: "İçmeler ist ein Badeort nahe Marmaris. Wählen Sie im Buchungsformular Ihr Fahrzeug aus und geben Sie Ihre Hotelinformationen an.", ru: "Ичмелер — курорт недалеко от Мармариса. Выберите автомобиль и укажите сведения об отеле в форме бронирования.", tr: "Dalaman'dan İçmeler'deki otelinize gidiş ve otelinizden dönüş transferini birlikte talep edebilirsiniz. Sizi alacağımız giriş ara sokaktaysa formda bunu belirtin." } },
-  { slug: 'dalyan', name: 'Dalyan', match: 'Dalyan', russianName: 'Дальян', intro: { en: 'Staying in a riverside guesthouse in Dalyan? Ask your host which street the entrance is on so your driver knows where to stop.', de: 'Dalyan liegt am Fluss im Bezirk Ortaca. Prüfen Sie vor der Anfrage die Adresse Ihrer Unterkunft.', ru: 'Дальян расположен у реки в районе Ортаджа. Проверьте адрес жилья перед оформлением заявки на трансфер.', tr: "Dalyan transferiniz için varış noktası formda önceden seçilmiştir. Nehir kenarında bir pansiyon veya tatil evine gidiyorsanız konaklama adını ve sokak adresini belirtin." } },
-  { slug: 'sarigerme', name: 'Sarigerme', match: 'Sarigerme', russianName: 'Сарыгерме', intro: { en: 'Sarıgerme is about 20–30 minutes by road from Dalaman Airport. Let your driver know whether you are heading to the village or a hotel by the beach.', de: 'Sarıgerme ist ein Badeort im Bezirk Ortaca. Geben Sie bei der Anfrage Ihr Hotel und den gewünschten Ausstiegspunkt an.', ru: 'Сарыгерме — курорт на побережье в районе Ортаджа. Укажите отель и место высадки при оформлении заявки.', tr: "Sarıgerme'de bir sahil oteline mi yoksa belde içindeki bir konaklama yerine mi gidiyorsunuz? Tam varış adresinizi belirtin. Dönüş için ayrı bir alınış saati girebilirsiniz." } },
+  { slug: 'kas', name: 'Kaş', match: 'Kas', russianName: 'Каш', intro: { en: 'Landing late and staying in Kaş? Check when you can collect your keys, especially if your villa is on the Çukurbağ Peninsula. Kalkan has a separate fare.', de: 'Fahren Sie ins Zentrum von Kaş oder auf die Halbinsel Çukurbağ? Prüfen Sie die Adresse Ihrer Unterkunft. Für Kalkan gilt ein eigener Tarif.', ru: 'Едете в центр Каша или на полуостров Чукурбаг? Проверьте адрес в подтверждении бронирования. Для Калкана действует отдельный тариф.', tr: "Kaş merkezine veya Çukurbağ Yarımadası'na mı gideceksiniz? Konaklama adresinizi kontrol edin. Kalkan için ayrı tarife geçerlidir.", lt: "Vėlai atvykstate į Kaş? Pasitikslinkite, kada galėsite atsiimti raktus, ypač jei vila yra Çukurbağ pusiasalyje. Kelionei į Kalkaną taikoma atskira kaina." } },
+  { slug: 'kalkan', name: 'Kalkan', match: 'Kalkan', russianName: 'Калкан', intro: { en: 'Staying in a hillside villa in Kalkan? Ask your host where your driver can pull up to unload your bags. The journey from Dalaman takes about 1 hour 50 minutes.', de: 'Planen Sie Ihren Transfer zur Villa oder zum Hotel in Kalkan. Geben Sie die genaue Adresse an.', ru: 'Запланируйте поездку до виллы или отеля в Калкане. Укажите точный адрес.', tr: "Kalkan'daki villanıza veya otelinize transferinizi planlayın. Tam adresi ve ulaşım talimatlarını belirtin.", lt: "Jei vila Kalkane stovi ant šlaito, pasitikslinkite, kur vairuotojas galės sustoti iškrauti bagažą. Kelionė iš Dalamano trunka apie 1 val. 50 min." } },
+  { slug: 'marmaris', name: 'Marmaris', match: 'Marmaris(Any Hotel)', russianName: "Мармарис", intro: { en: 'For a Marmaris waterfront hotel, use the entrance on your booking confirmation. Joining a boat instead? Ask your skipper which marina gate to meet at.', de: "Marmaris ist ein Badeort mit Hotels, Jachthafen und belebter Uferpromenade. Wählen Sie Ihr Fahrzeug, bevor Sie die Abholung am Flughafen anfragen.", ru: "Мармарис — курорт с отелями, яхтенной гаванью и оживлённой набережной. Выберите автомобиль перед бронированием трансфера из аэропорта.", tr: "Marmaris otelleri, yat limanı ve hareketli sahil şeridiyle öne çıkan bir tatil beldesidir. Talebinizde tam varış adresinizi belirtin.", lt: "Vykdami į Marmario pakrantės viešbutį nurodykite užsakyme pažymėtą įėjimą. Jei plauksite laivu, pasitikslinkite, prie kurių vartų susitikti." } },
+  { slug: 'fethiye', name: 'Fethiye', match: 'Fethiye City Center(Any Hotel)', russianName: "Фетхие", intro: { en: 'This route takes you to Fethiye town centre, including the harbour and the old quarter of Paspatur. The drive from Dalaman usually takes about 50 minutes.', de: "Fethiye bietet einen Hafen, ein Stadtzentrum und Zugang zur umliegenden Küste. Geben Sie bei der Buchungsanfrage Ihr Hotel oder die genaue Adresse an.", ru: "В Фетхие есть порт, центр города и удобный доступ к побережью. Укажите в заявке отель или точный адрес.", tr: "Fethiye'deki konaklama yerinize havalimanından transferinizi planlayın. Şehir merkezindeki oteller için varış noktası önceden seçilmiştir. Oteliniz merkez dışındaysa formda uygun varış noktasını seçin.", lt: "Šis maršrutas veda į Fetijos centrą, uostą ir Paspatur senamiestį. Iš Dalamano kelionė paprastai trunka apie 50 minučių." } },
+  { slug: 'oludeniz', name: 'Oludeniz', match: 'Oludeniz(Any Hotel)', russianName: "Олюдениз", intro: { en: 'Staying near the beach in Ölüdeniz? Allow around 65–75 minutes from Dalaman. A map pin for the villa entrance helps your driver find the right lane.', de: "Ölüdeniz ist für seine Lagune und seinen Strand bekannt. Geben Sie Ihre Unterkunft an, damit das Transferteam die Abholung oder Rückfahrt prüfen kann.", ru: "Олюдениз известен лагуной и пляжем. Укажите адрес проживания, чтобы команда уточнила место посадки или высадки.", tr: "Ölüdeniz'e tek yön transfer veya havalimanına dönüş transferi de talep edebilirsiniz. Rezervasyon için konaklama yerinizin adını ve uçuş numaranızı hazır bulundurun.", lt: "Iki Ölüdeniz paplūdimio iš Dalamano važiuosite apie 65–75 min. Pažymėkite įvažiavimą į vilą žemėlapyje, kad vairuotojas jį lengviau rastų." } },
+  { slug: 'gocek', name: 'Gocek', match: 'Gocek', russianName: "Гёджек", intro: { en: 'The drive to Göcek takes about 30 minutes. If you are boarding a yacht on arrival, ask your skipper where to meet before you leave the airport.', de: "Göcek liegt am Golf von Fethiye und ist für seine Jachthäfen bekannt. Geben Sie bei der Anfrage den Jachthafen oder das Hotel an.", ru: "Гёджек расположен в заливе Фетхие и известен яхтенными гаванями. Укажите название гавани или отеля в заявке.", tr: "Fethiye Körfezi'ndeki Göcek, yat limanlarıyla tanınır. Talebinizde yat limanının veya otelinizin adını belirtin.", lt: "Iki Göcek važiuosite apie 30 min. Jei iš karto lipsite į jachtą, dar oro uoste su kapitonu sutarkite, kur susitikti." } },
+  { slug: 'icmeler', name: 'Icmeler', match: 'Icmeler(Any Hotel)', russianName: "Ичмелер", intro: { en: 'Some hotels in İçmeler list Marmaris in their postal address. Select İçmeler for the correct fare if that is where your hotel is.', de: "İçmeler ist ein Badeort nahe Marmaris. Wählen Sie im Buchungsformular Ihr Fahrzeug aus und geben Sie Ihre Hotelinformationen an.", ru: "Ичмелер — курорт недалеко от Мармариса. Выберите автомобиль и укажите сведения об отеле в форме бронирования.", tr: "Dalaman'dan İçmeler'deki otelinize gidiş ve otelinizden dönüş transferini birlikte talep edebilirsiniz. Sizi alacağımız giriş ara sokaktaysa formda bunu belirtin.", lt: "Kai kurių İçmeler viešbučių adresuose nurodytas Marmaris. Jei apsistosite İçmeler, pasirinkite šį kurortą, kad matytumėte teisingą kainą." } },
+  { slug: 'dalyan', name: 'Dalyan', match: 'Dalyan', russianName: 'Дальян', intro: { en: 'Staying in a riverside guesthouse in Dalyan? Ask your host which street the entrance is on so your driver knows where to stop.', de: 'Dalyan liegt am Fluss im Bezirk Ortaca. Prüfen Sie vor der Anfrage die Adresse Ihrer Unterkunft.', ru: 'Дальян расположен у реки в районе Ортаджа. Проверьте адрес жилья перед оформлением заявки на трансфер.', tr: "Dalyan transferiniz için varış noktası formda önceden seçilmiştir. Nehir kenarında bir pansiyon veya tatil evine gidiyorsanız konaklama adını ve sokak adresini belirtin.", lt: "Jei Daljane apsistosite prie upės, pasitikslinkite, kurioje gatvėje yra įėjimas, kad vairuotojas žinotų, kur sustoti." } },
+  { slug: 'sarigerme', name: 'Sarigerme', match: 'Sarigerme', russianName: 'Сарыгерме', intro: { en: 'Sarıgerme is about 20–30 minutes by road from Dalaman Airport. Let your driver know whether you are heading to the village or a hotel by the beach.', de: 'Sarıgerme ist ein Badeort im Bezirk Ortaca. Geben Sie bei der Anfrage Ihr Hotel und den gewünschten Ausstiegspunkt an.', ru: 'Сарыгерме — курорт на побережье в районе Ортаджа. Укажите отель и место высадки при оформлении заявки.', tr: "Sarıgerme'de bir sahil oteline mi yoksa belde içindeki bir konaklama yerine mi gidiyorsunuz? Tam varış adresinizi belirtin. Dönüş için ayrı bir alınış saati girebilirsiniz.", lt: "Iki Sarıgerme iš Dalamano oro uosto važiuosite apie 20–30 min. Nurodykite, ar vyksite į kaimelį, ar pakrantės viešbutį." } },
 ] as const
 
 const routeCopy = {
@@ -91,13 +92,29 @@ const routeCopy = {
     faq: "Havalimanı transferi rezervasyonuyla ilgili sık sorulan soruları oku",
     compareDalaman: "Dalaman Havalimanı transfer güzergâhlarını ve fiyatlarını karşılaştır",
   },
+  lt: {
+    unavailable: "Maršrutas nepasiekiamas",
+    available: "Peržiūrėti maršrutus",
+    breadcrumb: "Naršymo kelias",
+    routes: "Maršrutai",
+    plan: "Suplanuokite kelionę",
+    planDetails: "Maršrutų puslapyje palyginkite automobilius ir kainas. Galite užsisakyti kelionę į vieną ar abi puses. Užsakymas patvirtinamas jį sėkmingai įrašius.",
+    request: "Užsisakyti pervežimą",
+    compare: "Palyginti maršrutus ir kainas",
+    prepare: "Ką pasiruošti",
+    arrival: "Kur jus nuvežti?",
+    prepareDetails: "Nurodykite atvykimo datą ir laiką, skrydžio numerį, jei taikoma, keleivių bei bagažo skaičių ir viešbutį arba adresą. Jei keliausite atgal, pridėkite grįžimo datą ir laiką.",
+    vehicles: "Palyginkite automobilius ir bagažo talpą",
+    faq: "Dažniausi klausimai apie pervežimus",
+    compareDalaman: "Palyginkite maršrutus ir kainas iš Dalamano oro uosto",
+  },
 }
 
 const airportWaitingCopy = {
   en: '60 min free waiting after landing',
   de: '60 Min. kostenlose Wartezeit nach der Landung',
   ru: '60 мин. бесплатного ожидания после посадки самолёта',
-  tr: 'İnişten sonra 60 dakika ücretsiz bekleme',
+  tr: 'İnişten sonra 60 dakika ücretsiz bekleme', lt: "60 min. nemokamo laukimo nusileidus",
 }
 
 const fareCopy = {
@@ -125,13 +142,19 @@ const fareCopy = {
     quote: 'Ekibimizden güncel fiyatı isteyin.', eurCash: 'EUR nakit ödeme alternatifi',
     payment: 'Hizmet gününde GBP veya EUR nakit ödeyin. Rezervasyonu göndermeden önce yayımlanan ücreti kontrol edin; rezervasyonunuz başarıyla kaydedildiğinde onaylanır.',
   },
+  lt: {
+    oneWay: "Į vieną pusę", roundTrip: "Į abi puses", unit: "Kainos GBP už automobilį",
+    loading: "Įkeliamos kainos…", error: "Nepavyko įkelti kainų.", missing: "Nėra",
+    quote: "Dėl kainos susisiekite su mumis.", eurCash: "Galima mokėti eurais",
+    payment: "Kelionės dieną mokėkite grynaisiais GBP arba EUR. Prieš užsakydami patikrinkite kainą. Užsakymas patvirtinamas jį sėkmingai įrašius.",
+  },
 }
 
 const fareFaq = {
   en: ['How much is a private airport transfer?', 'Compare the current one-way and return fares in the table above. Prices are in GBP per vehicle.'],
   de: ['Was kostet ein privater Flughafentransfer?', 'Vergleichen Sie die aktuellen Preise für Hin- und Rückfahrten in der Tabelle oben. Die Preise gelten in GBP pro Fahrzeug.'],
   ru: ['Сколько стоит индивидуальный трансфер из аэропорта?', 'Сравните актуальные цены на поездки в одну сторону и туда и обратно в таблице выше. Цены указаны в GBP за автомобиль.'],
-  tr: ['Özel havalimanı transferi ne kadar?', 'Yukarıdaki tabloda güncel tek yön ve gidiş-dönüş ücretlerini karşılaştırın. Fiyatlar araç başına GBP olarak gösterilir.'],
+  tr: ['Özel havalimanı transferi ne kadar?', 'Yukarıdaki tabloda güncel tek yön ve gidiş-dönüş ücretlerini karşılaştırın. Fiyatlar araç başına GBP olarak gösterilir.'], lt: ["Kiek kainuoja privatus pervežimas iš oro uosto?", "Lentelėje palyginkite kainas į vieną ir abi puses. Kainos nurodytos GBP už automobilį."],
 }
 
 export function RouteDetailPage() {
@@ -154,14 +177,14 @@ export function RouteDetailPage() {
     en: `Dalaman Airport to ${route.name} private transfer`,
     de: `Privater Transfer vom Flughafen Dalaman nach ${route.name}`,
     ru: `Индивидуальный трансфер из аэропорта Даламан — ${route.russianName}`,
-    tr: `Dalaman Havalimanı – ${route.name} Özel Transfer`,
+    tr: `Dalaman Havalimanı – ${route.name} Özel Transfer`, lt: `Privatus pervežimas iš Dalamano oro uosto – ${route.name}`,
   }[language]
   const title = `Dalaman Airport to ${route.name} Private Transfer | DalamanWay`
   const description = `Plan a private Dalaman Airport to ${route.name} transfer. Compare available vehicles and request a one-way or return journey.`
 
   const relatedGuides = travelGuides.filter(guide => guide.destinationSlug === route.slug)
   const journey = routeJourneyContent(route.slug, language)
-  const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению', tr: 'İlgili seyahat rehberleri' }[language]
+  const relatedGuideHeading = { en: 'Related travel guides', de: 'Passende Reiseführer', ru: 'Путеводители по направлению', tr: 'İlgili seyahat rehberleri', lt: "Susiję kelionių vadovai" }[language]
   const farePath = showFares ? `/routes?destination=${encodeURIComponent(route.slug === 'kas' ? route.match : route.name)}#all-routes` : '/routes'
   const alternative = alternativeResort[route.slug]
   const bookingPath = `/booking?destination=${encodeURIComponent(route.match)}`
@@ -174,14 +197,14 @@ export function RouteDetailPage() {
   const vito = showFares && !loading && !error && exampleVehicle
     ? findPriceDisplay(route.match, exampleVehicle.bookingVehicleId, 'one-way') : null
   const share = vito && Number.isFinite(vito.amount) && vito.amount > 0
-    ? new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR' }[language], { style: 'currency', currency: 'GBP' }).format(vito.amount / 4)
+    ? new Intl.NumberFormat({ en: 'en-GB', de: 'de-DE', ru: 'ru-RU', tr: 'tr-TR', lt: "lt-LT" }[language], { style: 'currency', currency: 'GBP' }).format(vito.amount / 4)
     : null
-  const fareFrom = { en: 'From', de: 'Ab', ru: 'От', tr: 'Başlangıç' }[language]
+  const fareFrom = { en: 'From', de: 'Ab', ru: 'От', tr: 'Başlangıç', lt: "Nuo" }[language]
   const fareUnit = {
     en: 'per vehicle · One way',
     de: 'pro Fahrzeug · Hinfahrt',
     ru: 'за автомобиль · В одну сторону',
-    tr: 'araç başına · Tek yön',
+    tr: 'araç başına · Tek yön', lt: "už automobilį į vieną pusę",
   }[language]
 
   return (
@@ -246,7 +269,7 @@ export function RouteDetailPage() {
           {share && <p className="mb-4 text-sm leading-relaxed text-on-surface-variant" data-fare-example>
             {{ en: `Four people sharing a Standard Vito would pay about ${share} each one way. The booking price is for the whole vehicle.`,
               de: `Bei vier Personen im Standard Vito sind das etwa ${share} pro Person für die Hinfahrt. Der Buchungspreis gilt für das ganze Fahrzeug.`,
-              ru: `Для четырёх пассажиров в Standard Vito поездка в одну сторону обойдётся примерно в ${share} с человека. При бронировании указана цена за весь автомобиль.`, tr: `Standard Vito ile dört yolcu için tek yön kişi başına yaklaşık ${share}. Rezervasyonda tüm araç için fiyat gösterilir.` }[language]}
+              ru: `Для четырёх пассажиров в Standard Vito поездка в одну сторону обойдётся примерно в ${share} с человека. При бронировании указана цена за весь автомобиль.`, tr: `Standard Vito ile dört yolcu için tek yön kişi başına yaklaşık ${share}. Rezervasyonda tüm araç için fiyat gösterilir.`, lt: `Keturiems žmonėms vykstant „Standard Vito“ kelionė į vieną pusę kainuotų apie ${share} asmeniui. Užsakymo kaina taikoma visam automobiliui.` }[language]}
           </p>}
           <p className="mb-3 flex items-center gap-2 text-sm text-on-surface-variant"><span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">schedule</span>{airportWaitingCopy[language]}</p>
           <Link className="underline" to={farePath}>{labels.fare}</Link>
@@ -270,7 +293,7 @@ export function RouteDetailPage() {
           <h2 className="text-2xl font-bold text-admin-primary">{relatedGuideHeading}</h2>
           <ul className="mt-4 list-disc space-y-1 pl-5 leading-relaxed">
             {relatedGuides.map(guide => {
-              const article = language === 'tr' ? turkishGuides[guide.path] : 'translations' in guide ? guide.translations[language] : guide
+              const article = language === 'lt' ? lithuanianGuides[guide.path] : language === 'tr' ? turkishGuides[guide.path] : 'translations' in guide ? guide.translations[language] : guide
               return <li key={guide.path}><Link className="font-semibold underline underline-offset-2" to={guide.path}>{article.title}</Link></li>
             })}
           </ul>

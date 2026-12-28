@@ -19,7 +19,7 @@ const navigationCopy = {
     close: "Menüyü kapat",
     language: "Site dili",
     explore: "Keşfet",
-  },
+  }, lt: { main: "Pagrindinis meniu", mobile: "Mobilusis meniu", book: "Užsisakyti", open: "Atverti meniu", close: "Užverti meniu", language: "Svetainės kalba", explore: "Daugiau" },
 }
 
 export function PublicNavbar() {

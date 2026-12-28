@@ -163,6 +163,40 @@ const routesCopy = {
     readyDetails: "Seyahat bilgilerinizi seçin ve yolculuğunuz için uygun özel transferi bulun.",
     start: "Rezervasyona başla",
   },
+  lt: {
+    loading: "Atnaujinamos kainos",
+    loadError: "Nepavyko įkelti kainų. Atnaujinkite puslapį ir bandykite dar kartą.",
+    refresh: "Atnaujinti kainas",
+    eyebrow: "PRIVATŪS PERVEŽIMAI IŠ ORO UOSTO",
+    title: "Jūsų kelionė iš Dalamano prasideda čia.",
+    intro: "Peržiūrėkite privačius pervežimus tarp Dalamano oro uosto ir Turkijos Rivjeros. Palyginkite kainas už automobilį ir suplanuokite atvykimą ar grįžimą.",
+    book: "Užsisakyti pervežimą",
+    explore: "Peržiūrėti maršrutus",
+    coast: "ATRASKITE PAKRANTĘ",
+    popular: "Populiarios kryptys",
+    starting: "Pradinės kainos už automobilį į vieną pusę. Kelionė naktį, stovėjimas ir kelių mokesčiai įskaičiuoti.",
+    private: "Privatus pervežimas",
+    airport: "Dalamano oro uostas",
+    drive: "Apytikslė trukmė",
+    from: "Nuo",
+    compare: "Palyginti kainas",
+    plan: "PLANUOKITE KELIONĘ",
+    find: "Raskite maršrutą ir kainą",
+    findDetails: "Pasirinkite automobilį ir kelionės tipą. Rodome tas pačias kainas kaip ir užsakymo formoje.",
+    destination: "Kelionės tikslas",
+    search: "Ieškoti vietovės",
+    vehicle: "Automobilis",
+    journey: "Kelionės tipas",
+    oneWay: "Į vieną pusę",
+    roundTrip: "Į abi puses",
+    found: "krypčių · Kainos GBP už automobilį",
+    bookNow: "Užsisakyti",
+    empty: "Krypčių nerasta. Pabandykite kitą paiešką.",
+    comfort: "KELIAUKITE PATOGIAI",
+    ready: "Pasiruošę kelionei?",
+    readyDetails: "Pasirinkite kelionės duomenis ir raskite tinkamą privatų pervežimą.",
+    start: "Pradėti užsakymą",
+  },
 }
 
 export function RoutesPage() {
@@ -261,7 +295,7 @@ export function RoutesPage() {
 
         <p className="mx-auto max-w-7xl px-5 pb-8 text-center">
           <Link className="font-semibold text-admin-primary underline underline-offset-4" to={routeLanguagePath('kas', language)}>
-            {{ en: 'Dalaman Airport to Kaş transfers and fares', de: 'Transfer vom Flughafen Dalaman nach Kaş und Preise', ru: 'Трансфер из аэропорта Даламан в Каш и цены', tr: 'Dalaman Havalimanı – Kaş transferleri ve fiyatları' }[language]}
+            {{ en: 'Dalaman Airport to Kaş transfers and fares', de: 'Transfer vom Flughafen Dalaman nach Kaş und Preise', ru: 'Трансфер из аэропорта Даламан в Каш и цены', tr: 'Dalaman Havalimanı – Kaş transferleri ve fiyatları', lt: "Pervežimai iš Dalamano oro uosto į Kaş ir kainos" }[language]}
           </Link>
         </p>
 

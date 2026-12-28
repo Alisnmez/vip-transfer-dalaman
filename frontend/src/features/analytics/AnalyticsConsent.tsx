@@ -23,6 +23,11 @@ const consentCopy = {
     description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını ölçebilir mi? İsim, iletişim bilgisi ve rezervasyon kodu paylaşılmaz. Tercih değişikliği için /#analytics-choice.',
     acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet',
   },
+  lt: {
+    preference: "Analitikos nuostatos", title: "Pasirenkama svetainės analitika",
+    description: "Ar leidžiate „Google Analytics“ matuoti apsilankymus ir užsakymo etapus? Vardų, kontaktų ir užsakymo kodų neįtraukiame. Pasirinkimą galite keisti adresu /#analytics-choice.",
+    acceptAnalytics: "Leisti analitiką", reject: "Atmesti",
+  },
 }
 
 export function AnalyticsConsent() {

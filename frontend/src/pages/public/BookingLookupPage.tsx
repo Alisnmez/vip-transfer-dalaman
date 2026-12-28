@@ -112,6 +112,27 @@ const copy = {
     newBooking: "Yeni rezervasyon",
     contact: "İletişime geçin",
   },
+  lt: {
+    title: "Mano užsakymas",
+    intro: "Norėdami pakeisti arba atšaukti užsakymą, įveskite kodą ir el. pašto adresą, kurį naudojote užsakydami.",
+    reference: "Užsakymo kodas", example: "Pvz., T7K2MA8", email: "Užsakant nurodytas el. paštas",
+    requestType: "Ką norėtumėte atlikti?", change: "Prašyti pakeisti", cancel: "Prašyti atšaukti",
+    message: "Aprašykite savo prašymą", changePlaceholder: "Pavyzdžiui, pakeisti paėmimo laiką, viešbučio adresą arba keleivių skaičių.",
+    cancelPlaceholder: "Patvirtinkite, kad norite atšaukti užsakymą, ir pateikite svarbią informaciją.",
+    sendChange: "Siųsti pakeitimo prašymą", sendCancel: "Siųsti atšaukimo prašymą", sending: "Siunčiama…",
+    referenceError: "Įveskite 7 ženklų užsakymo kodą (raidės ir skaitmenys).", emailRequired: "Įveskite užsakant nurodytą el. pašto adresą.", emailInvalid: "Įveskite galiojantį el. pašto adresą.", messageError: "Aprašykite, ką norite pakeisti arba atšaukti.",
+    bookingNotFound: "Pagal šį kodą ir el. paštą užsakymo neradome. Patikrinkite abu laukus ir bandykite dar kartą.", bookingUnavailable: "Naujo prašymo šiuo metu pateikti negalite. Galbūt jau pateikėte prašymą arba paėmimo data praėjo.",
+    required: "Užpildykite visus laukus pagal užsakymo duomenis.",
+    successTitle: "Prašymas pateiktas",
+    success: "Prašymą užregistravome. Atsakysime užsakant nurodytu el. paštu. Kol nepatvirtinsime raštu, užsakymas lieka nepakeistas.",
+    another: "Pateikti kitą prašymą",
+    error: "Nepavyko išsiųsti. Bandykite dar kartą arba parašykite mums el. paštu ir nurodykite užsakymo kodą.",
+    policyTitle: "Keitimo ir atšaukimo taisyklės",
+    policy: `${paymentCopy.lt.earlyCancellation} Pakeitimus atliekame pagal galimybes. Kainos skirtumą nurodysime prieš jums sutinkant. Likus mažiau nei 24 valandoms taip pat priimame prašymus, tačiau galimybes ir kainą turi patvirtinti mūsų komanda. Pats prašymas užsakymo nekeičia ir neatšaukia. Sulaukite patvirtinimo raštu.`,
+    policyLink: "Visos taisyklės",
+    security: "Užsakymo duomenys rodomi tik sutapus kodui ir el. paštui. Niekam neatskleiskite kortelės duomenų, slaptažodžių ar patvirtinimo kodų.",
+    newBooking: "Naujas užsakymas", contact: "Susisiekite su mumis",
+  },
 }
 
 function createRequestKey() {
@@ -121,6 +142,11 @@ function createRequestKey() {
   return `${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
 }
 
+const lookupDetailsLt: Record<string, string> = {
+  Passenger: 'Keleivis', Passengers: 'Keleiviai', Pickup: 'Paėmimo vieta', Destination: 'Kelionės tikslas',
+  'Pickup date/time (Türkiye)': 'Paėmimas (Turkijos laiku)', 'Return date/time (Türkiye)': 'Grįžimas (Turkijos laiku)',
+  Vehicle: 'Automobilis', Trip: 'Kelionės tipas', Price: 'Kaina', Flight: 'Skrydis', Hotel: 'Viešbutis', 'Transfer address': 'Adresas',
+}
 const lookupDetailsTr: Record<string, string> = { Passenger:'Yolcu', Passengers:'Yolcu sayısı', Pickup:'Alınış noktası', Destination:'Varış noktası', 'Pickup date/time (Türkiye)':'Alınış tarihi/saati (Türkiye)', 'Return date/time (Türkiye)':'Dönüş tarihi/saati (Türkiye)', Vehicle:'Araç', Trip:'Yolculuk', Price:'Fiyat', Flight:'Uçuş', Hotel:'Otel', 'Transfer address':'Transfer adresi' }
 
 export function BookingLookupPage() {
@@ -223,8 +249,8 @@ export function BookingLookupPage() {
         <p className="mb-8 text-on-surface-variant">{text.intro}</p>
 
         <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label={language === "tr" ? "Rezervasyonu görüntüle" : "View booking"}>
-          <h2 className="text-xl font-bold text-admin-primary">{language === 'tr' ? 'Rezervasyonumu Görüntüle ve İndir' : language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">{language === 'tr' ? 'Transfer ayrıntılarını güvenli şekilde görüntülemek için rezervasyon numaranızı ve e-posta adresinizi girin.' : language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
+          <h2 className="text-xl font-bold text-admin-primary">{language === 'lt' ? 'Peržiūrėti ir atsisiųsti užsakymą' : language === 'tr' ? 'Rezervasyonumu Görüntüle ve İndir' : language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">{language === 'lt' ? 'Norėdami saugiai peržiūrėti kelionės duomenis, įveskite užsakymo kodą ir el. pašto adresą.' : language === 'tr' ? 'Transfer ayrıntılarını güvenli şekilde görüntülemek için rezervasyon numaranızı ve e-posta adresinizi girin.' : language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
           <form noValidate onSubmit={event => { void findBooking(event) }}>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <label className="text-sm font-semibold">{text.reference}
@@ -234,13 +260,13 @@ export function BookingLookupPage() {
                 <input type="email" autoComplete="email" value={email} onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
               </label>
             </div>
-            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? (language === 'tr' ? 'Aranıyor…' : 'Searching…') : language === 'tr' ? 'Rezervasyonumu Bul' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
+            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? (language === 'lt' ? 'Ieškoma…' : language === 'tr' ? 'Aranıyor…' : 'Searching…') : language === 'lt' ? 'Rasti užsakymą' : language === 'tr' ? 'Rezervasyonumu Bul' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
             {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
           </form>
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
-              <h3 className="text-lg font-bold text-admin-primary">{language === 'tr' ? 'Rezervasyon' : 'Booking'} {bookingDetails.reference}</h3>
-              <p className="mt-1 font-semibold">{language === 'tr' && !['CONFIRMED', 'COMPLETED', 'CANCELLED', 'PENDING'].includes(bookingDetails.status ?? '')
+              <h3 className="text-lg font-bold text-admin-primary">{language === 'lt' ? 'Užsakymas' : language === 'tr' ? 'Rezervasyon' : 'Booking'} {bookingDetails.reference}</h3>
+              <p className="mt-1 font-semibold">{(language === 'tr' || language === 'lt') && !['CONFIRMED', 'COMPLETED', 'CANCELLED', 'PENDING'].includes(bookingDetails.status ?? '')
                 ? t('Unspecified') : t(adminBookingStatusLabel(bookingDetails.status))}</p>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {([
@@ -253,17 +279,17 @@ export function BookingLookupPage() {
                   ['Vehicle', bookingDetails.vehicleId ? vehicleLabel(bookingDetails.vehicleId) : undefined],
                   ['Trip', bookingTripLabel(bookingDetails.tripType, language)],
                   ['Price', bookingDetails.price == null
-                    ? (language === 'tr' ? 'Fiyat onaylanacak' : 'To be confirmed')
-                    : (language === 'tr' ? formatCurrency(bookingDetails.price, 'GBP', language) : '£' + bookingDetails.price.toFixed(2))],
+                    ? (language === 'lt' ? 'Kaina bus patvirtinta' : language === 'tr' ? 'Fiyat onaylanacak' : 'To be confirmed')
+                    : (language === 'tr' || language === 'lt' ? formatCurrency(bookingDetails.price, 'GBP', language) : '£' + bookingDetails.price.toFixed(2))],
                   ['Flight', bookingDetails.flightNumber],
                   ['Hotel', bookingDetails.hotelName],
                   ['Transfer address', bookingDetails.transferAddress],
                 ] as [string, string | null | undefined][]).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                  <div key={label}><dt className="text-on-surface-variant">{language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="break-words font-semibold">{language === 'tr' && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
+                  <div key={label}><dt className="text-on-surface-variant">{language === 'lt' ? (lookupDetailsLt[label] ?? t(label)) : language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="break-words font-semibold">{(language === 'lt' || language === 'tr') && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
                 ))}
               </dl>
               <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>
-              <button type="button" onClick={() => downloadBookingPdf(bookingDetails, language)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'tr' ? 'Rezervasyonu PDF olarak indir' : 'Download Booking PDF'}</button>
+              <button type="button" onClick={() => downloadBookingPdf(bookingDetails, language)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'lt' ? 'Atsisiųsti užsakymą PDF formatu' : language === 'tr' ? 'Rezervasyonu PDF olarak indir' : 'Download Booking PDF'}</button>
             </div>
           )}
         </section>

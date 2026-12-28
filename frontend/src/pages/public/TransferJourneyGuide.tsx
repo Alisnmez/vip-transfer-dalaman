@@ -51,6 +51,20 @@ const copy = {
     note: "Yardıma mı ihtiyacınız var veya alınış talimatları gelmedi mi? WhatsApp üzerinden ekibimize yazın. WhatsApp kullanmıyorsanız farklı bir iletişim yöntemi belirleyebilmemiz için rezervasyon sırasında bize bildirin.",
     manage: "Mevcut rezervasyonu yönet",
   },
+  lt: {
+    title: "Jūsų kelionė nuo užsakymo iki atvykimo",
+    intro: "Sužinokite, kaip užsisakyti pervežimą, kur susitikti su vairuotoju ir kaip nuvykti į kelionės tikslą.",
+    steps: [
+      ["1. Pateikite užsakymą", "Pasirinkite maršrutą, automobilį ir paėmimo laiką. Įveskite kontaktus, patikrinkite kainą ir pateikite užsakymą. Jis patvirtinamas sėkmingai įrašius."],
+      ["2. Išsaugokite patvirtinimą", "Ekrane matysite užsakymo būseną ir kodą. Išsaugokite kodą. Duomenis atsiųsime el. paštu, tačiau užsakymo būsena nuo laiško pristatymo nepriklauso."],
+      ["3. Patvirtinkite kelionę per „WhatsApp“", "Likus maždaug 24 valandoms iki kelionės per „WhatsApp“ paklausime, ar planai nepasikeitė. Atsakydami patvirtinkite kelionę arba praneškite apie pasikeitimus."],
+      ["4. Skrydžio stebėjimas ir pasitikimas", "Vairuotojas stebės jūsų skrydį ir nemokamai lauks 60 minučių po nusileidimo. Susitikimo vietą rasite pasitikimo instrukcijoje."],
+      ["5. Susitikite su vairuotoju", "Vairuotojas lauks nurodytoje oro uosto vietoje. Jei nerandate susitikimo vietos, susisiekite su juo pateiktais kontaktais. Jei vykstate iš viešbučio, vadovaukitės patvirtintomis instrukcijomis."],
+      ["6. Mėgaukitės kelione", "Susitikę su vairuotoju privačiai vyksite užsakyme nurodytu adresu. Pasikeitus skrydžiui ar planams kuo greičiau mums praneškite."],
+    ],
+    note: "Reikia pagalbos arba negavote instrukcijų? Parašykite per „WhatsApp“. Jei šia programėle nesinaudojate, praneškite užsakydami ir sutarsime, kaip susisiekti.",
+    manage: "Tvarkyti užsakymą",
+  },
 } as const
 
 export function TransferJourneyGuide() {

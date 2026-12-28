@@ -4,7 +4,7 @@ import { paymentCopy } from '../../shared/localization/paymentCopy.ts'
 
 export type FaqEntry = readonly [question: string, answer: string]
 
-export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
+export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr' | 'lt', readonly FaqEntry[]> = {
   en: [
     ["How do I book a transfer?", "Choose your route, travel date, vehicle category and passenger details in the online booking form. Review the details before submitting your request."],
     ["Can I book a return transfer?", "Yes. Select Round Trip and enter your return date and time."],
@@ -48,5 +48,16 @@ export const siteFaq: Record<'en' | 'de' | 'ru' | 'tr', readonly FaqEntry[]> = {
     ["Çocuk koltuğu talep edebilir miyim?", "Evet. Çocuk koltukları ücretsizdir. Rezervasyon formunda bebek koltuğu sayısını seçin. Uygunluk durumunuz rezervasyonla birlikte onaylanır."],
     [paymentCopy.tr.changeQuestion, `Rezervasyon kodunuzu ve e-posta adresinizi hazır bulundurun. ${paymentCopy.tr.changeDeadline} 24 saatten az kaldıysa uygunluğu kontrol eder ve karar vermenizden önce varsa ücreti bildiririz. Lütfen yazılı onayımızı bekleyin. ${paymentCopy.tr.refundHandling}`],
     ["Rezervasyonumun onaylandığını nasıl anlarım?", "Rezervasyonunuz başarıyla kaydedildiğinde onaylanır. Sonuç ekranında kaydedilen rezervasyon durumunu ve kodunu görürsünüz. Kodu saklayın. E-postanın teslimi rezervasyon onayından bağımsızdır."],
+  ],
+  lt: [
+    ["Kaip užsisakyti pervežimą?", "Formoje pasirinkite maršrutą, datą ir automobilį, įveskite keleivių duomenis. Prieš pateikdami užsakymą patikrinkite informaciją."],
+    ["Ar galiu užsisakyti kelionę atgal?", "Taip. Pasirinkite „Į abi puses“ ir nurodykite grįžimo datą bei laiką."],
+    ["Ar po užsakymo kaina gali keistis?", paymentCopy.lt.fixedFare],
+    [paymentCopy.lt.paymentQuestion, `${paymentCopy.lt.cashSummary} ${paymentCopy.lt.eurTerms}`],
+    [paymentCopy.lt.roundTripQuestion, `${paymentCopy.lt.roundTripTerms} ${paymentCopy.lt.reverseTerms}`],
+    ["Kas bus, jei skrydis vėluos?", "Stebime jūsų skrydį. Už vėlavimą papildomai mokėti nereikia. Vairuotojas nemokamai lauks 60 minučių nuo faktinio nusileidimo. Jei reikia daugiau laiko, susisiekite su vairuotoju."],
+    ["Ar galiu užsisakyti vaikišką kėdutę?", "Taip, kėdutės nemokamos. Formoje nurodykite jų skaičių. Galimybę suteikti kėdutes patvirtinsime kartu su užsakymu."],
+    [paymentCopy.lt.changeQuestion, `Pasiruoškite užsakymo kodą ir el. pašto adresą. ${paymentCopy.lt.changeDeadline} Jei liko mažiau nei 24 valandos, patikrinsime galimybes ir prieš jums apsisprendžiant nurodysime kainą. Sulaukite patvirtinimo raštu. ${paymentCopy.lt.refundHandling}`],
+    ["Kaip sužinoti, ar užsakymas patvirtintas?", "Užsakymas patvirtinamas jį sėkmingai įrašius. Ekrane matysite būseną ir kodą. Išsaugokite jį. Užsakymo patvirtinimas nepriklauso nuo laiško pristatymo."],
   ],
 }
