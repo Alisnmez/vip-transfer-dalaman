@@ -59,6 +59,7 @@ public class SecurityConfig {
                     || new AntPathRequestMatcher("/admin/partners/*", "PUT").matches(request)
                     || new AntPathRequestMatcher("/admin/partners/*/archive", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partner-program/*/bookings/*", "POST").matches(request)
+                    || new AntPathRequestMatcher("/admin/partner-program/*/access", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partner-program/*/payments", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partner-program/*/reports", "POST").matches(request)
                     || new AntPathRequestMatcher("/admin/partner-program/campaigns", "POST").matches(request)
@@ -77,11 +78,15 @@ public class SecurityConfig {
                                 new AntPathRequestMatcher("/bookings/management-requests", "POST"),
                                 new AntPathRequestMatcher("/reviews", "POST"),
                                 new AntPathRequestMatcher("/partner-applications", "POST"),
+                                // No cookie or admin authority is accepted as partner proof.
+                                new AntPathRequestMatcher("/partner-portal/statement", "POST"),
                                 explicitAdminRequest))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository()))
                 .cors(Customizer.withDefaults())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(requests -> requests
+                        .requestMatchers(HttpMethod.POST, "/partner-portal/statement").permitAll()
+                        .requestMatchers("/partner-portal/**").denyAll()
                         .requestMatchers(HttpMethod.POST, "/partner-applications").permitAll()
                         .requestMatchers(HttpMethod.GET, "/partner-campaigns").permitAll()
                         .requestMatchers("/admin/partner-program/**").hasRole("ADMIN")
@@ -140,6 +145,7 @@ public class SecurityConfig {
         source.registerCorsConfiguration("/route-prices/history", config);
         source.registerCorsConfiguration("/route-prices/history/**", config);
         source.registerCorsConfiguration("/admin/partner-program/**", config);
+        source.registerCorsConfiguration("/partner-portal/statement", config);
         source.registerCorsConfiguration("/partner-applications", config);
         source.registerCorsConfiguration("/partner-campaigns", config);
         source.registerCorsConfiguration("/admin/partners", config);

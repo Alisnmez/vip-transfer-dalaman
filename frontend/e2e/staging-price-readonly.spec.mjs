@@ -498,3 +498,12 @@ for (const [width, menu] of [[390, 'mobile-navigation'], [1440, 'explore-navigat
     expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBe('denied')
   })
 }
+
+test('Railway exposes the partner entry page without financial data or a session', async ({ page }) => {
+  await page.goto(site + '/tr/partners')
+  await page.getByRole('button', { name: 'Reddet', exact: true }).click()
+  await page.getByRole('link', { name: 'İş ortağı girişi' }).click()
+  await expect(page.getByLabel('Giriş anahtarı')).toHaveAttribute('type', 'password')
+  await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+  await expect(page.getByText('Ödeme geçmişi')).toHaveCount(0)
+})

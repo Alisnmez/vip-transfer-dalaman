@@ -1005,6 +1005,15 @@ export const adminTranslations = new Map<string, string>([
   ["Could not update booking status.","Rezervasyon durumu güncellenemedi."],
   ["Could not save booking details.","Rezervasyon bilgileri kaydedilemedi."],
   ["Email delivery history is currently unavailable. No messages were resent from this screen.","E-posta teslimat geçmişi şu anda kullanılamıyor. Bu ekrandan yeniden ileti gönderilmedi."],
+  ["Generate a new key? This invalidates the previous key.","Yeni giriş anahtarı oluşturulsun mu? Eski anahtar geçersiz olur."],
+  ["Revoke access to the partner account?","İş ortağının panel erişimi kapatılsın mı?"],
+  ["Partner portal access","İş ortağı panel erişimi"],
+  ["Generate new key","Yeni anahtar oluştur"],
+  ["Revoke access","Erişimi kapat"],
+  ["Share securely with this partner only. The key is hidden after 60 seconds.","Yalnız bu iş ortağıyla güvenli bir kanaldan paylaşın. Anahtar 60 saniye sonra gizlenir."],
+  ["Hide key","Gizle"],
+  ["Change not confirmed. Do not share a key.","İşlem doğrulanamadı. Anahtar paylaşmayın."],
+  ["Portal access revoked.","Panel erişimi kapatıldı."],
 ])
 
 export function adminText(language: string, key: string, ...values: unknown[]): string {

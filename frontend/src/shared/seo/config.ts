@@ -23,6 +23,8 @@ export type SeoPage = {
 }
 
 export const seoPages: Record<string, SeoPage> = {
+  '/partners/account': { title: 'Partner account | DalamanWay', description: 'Private partner statement.', indexable: false },
+  '/tr/partners/account': { title: 'İş ortağı hesabı | DalamanWay', description: 'İş ortağı hesap özeti.', indexable: false },
   '/partners': { title: 'DalamanWay Partner Programme | Villa, Hotel & Travel Partners', description: 'Refer guests for private Dalaman airport transfers. Partner discount codes, reservation commissions, campaign bonuses and weekly performance reports.' },
   '/': {
     title: 'Private Dalaman Airport Transfers | DalamanWay',

@@ -203,4 +203,92 @@ class PartnerProgramIntegrationTest {
  @Test void paymentHistoryCannotBeDeleted(){long p=partner();Booking b=booking(p,"70","COMPLETED");evidence(p,b,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1"),"2026-12",UUID.randomUUID().toString(),"QA immutable"));assertThrows(org.springframework.dao.DataAccessException.class,()->jdbc.update("DELETE FROM partner_monthly_payments WHERE partner_id=?",p));}
  @Test void globalDebtsAndCreditsAreReportedSeparately(){long p=partner(),q=partner();Booking b=booking(p,"70","COMPLETED"),c=booking(q,"70","COMPLETED");evidence(p,b,"70","0","NONE");evidence(q,c,"70","0","NONE");service.pay(p,new PartnerProgramService.Payment(money("1.5"),"2026-12",UUID.randomUUID().toString(),"QA credit"));evidence(p,b,"70","70","NONE");assertTrue(((BigDecimal)repo.totals(null).get("outstanding")).compareTo(money("1.5"))>=0);assertTrue(((BigDecimal)repo.totals(null).get("credit")).compareTo(money("1.5"))>=0);}
 
+
+ private String portalKey(long partner) throws Exception {
+  var response=mvc.perform(post("/admin/partner-program/{partner}/access",partner)
+   .with(user("qa-admin").roles("ADMIN")).with(csrf())
+   .contentType("application/json").content("{\"action\":\"ISSUE\"}"))
+   .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+   .andReturn().getResponse().getContentAsString();
+  return new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).path("key").asText();
+ }
+ private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder readPortal(String key){
+  return post("/partner-portal/statement").contentType("application/json")
+    .content("{\"key\":\""+key+"\"}");
+ }
+ @Test void portalScopesTotalsPassengersPaymentsAndCodesToTheAuthenticatedPartner() throws Exception {
+  long alpha=partner(), beta=partner();
+  Booking a=booking(alpha,"80","COMPLETED"), b=booking(beta,"99","COMPLETED");
+  evidence(alpha,a,"80","0","NONE");evidence(beta,b,"99","0","NONE");
+  service.pay(alpha,new PartnerProgramService.Payment(money("0.50"),"2026-12",UUID.randomUUID().toString(),"PRIVATE_NOTE"));
+  service.pay(beta,new PartnerProgramService.Payment(money("1.00"),"2026-12",UUID.randomUUID().toString(),"OTHER_NOTE"));
+  for (var entry:Map.of(alpha,"ALPHA",beta,"BETA").entrySet()) {
+   long offer=jdbc.queryForObject("""
+      INSERT INTO pricing_offers(partner_id,code,name,discount_type,discount_value,commission_type,commission_value)
+      VALUES(?,?,'Fixture','FIXED',5,'FIXED',2) RETURNING id
+      """,Long.class,entry.getKey(),entry.getValue());
+   jdbc.update("UPDATE booking SET passenger_count=3,pricing_offer_id=? WHERE pricing_partner_id=?",offer,entry.getKey());
+  }
+  String key=portalKey(alpha);
+  assertTrue(key.matches("DW-[A-Za-z0-9_-]{43}"));
+  var result=mvc.perform(readPortal(key).param("partnerId",Long.toString(beta)))
+    .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+    .andExpect(jsonPath("$.totals.earned").value(2.0)).andExpect(jsonPath("$.totals.outstanding").value(1.5))
+    .andExpect(jsonPath("$.referrals.length()").value(1)).andExpect(jsonPath("$.referrals[0].passenger_count").value(3))
+    .andExpect(jsonPath("$.referrals[0].code").value("ALPHA")).andExpect(jsonPath("$.referrals[0].state").value("EARNED"))
+    .andExpect(jsonPath("$.codes.length()").value(1)).andExpect(jsonPath("$.codes[0].code").value("ALPHA"))
+    .andExpect(jsonPath("$.payments.length()").value(1)).andExpect(jsonPath("$.payments[0].amount").value(0.5))
+    .andExpect(jsonPath("$.payments[0].paid_at").isNotEmpty()).andExpect(jsonPath("$.payments[0].payment_month").isNotEmpty())
+    .andReturn().getResponse().getContentAsString();
+  for(String forbidden:List.of("BETA","PRIVATE_NOTE","OTHER_NOTE","reference","supplier_cost","request_key","recorded_by","customer","email","phone",key))
+   assertFalse(result.contains(forbidden));
+  mvc.perform(readPortal(portalKey(beta))).andExpect(status().isOk())
+    .andExpect(jsonPath("$.codes[0].code").value("BETA")).andExpect(jsonPath("$.totals.paid").value(1.0));
+ }
+ @Test void partnerCannotIssueKeysOrUseAdminAuthorityAndUnauthenticatedReadsFail() throws Exception {
+  long p=partner();
+  mvc.perform(post("/admin/partner-program/{partner}/access",p).with(csrf())
+     .contentType("application/json").content("{\"action\":\"ISSUE\"}")).andExpect(status().isUnauthorized());
+  mvc.perform(post("/admin/partner-program/{partner}/access",p).with(user("admin").roles("ADMIN"))
+     .contentType("application/json").content("{\"action\":\"ISSUE\"}")).andExpect(status().isForbidden());
+  mvc.perform(readPortal("ALPHA").with(user("admin").roles("ADMIN"))).andExpect(status().isUnauthorized());
+  mvc.perform(readPortal("DW-"+"A".repeat(43))).andExpect(status().isUnauthorized());
+  mvc.perform(get("/admin/partner-program/summary").header("Authorization","Bearer "+portalKey(p)))
+   .andExpect(status().isUnauthorized());
+ }
+ @Test void rotatingRevokingAndDeactivatingInvalidatePortalAccess() throws Exception {
+  long p=partner();
+  String first=portalKey(p),second=portalKey(p);
+  assertNotEquals(first,second);
+  mvc.perform(readPortal(first)).andExpect(status().isUnauthorized());
+  mvc.perform(readPortal(second)).andExpect(status().isOk()).andExpect(jsonPath("$.referrals").isEmpty());
+  mvc.perform(post("/admin/partner-program/{partner}/access",p).with(user("qa").roles("ADMIN")).with(csrf())
+    .contentType("application/json").content("{\"action\":\"REVOKE\"}")).andExpect(status().isOk());
+  mvc.perform(readPortal(second)).andExpect(status().isUnauthorized());
+  String third=portalKey(p);
+  jdbc.update("UPDATE partners SET active=false WHERE id=?",p);
+  mvc.perform(readPortal(third)).andExpect(status().isUnauthorized());
+  jdbc.update("UPDATE partners SET active=true WHERE id=?",p);
+  mvc.perform(readPortal(third)).andExpect(status().isUnauthorized());
+  jdbc.update("UPDATE partners SET active=false,archived=true WHERE id=?",p);
+  mvc.perform(post("/admin/partner-program/{partner}/access",p).with(user("qa").roles("ADMIN")).with(csrf())
+    .contentType("application/json").content("{\"action\":\"ISSUE\"}")).andExpect(status().isConflict());
+ }
+
+ @Test void partnerStatementShowsRefundReversalAndSeparatesPendingFromPaid() throws Exception {
+  long p=partner();
+  Booking refunded=booking(p,"70","COMPLETED");
+  evidence(p,refunded,"70","0","NONE");
+  service.pay(p,new PartnerProgramService.Payment(money("1.50"),"2026-12",UUID.randomUUID().toString(),"QA already paid"));
+  evidence(p,refunded,"70","70","NONE");
+  booking(p,"95","CONFIRMED");
+  booking(p,"80","CANCELLED");
+  mvc.perform(readPortal(portalKey(p))).andExpect(status().isOk())
+    .andExpect(jsonPath("$.referrals.length()").value(3))
+    .andExpect(jsonPath("$.totals.earned").value(org.hamcrest.Matchers.is(0.0),Double.class))
+    .andExpect(jsonPath("$.totals.outstanding").value(org.hamcrest.Matchers.is(0.0),Double.class))
+    .andExpect(jsonPath("$.totals.pending").value(2.0))
+    .andExpect(jsonPath("$.totals.credit").value(1.5))
+    .andExpect(jsonPath("$.totals.paid").value(1.5));
+ }
 }

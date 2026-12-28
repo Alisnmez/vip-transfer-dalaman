@@ -1,3 +1,4 @@
+import { PartnerAccess } from './PartnerAccess'
 import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
@@ -174,6 +175,7 @@ export function PartnerProgramPanel({ partner, figures, onChange, onBack }: {
         </span>
       </div>
     </header>
+    {partner.active && !partner.archived && <PartnerAccess key={partner.id} partner={partner} />}
     <div role="tablist" aria-label={t("Partner sections")} className="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100 p-1 sm:grid-cols-4">
       {pages.map(({ id, label }, index) => <button key={id} type="button" role="tab" id={baseId + '-tab-' + id}
         aria-controls={baseId + '-' + id} aria-selected={page === id} tabIndex={page === id ? 0 : -1}

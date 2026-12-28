@@ -2723,3 +2723,41 @@ test('current DW logo renders across public navigation and booking footers', asy
     }
   }
 })
+
+test('only the selected partner gets a new access key and revocation hides it', async ({ page }) => {
+  await adminFixture(page)
+  const actions = []
+  const key = 'DW-' + 'P'.repeat(43)
+  const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
+    bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
+  await page.route(/\/admin\/(partners|partner-program)(?:\/|\?|$)/, async route => {
+    const req = route.request()
+    if (req.isNavigationRequest()) return route.fallback()
+    const path = new URL(req.url()).pathname
+    if (path === '/admin/partners') return route.fulfill({ json: [{ id: 41, name: 'Test host', active: true, archived: false, version: 0 }] })
+    if (path.endsWith('/summary')) return route.fulfill({ json: { ...totals, partner_overview: [] } })
+    if (path.endsWith('/access')) {
+      expect(path).toBe('/admin/partner-program/41/access')
+      expect(req.method()).toBe('POST')
+      expect(req.headers()['x-admin-request']).toBe('1')
+      const action = req.postDataJSON().action
+      actions.push(action)
+      return route.fulfill({ json: { key: action === 'ISSUE' ? key : null } })
+    }
+    return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [] } })
+  })
+  await page.getByRole('navigation', { name: 'Admin navigation' }).getByRole('link', { name: 'Partners', exact: true }).click()
+  await page.getByRole('button', { name: 'View partner' }).click()
+  await page.getByText('Partner portal access', { exact: true }).click()
+  page.once('dialog', dialog => dialog.dismiss())
+  await page.getByRole('button', { name: 'Generate new key' }).click()
+  expect(actions).toEqual([])
+  page.on('dialog', dialog => dialog.accept())
+  await page.getByRole('button', { name: 'Generate new key' }).click()
+  await expect(page.getByText(key)).toBeVisible()
+  expect(await page.evaluate(() => JSON.stringify([localStorage,sessionStorage]))).not.toContain(key)
+  await page.getByRole('button', { name: 'Revoke access' }).click()
+  await expect(page.getByText('Portal access revoked.')).toBeVisible()
+  await expect(page.getByText(key)).toHaveCount(0)
+  expect(actions).toEqual(['ISSUE', 'REVOKE'])
+})

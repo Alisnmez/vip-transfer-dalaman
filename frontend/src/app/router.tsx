@@ -101,6 +101,8 @@ const publicPages: import('react-router-dom').RouteObject[] = [
   ...travelGuides.map(guide => ({ path: guide.path.slice(1), element: <TravelGuidePage guide={guide} /> })),
   { path: 'vehicles', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).VehiclesPage }) },
   { path: 'services', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ServicesPage }) },
+  { path: 'partners/account', lazy: async () => ({ Component: (await import('../pages/public/PartnerPortalPage')).PartnerPortalPage }) },
+  { path: 'tr/partners/account', lazy: async () => ({ Component: (await import('../pages/public/PartnerPortalPage')).PartnerPortalPage }) },
   { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
   { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
   { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
