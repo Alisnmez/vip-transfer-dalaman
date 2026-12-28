@@ -76,7 +76,7 @@ const labels = {
       'Child seats are free of charge on request; availability is confirmed with your booking.',
       'Night transfers, parking and road tolls are included in the listed prices.',
       'After collecting your luggage, follow the meeting instructions for your flight. If you cannot find the pickup point, contact your driver before changing location.',
-      paymentCopy.en.earlyCancellation,
+      paymentCopy.en.changeDeadline,
     ],
     faq: [
       ['How long does the transfer from Dalaman Airport to {name} take?', 'Allow about {minutes} minutes by road. Traffic, the time of day and your exact drop-off in {name} can change this.'],
@@ -96,7 +96,7 @@ const labels = {
       'Kindersitze sind auf Anfrage kostenlos; die Verfügbarkeit wird mit Ihrer Buchung bestätigt.',
       'Nachttransfers, Parken und Mautgebühren sind in den angezeigten Preisen enthalten.',
       'Folgen Sie nach der Gepäckausgabe den Treffpunkthinweisen für Ihren Flug. Falls Sie den Treffpunkt nicht finden, kontaktieren Sie Ihren Fahrer, bevor Sie den Standort wechseln.',
-      paymentCopy.de.earlyCancellation,
+      paymentCopy.de.changeDeadline,
     ],
     faq: [
       ['Wie lange dauert der Transfer vom Flughafen Dalaman nach {name}?', 'Rechnen Sie mit etwa {minutes} Minuten Fahrzeit. Verkehr, Tageszeit und Ihr genauer Zielort in {name} können das ändern.'],
@@ -115,7 +115,7 @@ const labels = {
       'Детские кресла предоставляются бесплатно по запросу; наличие подтверждается вместе с бронированием.',
       'Ночные трансферы, парковка и платные дороги включены в указанные цены.',
       'После получения багажа следуйте инструкциям о месте встречи для вашего рейса. Если вы не нашли место встречи, свяжитесь с водителем, прежде чем уходить.',
-      paymentCopy.ru.earlyCancellation,
+      paymentCopy.ru.changeDeadline,
     ],
     faq: [
       ['Сколько занимает трансфер из аэропорта Даламан до пункта «{name}»?', 'Рассчитывайте примерно на {minutes} минут в пути. Трафик, время суток и точный адрес высадки могут изменить это время.'],
@@ -134,7 +134,7 @@ const labels = {
       'Talep üzerine çocuk koltuğu ücretsizdir; uygunluk rezervasyonla birlikte onaylanır.',
       'Gece transferleri, otopark ve yol geçiş ücretleri listelenen fiyatlara dahildir.',
       'Bagajınızı aldıktan sonra uçuşunuza ait buluşma talimatlarını izleyin. Buluşma noktasını bulamazsanız yer değiştirmeden önce şoförünüzle iletişime geçin.',
-      paymentCopy.tr.earlyCancellation,
+      paymentCopy.tr.changeDeadline,
     ],
     faq: [
       ["Dalaman Havalimanı – {name} transferi ne kadar sürer?", "{minutes} dakika civarında yolculuk süresi öngörün. Trafik, günün saati ve {name} bölgesindeki tam varış adresiniz süreyi değiştirebilir."],
@@ -205,7 +205,8 @@ export function routeJourneyContent(slug: string, language: RouteJourneyLanguage
       ] as FaqEntry] : []),
       ...copy.faq.map(([question, answer]): FaqEntry => [fill(question, values), fill(answer, values)]),
       [payment.paymentQuestion, `${payment.cashSummary} ${payment.eurTerms}`] as FaqEntry,
-      [payment.roundTripQuestion, `${payment.roundTripTerms} ${payment.reverseTerms} ${payment.refundHandling}`] as FaqEntry,
+      [payment.roundTripQuestion, `${payment.roundTripTerms} ${payment.reverseTerms}`] as FaqEntry,
+      [payment.changeQuestion, payment.refundHandling] as FaqEntry,
     ],
   }
 }

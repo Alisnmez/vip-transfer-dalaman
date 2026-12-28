@@ -1,5 +1,6 @@
 // Read-only SEO audit. Run: node frontend/scripts/audit-live-seo.mjs
 // GET requests only; no Search Console, booking, database, or deployment writes.
+import { destinationRoutes } from './destination-routes.mjs'
 import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { readFile } from 'node:fs/promises'
 import { crc32, inflateSync } from 'node:zlib'
@@ -142,13 +143,24 @@ function transferDetails(path, body) {
   const language = path.match(/^\/(de|ru|tr)(?:\/|$)/)?.[1] || 'en'
   const main = body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] || ''
   const links = tags(main, 'a').map(tag => attribute(tag, 'href'))
+  const copy = paymentCopy[language]
+  const route = destinationRoutes.find(({ slug }) => path === '/routes/' + slug)
+  const contact = links.find(href => href.startsWith('mailto:'))?.slice(7)
+  const organisation = path === '/' && [...body.matchAll(/<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map(match => JSON.parse(match[1])).find(item => item?.['@type'] === 'Organization')
   return {
     language,
+    ...(route && { routeIntro: main.includes(route.intro) }),
+    ...(path === '/' && {
+      brandedTitle: body.includes('<title>Private Dalaman Airport Transfers | DalamanWay</title>'),
+      matchingContact: Boolean(contact && organisation?.contactPoint?.email === contact),
+    }),
     fareNotes: main.split(paymentCopy[language].fixedFare).length - 1,
     support: links.some(href => /^mailto:[^@\s]+@[^@\s]+$/i.test(href)),
-    manage: links.includes('/booking/lookup'),
-    cash: main.includes(paymentCopy.en.cashSummary),
-    cancellation: main.includes(paymentCopy.en.earlyCancellation),
+    manage: links.includes(language === 'tr' ? '/tr/booking/lookup' : '/booking/lookup'),
+    cash: main.includes(copy.cashSummary),
+    cancellation: main.includes(copy.earlyCancellation) ||
+      (main.includes(copy.changeDeadline) && main.includes(copy.refundHandling)),
   }
 }
 

@@ -9,13 +9,18 @@ export function jsonLdScript(data, path) {
 }
 
 // areaServed lists the destinations the site publishes routes for.
-export function organizationData(site, destinationNames = []) {
+export function organizationData(site, destinationNames = [], supportEmail) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Organization',
     name: brandName,
     url: `${site}/`,
     logo: `${site}/favicon.png`,
+    ...(supportEmail ? { contactPoint: {
+      '@type': 'ContactPoint',
+      contactType: 'customer service',
+      email: supportEmail,
+    } } : {}),
     description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz, Göcek, İçmeler, Dalyan and Sarıgerme.',
     ...(destinationNames.length ? { areaServed: destinationNames.map(name => ({ '@type': 'Place', name })) } : {}),
   }

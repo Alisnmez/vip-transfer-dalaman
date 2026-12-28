@@ -34,7 +34,11 @@ async function render(siteUrl, supportEmail = '') {
       try { turkishPages.set(path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8')) }
       catch (err) { if (err.code !== 'ENOENT') throw err }
     }
-    return { pages, lookup, turkishPages, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
+    const turkishSupport = new Map()
+    for (const path of ['tr/contact', 'tr/booking-policy', 'tr/booking/lookup']) {
+      turkishSupport.set(path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8'))
+    }
+    return { pages, lookup, turkishPages, turkishSupport, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
   } finally {
     await rm(dir, { recursive: true, force: true })
   }
@@ -330,6 +334,13 @@ test('the client retains indexable metadata on every English and translated rout
   for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
     const seo = {}
     new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })
+    const home = (await render(origin)).pages.get('')
+    const { title, description } = seo.getSeoPage('/')
+    assert.match(title, /DalamanWay/)
+    assert.ok(home.includes(`<title>${title}</title>`))
+    assert.ok(home.includes(`<meta name="description" content="${description}"`))
+    assert.ok(home.includes(`<meta property="og:title" content="${title}"`))
+    assert.ok(home.includes(`<meta property="og:description" content="${description}"`))
     for (const slug of Object.keys(locales.localizedRouteCopy)) {
       for (const language of locales.routeLanguages) {
         const path = locales.routeLanguagePath(slug, language)
@@ -353,13 +364,30 @@ test('production JSON-LD belongs to the page that declares it', async () => {
 
 test('contact details and existing transfer terms are available before JavaScript runs', async () => {
   for (const [site, email] of [['https://dalamanway.com', 'help+uk@example.com'], ['', '']]) {
-    const { pages } = await render(site, email)
+    const { pages, turkishSupport } = await render(site, email)
     const address = email || 'dalamanway.booking@gmail.com'
     for (const path of ['', 'contact', 'booking-policy']) {
       const html = pages.get(path)
       assert.ok(html.includes(`<a href="mailto:${address}">${address}</a>`), path)
       if (path !== '') assert.ok(html.includes('href="/booking/lookup"'), path)
     }
+    const organisation = structuredData(pages.get('')).find(item => item['@type'] === 'Organization')
+    if (site) {
+      assert.deepEqual(organisation.contactPoint, {
+        '@type': 'ContactPoint', contactType: 'customer service', email: address,
+      })
+    } else {
+      assert.equal(organisation, undefined)
+    }
+    for (const path of ['tr/contact', 'tr/booking-policy']) {
+      const html = turkishSupport.get(path)
+      assert.ok(html.includes(`<a href="mailto:${address}">${address}</a>`), path)
+      assert.ok(html.includes('href="/tr/booking/lookup"'), path)
+      if (!site) assert.match(html, /noindex,nofollow/)
+    }
+    assert.match(turkishSupport.get('tr/booking-policy'), /24 saat/)
+    assert.match(turkishSupport.get('tr/booking-policy'), /nakit/i)
+    assert.match(turkishSupport.get('tr/booking/lookup'), /noindex,nofollow/)
     assert.ok(pages.get('contact').includes('href="/booking-policy"'))
     const terms = pages.get('booking-policy')
     assert.match(terms, /No online payment. Pay the driver in cash/)

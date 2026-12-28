@@ -81,7 +81,7 @@ export function BookingPolicyPage() {
   const text = policy[language]
   const payment = paymentCopy[language]
   const sections = [
-    [text.freeTitle, `${text.free} ${payment.earlyCancellation}`],
+    [text.freeTitle, `${text.free} ${payment.changeDeadline}`],
     [text.lateTitle, text.late],
     [text.returnsTitle, text.returns],
     [text.paymentTitle, `${payment.fixedFare} ${payment.cashSummary} ${payment.roundTripTerms} ${payment.reverseTerms} ${payment.splitRounding}`],
