@@ -822,7 +822,7 @@ function BookingFooter() {
   return (
     <footer className="w-full py-8 bg-slate-200 border-t border-outline-variant mt-12">
       <div className="max-w-7xl mx-auto px-margin-page flex flex-col gap-2">
-        <img src="/dalamanway-logo.svg" alt={t("DalamanWay — Private Airport Transfers")} className="h-12 w-auto max-w-[240px] object-contain" />
+        <img src="/dalamanway-logo.svg?v=dw-307c59f2" alt={t("DalamanWay — Private Airport Transfers")} className="h-12 w-auto max-w-[240px] object-contain" />
         <p className="font-body-md text-body-sm text-slate-600">
           {t("Private airport transfer booking requests for Dalaman and nearby destinations.")}
         </p>

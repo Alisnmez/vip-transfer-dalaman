@@ -64,7 +64,7 @@ function PublicNavbarContent() {
     <header className="fixed left-0 top-0 z-50 h-20 w-full border-b border-outline-variant bg-white shadow-sm">
       <div className="mx-auto flex h-full max-w-container-max items-center justify-between gap-3 px-4 sm:px-gutter lg:px-4 xl:px-gutter">
         <Link className="min-w-0 text-lg font-bold leading-tight tracking-tight text-admin-primary sm:text-2xl" onClick={() => setMenuOpen(false)} to={campaignThemePreviewHref(pagePath('/'), preview)}>
-          <img src="/dalamanway-logo.svg" alt={language === 'tr' ? 'DalamanWay — Özel Havalimanı Transferleri' : 'DalamanWay — Private Airport Transfers'} className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px] lg:max-w-[160px] xl:max-w-[240px]" />
+          <img src="/dalamanway-logo.svg?v=dw-307c59f2" alt={language === 'tr' ? 'DalamanWay — Özel Havalimanı Transferleri' : 'DalamanWay — Private Airport Transfers'} className="h-10 w-auto max-w-full object-contain sm:h-12 sm:max-w-[240px] lg:max-w-[160px] xl:max-w-[240px]" />
         </Link>
 
         <nav aria-label={copy.main} className="hidden min-w-0 items-center justify-center gap-2 lg:flex xl:gap-3 2xl:gap-5">

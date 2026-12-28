@@ -491,7 +491,7 @@ export function HomePage() {
           <div className="grid gap-10 py-14 md:grid-cols-12 md:gap-8">
             <div className="md:col-span-5">
               <Link to={href('/')} aria-label={copy.homeLabel} className="inline-flex items-center">
-                <img src="/dalamanway-logo-light.svg" alt={copy.logo} className="h-16 w-auto max-w-[270px] object-contain" />
+                <img src="/dalamanway-logo-light.svg?v=dw-307c59f2" alt={copy.logo} className="h-16 w-auto max-w-[270px] object-contain" />
               </Link>
               <p className="mt-4 max-w-sm text-sm leading-7 text-white/75">{copy.tagline}</p>
               <p className="mt-3 text-sm font-medium text-white/90">{copy.note}</p>

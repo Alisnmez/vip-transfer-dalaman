@@ -2196,3 +2196,28 @@ test('admin entry and refresh reject unexpected responses and show only the site
   expect(checks).toBeGreaterThan(0)
   expect(dashboard).toBe(0)
 })
+
+test('current DW logo renders across public navigation and booking footers', async ({ page }) => {
+  for (const [width, path] of [[320, '/'], [390, '/tr'], [1024, '/de/routes/marmaris'], [1280, '/ru/routes/marmaris'], [1440, '/booking']]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('http://127.0.0.1:4173' + path)
+    const logo = page.locator('header img[src*="dalamanway-logo"]').first()
+    await expect(logo).toBeVisible()
+    await expect(logo).toHaveAttribute('src', '/dalamanway-logo.svg?v=dw-307c59f2')
+    const bounds = await logo.evaluate(async img => {
+      await img.decode()
+      const box = img.getBoundingClientRect()
+      const controls = img.closest('header').querySelector('select').getBoundingClientRect()
+      return { width: box.width, left: box.left, right: box.right, controls: controls.left }
+    })
+    expect(bounds.width).toBeGreaterThan(80)
+    expect(bounds.left).toBeGreaterThanOrEqual(0)
+    expect(bounds.right).toBeLessThanOrEqual(bounds.controls)
+    if (path === '/' || path === '/booking') {
+      const footer = page.locator('footer img[src*="dalamanway-logo"]').first()
+      const name = path === '/' ? 'dalamanway-logo-light' : 'dalamanway-logo'
+      await expect(footer).toHaveAttribute('src', '/' + name + '.svg?v=dw-307c59f2')
+      await footer.evaluate(img => img.decode())
+    }
+  }
+})
