@@ -12,6 +12,7 @@ import { PublicNavbar } from './PublicNavbar'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import type { TransferPrice } from '../../features/booking/useTransferPrices'
 import { PriceDisplay } from '../../components/PriceDisplay'
+import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { routeJourneyContent } from '../../features/route-price/routeJourney'
 
 const featuredDestinations = [
@@ -270,6 +271,7 @@ export function RoutesPage() {
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-secondary">{copy.plan}</p>
               <h2 className="text-2xl font-bold tracking-tight text-admin-primary sm:text-3xl" id="all-routes-heading">{copy.find}</h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-on-surface-variant">{copy.findDetails}</p>
+              <p className="mt-2 max-w-2xl text-sm font-semibold leading-relaxed text-admin-primary">{paymentCopy[language].fixedFare}</p>
             </div>
             <div className="rounded-2xl border border-outline-variant bg-white p-4 shadow-sm sm:p-6">
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

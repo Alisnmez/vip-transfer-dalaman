@@ -103,3 +103,17 @@ test('shared route first-HTML FAQs use cash 50/50 and neutral refund handling wi
   assert.doesNotMatch(about, /for Çalış or Ölüdeniz choose that resort/)
   assert.match(about, /not listed.*contact.*route and fare/i)
 })
+
+test('fixed fare depends on unchanged journey details in each customer language', () => {
+  const conditions = {
+    en: 'Your fare is fixed once you book, provided your journey details stay the same.',
+    de: 'solange sich Ihre Reisedaten nicht ändern',
+    ru: 'если условия поездки останутся прежними',
+    tr: 'Yolculuk bilgileriniz değişmediği sürece',
+  }
+  for (const [locale, condition] of Object.entries(conditions)) {
+    const message = paymentCopy[locale].fixedFare
+    assert.ok(message.includes(condition), locale)
+    assert.equal(siteFaq[locale].filter(([, answer]) => answer === message).length, 1)
+  }
+})

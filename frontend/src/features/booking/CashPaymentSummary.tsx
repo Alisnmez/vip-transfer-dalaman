@@ -24,6 +24,7 @@ export function CashPaymentSummary({
 
   return (
     <div className="space-y-3 text-sm leading-6">
+      {validTotal && amountGbp > 0 && <p className="font-semibold">{text.fixedFare}</p>}
       {showEurTotal && validTotal && <p className="font-semibold">{text.eurAlternative}: €{decimal(split ? split.totalEur : convertGbpToEur(amountGbp))}</p>}
       {validTotal && <p className="text-xs leading-5">{text.eurQuoteTerms}</p>}
       <p>{text.cashSummary}</p>

@@ -1,3 +1,4 @@
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { adminText } from '../src/shared/localization/adminTranslations.ts'
 import assert from 'node:assert/strict'
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -258,6 +259,7 @@ test('public price minima retain comparison metadata from the same winning backe
     '../../content/guides/turkishGuides': { turkishGuides: {} },
     '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => false },
     '../../shared/localization/destinationSearch': { normalizeDestinationSearch },
+    '../../shared/localization/paymentCopy': { paymentCopy },
     '../../shared/localization/destinationLabels': { destinationLabel },
     '../../components/PriceDisplay': { PriceDisplay },
     '../../shared/localization/language': { useLanguage: () => ({ language: 'en', setLanguage: () => {} }) },

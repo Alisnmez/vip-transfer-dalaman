@@ -1,3 +1,4 @@
+import { resolveSupportEmail } from '../src/features/booking/support.ts'
 import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { publicSite } from '../src/shared/seo/publicSite.ts'
 import { turkishPath } from '../src/shared/localization/turkishPreview.ts'
@@ -75,7 +76,7 @@ for (const [slug, name, intro] of pages) {
       `<tr><th scope="row">${vehicle.name}</th><td>${vehicle.maxPassengers}</td><td>${vehicle.luggage}</td></tr>`,
     ).join('')
     const waiting = { en: '60 min free waiting after landing', de: '60 Min. kostenlose Wartezeit nach der Landung', ru: '60 мин. бесплатного ожидания после посадки самолёта', tr: 'İnişten sonra 60 dakika ücretsiz bekleme' }[language]
-    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${waiting}</p><a href="${language === 'tr' ? '/tr/routes' : '/routes'}">${labels.fare}</a></section>`
+    const fleet = `<section><h2>${labels.fleet}</h2><table><thead><tr><th scope="col">${labels.vehicle}</th><th scope="col">${labels.passengers}</th><th scope="col">${labels.luggage}</th></tr></thead><tbody>${vehicleRows}</tbody></table><p>${escapeHtml(paymentCopy[language].fixedFare)}</p><p>${waiting}</p><a href="${language === 'tr' ? '/tr/routes' : '/routes'}">${labels.fare}</a></section>`
     const booking = pilot ? `/booking?destination=${encodeURIComponent(pilot.destination)}` : '/booking'
     const alternative = alternativeResort[slug]
     const alternativeLink = alternative ? `<p><a href="${routeLanguagePath(alternative.slug, language)}">Dalaman → ${escapeHtml(alternative.name)}</a></p>` : ''
@@ -110,18 +111,25 @@ const destinationLinks = destinationRoutes
   .map(({ slug, name }) => `<a href="/routes/${slug}">${name}</a>`)
   .join(' ')
 const guideLinks = '<a href="/guides">Explore local travel guides</a>'
-const homeInformationLinks = '<nav aria-label="Transfer information"><a href="/services">Transfer services</a> <a href="/faq">Frequently asked questions</a> <a href="/reviews">Customer reviews</a> <a href="/partners">Partner programme</a> <a href="/booking-policy">Booking and cancellation policy</a></nav>'
+const email = escapeHtml(resolveSupportEmail(process.env.VITE_SUPPORT_EMAIL))
+const emailLink = `<a href="mailto:${email}">${email}</a>`
+const payment = paymentCopy.en
+const policySummary = `<h2>Payment</h2><p>${escapeHtml(payment.fixedFare)}</p><p>${escapeHtml(payment.cashSummary)}</p>
+  <h2>Changing or cancelling a transfer</h2><p>${escapeHtml(payment.earlyCancellation)}</p>
+  <p>For a pickup less than 24 hours away, contact us as soon as possible. We will check availability and explain any applicable cost before you decide.</p>
+  <p>${escapeHtml(payment.refundHandling)}</p><p>${emailLink}</p>`
+const homeInformationLinks = '<nav aria-label="Transfer information"><a href="/contact">Contact DalamanWay</a> <a href="/services">Transfer services</a> <a href="/faq">Frequently asked questions</a> <a href="/reviews">Customer reviews</a> <a href="/partners">Partner programme</a> <a href="/booking-policy">Booking and cancellation policy</a></nav>'
 const landingPages = [
   { path: 'partners', title: 'DalamanWay Partner Programme | Villa, Hotel & Travel Partners', description: 'Refer guests for private Dalaman airport transfers. Partner discount codes, reservation commissions, campaign bonuses and weekly performance reports.', heading: 'A better arrival for your guests. A rewarding partnership for you.', body: 'For villa hosts, hotels, travel advisors and local businesses. Refer guests to a private Dalaman Airport transfer with your own customer discount code. Applications are reviewed by our team.', links: '<a href="/partners#partner-application">Apply to become a partner</a> <a href="/contact">Contact us</a>' },
   { path: 'booking', title: 'Book a Dalaman Airport Transfer', description: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.', heading: 'Book a Dalaman Airport Transfer', body: 'Choose your route, vehicle and travel details to request a private Dalaman Airport transfer.', links: '<a href="/routes">Explore transfer routes</a>' },
   // Utility page for existing customers: reachable by link, but not meant for search results.
   { path: 'booking/lookup', indexable: false, title: 'Manage My Booking', description: 'Request a change or cancellation with your booking reference and email address.', heading: 'Manage My Booking', body: 'Request a change or cancellation with your booking reference and email address.', links: '<a href="/routes">Explore transfer routes</a>' },
-  { path: 'booking-policy', title: 'Booking and Cancellation Policy', description: 'Read the conditions for changing or cancelling your Dalaman Airport transfer.', heading: 'Booking and Cancellation Policy', body: 'Read the conditions for changing or cancelling your Dalaman Airport transfer.', links: '<a href="/routes">Explore transfer routes</a>' },
-  { path: '', title: 'Private Dalaman Airport Transfers | DalamanWay', description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz and nearby resorts. Compare vehicle fares in GBP, with flight tracking and free child seats on request.', heading: 'Private Dalaman Airport Transfers', body: 'Travel from Dalaman Airport to your hotel, villa or marina in a private vehicle. Compare one-way and return fares in GBP for Marmaris, Fethiye, Ölüdeniz and nearby resorts before booking. Flight tracking and 60 minutes of free waiting after landing.', links: `${destinationLinks} ${guideLinks} <a href="/routes">Explore all transfer routes</a> <a href="/booking">Request a transfer</a> ${homeInformationLinks}` },
+  { path: 'booking-policy', title: 'Booking and Cancellation Policy', description: 'Read the conditions for changing or cancelling your Dalaman Airport transfer.', heading: 'Booking and Cancellation Policy', body: policySummary, links: '<a href="/booking/lookup">Manage my booking</a> <a href="/contact">Contact DalamanWay</a> <a href="/booking">Request a transfer</a> <a href="/routes">Explore transfer routes</a>' },
+  { path: '', title: 'Private Dalaman Airport Transfers | DalamanWay', description: 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz and nearby resorts. Compare vehicle fares in GBP, with flight tracking and free child seats on request.', heading: 'Private Dalaman Airport Transfers', body: 'Travel from Dalaman Airport to your hotel, villa or marina in a private vehicle. Compare one-way and return fares in GBP for Marmaris, Fethiye, Ölüdeniz and nearby resorts before booking. Flight tracking and 60 minutes of free waiting after landing.', links: `${destinationLinks} ${guideLinks} <a href="/routes">Explore all transfer routes</a> <a href="/booking">Request a transfer</a> ${homeInformationLinks} <p>${emailLink}</p>` },
   { path: 'guides', title: 'Travel Guides for the Turquoise Coast | DalamanWay', description: 'Explore original ideas for Marmaris, Fethiye, Kayaköy, Ölüdeniz and Dalyan, then plan a private airport pickup.', heading: 'Travel Guides for your time on the Turquoise Coast', body: 'Original ideas for history, coast and local character. Choose a place to explore, then plan your private airport pickup around the trip you want to have.', links: travelGuides.map(guide => `<a href="${guide.path}">${guide.title}</a>`).join(' ') + ' <a href="/booking">Plan your pickup</a>' },
   { path: 'vehicles', title: 'Airport Transfer Vehicles | DalamanWay', description: 'Explore vehicle categories for private Dalaman airport transfers and request the right option for your passengers and luggage.', heading: 'Private Airport Transfer Vehicles', body: 'Choose a vehicle category based on passenger count and luggage needs. Vehicle availability and details will be confirmed before travel.', links: '<a href="/booking">Choose a vehicle</a>' },
   { path: 'services', title: 'Private Dalaman Airport Transfer Services | DalamanWay', description: 'Arrange airport pickup, hotel transfers and return journeys from Dalaman Airport to nearby holiday destinations.', heading: 'Dalaman Airport Transfer Services', body: 'Request airport pickup, hotel transfers and return journeys. Add flight details and accommodation information in the booking form.', links: '<a href="/booking">Request a transfer</a>' },
-  { path: 'contact', title: 'Contact DalamanWay | Airport Transfer Support', description: 'Contact DalamanWay about airport transfer booking requests, changes and cancellations.', heading: 'Contact DalamanWay', body: 'For new transfer requests use the booking form. For changes or cancellations, contact us with your booking reference.', links: '<a href="/booking">Make a booking request</a>' },
+  { path: 'contact', title: 'Contact DalamanWay | Airport Transfer Support', description: 'Contact DalamanWay about airport transfer booking requests, changes and cancellations.', heading: 'Contact DalamanWay', body: `<p>For new transfer requests, use the booking form. To request a change or cancellation, use your booking reference and email address in Manage my booking.</p><p>For help with your transfer, email ${emailLink}.</p>`, links: '<a href="/booking">Make a booking request</a>' },
   { path: 'faq', title: 'Dalaman Airport Transfer FAQ | DalamanWay', description: 'Answers about Dalaman airport transfer bookings, return trips, flight details, child seats and changes.', heading: 'Frequently Asked Questions', body: siteFaq.en.map(([question, answer]) => `<h2>${escapeHtml(question)}</h2><p>${escapeHtml(answer)}</p>`).join(''), faq: siteFaq.en, links: '<a href="/booking">Book a transfer</a> <a href="/contact">Contact us</a>' },
   { path: 'reviews', title: 'Customer Reviews | DalamanWay', description: 'Read customer feedback and learn how to share your experience with DalamanWay.', heading: 'Customer Reviews', body: 'Share feedback about your Dalaman airport transfer experience. Genuine reviews are published with permission.', links: '<a href="/contact">Contact us</a> <a href="/booking">Book a transfer</a>' },
   { path: 'routes', title: 'Dalaman Airport Transfer Routes | DalamanWay', description: 'Explore private transfers from Dalaman Airport to Marmaris, Fethiye, Oludeniz, Gocek, Icmeler, Dalyan and Sarigerme.', heading: 'Dalaman Airport Transfer Routes', body: 'Explore popular destinations from Dalaman Airport.', links: destinationLinks },
@@ -136,12 +144,13 @@ for (const page of landingPages) {
   const faqData = production && page.faq ? jsonLdScript(faqPageData(page.faq), `/${page.path}`) : ''
   const moreLinks = (Object.hasOwn(relatedLinks, page.path) ? relatedLinks[page.path] : [])
     .map(link => `<a href="${link.path}">${escapeHtml(link.en)}</a>`).join(' ')
+  const fareNote = page.path === '' || page.path === 'routes' ? `<p>${escapeHtml(payment.fixedFare)}</p>` : ''
   const html = (page.path === 'booking' ? bookingTemplate : template)
     .replace(/<title>[^<]*<\/title>/, `<title>${page.title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/>/, `<meta name="description" content="${page.description}" />`)
     .replace(/<meta name="robots" content="[^"]*"\s*\/>/, `<meta name="robots" content="${robots}" />`)
     .replace('</head>', `${canonical}${alternateTags('/' + page.path)}<meta property="og:type" content="website" /><meta property="og:title" content="${page.title}" /><meta property="og:description" content="${page.description}" />${indexable ? `<meta property="og:url" content="${site}/${page.path}" />` : ''}<meta name="twitter:card" content="summary" />${organization}${faqData}</head>`)
-    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}</section>${page.links} ${moreLinks}</main></div>`)
+    .replace('<div id="root"></div>', `<div id="root"><main data-prerender-fallback><h1>${page.heading}</h1><section>${page.body}${fareNote}</section>${page.links} ${moreLinks}</main></div>`)
   const folder = join('dist', page.path)
   await mkdir(folder, { recursive: true })
   await writeFile(join(folder, 'index.html'), html)
@@ -205,6 +214,7 @@ for (const base of [...turkishPublicPaths, '/booking/lookup']) {
   } else if (base === '/guides') {
     body += Object.entries(turkishGuides).map(([url, article]) => `<h2><a href="${turkishPath(url)}">${escapeHtml(article.title)}</a></h2><p>${escapeHtml(article.cardDescription)}</p>`).join('')
   } else if (base === '/' || base === '/routes') {
+    body += `<p>${escapeHtml(paymentCopy.tr.fixedFare)}</p>`
     body += Object.entries(localizedRouteCopy).map(([slug, variants]) => `<p><a href="/tr/routes/${slug}">${escapeHtml(variants.tr.heading)}</a></p>`).join('')
   } else if (base === '/faq') {
     body += siteFaq.tr.map(([q, a]) => `<h2>${escapeHtml(q)}</h2><p>${escapeHtml(a)}</p>`).join('')
@@ -212,7 +222,7 @@ for (const base of [...turkishPublicPaths, '/booking/lookup']) {
   } else if (base === '/vehicles') {
     body += fleetCatalogue.map(vehicle => `<h2>${escapeHtml(vehicle.name)}</h2><p>Yolcu kapasitesi: ${vehicle.maxPassengers}</p>`).join('')
   } else if (base === '/booking-policy') {
-    body += [paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
+    body += [paymentCopy.tr.fixedFare, paymentCopy.tr.cashSummary, paymentCopy.tr.eurTerms, paymentCopy.tr.earlyCancellation].map(text => `<p>${escapeHtml(text)}</p>`).join('')
   }
   const html = (base === '/booking' ? bookingTemplate : template)
     .replace('<html lang="en">', '<html lang="tr">')

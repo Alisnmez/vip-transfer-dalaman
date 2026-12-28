@@ -26,7 +26,6 @@ const homeCopy = {
     estimates: "Clear Route Prices",
     paymentHighlight: "No online payment. Pay your driver in cash (GBP or quoted EUR).",
     returnHighlight: "Return trips: 50% on each transfer day.",
-    estimateDetail: "See the published price for your selected route and vehicle before submitting your request.",
     drivers: "Professional Drivers",
     driversDetail: "Flight tracking and 60 minutes of free waiting after landing.",
     vehicles: "Our Vehicles",
@@ -75,7 +74,6 @@ const homeCopy = {
     estimates: "Klare Streckenpreise",
     paymentHighlight: "Keine Online-Zahlung. Barzahlung beim Fahrer (GBP oder angegebener EUR-Preis).",
     returnHighlight: "Hin- und Rückfahrt: 50% an jedem Transfertag.",
-    estimateDetail: "Sehen Sie den veröffentlichten Preis für Ihre Strecke und Ihr Fahrzeug, bevor Sie Ihre Anfrage senden.",
     drivers: "Professionelle Fahrer",
     driversDetail: "Flugverfolgung und 60 Minuten kostenlose Wartezeit nach der Landung.",
     vehicles: "Unsere Fahrzeuge",
@@ -124,7 +122,6 @@ const homeCopy = {
     estimates: "Цены на маршруты",
     paymentHighlight: "Без онлайн-оплаты. Оплата водителю наличными (GBP или указанная цена в EUR).",
     returnHighlight: "Туда и обратно: 50% в каждый день трансфера.",
-    estimateDetail: "Посмотрите опубликованную цену для выбранного маршрута и автомобиля перед отправкой заявки.",
     drivers: "Профессиональные водители",
     driversDetail: "Отслеживание рейса и 60 минут бесплатного ожидания после посадки.",
     vehicles: "Наши автомобили",
@@ -173,7 +170,6 @@ const homeCopy = {
     estimates: "Şeffaf Güzergâh Fiyatları",
     paymentHighlight: "Çevrim içi ödeme yok. Şoförünüze GBP veya belirtilen EUR tutarıyla nakit ödeyin.",
     returnHighlight: "Gidiş-dönüş: her transfer gününde %50.",
-    estimateDetail: "Talebinizi göndermeden önce seçtiğiniz güzergâh ve aracın yayımlanan ücretini görün.",
     drivers: "Profesyonel Şoförler",
     driversDetail: "Uçuş takibi ve inişten sonra 60 dakika ücretsiz bekleme.",
     vehicles: "Araçlarımız",
@@ -279,7 +275,7 @@ export function HomePage() {
               <div>
                 <h2 className="font-title-md text-on-surface">{copy.estimates}</h2>
                 <p className="font-body-md text-on-surface-variant">
-                  {copy.estimateDetail}
+                  {paymentCopy[language].fixedFare}
                 </p>
                 <div className="mt-2 space-y-1 text-sm text-on-surface-variant">
                   <p className="font-medium">{copy.paymentHighlight}</p>

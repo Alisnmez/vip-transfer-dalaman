@@ -1,3 +1,4 @@
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -36,6 +37,7 @@ const currency = (value, language, code) => new Intl.NumberFormat(locales[langua
 function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error = '', priceLookup, localized = false } = {}) {
   const conversionInputs = []
   const mockedImports = {
+    '../../shared/localization/paymentCopy': { paymentCopy },
     'react-router-dom': {
       Link: ({ to, children, ...props }) => createElement('a', { ...props, href: to }, children),
       useParams: () => ({ slug: localized ? undefined : slug }),
@@ -99,7 +101,10 @@ function assertRequest(hero, slug, language) {
   assert.ok(hero.includes(`>${requests[language]}</a>`), `${slug}/${language}: visible route request link`)
   assert.match(hero, /min-h-12 w-full/)
   assert.match(hero, /aria-describedby="route-starting-fare route-payment-terms"/)
-  assert.doesNotMatch(hero, /fixed|sticky|z-\d+/)
+  // Check positioning utilities, irrespective of the copy ("fixed" also describes fares).
+  for (const [, classes] of hero.matchAll(/class="([^"]*)"/g)) {
+    assert.doesNotMatch(classes, /fixed|sticky|z-\d+/)
+  }
 }
 
 test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN, DE, RU and TR', () => {
@@ -107,6 +112,7 @@ test('all nine route heroes expose a request CTA and current GBP/EUR fare in EN,
     for (const language of Object.keys(locales)) {
       const { html, hero, conversionInputs } = renderRoute({ slug, language })
       assertRequest(hero, slug, language)
+      assert.ok(hero.includes(paymentCopy[language].fixedFare), slug + '/' + language)
       const vehicleIds = new Set(fleetCatalogue.map(vehicle => vehicle.bookingVehicleId))
       const minimum = Math.min(...transferPrices.filter(price => price.destination === destination && vehicleIds.has(price.vehicleId)).map(price => price.oneWay))
       assert.ok(hero.includes(currency(minimum, language, 'GBP')), `${slug}/${language}: GBP primary fare`)

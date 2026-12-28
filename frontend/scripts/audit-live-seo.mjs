@@ -1,5 +1,6 @@
 // Read-only SEO audit. Run: node frontend/scripts/audit-live-seo.mjs
 // GET requests only; no Search Console, booking, database, or deployment writes.
+import { paymentCopy } from '../src/shared/localization/paymentCopy.ts'
 import { readFile } from 'node:fs/promises'
 import { crc32, inflateSync } from 'node:zlib'
 
@@ -100,8 +101,9 @@ function iconPixels(png, size) {
 async function checkSearchIcon(html) {
   const links = tags(html, 'link').filter(tag => /\bicon\b/i.test(attribute(tag, 'rel')))
   const path = '/favicon.png'
-  const organization = [...html.matchAll(/<script type="application\/ld\+json"(?: data-prerender-path="[^"]*")?>([\s\S]*?)<\/script>/gi)]
-    .map(match => JSON.parse(match[1])).find(entry => entry?.['@type'] === 'Organization')
+  const organization = [...html.matchAll(/(<script\b[^>]*>)([\s\S]*?)<\/script>/gi)]
+    .filter(match => attribute(match[1], 'type').toLowerCase() === 'application/ld+json')
+    .map(match => JSON.parse(match[2])).find(entry => entry?.['@type'] === 'Organization')
   const logo = organization?.logo || ''
   const expected = await readFile(new URL('../public/favicon.png', import.meta.url))
   const declared = links.length === 1 && attribute(links[0], 'href') === path &&
@@ -134,6 +136,22 @@ async function checkSearchIcon(html) {
     bytes: bytes.length, pixelCrc, byteMatch: bytes.equals(expected), logo, preDeploy, exactMatch, xRobots, ok })
 }
 
+// Record non-sensitive HTML evidence on both sides of a release. The initial CI
+// run reads the previous live version, so these observations are separate from SEO assertions.
+function transferDetails(path, body) {
+  const language = path.match(/^\/(de|ru|tr)(?:\/|$)/)?.[1] || 'en'
+  const main = body.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i)?.[1] || ''
+  const links = tags(main, 'a').map(tag => attribute(tag, 'href'))
+  return {
+    language,
+    fareNotes: main.split(paymentCopy[language].fixedFare).length - 1,
+    support: links.some(href => /^mailto:[^@\s]+@[^@\s]+$/i.test(href)),
+    manage: links.includes('/booking/lookup'),
+    cash: main.includes(paymentCopy.en.cashSummary),
+    cancellation: main.includes(paymentCopy.en.earlyCancellation),
+  }
+}
+
 async function check(path, kind) {
   try {
     const { response, body } = await fetchPage(path)
@@ -158,7 +176,12 @@ async function check(path, kind) {
           ? response.status === 404
           : response.status === 200
     report({ path, kind, status: response.status, canonical, robots, ok })
-    if (kind === 'public') checkHreflang(path, body)
+    if (kind === 'public') {
+      checkHreflang(path, body)
+      if (/^\/(?:routes(?:\/|$)|(?:tr|ru|de)(?:\/|$)|booking-policy$|contact$|faq$|$)/.test(path)) {
+        console.log(JSON.stringify({ path, transferDetails: transferDetails(path, body) }))
+      }
+    }
     if (path === '/' && kind === 'public') await checkSearchIcon(body)
   } catch (error) {
     report({ path, kind, ok: false, error: String(error) })
