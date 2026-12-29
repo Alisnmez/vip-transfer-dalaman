@@ -236,7 +236,8 @@ textarea {
 
 
 @media (max-width: 639px) and (min-height: 480px) {
-  .booking-card .transfer-actions {
+  /* Keep the action inside the whole card, without covering the analytics choice. */
+  .booking-card:not(:has(> aside)) > .transfer-actions {
     position: sticky;
     bottom: 0;
     z-index: 10;

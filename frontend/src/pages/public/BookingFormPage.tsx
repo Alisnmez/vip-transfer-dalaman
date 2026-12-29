@@ -325,7 +325,7 @@ export function BookingFormPage() {
 
             <AnalyticsConsent booking />
             <RequiredFieldNote />
-            <form noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={() => { setFormError(''); trackInteraction() }}
+            <form id="transfer-details" noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={() => { setFormError(''); trackInteraction() }}
               onClickCapture={event => {
                 if (event.target instanceof Element && event.target.closest('button[type="button"]')) trackInteraction()
               }}>
@@ -516,24 +516,25 @@ export function BookingFormPage() {
               {overCapacity && <p role="alert" tabIndex={-1} id="vehicle-capacity-warning" className="text-error">
                 {t("Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.")}
               </p>}
-              <div className="transfer-actions !mt-0 sm:!mt-8 border-t border-outline-variant bg-white pt-2 sm:pt-8">
-                {formError && <p role="alert" className="mb-2 text-sm text-error">{t(formError)}</p>}
-                <div className="flex items-center justify-end gap-3">
-                  {fareReady && priceDisplay && <strong data-selected-fare className="sm:hidden whitespace-nowrap tabular-nums text-admin-primary">
-                    {formatCurrency(priceDisplay.amount, 'GBP', language)}
-                  </strong>}
-                  <button
-                    className="min-w-0 min-h-12 flex-1 sm:flex-none px-2 py-3 sm:px-12 sm:py-4 bg-admin-primary text-on-primary text-sm font-semibold sm:font-title-md sm:text-title-md rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 group"
-                    type="submit"
-                  >
-                    {t("Next: Passenger Details")}
-                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M4 12h16m-7-7 7 7-7 7" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
             </form>
+            <div className="transfer-actions sm:mt-8 border-t border-outline-variant bg-white pt-2 sm:pt-8">
+              {formError && <p role="alert" className="mb-2 text-sm text-error">{t(formError)}</p>}
+              <div className="flex items-center justify-end gap-3">
+                {fareReady && priceDisplay && <strong data-selected-fare className="sm:hidden whitespace-nowrap tabular-nums text-admin-primary">
+                  {formatCurrency(priceDisplay.amount, 'GBP', language)}
+                </strong>}
+                <button
+                  form="transfer-details"
+                  className="min-w-0 min-h-12 flex-1 sm:flex-none px-2 py-3 sm:px-12 sm:py-4 bg-admin-primary text-on-primary text-sm font-semibold sm:font-title-md sm:text-title-md rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 group"
+                  type="submit"
+                >
+                  {t("Next: Passenger Details")}
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2">
+                    <path d="M4 12h16m-7-7 7 7-7 7" />
+                  </svg>
+                </button>
+              </div>
+            </div>
           </section>
 
           <BookingSummary

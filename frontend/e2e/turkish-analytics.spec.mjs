@@ -292,3 +292,26 @@ test('compact booking actions fit small screens without hiding the vehicle optio
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   expect(await stages(page)).toEqual([])
 })
+
+test('discounted fares leave the full action visible on a short phone after the analytics choice', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.route('**/route-prices', route => route.fulfill({ json: catalogue.map(row =>
+    row.destination === 'Marmaris(Any Hotel)' && row.vehicleId === 'vip-minivan'
+      ? { ...row, originalOneWay: 52.50, savingOneWay: 2.50, oneWay: 50 }
+      : row) }))
+  await page.route('**/campaigns', route => route.fulfill({ json: [{
+    id: 1, type: 'PERCENTAGE', value: 5, bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
+    startsAt: new Date(Date.now() - 86400000).toISOString(),
+    endsAt: new Date(Date.now() + 86400000).toISOString(),
+  }] }))
+  await page.goto(base + '/booking?destination=Marmaris')
+  await expect(page.locator('[data-transfer-preview]')).toContainText('You save £2.50')
+  await page.getByRole('button', { name: 'Reject', exact: true }).click()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+  await expect(next).toBeInViewport({ ratio: 1 })
+  await next.click()
+  await expect(page.getByLabel(/Pickup Date/)).toBeFocused()
+  await expect(page.getByLabel(/Pickup Date/)).toBeInViewport({ ratio: 1 })
+  expect(await stages(page)).toEqual([])
+})
