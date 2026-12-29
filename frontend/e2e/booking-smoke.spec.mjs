@@ -2684,6 +2684,8 @@ test('mobile paid landing shows the selected vehicle total before dates and pres
   await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
   await expect(preview).toContainText('£89.00')
   const vehicle = name => page.getByRole('button').filter({ has: page.getByRole('heading', { name, exact: true }) })
+  await expect(vehicle('Standard Sprinter 1–9')).not.toBeVisible()
+  await page.getByRole('button', { name: 'Compare vehicles' }).click()
   await vehicle('Standard Sprinter 1–9').click()
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Increase Passengers' }).click()
   await vehicle('Standard Vito').click()

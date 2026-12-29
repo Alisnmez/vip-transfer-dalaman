@@ -1,8 +1,9 @@
-import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits, ukNationalNumber } from '../../shared/utils/inputValidation'
+import { sanitizePersonName, isValidPersonName, isValidEmail, passengerNationalNumber } from '../../shared/utils/inputValidation'
 import { bookingScheduleLabel } from '../../features/booking/formatters'
+import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
 import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
@@ -71,6 +72,11 @@ function isAirportPickup(): boolean {
   }
 }
 
+function focusInvalidContact(input: HTMLElement | null) {
+  input?.focus({ preventScroll: true })
+  input?.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
+
 export function BookingPassengerPage() {
   const t = useBookingCopy()
   const navigate = useNavigate()
@@ -88,21 +94,23 @@ export function BookingPassengerPage() {
   const savedCountryCode = dialingCodes.find(({ code }) => savedPhone.startsWith(code))?.code
   const [phoneNumber, setPhoneNumber] = useState(() => savedCountryCode ? savedPhone.slice(savedCountryCode.length) : '')
   const [countryCode, setCountryCode] = useState(() => savedCountryCode ?? (navigator.language.toLowerCase() === 'en-gb' ? '+44' : '+90'))
-  const tenDigitNumber = ['+90', '+1', '+7'].includes(countryCode)
-  const nationalNumberLimit = tenDigitNumber ? 10 : 15 - (countryCode.length - 1)
+  const firstNameRef = useRef<HTMLInputElement>(null)
+  const lastNameRef = useRef<HTMLInputElement>(null)
+  const phoneRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const [email, setEmail] = useState(draft.email ?? '')
   const [countryOfResidence, setCountryOfResidence] = useState(draft.countryOfResidence ?? '')
   const [transferAddress, setTransferAddress] = useState(draft.transferAddress ?? '')
   const [hotelName, setHotelName] = useState(draft.hotelName ?? '')
   const [specialRequests, setSpecialRequests] = useState(draft.specialRequests ?? '')
   const [error, setError] = useState('')
-  const [emailError, setEmailError] = useState('')
-  const [phoneError, setPhoneError] = useState('')
+  const [invalidField, setInvalidField] = useState<'firstName' | 'lastName' | 'phone' | 'email' | 'country' | 'address' | null>(null)
+  const emailError = invalidField === 'email' ? error : ''
+  const phoneError = invalidField === 'phone' ? error : ''
 
   function handleSubmit() {
     setError('')
-    setEmailError('')
-    setPhoneError('')
+    setInvalidField(null)
     let savedTransferInfo: string | null
     try {
       savedTransferInfo = sessionStorage.getItem('bookingTransferInfo')
@@ -114,26 +122,32 @@ export function BookingPassengerPage() {
       setError('Please fill transfer information first.')
       return false
     }
-    if (!firstName.trim() || !lastName.trim() || !phoneNumber.trim() || !email.trim()) {
-      setError('Please complete your name, phone number and email address.')
-      return false
-    }
     if (!isValidPersonName(firstName) || !isValidPersonName(lastName)) {
-      setError('First and last names must contain at least 2 letters and cannot contain numbers or symbols.')
+      const firstInvalid = !isValidPersonName(firstName)
+      setInvalidField(firstInvalid ? 'firstName' : 'lastName')
+      setError(!firstName.trim() || !lastName.trim()
+        ? 'Please complete your name, phone number and email address.'
+        : 'First and last names must contain at least 2 letters and cannot contain numbers or symbols.')
+      focusInvalidContact(firstInvalid ? firstNameRef.current : lastNameRef.current)
       return false
     }
-    const digits = countryCode === '+44' ? ukNationalNumber(phoneNumber) : sanitizePhoneDigits(phoneNumber)
+    const digits = passengerNationalNumber(phoneNumber, countryCode)
     if (digits === null) {
-      setPhoneError('Check your UK number. You can enter 07700 900982 or +44 7700 900982.')
-      return false
-    }
-    const countryDigits = countryCode.replace(/\D/g, '').length
-    if ((tenDigitNumber && digits.length !== 10) || digits.length < 7 || countryDigits + digits.length > 15 || (countryCode === '+90' && !digits.startsWith('5'))) {
-      setPhoneError(countryCode === '+90' ? 'Turkish mobile numbers must contain 10 digits and start with 5 (without +90).' : countryCode === '+1' ? 'US and Canadian numbers must contain 10 digits (without +1).' : countryCode === '+7' ? 'Enter 10 digits after the +7 dialing code.' : 'Enter a valid national number: at least 7 digits and no more than 15 digits including the country code.')
+      const guidance: Record<string, string> = {
+        '+44': 'Check your UK number. You can enter 07700 900982 or +44 7700 900982.',
+        '+90': 'Turkish mobile numbers must contain 10 digits and start with 5 (without +90).',
+        '+1': 'US and Canadian numbers must contain 10 digits (without +1).',
+        '+7': 'Enter 10 digits after the +7 dialing code.',
+      }
+      setInvalidField('phone')
+      setError(guidance[countryCode] ?? 'Enter a valid national number: at least 7 digits and no more than 15 digits including the country code.')
+      focusInvalidContact(phoneRef.current)
       return false
     }
     if (!isValidEmail(email)) {
-      setEmailError('Please enter a valid email address.')
+      setInvalidField('email')
+      setError('Please enter a valid email address.')
+      focusInvalidContact(emailRef.current)
       return false
     }
     let transferInfo: Record<string, unknown>
@@ -170,11 +184,15 @@ export function BookingPassengerPage() {
       return false
     }
     if (!countryOfResidence) {
+      setInvalidField('country')
       setError('Please select your country of residence.')
+      focusInvalidContact(document.getElementById('country-of-residence'))
       return false
     }
     if (!transferAddress.trim()) {
+      setInvalidField('address')
       setError('Please enter the exact hotel, accommodation or transfer address in Turkey.')
+      focusInvalidContact(document.getElementById('passenger-transfer-address'))
       return false
     }
     if (firstName.trim().length > 80 || lastName.trim().length > 80 || transferAddress.trim().length > 250 || hotelName.trim().length > 120 || specialRequests.trim().length > 1000) {
@@ -204,6 +222,7 @@ export function BookingPassengerPage() {
       <PublicNavbar />
 
       <main className="mt-20 flex-grow px-margin-page py-12 max-w-7xl mx-auto w-full">
+        <AnalyticsConsent booking />
         <PassengerStepper />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-grid">
@@ -218,7 +237,7 @@ export function BookingPassengerPage() {
 
               <RequiredFieldNote />
               <div className="mb-5"><BookingPolicyLinks /></div>
-              <form id="passenger-details-form" noValidate className="space-y-stack-md" onSubmit={(event) => {
+              <form id="passenger-details-form" noValidate className="space-y-stack-md" onChangeCapture={() => { setError(''); setInvalidField(null) }} onSubmit={(event) => {
                 event.preventDefault()
                 void run(async () => {
                   // Let React paint the shared processing state before client-side navigation.
@@ -231,12 +250,16 @@ export function BookingPassengerPage() {
                   <FormField
                     label={t("First Name")} required
                     placeholder={t("e.g. Alexander")}
+                    inputRef={firstNameRef}
+                    errorMessage={invalidField === 'firstName' ? t(error) : undefined}
                     value={firstName}
                     onChange={(value) => setFirstName(sanitizePersonName(value))}
                   />
                   <FormField
                     label={t("Last Name")} required
                     placeholder={t("e.g. Hamilton")}
+                    inputRef={lastNameRef}
+                    errorMessage={invalidField === 'lastName' ? t(error) : undefined}
                     value={lastName}
                     onChange={(value) => setLastName(sanitizePersonName(value))}
                   />
@@ -248,38 +271,21 @@ export function BookingPassengerPage() {
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
-                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setPhoneNumber(''); setPhoneError('') }}>
+                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
                         id="passenger-phone"
+                        ref={phoneRef}
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
-                          const value = event.target.value.trim()
-                          if (/^(?:\+44|0044)/.test(value)) {
-                            setCountryCode('+44')
-                            setPhoneNumber(value.replace(/^(?:\+44|0044)\s*/, ''))
-                            setPhoneError('')
-                            return
-                          }
-                          if (countryCode === '+44') {
-                            setPhoneNumber(event.target.value)
-                            setPhoneError('')
-                            return
-                          }
-                          const raw = value.replace(/\D/g, '')
-                          const national = countryCode === '+90' && raw.length === 11 && raw.startsWith('0')
-                            ? raw.slice(1)
-                            : raw
-                          const russianNational = raw.length === 11 && (value.startsWith('+7') || raw.startsWith('8'))
-                            ? raw.slice(1)
-                            : raw
-                          setPhoneNumber(countryCode === '+7' ? russianNational : national.slice(0, nationalNumberLimit))
-                          setPhoneError('')
+                          const value = event.target.value
+                          if (/^(?:\+44|0044)/.test(value.replace(/\s/g, ''))) setCountryCode('+44')
+                          setPhoneNumber(value)
                         }}
                         placeholder={countryCode === '+90' ? '5551234567' : t("Phone number")}
                         autoComplete="tel-national"
-                        inputMode="numeric"
+                        inputMode="tel"
                         type="tel"
                         value={phoneNumber}
                         required
@@ -294,17 +300,20 @@ export function BookingPassengerPage() {
                   </div>
                   <FormField
                     label={t("Email Address")} required
-                    onChange={(value) => { setEmail(value); setEmailError('') }}
+                    inputRef={emailRef}
+                    errorMessage={emailError ? t(emailError) : undefined}
+                    onChange={setEmail}
                     placeholder="name@example.com"
                     type="email"
                     value={email}
                   />
-                  {emailError && <p role="alert" className="text-sm text-error">{t(emailError)}</p>}
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="country-of-residence" className="font-label-sm text-label-sm text-on-surface-variant">{t("Country of Residence")}<RequiredMark /></label>
-                  <select id="country-of-residence" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md bg-white" value={countryOfResidence} onChange={(event) => setCountryOfResidence(event.target.value)} required>
+                  <select id="country-of-residence" aria-invalid={invalidField === 'country' || undefined}
+                    aria-describedby={invalidField === 'country' ? 'country-error' : undefined}
+                    className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md bg-white" value={countryOfResidence} onChange={(event) => setCountryOfResidence(event.target.value)} required>
                     <option value="">{t("Select your country")}</option>
                     <option value="United Kingdom">{t("United Kingdom")}</option>
                     <option value="Russia">{t("Russia")}</option>
@@ -333,6 +342,7 @@ export function BookingPassengerPage() {
                     <option value="Estonia">{t("Estonia")}</option>
                     <option value="Other">{t("Other")}</option>
                   </select>
+                  {invalidField === 'country' && <p id="country-error" role="alert" className="text-sm text-error">{t(error)}</p>}
                   <p className="text-sm text-on-surface-variant">{t("Your home country, not your transfer address in Turkey.")}</p>
                 </div>
 
@@ -345,7 +355,8 @@ export function BookingPassengerPage() {
                   </p>
                   <input
                     id="passenger-transfer-address"
-                    aria-describedby="passenger-transfer-address-help"
+                    aria-invalid={invalidField === 'address' || undefined}
+                    aria-describedby={invalidField === 'address' ? 'passenger-transfer-address-help address-error' : 'passenger-transfer-address-help'}
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                     placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
                     type="text"
@@ -353,6 +364,7 @@ export function BookingPassengerPage() {
                     onChange={(event) => setTransferAddress(event.target.value)}
                     required
                   />
+                  {invalidField === 'address' && <p id="address-error" role="alert" className="text-sm text-error">{t(error)}</p>}
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -375,7 +387,7 @@ export function BookingPassengerPage() {
                 </div>
               </form>
 
-              {error && (
+              {error && !invalidField && (
                 <div role="alert" className="mt-6 rounded-lg border border-error/30 bg-error-container p-4 text-error">
                   {t(error)}
                 </div>
@@ -475,6 +487,8 @@ function StepperItem({
 
 function FormField({
   label,
+  inputRef,
+  errorMessage,
   onChange,
   placeholder,
   type = 'text',
@@ -482,6 +496,8 @@ function FormField({
   required = false,
 }: {
   label: string
+  inputRef?: Ref<HTMLInputElement>
+  errorMessage?: string
   required?: boolean
   onChange?: (value: string) => void
   placeholder: string
@@ -496,6 +512,9 @@ function FormField({
       </label>
       <input
         id={fieldId}
+        ref={inputRef}
+        aria-invalid={errorMessage ? true : undefined}
+        aria-describedby={errorMessage ? fieldId + '-error' : undefined}
         required={required}
         className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
         onChange={(event) => onChange?.(event.target.value)}
@@ -503,6 +522,7 @@ function FormField({
         type={type}
         value={value}
       />
+      {errorMessage && <p id={fieldId + '-error'} role="alert" className="text-sm text-error">{errorMessage}</p>}
     </div>
   )
 }

@@ -107,6 +107,8 @@ export const turkishBookingCopy: ReadonlyMap<string, string> = new Map([
   ["Return date cannot be before pickup date or today.", "Dönüş tarihi alınış tarihinden veya bugünden önce olamaz."],
   ["Return Time", "Dönüş Saati"],
   ["Select Vehicle Type", "Araç Türü Seç"],
+  ["Compare vehicles", "Araçları karşılaştır"],
+  ["Show selected vehicle", "Seçili aracı göster"],
   ["Luggage allowance changes with your vehicle selection.", "Bagaj hakkınız, seçtiğiniz araca göre değişir."],
   ["Vehicle category", "Araç kategorisi"],
   ["Max", "En fazla"],

@@ -1,7 +1,7 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { bookingScheduleLabel } from '../../features/booking/formatters'
+import { bookingScheduleLabel, formatCurrency } from '../../features/booking/formatters'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { supportEmail } from '../../features/booking/support'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
@@ -13,6 +13,7 @@ import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
 import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
+import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
@@ -69,6 +70,11 @@ function readTransferDraft(): TransferDraft {
   }
 }
 
+function focusField(field: HTMLElement | null) {
+  field?.focus({ preventScroll: true })
+  field?.scrollIntoView({ block: 'center' })
+}
+
 export function BookingFormPage() {
   const { language } = useLanguage()
   const t = useBookingCopy()
@@ -106,9 +112,13 @@ export function BookingFormPage() {
   const [luggages, setLuggages] = useState(draft.luggageCount ?? 0)
   const [babySeats, setBabySeats] = useState(draft.babySeatCount ?? 0)
   const [formError, setFormError] = useState('')
+  const [compareVehicles, setCompareVehicles] = useState(false)
+  const transferRef = useRef<HTMLElement>(null)
   const [today, setToday] = useState(turkeyToday)
   const refreshToday = () => setToday(turkeyToday())
   const pickupDateRef = useRef<HTMLInputElement>(null)
+  const pickupTimeRef = useRef<HTMLInputElement>(null)
+  const flightRef = useRef<HTMLInputElement>(null)
   const pickupDateError = pickUpDate && pickUpDate < today ? 'Please select today or a future date in Turkey.' : ''
   const returnDateRef = useRef<HTMLInputElement>(null)
   const returnTimeRef = useRef<HTMLInputElement>(null)
@@ -142,8 +152,33 @@ export function BookingFormPage() {
     if (!analyticsAllowed) return
     if (routeReady) trackBookingStage('booking_route_selected', flow)
     if (vehicleReady) trackBookingStage('booking_vehicle_selected', flow)
-    if (fareReady) trackBookingStage('booking_fare_viewed', flow)
-  }, [analyticsAllowed, flow, routeReady, vehicleReady, fareReady])
+  }, [analyticsAllowed, flow, routeReady, vehicleReady])
+  useEffect(() => {
+    if (!analyticsAllowed || !flow || !fareReady || typeof IntersectionObserver === 'undefined') return
+    // Observe the selected fare only. A fetched price or a hidden tab is not a view.
+    const fares = transferRef.current?.querySelectorAll('[data-selected-fare]')
+    if (!fares?.length) return
+    let active = true
+    const observer = new IntersectionObserver(entries => {
+      if (!active || document.visibilityState !== 'visible') return
+      if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5)) {
+        trackBookingStage('booking_fare_viewed', flow)
+        active = false
+        observer.disconnect()
+      }
+    }, { threshold: 0.5, rootMargin: '-80px 0px 0px 0px' })
+    function observeVisibleTab() {
+      observer.disconnect()
+      if (active && document.visibilityState === 'visible') fares?.forEach(fare => observer.observe(fare))
+    }
+    observeVisibleTab()
+    document.addEventListener('visibilitychange', observeVisibleTab)
+    return () => {
+      active = false
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', observeVisibleTab)
+    }
+  }, [analyticsAllowed, flow, fareReady, effectiveVehicleId, routeDestination, tripType])
   const selectedVehicle = bookingVehicles.find((vehicle) => vehicle.id === effectiveVehicleId) ?? bookingVehicles[0]
   const maxAllowedPassengers = selectedVehicle.maxPassengers
   const maxAllowedLuggage = selectedVehicle.maxLuggage
@@ -161,26 +196,29 @@ export function BookingFormPage() {
 
   function advanceTransfer() {
     if (overCapacity) {
-      document.getElementById('vehicle-capacity-warning')?.focus()
+      focusField(document.getElementById('vehicle-capacity-warning'))
       return false
     }
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
       setFormError('Please enter pickup, destination, date and time before continuing.')
+      if (!pickUpLocation.trim()) focusField(document.getElementById('booking-pickup'))
+      else if (!dropOffLocation.trim()) focusField(document.getElementById('booking-destination'))
+      else focusField(!pickUpDate ? pickupDateRef.current : pickupTimeRef.current)
       return false
     }
     if (pickupDateError) {
       setFormError('')
-      pickupDateRef.current?.focus()
+      focusField(pickupDateRef.current)
       return false
     }
     if (returnDateError) {
       setFormError('')
-      returnDateRef.current?.focus()
+      focusField(returnDateRef.current)
       return false
     }
     if (returnTimeError) {
       setFormError('')
-      returnTimeRef.current?.focus()
+      focusField(returnTimeRef.current)
       return false
     }
     if (pricesLoading || pricesError) {
@@ -192,6 +230,8 @@ export function BookingFormPage() {
     })
     if (scheduleError) {
       setFormError(scheduleError)
+      if (pickupTimestamp === null || pickupTimestamp <= Date.now()) focusField(pickupTimeRef.current)
+      else focusField(!returnDate ? returnDateRef.current : returnTimeRef.current)
       return false
     }
     if (pickUpLocation === dropOffLocation) {
@@ -212,6 +252,7 @@ export function BookingFormPage() {
     }
     if (flightNumber.trim() && !/^[A-Za-z0-9 -]{1,20}$/.test(flightNumber.trim())) {
       setFormError('Please enter a valid flight number (up to 20 letters, digits, spaces or hyphens).')
+      focusField(flightRef.current)
       return false
     }
     setFormError('')
@@ -253,15 +294,15 @@ export function BookingFormPage() {
     <div className="bg-background text-on-background min-h-screen">
       <PublicNavbar />
 
-      <main className="pt-32 pb-20 px-margin-page max-w-7xl mx-auto">
+      <main ref={transferRef} className="pt-24 sm:pt-32 pb-20 px-4 sm:px-margin-page max-w-7xl mx-auto">
         <BookingStepper activeStep={1} />
         {pricesLoading && <p role="status">{t("Loading current prices...")}</p>}
         {pricesError && <div role="alert">{t(pricesError)} <button type="button" onClick={refreshPrices}>{t("Refresh prices")}</button></div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-grid items-start">
           <section className="lg:col-span-8 bg-white border border-outline-variant rounded-xl p-8 booking-card">
-            <div className="mb-8">
-              <h1 className="font-title-lg text-title-lg text-admin-primary mb-2">
+            <div className="mb-4 sm:mb-8">
+              <h1 className="font-title-lg text-xl font-bold sm:text-title-lg text-admin-primary mb-2">
                 {t("Transfer Information")}
               </h1>
               <div className="space-y-2 text-sm text-slate-700" data-transfer-preview>
@@ -269,7 +310,7 @@ export function BookingFormPage() {
                   {routeDestination && priceDisplay && priceDisplay.amount > 0 ? <>
                     <p className="font-semibold text-admin-primary break-words">{t(pickUpLocation)} → {t(dropOffLocation)}</p>
                     <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-                      <strong className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
+                      <strong data-selected-fare className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
                       <span>{selectedVehicle.name} · {tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</span>
                     </div>
                   </> : !pricesLoading && !pricesError && <p>{routeDestination
@@ -282,8 +323,9 @@ export function BookingFormPage() {
               </div>
             </div>
 
+            <AnalyticsConsent booking />
             <RequiredFieldNote />
-            <form noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={trackInteraction}
+            <form noValidate className="space-y-8" onSubmit={submitTransfer} onChangeCapture={() => { setFormError(''); trackInteraction() }}
               onClickCapture={event => {
                 if (event.target instanceof Element && event.target.closest('button[type="button"]')) trackInteraction()
               }}>
@@ -365,11 +407,12 @@ export function BookingFormPage() {
                 <TextField
                   icon="schedule"
                   label={t("Pickup Time")} required
+                  inputRef={pickupTimeRef}
                   type="time"
                   value={pickUpTime}
                   onChange={setPickUpTime}
                 />
-                <TextField icon="flight_takeoff" label={t("Flight Number (optional)")} placeholder="TK1234" value={flightNumber} onChange={(value) => setFlightNumber(normalizeFlightNumber(value))} />
+                <TextField inputRef={flightRef} icon="flight_takeoff" label={t("Flight Number (optional)")} placeholder="TK1234" value={flightNumber} onChange={(value) => setFlightNumber(normalizeFlightNumber(value))} />
               </div>
 
               {tripType === 'round-trip' && (
@@ -393,14 +436,20 @@ export function BookingFormPage() {
                   {t("Select Vehicle Type")}
                 </h2>
                 <p className="text-sm text-slate-600">{t("Luggage allowance changes with your vehicle selection.")}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-grid">
+                {availableVehicles.length > 1 && <button type="button" aria-expanded={compareVehicles} aria-controls="booking-vehicles"
+                  className="sm:hidden min-h-11 w-full rounded-lg border border-admin-primary px-3 py-2 font-semibold text-admin-primary"
+                  onClick={() => setCompareVehicles(shown => !shown)}>
+                  {compareVehicles ? t("Show selected vehicle") : t("Compare vehicles")}
+                  <span aria-hidden="true"> {compareVehicles ? '−' : '+'}</span>
+                </button>}
+                <div id="booking-vehicles" className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-grid">
                   {availableVehicles.map((vehicle) => {
                     const isSelected = effectiveVehicleId === vehicle.id
                     const vehiclePrice = findPriceDisplay(routeDestination, vehicle.id, tripType)
 
                     return (
                       <button
-                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${
+                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected ? 'hidden sm:block' : ''} ${
                           isSelected
                             ? 'border-2 border-admin-primary bg-primary-fixed/20'
                             : 'border border-outline-variant hover:border-admin-primary bg-white'
@@ -418,11 +467,11 @@ export function BookingFormPage() {
                           {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
                         </p>
                         <div className="flex justify-between items-center">
-                          <span className="font-title-md text-title-md text-admin-primary">
+                          <span data-selected-fare={isSelected ? '' : undefined} className="font-title-md text-title-md text-admin-primary">
                             {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
                           </span>
                           <span
-                            className={`material-symbols-outlined text-secondary ${
+                            className={`material-symbols-outlined w-6 overflow-hidden text-secondary ${
                               isSelected ? '' : 'opacity-0'
                             }`}
                             style={{
@@ -467,17 +516,22 @@ export function BookingFormPage() {
               {overCapacity && <p role="alert" tabIndex={-1} id="vehicle-capacity-warning" className="text-error">
                 {t("Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.")}
               </p>}
-              {formError && <p role="alert" className="text-error">{t(formError)}</p>}
-              <div className="pt-8 border-t border-outline-variant flex justify-end">
-                <button
-                  className="px-12 py-4 bg-admin-primary text-on-primary font-title-md text-title-md rounded-lg hover:opacity-90 transition-all flex items-center gap-2 group"
-                  type="submit"
-                >
-                  {t("Next: Passenger Details")}
-                  <span aria-hidden="true" translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
-                    arrow_forward
-                  </span>
-                </button>
+              <div className="transfer-actions !mt-0 sm:!mt-8 border-t border-outline-variant bg-white pt-2 sm:pt-8">
+                {formError && <p role="alert" className="mb-2 text-sm text-error">{t(formError)}</p>}
+                <div className="flex items-center justify-end gap-3">
+                  {fareReady && priceDisplay && <strong data-selected-fare className="sm:hidden whitespace-nowrap tabular-nums text-admin-primary">
+                    {formatCurrency(priceDisplay.amount, 'GBP', language)}
+                  </strong>}
+                  <button
+                    className="min-w-0 min-h-12 flex-1 sm:flex-none px-2 py-3 sm:px-12 sm:py-4 bg-admin-primary text-on-primary text-sm font-semibold sm:font-title-md sm:text-title-md rounded-lg hover:opacity-90 transition-all flex items-center justify-center gap-2 group"
+                    type="submit"
+                  >
+                    {t("Next: Passenger Details")}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M4 12h16m-7-7 7 7-7 7" />
+                    </svg>
+                  </button>
+                </div>
               </div>
             </form>
           </section>
@@ -508,7 +562,7 @@ function BookingStepper({ activeStep }: { activeStep: number }) {
   const steps = [t("Transfer"), t("Passenger"), t("Confirmation")]
 
   return (
-    <div className="w-full max-w-4xl mx-auto mb-12">
+    <div className="w-full max-w-4xl mx-auto mb-5 sm:mb-12">
       <div className="flex items-center justify-between">
         {steps.map((step, index) => {
           const stepNumber = index + 1
@@ -536,7 +590,7 @@ function BookingStepper({ activeStep }: { activeStep: number }) {
               </div>
               {stepNumber < steps.length && (
                 <div
-                  className={`stepper-line mx-4 ${
+                  className={`stepper-line mx-1 sm:mx-4 ${
                     stepNumber < activeStep ? 'bg-admin-primary' : 'bg-slate-200'
                   }`}
                 />
@@ -562,7 +616,7 @@ function TextField({
   inputRef,
   error,
 }: {
-  icon: string
+  icon: 'calendar_today' | 'schedule' | 'flight_takeoff'
   label: string
   required?: boolean
   onChange?: (value: string) => void
@@ -581,9 +635,12 @@ function TextField({
         {label}{required && <RequiredMark />}
       </label>
       <div className="relative">
-        <span translate="no" className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline">
-          {icon}
-        </span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"
+          className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-500">
+          {icon === 'calendar_today' ? <path d="M4 5h16v16H4zM8 3v5m8-5v5M4 10h16" />
+            : icon === 'schedule' ? <><circle cx="12" cy="12" r="9" /><path d="M12 6v6l4 2" /></>
+            : <path d="m3 13 8-5V4a1 1 0 0 1 2 0v4l8 5v2l-8-2v5l3 2v1l-4-1-4 1v-1l3-2v-5l-8 2z" />}
+        </svg>
         <input
           id={fieldId}
           ref={inputRef}
@@ -747,7 +804,7 @@ function BookingSummary({
                 <span className="font-label-xs text-label-xs text-slate-600 uppercase">
                   {t("Estimated Total")}
                 </span>
-                <div className="font-title-lg text-title-lg text-admin-primary">
+                <div data-selected-fare className="font-title-lg text-title-lg text-admin-primary">
                   {priceDisplay ? <PriceDisplay {...priceDisplay} /> : t("Price on request")}
                 </div>
               </div>
