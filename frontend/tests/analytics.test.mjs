@@ -264,3 +264,86 @@ test('unknown, repeated and forged categories never become campaign dimensions',
     assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|utm_|constructor|pilot/)
   } finally { await cleanup() }
 })
+
+test('a different or ambiguous tagged entry clears the previous paid source for new flows only', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    const paid = '?utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-exact-pilot'
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: paid }
+    analytics.setAnalyticsConsent(true)
+    assert.ok(analytics.trackBookingStage('booking_started', flowA))
+    for (const search of [
+      '?utm_source=facebook&utm_medium=social&utm_campaign=PRIVATE',
+      '?utm_source=google&utm_medium=organic',
+      '?utm_source=google&utm_source=other&utm_medium=cpc',
+      '?utm_source=google&utm_medium=cpc&utm_medium=cpc',
+      '?utm_source=google', '?utm_medium=cpc', '?utm_campaign=PRIVATE',
+    ]) {
+      window.location.search = paid
+      analytics.trackAnalyticsEvent('whatsapp_click')
+      assert.equal(events().at(-1)[2].dw_campaign, 'uk_exact')
+      window.location.search = search
+      analytics.trackAnalyticsEvent('whatsapp_click')
+      assert.equal(events().at(-1)[2].dw_traffic_source, 'unattributed')
+      assert.equal('dw_campaign' in events().at(-1)[2], false)
+      assert.equal(sessionStorage.getItem('vip-analytics-source'), null)
+      assert.equal(sessionStorage.getItem('vip-analytics-category'), null)
+    }
+    window.location.search = '?destination=Marmaris'
+    assert.ok(analytics.trackBookingStage('booking_started', flowB))
+    assert.equal(events().at(-1)[2].dw_traffic_source, 'unattributed')
+    assert.ok(analytics.trackBookingStage('booking_passenger_step', flowA))
+    assert.equal(events().at(-1)[2].dw_campaign, 'uk_exact')
+    assert.equal(analytics.trackBookingStage('booking_started', flowA), false)
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|facebook|Marmaris|utm_|12345678-/)
+  } finally { await cleanup() }
+})
+
+test('a tagged return to the same route updates attribution without a duplicate page view', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    window.location = { hostname: 'dalamanway.com', pathname: '/de/routes/marmaris', search: '?utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-pilot' }
+    analytics.setAnalyticsConsent(true)
+    window.location.search = '?utm_source=newsletter&utm_medium=email'
+    analytics.trackPublicPage(window.location.pathname)
+    assert.equal(events().length, 1)
+    window.location = { hostname: 'dalamanway.com', pathname: '/de/booking', search: '?destination=Marmaris' }
+    analytics.trackBookingStage('booking_started', flowA)
+    assert.equal(events().at(-1)[2].dw_traffic_source, 'unattributed')
+    assert.equal('dw_campaign' in events().at(-1)[2], false)
+  } finally { await cleanup() }
+})
+
+test('review and submission signals require consent, remain private and occur once per flow', async () => {
+  const { analytics, cleanup } = await setup()
+  const signals = ['booking_review_step', 'booking_submit_attempted', 'booking_submit_failed']
+  try {
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking/confirmation', search: '?reference=PRIVATE' }
+    for (const signal of signals) assert.equal(analytics.trackBookingStage(signal, flowA), false)
+    assert.equal(sessionStorage.length, 0)
+    analytics.setAnalyticsConsent(true)
+    for (const signal of signals) {
+      assert.equal(analytics.trackBookingStage(signal, flowA), true)
+      assert.equal(analytics.trackBookingStage(signal, flowA), false)
+    }
+    assert.deepEqual(events().map(e => e[1]), signals)
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|confirmation|12345678-|reference=/)
+    analytics.setAnalyticsConsent(false)
+    for (const signal of signals) assert.equal(analytics.trackBookingStage(signal, flowB), false)
+    assert.equal(sessionStorage.length, 0)
+  } finally { await cleanup() }
+})
+
+test('a blocked tag cannot break the booking or consume its deduplication marker', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true)
+    const tag = window.gtag
+    window.gtag = () => { throw new Error('Blocked by browser') }
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+    analytics.trackPublicPage('/booking')
+    window.gtag = tag
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+  } finally { await cleanup() }
+})

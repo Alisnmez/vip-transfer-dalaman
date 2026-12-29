@@ -23,7 +23,7 @@ export function PublicLayout() {
         <Outlet context={campaignTheme} />
       </div>
       <WhatsAppButton />
-      <AnalyticsConsent />
+      { !['/booking', '/de/booking', '/booking/passenger', '/booking/confirmation'].includes(path) && <AnalyticsConsent /> }
     </>
   )
 }

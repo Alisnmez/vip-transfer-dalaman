@@ -1,3 +1,4 @@
+import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
 import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
@@ -8,6 +9,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { trackBookingStage } from '../../features/analytics/analytics'
+import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { PriceDisplay } from '../../components/PriceDisplay'
@@ -82,6 +84,12 @@ export function BookingConfirmationPage() {
 
   const [transfer] = useState<TransferDetails>(() => readSavedDetails<TransferDetails>('bookingTransferInfo'))
   const [passenger] = useState<PassengerDetails>(() => readSavedDetails<PassengerDetails>('bookingPassengerInfo'))
+  const analyticsAllowed = useAnalyticsConsent()
+  useEffect(() => {
+    if (!analyticsAllowed || !flow || receipt || validateBookingDetails(transfer, passenger)) return
+    trackBookingStage('booking_review_step', flow)
+  }, [analyticsAllowed, flow, receipt, transfer, passenger])
+
   const display = (v: unknown) => v == null || v === '' ? t('Not provided') : String(v)
   const routeDestination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
   const catalogPrice = routeDestination && transfer.vehicleId && transfer.tripType ? findTransferPrice(routeDestination, transfer.vehicleId, transfer.tripType) : null
@@ -189,6 +197,7 @@ export function BookingConfirmationPage() {
         setError('Required booking information is missing. Please return to the previous steps.')
         return
       }
+      trackBookingStage('booking_submit_attempted', flow)
       const booking = await createBooking({
         customerName: passengerData.customerName,
         passengerCount: transferData.passengerCount,
@@ -209,6 +218,12 @@ export function BookingConfirmationPage() {
         tripType: transferData.tripType,
         expectedPrice: quote.total,
         ...(coupon ? { couponCode: coupon } : {}),
+      }).catch((err: unknown) => {
+        // Only a definitive rejection of the create call counts. Transport failures may follow a save.
+        if (err instanceof BookingApiError && !err.uncertain && err.status !== null && err.status >= 400 && err.status < 500) {
+          trackBookingStage('booking_submit_failed', flow)
+        }
+        throw err
       })
       if (typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
         setSubmissionUncertain(true)
@@ -256,6 +271,7 @@ export function BookingConfirmationPage() {
       <PublicNavbar />
 
       <main className="pt-32 pb-24 px-margin-page max-w-6xl mx-auto">
+        <AnalyticsConsent booking />
         {receipt === null && pricesLoading && <p role="status">{t("Loading current prices...")}</p>}
         {receipt === null && pricesError && <div role="alert">{t(pricesError)} <button type="button" onClick={refreshPrices}>{t("Refresh prices")}</button></div>}
         {receipt !== null ? (

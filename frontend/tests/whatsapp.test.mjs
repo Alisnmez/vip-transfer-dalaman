@@ -19,7 +19,7 @@ test('localized routes and vehicle messages are supported', () => {
 })
 
 test('booking forms do not show the floating button', () => {
-  for (const path of ['/booking', '/booking/passenger', '/booking/confirmation', '/booking/lookup']) assert.equal(showFloatingWhatsApp(path), false)
+  for (const path of ['/booking', '/tr/booking', '/de/booking', '/booking/passenger', '/booking/confirmation', '/booking/lookup']) assert.equal(showFloatingWhatsApp(path), false)
   assert.equal(showFloatingWhatsApp('/'), true)
   assert.equal(showFloatingWhatsApp('/contact'), true)
 })

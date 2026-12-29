@@ -107,6 +107,8 @@ export const lithuanianBookingCopy: ReadonlyMap<string, string> = new Map([
   ["Return date cannot be before pickup date or today.", "Grįžti negalima anksčiau nei šiandien arba pirmos kelionės dieną."],
   ["Return Time", "Grįžimo laikas"],
   ["Select Vehicle Type", "Pasirinkite automobilį"],
+  ["Compare vehicles", "Palyginti automobilius"],
+  ["Show selected vehicle", "Rodyti pasirinktą automobilį"],
   ["Luggage allowance changes with your vehicle selection.", "Leidžiamas bagažo kiekis priklauso nuo automobilio."],
   ["Vehicle category", "Automobilio kategorija"],
   ["Max", "Iki"],

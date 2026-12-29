@@ -3,7 +3,7 @@
  * public paths and a coarse traffic category are passed to GA. Booking flow
  * tokens are used locally for deduplication and are never event parameters.
  */
-export type AnalyticsEvent = 'booking_started' | 'booking_transfer_engaged' | 'booking_transfer_invalid' | 'booking_passenger_invalid' | 'booking_passenger_step' | 'booking_request_submitted' | 'booking_route_selected' | 'booking_vehicle_selected' | 'booking_fare_viewed' | 'whatsapp_click'
+export type AnalyticsEvent = 'booking_started' | 'booking_transfer_engaged' | 'booking_transfer_invalid' | 'booking_passenger_invalid' | 'booking_passenger_step' | 'booking_review_step' | 'booking_submit_attempted' | 'booking_submit_failed' | 'booking_request_submitted' | 'booking_route_selected' | 'booking_vehicle_selected' | 'booking_fare_viewed' | 'whatsapp_click'
 type BookingEvent = Exclude<AnalyticsEvent, 'whatsapp_click'>
 type AnalyticsWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
 type Traffic = 'google_paid' | 'unattributed'
@@ -23,7 +23,7 @@ const categories = new Set(campaigns.values())
 const category = (value: unknown) => typeof value === 'string' && categories.has(value) ? value : undefined
 type Attribution = { source: Traffic; campaign?: string }
 const memory = new Map<string, Attribution & { seen: Set<BookingEvent> }>()
-const bookingEvents: BookingEvent[] = ['booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid', 'booking_passenger_step', 'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']
+const bookingEvents: BookingEvent[] = ['booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid', 'booking_passenger_step', 'booking_review_step', 'booking_submit_attempted', 'booking_submit_failed', 'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']
 let initialized = false
 let deniedInPage = false
 let lastPage: string | null = null
@@ -57,6 +57,14 @@ function safePath(pathname: string): string | null {
 function pageParams(path: string) {
   return { page_path: path, page_location: 'https://dalamanway.com' + path, page_referrer: '', page_title: 'DalamanWay' }
 }
+function clearTraffic(): void {
+  traffic = 'unattributed'
+  campaign = undefined
+  try {
+    sessionStorage.removeItem(sourceKey)
+    sessionStorage.removeItem(campaignKey)
+  } catch { /* Optional storage. */ }
+}
 // An allowlisted UTM pair is a coarse source hint, not proof of an Ads click.
 // Never retrieve or store gclid, gbraid, wbraid, campaign strings or raw URLs.
 function readTraffic(): Attribution {
@@ -79,6 +87,9 @@ function readTraffic(): Attribution {
         sessionStorage.removeItem(campaignKey)
         if (campaign) sessionStorage.setItem(campaignKey, campaign)
       } catch { /* Optional storage. */ }
+    } else if (params.has('utm_source') || params.has('utm_medium') || params.has('utm_campaign')) {
+      // A new tagged entry supersedes the tab's source. Existing flows keep their own snapshot.
+      clearTraffic()
     }
   }
   return { source: traffic, campaign }
@@ -89,8 +100,16 @@ function parameters({ source, campaign }: Attribution) {
 
 export function initializeAnalytics(): void {
   if (initialized || !canMeasure()) return
-  initialized = true
   const analyticsWindow = window as AnalyticsWindow
+  try {
+    installAnalytics(analyticsWindow)
+    initialized = true
+  } catch {
+    // A blocked tag or a read-only data layer must not prevent a booking.
+  }
+}
+
+function installAnalytics(analyticsWindow: AnalyticsWindow) {
   analyticsWindow.dataLayer = analyticsWindow.dataLayer ?? []
   // GA expects the arguments object, not an array, in its dataLayer queue.
   // eslint-disable-next-line prefer-rest-params
@@ -110,13 +129,25 @@ export function initializeAnalytics(): void {
   document.head.appendChild(script)
 }
 
+function sendToTag(...args: unknown[]): boolean {
+  try {
+    const gtag = (window as AnalyticsWindow).gtag
+    if (!initialized || !gtag) return false
+    gtag(...args)
+    return true
+  } catch {
+    // Do not block checkout or mark a failed event as sent.
+    return false
+  }
+}
+
 export function setAnalyticsConsent(allowed: boolean): void {
   const previouslyAllowed = analyticsConsent()
   deniedInPage = !allowed
   try { localStorage.setItem(consentKey, allowed ? 'granted' : 'denied') } catch { /* Analytics remains optional. */ }
   if (allowedHost()) {
     Reflect.set(window, `ga-disable-${measurementId}`, !allowed)
-    if (initialized) (window as AnalyticsWindow).gtag?.('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' })
+    if (initialized) sendToTag('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' })
     if (allowed) {
       initializeAnalytics()
       // Report only the CURRENT safe public opening, never historical private steps.
@@ -124,11 +155,8 @@ export function setAnalyticsConsent(allowed: boolean): void {
     } else {
       lastPage = null
       memory.clear()
-      traffic = 'unattributed'
-      campaign = undefined
+      clearTraffic()
       try {
-        sessionStorage.removeItem(campaignKey)
-        sessionStorage.removeItem(sourceKey)
         for (let i = sessionStorage.length - 1; i >= 0; i--) {
           const key = sessionStorage.key(i)
           if (key?.startsWith(flowPrefix)) sessionStorage.removeItem(key)
@@ -156,10 +184,7 @@ export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {
 function emitEvent(event: AnalyticsEvent, attribution: Attribution): boolean {
   if (!canMeasure() || (event !== 'whatsapp_click' && !bookingEvents.includes(event))) return false
   initializeAnalytics()
-  const gtag = (window as AnalyticsWindow).gtag
-  if (!gtag) return false
-  gtag('event', event, { ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'), ...parameters(attribution) })
-  return true
+  return sendToTag('event', event, { ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'), ...parameters(attribution) })
 }
 
 export function trackBookingStage(event: BookingEvent, flow: string | null): boolean {
@@ -191,10 +216,9 @@ export function trackPublicPage(pathname: string): void {
   if (!canMeasure()) return
   const path = safePath(pathname)
   if (!path) { lastPage = null; return }
+  // Query tags can change on the same public path without a second page view.
+  const attribution = readTraffic()
   if (lastPage === path) return
   initializeAnalytics()
-  const gtag = (window as AnalyticsWindow).gtag
-  if (!gtag) return
-  lastPage = path
-  gtag('event', 'page_view', { ...pageParams(path), ...parameters(readTraffic()) })
+  if (sendToTag('event', 'page_view', { ...pageParams(path), ...parameters(attribution) })) lastPage = path
 }

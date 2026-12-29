@@ -45,11 +45,13 @@ import { travelGuides } from '../content/guides'
 // Router-local layout helpers are not exported; keeping them here avoids unnecessary files.
 // eslint-disable-next-line react-refresh/only-export-components
 function ScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   useLayoutEffect(() => {
     window.scrollTo(0, 0)
-    trackPublicPage(pathname)
   }, [pathname])
+  useLayoutEffect(() => {
+    trackPublicPage(pathname)
+  }, [pathname, search])
   return null
 }
 

@@ -19,5 +19,5 @@ export function whatsappLink(number: string, pathname: string, language: keyof t
 }
 
 export function showFloatingWhatsApp(pathname: string): boolean {
-  return !/^\/(?:tr\/)?booking(?:\/|$)/.test(pathname)
+  return !/^\/(?:(?:tr|de)\/)?booking(?:\/|$)/.test(pathname)
 }

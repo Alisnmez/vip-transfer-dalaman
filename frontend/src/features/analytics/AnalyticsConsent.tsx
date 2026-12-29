@@ -30,7 +30,7 @@ const consentCopy = {
   },
 }
 
-export function AnalyticsConsent() {
+export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
   const { language } = useLanguage()
   const copy = consentCopy[language]
   const [choice, setChoice] = useState(() => {
@@ -49,7 +49,7 @@ export function AnalyticsConsent() {
     return null
   }
   return (
-    <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-4 shadow-xl">
+    <aside aria-label={copy.preference} className={`${booking ? 'mb-5 sm:mb-0 sm:fixed sm:shadow-xl' : 'fixed shadow-xl'} bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-4`}>
       <p className="font-semibold text-slate-900">{copy.title}</p>
       <p className="mt-1 text-sm text-slate-700">{copy.description}</p>
       <div className="mt-3 flex flex-wrap gap-3">

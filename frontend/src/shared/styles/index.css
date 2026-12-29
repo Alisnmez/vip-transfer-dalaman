@@ -235,6 +235,20 @@ textarea {
 }
 
 
+@media (max-width: 639px) and (min-height: 480px) {
+  .booking-card .transfer-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 12px -10px rgb(2 36 72 / 35%);
+  }
+
+  .booking-card form :is(input, select, button) {
+    scroll-margin-block: 6rem 8rem;
+  }
+}
+
 /* Public booking pages: compact, touch-friendly layout on small screens. */
 @media (max-width: 767px) {
   html, body, #root {
