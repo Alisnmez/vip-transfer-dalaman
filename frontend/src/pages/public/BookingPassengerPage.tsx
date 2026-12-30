@@ -1,4 +1,4 @@
-import { sanitizePersonName, isValidPersonName, isValidEmail, passengerNationalNumber } from '../../shared/utils/inputValidation'
+import { sanitizePersonName, isValidPersonName, isValidEmail, passengerDiallingCode, passengerNationalNumber } from '../../shared/utils/inputValidation'
 import { bookingScheduleLabel } from '../../features/booking/formatters'
 import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
 import { useLanguage } from '../../shared/localization/language'
@@ -96,7 +96,11 @@ export function BookingPassengerPage() {
   const savedPhone = draft.phoneNumber ?? ''
   const savedCountryCode = dialingCodes.find(({ code }) => savedPhone.startsWith(code))?.code
   const [phoneNumber, setPhoneNumber] = useState(() => savedCountryCode ? savedPhone.slice(savedCountryCode.length) : '')
-  const [countryCode, setCountryCode] = useState(() => savedCountryCode ?? (navigator.language.toLowerCase() === 'en-gb' ? '+44' : '+90'))
+  const [countryCode, setCountryCode] = useState(() => {
+    const locale = navigator.language.toLowerCase()
+    return savedCountryCode ?? (locale === 'en-gb' ? '+44' : locale === 'de-de' ? '+49' : '+90')
+  })
+  const manualDiallingCode = useRef(Boolean(savedCountryCode))
   const firstNameRef = useRef<HTMLInputElement>(null)
   const lastNameRef = useRef<HTMLInputElement>(null)
   const phoneRef = useRef<HTMLInputElement>(null)
@@ -274,7 +278,10 @@ export function BookingPassengerPage() {
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
-                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => setCountryCode(event.target.value)}>
+                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => {
+                        manualDiallingCode.current = true
+                        setCountryCode(event.target.value)
+                      }}>
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
@@ -283,7 +290,7 @@ export function BookingPassengerPage() {
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
                           const value = event.target.value
-                          if (/^(?:\+44|0044)/.test(value.replace(/\s/g, ''))) setCountryCode('+44')
+                          setCountryCode(passengerDiallingCode(value, countryCode, manualDiallingCode.current))
                           setPhoneNumber(value)
                         }}
                         placeholder={countryCode === '+90' ? '5551234567' : t("Phone number")}

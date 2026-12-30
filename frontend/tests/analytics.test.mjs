@@ -163,6 +163,76 @@ const flowB = 'abcdef12-1234-1234-1234-123456789abc'
 const funnel = ['booking_started', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed', 'booking_passenger_step', 'booking_request_submitted']
 const events = () => window.dataLayer.filter(args => args[0] === 'event')
 
+test('all eight regional campaigns survive a consented route to booking without exposing the URL', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    for (const pair of ['uk-dlm','de-ayt','tr-bjv','uk-ayt','uk-bjv','tr-dlm','tr-ayt','de-dlm']) {
+      const path = pair.startsWith('tr') ? '/tr/routes' : '/routes'
+      window.location = { hostname: 'dalamanway.com', pathname: path, search: '?utm_source=google&utm_medium=cpc&utm_campaign=dw-' + pair + '-routes-27&gclid=PRIVATE' }
+      analytics.setAnalyticsConsent(true)
+      window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '' }
+      analytics.trackBookingStage('booking_started', flowA)
+      assert.equal(events().at(-1)[2].dw_campaign, pair.replace('-', '_') + '_routes_27')
+      analytics.setAnalyticsConsent(false)
+    }
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|gclid|utm_|dw-.*-routes-27/)
+  } finally { await cleanup() }
+})
+
+test('only the first explicit combined choice on a direct German booking can classify the current document landing', async () => {
+  const landing = 'https://dalamanway.com/de/routes/marmaris?utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-pilot&gclid=PRIVATE'
+  for (const [mode, expected] of [['both','de'], ['analytics'], ['rejected'], ['different'], ['duplicate'], ['later'], ['external'], ['retagged']]) {
+    const { analytics, cleanup } = await setup()
+    try {
+      let reads = 0
+      window.performance = { getEntriesByType: () => {
+        reads++
+        return [{ type: 'navigate', name: mode === 'external' ? landing.replace('dalamanway.com', 'example.org')
+          : mode === 'duplicate' ? landing + '&utm_campaign=PRIVATE' : landing }]
+      } }
+      window.history = { state: { idx: mode === 'later' ? 2 : 1 } }
+      window.location = new URL('https://dalamanway.com/de/booking?destination=' + (mode === 'different' ? 'Fethiye' : 'Marmaris(Any%20Hotel)') +
+        (mode === 'retagged' ? '&utm_medium=email' : ''))
+      analytics.trackPublicPage('/de/booking')
+      if (mode === 'rejected') analytics.setAnalyticsConsent(false)
+      assert.equal(reads, 0)
+      assert.equal(sessionStorage.length, 0)
+      analytics.setAnalyticsConsent(true, mode !== 'analytics')
+      if (['analytics','rejected'].includes(mode)) assert.equal(reads, 0)
+      assert.equal(events()[0][2].dw_campaign, expected)
+      assert.equal(window.dataLayer.find(e => e[0] === 'config')[2].page_location, 'https://dalamanway.com/de/booking')
+      assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|Marmaris|utm_|gclid|dw-de-dlm/)
+      analytics.setAnalyticsConsent(false)
+      analytics.setAnalyticsConsent(true, true)
+      assert.equal(events().at(-1)[2].dw_campaign, undefined)
+    } finally { await cleanup() }
+  }
+})
+
+test('first step progress, bounded blocker and booking value are consented and never replayed', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true)
+    for (const stage of ['booking_date_entered','booking_time_entered','booking_transfer_continue']) {
+      assert.equal(analytics.trackBookingStage(stage, flowA), true)
+      assert.equal(analytics.trackBookingStage(stage, flowA), false)
+    }
+    analytics.trackBookingStage('booking_transfer_invalid', flowA, 'pickup_date')
+    assert.equal(events().at(-1)[2].dw_blocker, 'pickup_date')
+    analytics.trackBookingStage('booking_request_submitted', flowA, 42.5)
+    assert.equal(events().at(-1)[2].value, undefined)
+    analytics.setAnalyticsConsent(true, true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA, 42.5), false)
+    analytics.trackBookingStage('booking_transfer_invalid', flowB, 'PRIVATE')
+    assert.equal(events().at(-1)[2].dw_blocker, undefined)
+    analytics.trackBookingStage('booking_request_submitted', flowB, 42.5)
+    assert.equal(events().at(-1)[2].value, 42.5)
+    assert.equal(events().at(-1)[2].currency, 'GBP')
+    assert.doesNotMatch(JSON.stringify(sessionStorage.getItem('vip-analytics-flow:' + flowB)), /42\.5|PRIVATE/)
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE/)
+  } finally { await cleanup() }
+})
+
 test('consented UTM classification and all booking stages are bounded and emitted once, not click or booking IDs', async () => {
   const { analytics, cleanup, scripts } = await setup()
   try {
@@ -344,6 +414,79 @@ test('a blocked tag cannot break the booking or consume its deduplication marker
     analytics.trackPublicPage('/booking')
     window.gtag = tag
     assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+  } finally { await cleanup() }
+})
+
+function consentUpdates() {
+  return window.dataLayer.filter(args => args[0] === 'consent' && args[1] === 'update').map(args => args[2])
+}
+const denied = {
+  analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+}
+const analyticsOnly = { ...denied, analytics_storage: 'granted' }
+const combined = { ...analyticsOnly, ad_user_data: 'granted', ad_storage: 'granted' }
+
+test('a saved legacy consent never grants ad measurement, including after reload', async () => {
+  const { analytics, values, cleanup } = await setup()
+  try {
+    values.set('vip-analytics-consent', 'granted')
+    analytics.initializeAnalytics()
+    assert.equal(analytics.savedAnalyticsChoice(), 'analytics')
+    assert.deepEqual(consentUpdates(), [analyticsOnly])
+    assert.equal(window.dataLayer.some(a => a[2]?.ad_user_data === 'granted'), false)
+  } finally { await cleanup() }
+})
+
+test('explicit measurement choice sets v2 signals before config and never replays a booking', async () => {
+  const { analytics, scripts, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(false, true)
+    assert.equal(scripts.length, 0)
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '?email=PRIVATE&gclid=PRIVATE' }
+    analytics.setAnalyticsConsent(true, true)
+    assert.equal(analytics.savedAnalyticsChoice(), 'both')
+    assert.deepEqual([...window.dataLayer[0]], ['consent', 'default', denied])
+    assert.deepEqual([...window.dataLayer[1]], ['consent', 'update', combined])
+    assert.ok(window.dataLayer.findIndex(a => a[0] === 'config') > 1)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), true)
+    analytics.setAnalyticsConsent(true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+    analytics.setAnalyticsConsent(true, true)
+    analytics.setAnalyticsConsent(false)
+    assert.deepEqual(consentUpdates(), [combined, analyticsOnly, combined, denied])
+    assert.equal(scripts.length, 1)
+    assert.equal(events().filter(a => a[1] === 'booking_request_submitted').length, 1)
+    assert.equal(window['ga-disable-G-TEST123'], true)
+    assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|gclid|12345678-/)
+  } finally { await cleanup() }
+})
+
+test('withdrawal removes Ads cookies while preserving GA when analytics stays enabled', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    const deleted = []
+    Object.defineProperty(document, 'cookie', {
+      get: () => '_ga=ok; _gcl_aw=sample; _gcl_au=sample; essential=keep',
+      set: value => deleted.push(value.split('=')[0]),
+    })
+    analytics.setAnalyticsConsent(true, true)
+    analytics.setAnalyticsConsent(true)
+    assert.deepEqual([...new Set(deleted)].sort(), ['_gcl_au', '_gcl_aw'])
+    analytics.setAnalyticsConsent(false)
+    assert.ok(deleted.includes('_ga'))
+    assert.ok(!deleted.includes('essential'))
+  } finally { await cleanup() }
+})
+
+test('failure to save a downgrade fails closed even when a previous choice was both', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true, true)
+    localStorage.setItem = () => { throw new Error('Storage disabled') }
+    analytics.setAnalyticsConsent(true)
+    assert.equal(analytics.analyticsConsent(), false)
+    assert.deepEqual(consentUpdates().at(-1), denied)
     assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
   } finally { await cleanup() }
 })

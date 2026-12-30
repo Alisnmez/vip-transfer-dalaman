@@ -1,15 +1,29 @@
 /**
  * Optional, first-party funnel instrumentation. Only bounded event names, safe
- * public paths and a coarse traffic category are passed to GA. Booking flow
+ * public paths, categories and an optional confirmed GBP quote go to GA. Booking flow
  * tokens are used locally for deduplication and are never event parameters.
  */
-export type AnalyticsEvent = 'booking_started' | 'booking_transfer_engaged' | 'booking_transfer_invalid' | 'booking_passenger_invalid' | 'booking_passenger_step' | 'booking_review_step' | 'booking_submit_attempted' | 'booking_submit_failed' | 'booking_request_submitted' | 'booking_route_selected' | 'booking_vehicle_selected' | 'booking_fare_viewed' | 'whatsapp_click'
-type BookingEvent = Exclude<AnalyticsEvent, 'whatsapp_click'>
+const bookingEvents = [
+  'booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid',
+  'booking_passenger_step', 'booking_review_step', 'booking_submit_attempted', 'booking_submit_failed',
+  'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed',
+  'booking_date_entered', 'booking_time_entered', 'booking_transfer_continue',
+] as const
+type BookingEvent = typeof bookingEvents[number]
+export type AnalyticsEvent = BookingEvent | 'whatsapp_click'
+const blockers = [
+  'capacity', 'route', 'pickup_date', 'pickup_time', 'return_date', 'return_time', 'schedule',
+  'price_loading', 'price_error', 'fare', 'selection', 'flight', 'storage',
+] as const
+export type TransferBlocker = typeof blockers[number]
 type AnalyticsWindow = Window & { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
 type Traffic = 'google_paid' | 'unattributed'
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID ?? ''
 const validId = /^G-[A-Z0-9]+$/.test(measurementId)
 const consentKey = 'vip-analytics-consent'
+// A single saved choice prevents legacy analytics-only permission from being
+// combined with an old or partially written advertising preference.
+const analyticsAndAds = 'analytics-and-ad-measurement-v1'
 const fixtureId = 'G-DWFIXTURE1'
 const flowPrefix = 'vip-analytics-flow:'
 const sourceKey = 'vip-analytics-source'
@@ -18,14 +32,17 @@ const campaignKey = 'vip-analytics-category'
 const campaigns = new Map([
   ['dw-uk-dlm-exact-pilot', 'uk_exact'], ['dw-uk-dlm-generic-pilot', 'uk_generic'],
   ['dw-de-dlm-pilot', 'de'], ['dw-tr-dlm-pilot', 'tr'],
+  ['dw-uk-dlm-routes-27', 'uk_dlm_routes_27'], ['dw-uk-ayt-routes-27', 'uk_ayt_routes_27'],
+  ['dw-uk-bjv-routes-27', 'uk_bjv_routes_27'], ['dw-de-dlm-routes-27', 'de_dlm_routes_27'],
+  ['dw-de-ayt-routes-27', 'de_ayt_routes_27'], ['dw-tr-dlm-routes-27', 'tr_dlm_routes_27'],
+  ['dw-tr-ayt-routes-27', 'tr_ayt_routes_27'], ['dw-tr-bjv-routes-27', 'tr_bjv_routes_27'],
 ])
 const categories = new Set(campaigns.values())
 const category = (value: unknown) => typeof value === 'string' && categories.has(value) ? value : undefined
 type Attribution = { source: Traffic; campaign?: string }
 const memory = new Map<string, Attribution & { seen: Set<BookingEvent> }>()
-const bookingEvents: BookingEvent[] = ['booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid', 'booking_passenger_step', 'booking_review_step', 'booking_submit_attempted', 'booking_submit_failed', 'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']
 let initialized = false
-let deniedInPage = false
+let storageFailed = false
 let lastPage: string | null = null
 let traffic: Traffic = 'unattributed'
 let campaign: string | undefined
@@ -36,8 +53,26 @@ function allowedHost(): boolean {
     ? host === 'localhost' || host === '127.0.0.1'
     : host === 'dalamanway.com' || host === 'www.dalamanway.com')
 }
+export function savedAnalyticsChoice(): 'analytics' | 'both' | 'denied' | null {
+  if (storageFailed) return 'denied'
+  try {
+    const value = localStorage.getItem(consentKey)
+    if (value === analyticsAndAds) return 'both'
+    if (value === 'granted') return 'analytics'
+    return value === 'denied' ? 'denied' : null
+  } catch { return 'denied' }
+}
 export function analyticsConsent(): boolean {
-  try { return !deniedInPage && localStorage.getItem(consentKey) === 'granted' } catch { return false }
+  const choice = savedAnalyticsChoice()
+  return choice === 'analytics' || choice === 'both'
+}
+function consentSignals(analytics: boolean, ads: boolean) {
+  return {
+    analytics_storage: analytics ? 'granted' : 'denied',
+    ad_storage: analytics && ads ? 'granted' : 'denied',
+    ad_user_data: analytics && ads ? 'granted' : 'denied',
+    ad_personalization: 'denied',
+  }
 }
 export function subscribeAnalyticsConsent(listener: () => void): () => void {
   listeners.add(listener)
@@ -66,7 +101,42 @@ function clearTraffic(): void {
   } catch { /* Optional storage. */ }
 }
 // An allowlisted UTM pair is a coarse source hint, not proof of an Ads click.
-// Never retrieve or store gclid, gbraid, wbraid, campaign strings or raw URLs.
+// Never extract click IDs or persist raw URLs or campaign strings.
+function googleCpc(params: URLSearchParams) {
+  return params.getAll('utm_source').length === 1 && params.get('utm_source') === 'google' &&
+    params.getAll('utm_medium').length === 1 && params.get('utm_medium') === 'cpc'
+}
+
+// First explicit opt-in only. Look at this document's public landing after consent,
+// never the browser history, a referrer, or a previous document. Do not replay a view.
+function firstGermanBookingCampaign(): string | undefined {
+  if (window.location.pathname !== '/de/booking' || window.history?.state?.idx !== 1) return
+  const current = new URLSearchParams(window.location.search)
+  if (current.getAll('destination').length !== 1 || Array.from(current.keys()).some(key => key !== 'destination')) return
+  const entry = window.performance?.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (entry?.type !== 'navigate') return
+  const landing = new URL(entry.name)
+  if (landing.origin !== window.location.origin || !googleCpc(landing.searchParams)) return
+  const targets: Record<string, string> = {
+    '/de/routes/marmaris': 'Marmaris(Any Hotel)',
+    '/de/routes/fethiye': 'Fethiye City Center(Any Hotel)',
+  }
+  if (targets[landing.pathname] !== current.get('destination')) return
+  const labels = landing.searchParams.getAll('utm_campaign')
+  const group = labels.length === 1 ? campaigns.get(labels[0]) : undefined
+  if (group === 'de' || group === 'de_dlm_routes_27') return group
+}
+
+function rememberPaid(group?: string) {
+  traffic = 'google_paid'
+  campaign = group
+  try {
+    sessionStorage.setItem(sourceKey, traffic)
+    sessionStorage.removeItem(campaignKey)
+    if (campaign) sessionStorage.setItem(campaignKey, campaign)
+  } catch { /* Optional storage. */ }
+}
+
 function readTraffic(): Attribution {
   if (!canMeasure()) return { source: 'unattributed' }
   try {
@@ -77,16 +147,9 @@ function readTraffic(): Attribution {
   } catch { /* Optional storage. */ }
   if (safePath(window.location?.pathname ?? '')) {
     const params = new URLSearchParams(window.location?.search ?? '')
-    if (params.getAll('utm_source').length === 1 && params.get('utm_source') === 'google' &&
-        params.getAll('utm_medium').length === 1 && params.get('utm_medium') === 'cpc') {
-      traffic = 'google_paid'
+    if (googleCpc(params)) {
       const tags = params.getAll('utm_campaign')
-      campaign = tags.length === 1 ? campaigns.get(tags[0]) : undefined
-      try {
-        sessionStorage.setItem(sourceKey, traffic)
-        sessionStorage.removeItem(campaignKey)
-        if (campaign) sessionStorage.setItem(campaignKey, campaign)
-      } catch { /* Optional storage. */ }
+      rememberPaid(tags.length === 1 ? campaigns.get(tags[0]) : undefined)
     } else if (params.has('utm_source') || params.has('utm_medium') || params.has('utm_campaign')) {
       // A new tagged entry supersedes the tab's source. Existing flows keep their own snapshot.
       clearTraffic()
@@ -114,13 +177,15 @@ function installAnalytics(analyticsWindow: AnalyticsWindow) {
   // GA expects the arguments object, not an array, in its dataLayer queue.
   // eslint-disable-next-line prefer-rest-params
   analyticsWindow.gtag = function () { analyticsWindow.dataLayer?.push(arguments) }
-  analyticsWindow.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
-  analyticsWindow.gtag('set', 'ads_data_redaction', true)
+  analyticsWindow.gtag('consent', 'default', consentSignals(false, false))
+  const ads = savedAnalyticsChoice() === 'both'
+  analyticsWindow.gtag('consent', 'update', consentSignals(true, ads))
+  analyticsWindow.gtag('set', 'ads_data_redaction', !ads)
   analyticsWindow.gtag('set', 'url_passthrough', false)
   analyticsWindow.gtag('js', new Date())
   analyticsWindow.gtag('config', measurementId, {
     send_page_view: false, anonymize_ip: true, allow_google_signals: false,
-    allow_ad_personalization_signals: false, ...pageParams('/'),
+    allow_ad_personalization_signals: false, ...pageParams(safePath(window.location.pathname ?? '') ?? '/'),
   })
   const script = document.createElement('script')
   script.async = true
@@ -141,18 +206,42 @@ function sendToTag(...args: unknown[]): boolean {
   }
 }
 
-export function setAnalyticsConsent(allowed: boolean): void {
-  const previouslyAllowed = analyticsConsent()
-  deniedInPage = !allowed
-  try { localStorage.setItem(consentKey, allowed ? 'granted' : 'denied') } catch { /* Analytics remains optional. */ }
+function clearMeasurementCookies(clearAnalytics: boolean) {
+  try {
+    const host = window.location?.hostname ?? ''
+    const domains = host.split('.').map((_, i, parts) => parts.slice(i).join('.'))
+    for (const item of (document.cookie ?? '').split(';')) {
+      const name = item.split('=')[0].trim()
+      const ga = name === '_ga' || name === `_ga_${measurementId.slice(2)}`
+      if (!(clearAnalytics && ga) && !/^_gcl_[a-zA-Z0-9_]+$/.test(name)) continue
+      const expired = `${name}=; Max-Age=0; Path=/`
+      document.cookie = expired
+      for (const domain of domains) {
+        if (domain.includes('.')) document.cookie = `${expired}; Domain=${domain}`
+      }
+    }
+  } catch { /* Cookies may be unavailable. */ }
+  try { localStorage.removeItem?.('_gcl_ls') } catch { /* Optional storage. */ }
+}
+
+function applyChoice(reportOpening: boolean, fromAnotherTab = false) {
+  const choice = savedAnalyticsChoice()
+  const allowed = choice === 'analytics' || choice === 'both'
+  const ads = choice === 'both'
   if (allowedHost()) {
-    Reflect.set(window, `ga-disable-${measurementId}`, !allowed)
-    if (initialized) sendToTag('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' })
+    if (allowed) Reflect.set(window, `ga-disable-${measurementId}`, false)
+    if (initialized) {
+      sendToTag('consent', 'update', consentSignals(allowed, ads))
+      sendToTag('set', 'ads_data_redaction', !ads)
+    }
+    if (!ads) clearMeasurementCookies(!allowed)
     if (allowed) {
-      initializeAnalytics()
-      // Report only the CURRENT safe public opening, never historical private steps.
-      if (!previouslyAllowed) trackPublicPage(window.location?.pathname ?? '')
+      // A settings change elsewhere must never load Google on an idle private tab.
+      if (!fromAnotherTab) initializeAnalytics()
+      // Never replay private steps or an earlier conversion after a consent change.
+      if (reportOpening) trackPublicPage(window.location?.pathname ?? '')
     } else {
+      Reflect.set(window, `ga-disable-${measurementId}`, true)
       lastPage = null
       memory.clear()
       clearTraffic()
@@ -162,32 +251,58 @@ export function setAnalyticsConsent(allowed: boolean): void {
           if (key?.startsWith(flowPrefix)) sessionStorage.removeItem(key)
         }
       } catch { /* Optional storage. */ }
-      const host = window.location?.hostname ?? ''
-      const domains = host.split('.').map((_, index, parts) => parts.slice(index).join('.'))
-      for (const item of (document.cookie ?? '').split(';')) {
-        const name = item.split('=')[0].trim()
-        if (name !== '_ga' && name !== `_ga_${measurementId.slice(2)}`) continue
-        const expired = `${name}=; Max-Age=0; Path=/`
-        document.cookie = expired
-        for (const domain of domains) {
-          if (domain.includes('.')) document.cookie = `${expired}; Domain=${domain}`
-        }
-      }
     }
   }
   for (const listener of listeners) listener()
 }
 
+export function setAnalyticsConsent(allowed: boolean, measureAds = false): void {
+  const previous = savedAnalyticsChoice()
+  const previouslyAllowed = previous === 'analytics' || previous === 'both'
+  const value = !allowed ? 'denied' : measureAds ? analyticsAndAds : 'granted'
+  try {
+    localStorage.setItem(consentKey, value)
+    storageFailed = localStorage.getItem(consentKey) !== value
+  } catch {
+    storageFailed = true
+    try { localStorage.removeItem?.(consentKey) } catch { /* Fail closed in this tab. */ }
+  }
+  if (previous === null && allowedHost() && savedAnalyticsChoice() === 'both') {
+    try {
+      const group = firstGermanBookingCampaign()
+      if (group) rememberPaid(group)
+    } catch { /* No attribution when navigation timing is unavailable. */ }
+  }
+  applyChoice(!previouslyAllowed)
+}
+
+// Stop advertising measurement in a booking tab when settings change elsewhere.
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', event => {
+    if (event.key !== consentKey && event.key !== null) return
+    applyChoice(false, true)
+  })
+}
+
 export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {
   return emitEvent(event, readTraffic())
 }
-function emitEvent(event: AnalyticsEvent, attribution: Attribution): boolean {
+function emitEvent(event: AnalyticsEvent, attribution: Attribution, detail?: TransferBlocker | number): boolean {
   if (!canMeasure() || (event !== 'whatsapp_click' && !bookingEvents.includes(event))) return false
   initializeAnalytics()
-  return sendToTag('event', event, { ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'), ...parameters(attribution) })
+  const blocker = event === 'booking_transfer_invalid' && typeof detail === 'string' && blockers.includes(detail)
+    ? { dw_blocker: detail } : {}
+  // A requested fare is not a collected payment. Never issue a purchase or send booking IDs.
+  const amount = event === 'booking_request_submitted' && savedAnalyticsChoice() === 'both' &&
+    typeof detail === 'number' && Number.isFinite(detail) && detail > 0 && detail <= 100000
+    ? { value: Math.round(detail * 100) / 100, currency: 'GBP' } : {}
+  return sendToTag('event', event, {
+    ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'),
+    ...parameters(attribution), ...blocker, ...amount,
+  })
 }
 
-export function trackBookingStage(event: BookingEvent, flow: string | null): boolean {
+export function trackBookingStage(event: BookingEvent, flow: string | null, detail?: TransferBlocker | number): boolean {
   if (!canMeasure() || !flow || !/^[a-f0-9-]{36}$/.test(flow) || !bookingEvents.includes(event)) return false
   const key = flowPrefix + flow
   let state = memory.get(key)
@@ -204,7 +319,7 @@ export function trackBookingStage(event: BookingEvent, flow: string | null): boo
     memory.set(key, state)
   }
   if (state.seen.has(event)) return false
-  if (!emitEvent(event, state)) return false
+  if (!emitEvent(event, state, detail)) return false
   state.seen.add(event)
   try { sessionStorage.setItem(key, JSON.stringify({ seen: [...state.seen], source: state.source, campaign: state.campaign })) } catch { /* In-memory fallback. */ }
   return true

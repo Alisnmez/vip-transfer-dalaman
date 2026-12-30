@@ -98,7 +98,8 @@ function renderRoute({ slug = 'fethiye', language = 'en', loading = false, error
 }
 
 function assertRequest(hero, slug, language) {
-  assert.ok(hero.includes(`href="/booking?destination=${encodeURIComponent(routes[slug])}"`), `${slug}/${language}: exact booking destination`)
+  const formPath = language === 'de' ? '/de/booking' : '/booking'
+  assert.ok(hero.includes(`href="${formPath}?destination=${encodeURIComponent(routes[slug])}"`), `${slug}/${language}: exact booking destination`)
   assert.ok(hero.includes(`>${requests[language]}</a>`), `${slug}/${language}: visible route request link`)
   assert.match(hero, /min-h-12 w-full/)
   assert.match(hero, /aria-describedby="route-starting-fare route-payment-terms"/)

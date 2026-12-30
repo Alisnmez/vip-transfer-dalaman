@@ -128,6 +128,23 @@ test('German route to booking keeps only consented campaign group in analytics',
   expect(JSON.stringify(await stages(page))).not.toMatch(/PRIVATE|dw-de-dlm-pilot|gclid|utm_|destination=/)
 })
 
+for (const slug of ['marmaris', 'fethiye']) {
+  test('German same-document opt-in after opening the booking form ' + slug, async ({ page }) => {
+    await page.goto(base + '/de/routes/' + slug + '?utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-pilot&gclid=PRIVATE')
+    await page.locator('[data-route-landing-hero] a[href*="booking?"]').first().click()
+    await expect(page.locator('#booking-destination')).not.toHaveValue('')
+    expect(await stages(page)).toEqual([])
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('vip-analytics-')))).toEqual([])
+    expect(page.url()).not.toMatch(/PRIVATE|utm_|gclid/)
+    await page.getByRole('button', { name: 'Beides erlauben', exact: true }).click()
+    await expect.poll(() => count(page, 'booking_started')).toBe(1)
+    const data = await stages(page)
+    expect(data.every(event => event.params.dw_campaign === 'de')).toBe(true)
+    expect(data.filter(event => event.name === 'page_view')).toHaveLength(1)
+    expect(JSON.stringify(data)).not.toMatch(/PRIVATE|dw-de-dlm-pilot|gclid|utm_|destination=/)
+  })
+}
+
 test.describe('mobile passenger contact', () => {
   test.use({ locale: 'en-US', viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true })
 
@@ -137,10 +154,14 @@ test.describe('mobile passenger contact', () => {
       await page.route('**/bookings', route => {
         expect(route.request().method()).toBe('POST')
         submitted.push(route.request().postDataJSON().phoneNumber)
-        return route.fulfill({ json: { id: 901, reference: 'ABCD123', status: 'CONFIRMED' } })
+        return route.fulfill({ json: { id: 901, reference: 'ABCD123', status: 'CONFIRMED', price: route.request().postDataJSON().expectedPrice } })
       })
       await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-exact-pilot')
-      await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+      const ads = prefix === '+44'
+      await page.getByRole('button', { name: ads ? 'Allow both' : 'Accept analytics', exact: true }).click()
+      const signals = await page.evaluate(() => window.dataLayer.filter(a => a[0] === 'consent').at(-1)[2])
+      expect(signals).toEqual({ analytics_storage: 'granted', ad_storage: ads ? 'granted' : 'denied',
+        ad_user_data: ads ? 'granted' : 'denied', ad_personalization: 'denied' })
       await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
       const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
         .format(new Date(Date.now() + 86_400_000))
@@ -191,6 +212,17 @@ test.describe('mobile passenger contact', () => {
       await page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true }).click()
       await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
       expect(submitted).toEqual(['+447700900982'])
+      const request = (await stages(page)).find(e => e.name === 'booking_request_submitted')
+      if (ads) {
+        expect(request.params.currency).toBe('GBP')
+        expect(request.params.value).toBeGreaterThan(0)
+      } else {
+        expect(request.params).not.toHaveProperty('value')
+        expect(request.params).not.toHaveProperty('currency')
+      }
+      for (const stage of ['booking_date_entered', 'booking_time_entered', 'booking_transfer_continue']) {
+        expect(await count(page, stage)).toBe(1)
+      }
       for (const stage of ['booking_fare_viewed', 'booking_review_step', 'booking_submit_attempted', 'booking_request_submitted']) {
         expect(await count(page, stage)).toBe(1)
       }
@@ -198,6 +230,29 @@ test.describe('mobile passenger contact', () => {
       expect(JSON.stringify(await stages(page))).not.toMatch(/7700900982|contact@example|test@invalid/)
     })
   }
+})
+
+test('mobile German prefixes switch the default but never override a manual choice', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-routes-27')
+  await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+  await page.getByLabel(/Pickup Date/).fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10))
+  await page.getByLabel(/Pickup Time/).fill('15:30')
+  await expect(page.locator('[data-transfer-preview]')).toContainText('£')
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  const phone = page.locator('#passenger-phone')
+  const code = page.getByLabel('Country dialing code')
+  await phone.pressSequentially('004915100000000')
+  await expect(code).toHaveValue('+49')
+  await phone.fill('+44 7700900982')
+  await expect(code).toHaveValue('+44')
+  await phone.fill('+49 (0)151 00000000')
+  await expect(code).toHaveValue('+49')
+  await code.selectOption('+90')
+  await phone.fill('+49 151 00000000')
+  await expect(code).toHaveValue('+90')
+  expect((await stages(page)).every(event => event.params.dw_campaign === 'de_dlm_routes_27')).toBe(true)
+  expect(JSON.stringify(await stages(page))).not.toMatch(/15100000000|7700900982|destination=|gclid/)
 })
 
 test('mobile transfer keeps the next step visible and focuses the first missing field', async ({ page }) => {
@@ -212,10 +267,13 @@ test('mobile transfer keeps the next step visible and focuses the first missing 
   await expect(page.getByLabel(/Pickup Date/)).toBeInViewport({ ratio: 1 })
   await expect(page.getByRole('alert')).toBeInViewport()
   await expect.poll(() => count(page, 'booking_transfer_invalid')).toBe(1)
+  expect((await stages(page)).find(event => event.name === 'booking_transfer_invalid').params.dw_blocker).toBe('pickup_date')
   await page.locator('#booking-destination').selectOption('')
   await next.click()
   await expect(page.locator('#booking-destination')).toBeFocused()
   await expect(page.locator('#booking-destination')).toBeInViewport({ ratio: 1 })
+  expect(await count(page, 'booking_transfer_continue')).toBe(1)
+  expect(await count(page, 'booking_transfer_invalid')).toBe(1)
   expect(await count(page, 'booking_request_submitted')).toBe(0)
 })
 
@@ -226,8 +284,12 @@ test('an offscreen fare is measured only when the price comes into view', async 
   await expect(preview).toContainText('£')
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(preview).not.toBeInViewport()
-  await page.getByRole('button', { name: 'Accept analytics' }).click()
+  // The consent panel is now inline. A pointer click would auto-scroll the price into view.
+  // Exercise the same consent handler while keeping the observed viewport unchanged.
+  await page.getByRole('button', { name: 'Accept analytics' }).dispatchEvent('click')
   await expect.poll(() => count(page, 'booking_route_selected')).toBe(1)
+  await expect(preview).not.toBeInViewport()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   expect(await count(page, 'booking_fare_viewed')).toBe(0)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect.poll(() => count(page, 'booking_fare_viewed')).toBe(1)
@@ -313,5 +375,57 @@ test('discounted fares leave the full action visible on a short phone after the 
   await next.click()
   await expect(page.getByLabel(/Pickup Date/)).toBeFocused()
   await expect(page.getByLabel(/Pickup Date/)).toBeInViewport({ ratio: 1 })
+  expect(await stages(page)).toEqual([])
+})
+
+test('saved ad measurement survives a reload and is revocable in a second tab', async ({ page }) => {
+  const latest = () => page.evaluate(() => (window.dataLayer ?? []).filter(a => a[0] === 'consent').at(-1)?.[2])
+  await page.goto(base + '/booking?destination=Marmaris')
+  await page.getByRole('button', { name: 'Allow both', exact: true }).click()
+  await page.reload()
+  await expect.poll(latest).toMatchObject({ ad_user_data: 'granted', ad_personalization: 'denied' })
+  const settings = await page.context().newPage()
+  await settings.route('**/*', route => {
+    const request = route.request()
+    if (new URL(request.url()).origin === base && request.method() === 'GET') return route.continue()
+    return route.abort()
+  })
+  await settings.goto(base + '/faq#analytics-choice')
+  await settings.getByRole('button', { name: 'Reject', exact: true }).click()
+  await expect.poll(latest).toEqual({ ad_user_data: 'denied', ad_storage: 'denied',
+    analytics_storage: 'denied', ad_personalization: 'denied' })
+  await settings.close()
+})
+
+test('booking footer reopens preferences without losing the selected transfer or replaying the opening', async ({ page }) => {
+  await page.goto(base + '/booking?destination=Marmaris')
+  await page.getByRole('button', { name: 'Allow both', exact: true }).click()
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() + 86_400_000))
+  await page.getByLabel(/Pickup Date/).fill(date)
+  await page.getByRole('link', { name: 'Cookie settings' }).click()
+  await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+  await expect(page.getByLabel(/Pickup Date/)).toHaveValue(date)
+  await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
+  expect(await page.evaluate(() => window.dataLayer.filter(a => a[0] === 'consent').at(-1)[2])).toMatchObject({
+    analytics_storage: 'granted', ad_user_data: 'denied', ad_storage: 'denied',
+  })
+  expect(await count(page, 'page_view')).toBe(1)
+})
+
+test('desktop checkout continues without a cookie decision or a floating panel over the form', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto(base + '/booking?destination=Marmaris')
+  const panel = page.getByRole('complementary', { name: 'Analytics preference' })
+  await expect(panel).toHaveCSS('position', 'static')
+  await page.getByLabel(/Pickup Date/).fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10))
+  await page.getByLabel(/Pickup Time/).fill('15:30')
+  await expect(page.locator('[data-transfer-preview]')).toContainText('£')
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page.getByLabel(/First Name/)).toBeVisible()
+  await expect(panel).toHaveCSS('position', 'static')
+  await page.getByRole('button', { name: 'Continue to Confirmation' }).click()
+  await expect(page.getByLabel(/First Name/)).toBeFocused()
+  expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBeNull()
   expect(await stages(page)).toEqual([])
 })

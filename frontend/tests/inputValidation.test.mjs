@@ -23,3 +23,21 @@ test('passenger numbers return national digits for the selected dialling code', 
     assert.equal(passengerNationalNumber(raw, code), expected, code + ' / ' + raw)
   }
 })
+
+test('German and British prefixes respect manual selection and preserve international digits', async () => {
+  const { passengerDiallingCode } = await import('../src/shared/utils/inputValidation.ts')
+  for (const raw of ['+49 151 00000000', '0049 (0)151 00000000','+49 (0)151-00000000']) {
+    assert.equal(passengerDiallingCode(raw, '+90', false), '+49')
+    assert.equal(passengerDiallingCode(raw, '+44', true), '+44')
+    assert.equal(passengerNationalNumber(raw, '+49'), '15100000000')
+    assert.equal(passengerNationalNumber(raw, '+44'), null)
+  }
+  for (const raw of ['+44 7700900982','00447700900982']) {
+    assert.equal(passengerDiallingCode(raw, '+90', false), '+44')
+    assert.equal(passengerDiallingCode(raw, '+49', true), '+49')
+    assert.equal(passengerNationalNumber(raw, '+49'), null)
+  }
+  assert.equal(passengerNationalNumber('0151 00000000', '+49'), '15100000000')
+  assert.equal(passengerNationalNumber('+49 00123456789', '+49'), null)
+  assert.equal(passengerDiallingCode('49123456789', '+90', false), '+90')
+})

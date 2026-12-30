@@ -46,7 +46,7 @@ export function usePageSeo(language?: string) {
     setMeta('og:title', page.title, 'property')
     setMeta('og:description', page.description, 'property')
     setMeta('og:type', page.openGraphType ?? 'website', 'property')
-    setMeta('og:locale', localized?.language === 'de' ? 'de_DE' : localized?.language === 'ru' ? 'ru_RU' : language === 'tr' ? 'tr_TR' : seoConfig.defaultLocale, 'property')
+    setMeta('og:locale', localized?.language === 'de' || currentPath === '/de/booking' ? 'de_DE' : localized?.language === 'ru' ? 'ru_RU' : language === 'tr' ? 'tr_TR' : seoConfig.defaultLocale, 'property')
     setMeta('og:site_name', seoConfig.brandName, 'property')
 
     let link = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')

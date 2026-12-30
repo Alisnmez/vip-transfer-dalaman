@@ -511,6 +511,46 @@ for (const [width, menu] of [[390, 'mobile-navigation'], [1440, 'explore-navigat
     expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBe('denied')
   })
 }
+
+for (const [slug, value] of [['marmaris', destination], ['fethiye', 'Fethiye City Center(Any Hotel)']]) {
+  test('mobile German booking, route preselection and language switch ' + slug, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 900 })
+    await page.goto(site + '/de/routes/' + slug)
+    await page.getByRole('button', { name: 'Ablehnen', exact: true }).click()
+    await page.locator('[data-route-landing-hero] a[href*="booking?"]').first().click()
+    await expect(page).toHaveURL(url => url.pathname === '/de/booking' && url.searchParams.get('destination') === value)
+    await page.reload()
+    await expect(page.getByLabel('Ziel', { exact: true })).toHaveValue(value)
+    const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+    await page.getByLabel(/Abholdatum/).first().fill(day)
+    await page.getByLabel(/Abholzeit/).first().fill('15:30')
+    const card = page.getByRole('button').filter({ has: page.getByRole('heading', { name: 'Standard Vito', exact: true }) })
+    await expect(card).toContainText(/£|GBP/, { timeout: 30000 })
+    await card.click()
+    for (const [lang, path] of [['en','/booking'], ['tr','/tr/booking'], ['de','/de/booking']]) {
+      await page.locator('header select').first().selectOption(lang)
+      await expect(page).toHaveURL(url => url.pathname === path)
+      await expect(page.locator('html')).toHaveAttribute('lang', lang)
+      await expect(page.locator('#booking-destination')).toHaveValue(value)
+      await expect(page.locator('input[type=date]').first()).toHaveValue(day)
+      await expect(page.locator('input[type=time]').first()).toHaveValue('15:30')
+    }
+    await page.getByRole('button', { name: 'Weiter zu den Fahrgastdaten' }).click()
+    await expect(page.getByLabel(/Vorname/).first()).toBeVisible()
+    expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingTransferInfo')).dropOffLocation)).toBe(value)
+    const phone = page.locator('#passenger-phone')
+    const code = phone.locator('..').locator('select')
+    await phone.fill(slug === 'marmaris' ? '+49 (0)151 00000000' : '004915100000000')
+    await expect(code).toHaveValue('+49')
+    await phone.fill('00447700900982')
+    await expect(code).toHaveValue('+44')
+    await code.selectOption('+90')
+    await phone.fill('+49 151 00000000')
+    await expect(code).toHaveValue('+90')
+    expect(await page.evaluate(() => (window.dataLayer ?? []).length)).toBe(0)
+  })
+}
+
 async function verifyLithuanianBooking(page, origin, width) {
   await page.setViewportSize({ width, height: 900 })
   const errors = []

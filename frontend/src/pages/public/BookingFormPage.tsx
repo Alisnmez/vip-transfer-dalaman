@@ -11,9 +11,9 @@ import type { Ref } from 'react'
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
-import { trackBookingStage } from '../../features/analytics/analytics'
+import { trackBookingStage, type TransferBlocker } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
-import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
+import { AnalyticsConsent, CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
 import { airportCode, airportNames, airportQuery, catalogueHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
@@ -199,40 +199,41 @@ export function BookingFormPage() {
   function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     trackInteraction()
-    const advanced = advanceTransfer()
-    if (!advanced) trackBookingStage('booking_transfer_invalid', flow)
+    trackBookingStage('booking_transfer_continue', flow)
+    const blocker = advanceTransfer()
+    if (blocker) trackBookingStage('booking_transfer_invalid', flow, blocker)
   }
 
-  function advanceTransfer() {
+  function advanceTransfer(): TransferBlocker | undefined {
     if (overCapacity) {
       focusField(document.getElementById('vehicle-capacity-warning'))
-      return false
+      return 'capacity'
     }
     if (!pickUpLocation.trim() || !dropOffLocation.trim() || !pickUpDate || !pickUpTime) {
       setFormError('Please enter pickup, destination, date and time before continuing.')
       if (!pickUpLocation.trim()) focusField(document.getElementById('booking-pickup'))
       else if (!dropOffLocation.trim()) focusField(document.getElementById('booking-destination'))
       else focusField(!pickUpDate ? pickupDateRef.current : pickupTimeRef.current)
-      return false
+      return !pickUpLocation.trim() || !dropOffLocation.trim() ? 'route' : !pickUpDate ? 'pickup_date' : 'pickup_time'
     }
     if (pickupDateError) {
       setFormError('')
       focusField(pickupDateRef.current)
-      return false
+      return 'pickup_date'
     }
     if (returnDateError) {
       setFormError('')
       focusField(returnDateRef.current)
-      return false
+      return 'return_date'
     }
     if (returnTimeError) {
       setFormError('')
       focusField(returnTimeRef.current)
-      return false
+      return 'return_time'
     }
     if (pricesLoading || pricesError) {
       setFormError(pricesError || 'Please wait while current prices load.')
-      return false
+      return pricesError ? 'price_error' : 'price_loading'
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate, pickUpTime, tripType, returnDate, returnTime,
@@ -241,15 +242,15 @@ export function BookingFormPage() {
       setFormError(scheduleError)
       if (pickupTimestamp === null || pickupTimestamp <= Date.now()) focusField(pickupTimeRef.current)
       else focusField(!returnDate ? returnDateRef.current : returnTimeRef.current)
-      return false
+      return 'schedule'
     }
     if (pickUpLocation === dropOffLocation) {
       setFormError('Pickup and destination must be different.')
-      return false
+      return 'route'
     }
     if (price === null) {
       setFormError(regional ? 'No fare available for this route. Please contact us.' : 'This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
-      return false
+      return 'fare'
     }
     const selectionError = validateTransferSelection({
       pickUpLocation, dropOffLocation, vehicleId: effectiveVehicleId, tripType,
@@ -257,12 +258,12 @@ export function BookingFormPage() {
     })
     if (selectionError) {
       setFormError(selectionError)
-      return false
+      return 'selection'
     }
     if (flightNumber.trim() && !/^[A-Za-z0-9 -]{1,20}$/.test(flightNumber.trim())) {
       setFormError('Please enter a valid flight number (up to 20 letters, digits, spaces or hyphens).')
       focusField(flightRef.current)
-      return false
+      return 'flight'
     }
     setFormError('')
     try {
@@ -288,7 +289,7 @@ export function BookingFormPage() {
       )
     } catch {
       setFormError('Your browser could not save the transfer details. Please enable site storage and try again.')
-      return false
+      return 'storage'
     }
     try {
       sessionStorage.removeItem('lastBookingReceipt')
@@ -296,7 +297,6 @@ export function BookingFormPage() {
       // Continue when browser storage is unavailable.
     }
     navigate('/booking/passenger' + airportQuery(code), { state: journeyState })
-    return true
   }
 
   return (
@@ -422,7 +422,12 @@ export function BookingFormPage() {
                   onFocus={refreshToday}
                   inputRef={pickupDateRef}
                   error={pickupDateError ? t(pickupDateError) : undefined}
-                  onChange={(value) => { refreshToday(); setPickUpDate(value); setFormError('') }}
+                  onChange={(value) => {
+                    refreshToday()
+                    setPickUpDate(value)
+                    setFormError('')
+                    if (value) trackBookingStage('booking_date_entered', flow)
+                  }}
                 />
                 <TextField
                   icon="schedule"
@@ -430,7 +435,10 @@ export function BookingFormPage() {
                   inputRef={pickupTimeRef}
                   type="time"
                   value={pickUpTime}
-                  onChange={setPickUpTime}
+                  onChange={(value) => {
+                    setPickUpTime(value)
+                    if (value) trackBookingStage('booking_time_entered', flow)
+                  }}
                 />
                 <TextField inputRef={flightRef} icon="flight_takeoff" label={t("Flight Number (optional)")} placeholder="TK1234" value={flightNumber} onChange={(value) => setFlightNumber(normalizeFlightNumber(value))} />
               </div>
@@ -911,7 +919,7 @@ function BookingFooter({ airport }: { airport: string }) {
           {t("Contact:")} <a href={`mailto:${supportEmail}`} className="underline">{supportEmail}</a>
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
-          © {new Date().getFullYear()} DalamanWay.
+          © {new Date().getFullYear()} DalamanWay. <CookieSettingsLink />
         </p>
       </div>
     </footer>
