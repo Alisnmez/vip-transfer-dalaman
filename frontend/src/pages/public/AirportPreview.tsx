@@ -5,7 +5,8 @@ import { normalizeDestinationSearch } from '../../shared/localization/destinatio
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { PriceDisplay } from '../../components/PriceDisplay'
-import { airportNames, previewHost, regionalStops, type AirportChoice } from '../../features/booking/airportSelection'
+import { airportNames, catalogueHost, previewHost, regionalStops, type AirportChoice } from '../../features/booking/airportSelection'
+import { PublicNavbar } from './PublicNavbar'
 import { useLanguage } from '../../shared/localization/language'
 
 const copy = {
@@ -16,11 +17,19 @@ const copy = {
   lt: { airport: 'Oro uostas', draft: 'Maršrutų peržiūra', unavailable: 'Šio oro uosto kelionių kainos ir užsakymai internetu dar nepasiekiami.', choose: 'Pasirinkite išvykimo oro uostą', routes: 'Dalamano maršrutai', unknown: 'Patikrinkite nuorodoje nurodytą oro uostą.' },
 }
 
+const faresCopy = {
+  en: { note: 'Indicative fares per vehicle. Online booking is not yet available for this airport.', contact: 'Enquire about availability' },
+  tr: { note: 'Araç başına tahmini fiyatlardır. Bu havalimanı için henüz çevrim içi rezervasyon yapılmıyor.', contact: 'Müsaitlik için iletişime geçin' },
+  de: { note: 'Richtpreise pro Fahrzeug. Für diesen Flughafen sind noch keine Onlinebuchungen möglich.', contact: 'Verfügbarkeit anfragen' },
+  ru: { note: 'Ориентировочная стоимость за автомобиль. Для этого аэропорта онлайн-бронирование пока недоступно.', contact: 'Уточнить наличие мест' },
+  lt: { note: 'Orientacinės kainos už transporto priemonę. Šiam oro uostui rezervuoti internetu kol kas negalima.', contact: 'Pasiteirauti dėl laisvų vietų' },
+}
+
 const airports = { DLM: 'Dalaman', AYT: 'Antalya', BJV: 'Milas–Bodrum' } as const
 
 export function AirportLinks({ selected }: { selected: AirportChoice }) {
   const { language } = useLanguage()
-  if (!previewHost(window.location.hostname)) return null
+  if (!catalogueHost(window.location.hostname)) return null
   const labels = copy[language]
   const path = language === 'tr' ? '/tr/routes' : '/routes'
   return <nav aria-label={labels.choose} className="mt-6 flex flex-wrap items-center gap-2" data-airport-links>
@@ -37,11 +46,10 @@ export function AirportLinks({ selected }: { selected: AirportChoice }) {
 export function AirportPreview({ airport }: { airport: Exclude<AirportChoice, 'DLM'> }) {
   const { language } = useLanguage()
   const labels = copy[language]
-  if (airport !== 'invalid' && previewHost(window.location.hostname)) {
+  if (airport !== 'invalid' && catalogueHost(window.location.hostname)) {
     return <RegionalRoutes airport={airport} key={airport} />
   }
   return <main className="min-h-screen bg-background px-5 pt-28 text-admin-primary" data-airport-preview="invalid">
-    <meta name="robots" content="noindex,nofollow" />
     <h1 className="text-2xl font-bold">{labels.unknown}</h1>
     <p className="mt-3" role="status">{labels.unavailable}</p>
     <Link className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-admin-primary px-5 py-3 font-bold text-white" to={language === 'tr' ? '/tr/routes' : '/routes'}>{labels.routes}</Link>
@@ -51,6 +59,7 @@ export function AirportPreview({ airport }: { airport: Exclude<AirportChoice, 'D
 function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
   const { language } = useLanguage()
   const t = useBookingCopy()
+  const preview = previewHost(window.location.hostname)
   const [query, setQuery] = useState('')
   const [vehicle, setVehicle] = useState('')
   const [trip, setTrip] = useState<'one-way' | 'round-trip'>('one-way')
@@ -62,13 +71,13 @@ function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
     && prices.some(p => p.destination === town && (!vehicle || p.vehicleId === vehicle)))
   const field = 'min-h-12 min-w-0 w-full rounded-lg border border-outline-variant bg-white px-3 text-base text-admin-primary'
   return <main className="min-h-screen bg-background text-admin-primary" data-airport-preview={airport}>
-    <meta name="robots" content="noindex,nofollow" />
-    <section className="bg-admin-primary px-5 py-10 text-white">
+    <PublicNavbar hideBooking={!preview} />
+    <section className="bg-admin-primary px-5 pb-10 pt-28 text-white">
       <div className="mx-auto max-w-6xl">
-        <Link className="inline-flex min-h-11 items-center text-sm font-bold text-white underline" to={language === 'tr' ? '/tr' : '/'}>← DalamanWay</Link>
         <h1 className="mt-4 text-3xl font-bold text-white">{t(airportNames[airport])} ({airport})</h1>
         <AirportLinks selected={airport} />
-        <p className="mt-4 text-sm text-white">{t('TEST only. No booking will be submitted.')}</p>
+        <p className="mt-4 font-semibold text-white" data-airport-notice>{preview ? t('TEST only. No booking will be submitted.') : faresCopy[language].note}</p>
+        {!preview && <Link className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-white px-4 font-semibold text-white underline underline-offset-4" to={language === 'tr' ? '/tr/contact' : '/contact'}>{faresCopy[language].contact}</Link>}
       </div>
     </section>
     <section className="mx-auto max-w-6xl px-5 py-8">
@@ -100,9 +109,9 @@ function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
                   <span className="text-sm font-bold">{v.name}</span>
                   <PriceDisplay {...price} compact />
                 </div>
-                <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white"
+                {preview && <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white"
                   aria-label={t('Choose transfer') + ' · ' + t(town) + ' · ' + v.name}
-                  to={(language === 'tr' ? '/tr/booking?' : '/booking?') + params}>{t('Choose transfer')} →</Link>
+                  to={(language === 'tr' ? '/tr/booking?' : '/booking?') + params}>{t('Choose transfer')} →</Link>}
               </div>
             })}
           </li>)}

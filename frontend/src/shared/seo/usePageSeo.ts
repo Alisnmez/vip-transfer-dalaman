@@ -22,15 +22,18 @@ function setMeta(name: string, content: string, attribute: 'name' | 'property' =
 }
 
 export function usePageSeo(language?: string) {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const origins = new URLSearchParams(search).getAll('origin')
+  const regional = /^\/(?:(?:de|ru|tr)\/)?(?:routes|booking)(?:\/|$)/i.test(pathname) && origins.length > 0 &&
+    (origins.length !== 1 || !['DLM', 'DALAMAN AIRPORT'].includes(origins[0].trim().toUpperCase()))
 
   useEffect(() => {
     const currentPath = (language === 'tr' && turkishPage(pathname) ? turkishPath(pathname) : pathname).replace(/\/$/, '') || '/'
     const page = getSeoPage(currentPath)
-    const canonical = getCanonicalUrl(currentPath)
+    const canonical = regional ? null : getCanonicalUrl(currentPath)
     const localized = matchLocalizedRoute(currentPath)
     for (const script of prerenderedSchemas) {
-      if (script.dataset.prerenderPath === currentPath) {
+      if (!regional && script.dataset.prerenderPath === currentPath) {
         if (!script.isConnected) document.head.appendChild(script)
       } else {
         script.remove()
@@ -70,5 +73,5 @@ export function usePageSeo(language?: string) {
       }
     }
     return () => prerenderedSchemas.forEach(script => script.remove())
-  }, [pathname, language])
+  }, [pathname, language, regional])
 }

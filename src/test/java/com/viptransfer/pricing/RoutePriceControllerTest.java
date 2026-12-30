@@ -63,7 +63,7 @@ class RoutePriceControllerTest {
 
     @Test
     void unpublishedOrAmbiguousOriginsNeverReadTheDalamanCatalogue() throws Exception {
-        for (String origin : List.of("Antalya Airport", "AYT", "unknown", "")) {
+        for (String origin : List.of("Antalya Airport", "unknown", "")) {
             mvc.perform(get("/route-prices").param("origin", origin)).andExpect(status().isBadRequest());
         }
         mvc.perform(get("/route-prices").param("origin", "DLM", "AYT")).andExpect(status().isBadRequest());
@@ -71,10 +71,24 @@ class RoutePriceControllerTest {
     }
 
     @Test
-    void regionalTariffsAreOnlyEnabledInTheDedicatedTestEnvironment() throws Exception {
-        for (String[] target : List.of(new String[]{"dalamanway-test", "production"}, new String[]{"other", "test"})) {
+    void publicRegionalCataloguesNeverFallBackToDalaman() throws Exception {
+        for (String code : List.of("AYT", "BJV")) {
+            mvc.perform(get("/route-prices").param("origin", code))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(code.equals("AYT") ? 46 : 40))
+                .andExpect(jsonPath("$[0].origin").value(code));
+        }
+        mvc.perform(get("/route-prices").param("origin", "BJV", "AYT")).andExpect(status().isBadRequest());
+        verify(repository, never()).findByOrigin(any());
+    }
+
+    @Test
+    void publicRegionalFaresAreReadOnlyOutsideTheDedicatedTestEnvironment() throws Exception {
+        for (String[] target : List.of(new String[]{"", ""}, new String[]{"dalamanway-test", "production"}, new String[]{"other", "test"})) {
             var disabled = new TransferPricingService(mapper, repository, target[0], target[1]);
-            assertTrue(disabled.regionalPrices("AYT").isEmpty());
+            assertEquals(46, disabled.regionalPrices("AYT").size());
+            assertEquals(40, disabled.regionalPrices("BJV").size());
+            assertThrows(IllegalArgumentException.class, () -> disabled.calculatePrice("Bitez", "Milas-Bodrum Airport", "vip-minivan", "round-trip", 2));
             assertThrows(IllegalArgumentException.class, () -> disabled.calculatePrice("Antalya Airport", "Side", "premium-vip-minivan", "one-way", 2));
         }
         var active = new TransferPricingService(mapper, repository, "dalamanway-test", "test");

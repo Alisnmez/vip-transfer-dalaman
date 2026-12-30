@@ -15,7 +15,7 @@ import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
 import { AnalyticsConsent, CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
-import { airportCode, airportNames, airportQuery, previewHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
+import { airportCode, airportNames, airportQuery, catalogueHost, previewHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -305,11 +305,15 @@ export function BookingFormPage() {
 
       <main ref={transferRef} className="pt-24 sm:pt-32 pb-20 px-4 sm:px-margin-page max-w-7xl mx-auto">
         <BookingStepper activeStep={1} />
-        {previewHost(window.location.hostname) && <label className="mb-5 block text-sm font-bold text-admin-primary">
+        {catalogueHost(window.location.hostname) && <label className="mb-5 block text-sm font-bold text-admin-primary">
           {t('Airport')}
           <select id="booking-airport" className="mt-2 block min-h-12 w-full rounded-lg border border-outline-variant bg-white px-4 text-base sm:max-w-sm"
             value={code} onChange={(event) => {
               const next = event.target.value
+              if (next !== 'DLM' && !previewHost(window.location.hostname)) {
+                navigate((language === 'tr' ? '/tr/routes' : '/routes') + '?origin=' + next)
+                return
+              }
               // A new airport starts a new flow. Never carry the old fare, leg or vehicle.
               navigate({ search: '?origin=' + next + '&changeAirport=1' })
             }}>

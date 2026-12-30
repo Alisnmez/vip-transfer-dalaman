@@ -22,12 +22,12 @@ const navigationCopy = {
   }, lt: { main: "Pagrindinis meniu", mobile: "Mobilusis meniu", book: "Užsisakyti", open: "Atverti meniu", close: "Užverti meniu", language: "Svetainės kalba", explore: "Daugiau" },
 }
 
-export function PublicNavbar() {
+export function PublicNavbar({ hideBooking = false }: { hideBooking?: boolean } = {}) {
   const { pathname } = useLocation()
-  return <PublicNavbarContent key={pathname} />
+  return <PublicNavbarContent key={pathname} hideBooking={hideBooking} />
 }
 
-function PublicNavbarContent() {
+function PublicNavbarContent({ hideBooking }: { hideBooking: boolean }) {
   const { language, setLanguage } = useLanguage()
   const { pathname, search, hash, state } = useLocation()
   const pagePath = (path: string) => language === 'tr' ? turkishPath(path)
@@ -104,9 +104,9 @@ function PublicNavbarContent() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking')}>
+          {!hideBooking && <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking')}>
             {copy.book}
-          </Link>
+          </Link>}
           <div className="relative shrink-0">
             <select
               aria-label={copy.language}
@@ -156,9 +156,9 @@ function PublicNavbarContent() {
                 {item.translations[language]}
               </NavLink>
             ))}
-            <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking')}>
+            {!hideBooking && <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking')}>
               {copy.book}
-            </Link>
+            </Link>}
           </div>
         </nav>
       )}

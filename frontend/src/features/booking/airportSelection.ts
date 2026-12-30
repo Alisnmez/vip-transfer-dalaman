@@ -24,6 +24,10 @@ export function previewHost(hostname: string) {
   return ['dw-test-web-test.up.railway.app', 'localhost', '127.0.0.1'].includes(hostname)
 }
 
+export function catalogueHost(hostname: string) {
+  return hostname === 'dalamanway.com' || hostname === 'www.dalamanway.com' || previewHost(hostname)
+}
+
 export function airportCode(location: unknown): AirportCode | undefined {
   return (Object.keys(airportNames) as AirportCode[]).find(code => airportNames[code] === location)
 }

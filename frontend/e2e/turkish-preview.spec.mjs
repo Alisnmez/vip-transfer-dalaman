@@ -224,3 +224,41 @@ test('old Dalaman response and delayed airport replies never supply a regional q
   await expect(scope.locator('a[href*="booking"]')).toHaveCount(0)
   await expect(scope).not.toContainText('£')
 })
+
+for (const [width, prefix, origin, town, price] of [
+  [390, '/tr', 'AYT', 'Side', '42'],
+  [1280, '', 'BJV', 'Bitez', '30.62'],
+]) {
+  test('public fare catalogue is read-only at ' + width, async ({ page, request }) => {
+    // Fulfil the public hostname entirely from local fixtures. Never send a live request.
+    const writes = []
+    await page.route('**/*', async route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      if (req.method() !== 'GET') {
+        writes.push(url.pathname)
+        return route.abort()
+      }
+      if (url.pathname.endsWith('/route-prices')) {
+        const code = url.searchParams.get('origin')
+        return route.fulfill({ json: code ? fares(code) : catalogue, headers: { 'Access-Control-Allow-Origin': '*' } })
+      }
+      if (url.hostname !== 'dalamanway.com') return route.abort()
+      const response = await request.get('http://127.0.0.1:4173' + url.pathname + url.search, {maxRedirects: 0})
+      return route.fulfill({response})
+    })
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    await page.setViewportSize({width, height: 900})
+    await page.goto('https://dalamanway.com' + prefix + '/booking?origin=' + origin)
+    await expect(page).toHaveURL(new RegExp('/routes[?]origin=' + origin + '$'))
+    const main = page.locator('[data-airport-preview="' + origin + '"]')
+    await expect(main.locator('[data-town]')).toHaveCount(16)
+    await expect(main.locator('[data-town="' + town + '"]')).toContainText(price)
+    await expect(main.locator('[data-airport-notice]')).toContainText(prefix ? 'rezervasyon' : 'not yet available')
+    await expect(main).not.toContainText('TEST only')
+    await expect(main.locator('a[href*="/booking?"],form,input[type=email],input[type=tel]')).toHaveCount(0)
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    expect(writes).toEqual([])
+  })
+}

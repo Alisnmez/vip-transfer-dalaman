@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { requestedAirport, regionalRoute, previewHost, regionalStops } from '../src/features/booking/airportSelection.ts'
+import { requestedAirport, regionalRoute, catalogueHost, previewHost, regionalStops } from '../src/features/booking/airportSelection.ts'
 import { initialTransferRoute } from '../src/features/booking/initialTransferRoute.ts'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { destinationLabel } from '../src/shared/localization/destinationLabels.ts'
@@ -36,9 +36,11 @@ test('only absent or explicit Dalaman origins use the current tariff, duplicates
   for (const value of ['?origin=BJV&destination=Bitez', '?origin=Milas-Bodrum+Airport']) assert.equal(requestedAirport(value), 'BJV')
 })
 
-test('airport catalogues are TEST only, contain distinct place names and do not alter DLM', () => {
+test('airport catalogues are public and booking previews remain isolated, contain distinct place names and do not alter DLM', () => {
   for (const host of ['dalamanway.com', 'www.dalamanway.com', 'test.up.railway.app']) assert.equal(previewHost(host), false)
   assert.equal(previewHost('dw-test-web-test.up.railway.app'), true)
+  for (const host of ['dalamanway.com', 'www.dalamanway.com', 'dw-test-web-test.up.railway.app']) assert.equal(catalogueHost(host), true)
+  for (const host of ['dalamanway.com.example.com', 'vip-transfer-dalaman-test.onrender.com', 'test.up.railway.app']) assert.equal(catalogueHost(host), false)
   for (const stops of Object.values(regionalStops)) {
     assert.equal(new Set(stops).size, 16)
     assert.ok(stops.every(stop => typeof stop === 'string'))

@@ -36,7 +36,7 @@ const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((modu
 const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
 import { AirportPreview } from '../pages/public/AirportPreview'
-import { previewHost, requestedAirport, savedAirport } from '../features/booking/airportSelection'
+import { catalogueHost, previewHost, requestedAirport, savedAirport } from '../features/booking/airportSelection'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
 import { BookingLookupPage } from '../pages/public/BookingLookupPage'
@@ -89,8 +89,12 @@ function BookingJourneyLayout() {
     return <Outlet context={receipt} />
   }
   const airport = requestedAirport(search)
-  if (airport === 'invalid' || (airport !== 'DLM' && !previewHost(window.location.hostname))) {
+  if (airport === 'invalid' || (airport !== 'DLM' && !catalogueHost(window.location.hostname))) {
     return <AirportPreview airport="invalid" />
+  }
+  if (airport !== 'DLM' && !previewHost(window.location.hostname)) {
+    const path = pathname.startsWith('/tr/') ? '/tr/routes' : '/routes'
+    return <Navigate to={path + search} replace />
   }
   if (/\/booking\/(passenger|confirmation)\/?$/i.test(pathname)) {
     const saved = savedAirport()

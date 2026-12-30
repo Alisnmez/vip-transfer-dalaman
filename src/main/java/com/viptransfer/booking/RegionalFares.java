@@ -11,17 +11,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/** Read-only GBP rates for Railway TEST. Never use Dalaman overrides for another airport. */
+/** Public GBP catalogue. Pricing a booking requires separate authorisation. Never use Dalaman overrides for another airport. */
 public final class RegionalFares {
     private static final Map<String, String> AIRPORTS = Map.of(
         "AYT", "Antalya Airport", "BJV", "Milas-Bodrum Airport");
     private final Map<String, Map<String, Map<String, BigDecimal>>> fares;
 
+    private final boolean allowBooking;
+
     RegionalFares(ObjectMapper mapper, String project, String environment) throws IOException {
-        if (!"dalamanway-test".equals(project) || !"test".equals(environment)) {
-            fares = Map.of();
-            return;
-        }
+        allowBooking = "dalamanway-test".equals(project) && "test".equals(environment);
         try (var stream = new ClassPathResource("regional-test-prices.json").getInputStream()) {
             fares = mapper.readValue(stream, new TypeReference<>() {});
         }
@@ -53,6 +52,7 @@ public final class RegionalFares {
     }
 
     BigDecimal price(String pickup, String destination, String vehicle) {
+        if (!allowBooking) throw new IllegalArgumentException("Online booking is unavailable for this airport.");
         String from = code(pickup);
         String to = code(destination);
         if ((from == null) == (to == null)) throw new IllegalArgumentException("Only airport routes are currently priced.");
