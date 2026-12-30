@@ -26,9 +26,10 @@ test('confirmation screen records server status only after the create call succe
 })
 
 test('booking analytics keep the existing submission event and never imply a purchase', () => {
-  const submission = "trackBookingStage('booking_request_submitted', flow)"
-  assert.equal(confirmation.split(submission).length, 2)
-  assert.ok(confirmation.indexOf('setReceipt(savedReceipt)') < confirmation.indexOf(submission))
+  const submissions = [...confirmation.matchAll(/trackBookingStage\('booking_request_submitted',\s*flow\b/g)]
+  assert.equal(submissions.length, 1)
+  assert.ok(confirmation.indexOf('setReceipt(savedReceipt)') < submissions[0].index)
+  assert.match(confirmation, /trackBookingStage\('booking_request_submitted', flow, booking\.price === quote\.total \? booking\.price : undefined\)/)
   assert.doesNotMatch(confirmation, /track(?:AnalyticsEvent|BookingStage)\('(?:purchase|booking_confirmed)'/)
 })
 
