@@ -264,6 +264,10 @@ for (const [width, prefix, origin, town, price] of [
     await main.locator('[data-town="' + town + '"] [data-vehicle] a').first().click()
     await expect(page.locator('#booking-airport')).toHaveValue(origin)
     await expect(page.locator('#booking-destination')).toHaveValue(town)
+    // Leave the intercepted document before draining any outstanding local image requests.
+    // No requests from the public hostname may escape to the network during teardown.
+    await page.goto('about:blank')
+    await page.unrouteAll({ behavior: 'wait' })
     expect(writes).toEqual([])
   })
 }

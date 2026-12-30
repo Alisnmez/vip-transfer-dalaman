@@ -284,8 +284,12 @@ test('an offscreen fare is measured only when the price comes into view', async 
   await expect(preview).toContainText('£')
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await expect(preview).not.toBeInViewport()
-  await page.getByRole('button', { name: 'Accept analytics' }).click()
+  // The consent panel is now inline. A pointer click would auto-scroll the price into view.
+  // Exercise the same consent handler while keeping the observed viewport unchanged.
+  await page.getByRole('button', { name: 'Accept analytics' }).dispatchEvent('click')
   await expect.poll(() => count(page, 'booking_route_selected')).toBe(1)
+  await expect(preview).not.toBeInViewport()
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
   expect(await count(page, 'booking_fare_viewed')).toBe(0)
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect.poll(() => count(page, 'booking_fare_viewed')).toBe(1)
