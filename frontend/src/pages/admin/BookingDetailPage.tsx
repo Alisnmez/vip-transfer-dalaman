@@ -196,8 +196,8 @@ export function BookingDetailPage() {
         </div>
         <p className="w-full text-sm text-on-surface-variant">{t("New bookings are confirmed when successfully saved. Crew dispatch and driver assignment are separate operations below. Check email history for notification status; confirmation does not prove email delivery.")}</p>
       </div>}
-      {booking?.id === id && bookingStatus(booking.status) === 'COMPLETED' && <Booking2027CashPanel key={id} id={id} />}
-      {booking && <DispatchDetails key={booking.id} id={booking.id} readNoticeLeg={location.state?.readNoticeLeg} />}
+      {booking?.id === id && bookingStatus(booking.status) === 'COMPLETED' && <Booking2027CashPanel key={`cash-${id}`} id={id} />}
+      {booking && <DispatchDetails key={`dispatch-${booking.id}`} id={booking.id} readNoticeLeg={location.state?.readNoticeLeg} />}
       {editing && draft && <form onSubmit={event => { void saveDetails(event) }} className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-outline-variant bg-white p-4 sm:grid-cols-2 sm:p-6">
         {([
           ['customerName', 'Customer name', 'text'], ['countryOfResidence', 'Country of residence', 'text'], ['phoneNumber', 'Phone', 'tel'], ['email', 'Email', 'email'],
