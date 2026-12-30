@@ -1,3 +1,4 @@
+import { normalizeDestinationSearch } from '../../shared/localization/destinationSearch.ts'
 import { transferPrices } from './pricing.ts'
 
 const airport = 'Dalaman Airport'
@@ -7,10 +8,12 @@ export function initialTransferRoute(
   requestedDestination: string | null,
   draft: { pickUpLocation?: string; dropOffLocation?: string },
 ) {
-  const query = requestedDestination?.trim().toLocaleLowerCase('en')
+  const query = normalizeDestinationSearch(requestedDestination ?? '', 'en')
+  // An area is not a precise destination. Never reuse a previous hotel's fare.
+  if (/^bodrum\b/.test(query)) return { pickUpLocation: airport, dropOffLocation: '' }
   const destination = query
-    ? destinations.find(name => name.toLocaleLowerCase('en') === query)
-      ?? destinations.find(name => name.toLocaleLowerCase('en').includes(query))
+    ? destinations.find(name => normalizeDestinationSearch(name, 'en') === query)
+      ?? destinations.find(name => normalizeDestinationSearch(name, 'en').includes(query))
     : undefined
 
   return destination

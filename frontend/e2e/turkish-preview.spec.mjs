@@ -137,3 +137,53 @@ for (const width of [390, 1280]) {
     await verifyLithuanianBooking(page, 'http://127.0.0.1:4173', width)
   })
 }
+
+for (const width of [390, 1280]) {
+  test('Dalaman search accepts Turkish spelling and isolates AYT and BJV at ' + width, async ({ page }) => {
+    const base = 'http://127.0.0.1:4173'
+    await page.setViewportSize({ width, height: 900 })
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    await page.goto(base + '/routes')
+    const results = page.locator('#all-routes article')
+    const search = page.locator('#all-routes input[type=search]')
+    for (const [q, key] of [['Kaş', 'Kas'], ['Ölü Deniz', 'Oludeniz'], ['Kalkan', 'Kalkan']]) {
+      await search.fill(q)
+      await expect(results).toHaveCount(1)
+      await expect(results.locator('a[href*="booking?"]').first()).toHaveAttribute('href', new RegExp('destination=' + key))
+    }
+    await search.fill('Bodrum')
+    await expect(results).toHaveCount(14)
+    for (const code of ['AYT', 'BJV']) {
+      await page.locator('[data-airport-links] a[href*="origin=' + code + '"]').click()
+      const preview = page.locator('[data-airport-preview="' + code + '"]')
+      await expect(preview.locator('li')).toHaveCount(6)
+      await expect(preview).not.toContainText(/£|GBP|€/)
+      await expect(preview.locator('a[href*="booking"]')).toHaveCount(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+    }
+    await page.goBack()
+    await expect(page.locator('[data-airport-preview="AYT"]')).toBeVisible()
+    await page.locator('[data-airport-links] a[href="/routes"]').click()
+    await expect(results).toHaveCount(59)
+  })
+}
+
+test('invalid airport links do not mount Dalaman quotes or booking inputs', async ({ page }) => {
+  const requests = []
+  page.on('request', request => {
+    if (/route-prices|campaigns\/quote/.test(request.url())) requests.push(request.url())
+  })
+  for (const [path, code] of [
+    ['/booking?origin=AYT&destination=Side', 'AYT'],
+    ['/tr/booking?origin=BJV&destination=Bitez', 'BJV'],
+    ['/routes/kalkan?origin=AYT', 'AYT'],
+    ['/booking/passenger?origin=BJV', 'BJV'],
+    ['/routes?origin=DLM&origin=BJV', 'invalid'],
+    ['/booking?origin=unknown', 'invalid'],
+  ]) {
+    await page.goto('http://127.0.0.1:4173' + path)
+    await expect(page.locator('[data-airport-preview="' + code + '"]')).toBeVisible()
+    await expect(page.locator('#booking-destination, #all-routes')).toHaveCount(0)
+  }
+  expect(requests).toEqual([])
+})

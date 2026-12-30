@@ -15,7 +15,7 @@ test('Railway TEST keeps Dalaman prices isolated and denies other airport catalo
   const prices = await request.get(api + '/route-prices?origin=DLM', { timeout: 60000 })
   expect(prices.status()).toBe(200)
   expect(await prices.json()).toHaveLength(531)
-  for (const query of ['origin=AYT', 'origin=DLM&origin=AYT']) {
+  for (const query of ['origin=AYT', 'origin=BJV', 'origin=DLM&origin=AYT', 'origin=BJV&origin=DLM']) {
     const unsupported = await request.get(api + '/route-prices?' + query)
     expect(unsupported.status()).toBe(400)
   }
@@ -591,4 +591,29 @@ async function verifyLithuanianBooking(page, origin, width) {
 
 test('Railway mobile Lithuanian and Turkish preserve the route and dates', async ({ page }) => {
   await verifyLithuanianBooking(page, site, 390)
+})
+
+test('Railway TEST shows price-free Antalya and Milas–Bodrum previews, retaining Dalaman keys', async ({ page }) => {
+  test.setTimeout(90000)
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(site + '/tr/routes')
+  const search = page.locator('#all-routes input[type=search]')
+  await search.fill('Ölü Deniz')
+  await expect(page.locator('#all-routes article a[href*="destination=Oludeniz"]')).toHaveCount(1, { timeout: 30000 })
+  await search.fill('Bodrum')
+  await expect(page.locator('#all-routes article')).toHaveCount(14)
+  for (const [code, town] of [['AYT', 'Kaş'], ['BJV', 'Bodrum Merkez']]) {
+    await page.locator('[data-airport-links] a[href*="origin=' + code + '"]').click()
+    const preview = page.locator('[data-airport-preview="' + code + '"]')
+    await expect(preview.locator('li')).toHaveCount(6)
+    await expect(preview.locator('ul')).toContainText(town)
+    await expect(preview).not.toContainText(/£|GBP|€/)
+    await expect(page.locator('a[href*="booking"]')).toHaveCount(0)
+  }
+  for (const [code, destination] of [['AYT', 'Side'], ['BJV', 'Bitez']]) {
+    await page.goto(site + '/booking?origin=' + code + '&destination=' + destination)
+    await expect(page.locator('[data-airport-preview="' + code + '"]')).toBeVisible()
+    await expect(page.locator('#booking-destination')).toHaveCount(0)
+  }
 })

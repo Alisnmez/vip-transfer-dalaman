@@ -14,7 +14,7 @@ import { createElement } from 'react'
 import ts from 'typescript'
 import { alternativeResort } from '../src/shared/localization/route-locales.ts'
 import { formatCurrency } from '../src/features/booking/formatters.ts'
-import { normalizeDestinationSearch } from '../src/shared/localization/destinationSearch.ts'
+import { matchesDestination, normalizeDestinationSearch } from '../src/shared/localization/destinationSearch.ts'
 import { destinationLabel } from '../src/shared/localization/destinationLabels.ts'
 
 const require = createRequire(import.meta.url)
@@ -259,7 +259,8 @@ test('public price minima retain comparison metadata from the same winning backe
     '../../content/guides/lithuanianGuides': { lithuanianGuides: {} },
     '../../content/guides/turkishGuides': { turkishGuides: {} },
     '../../shared/localization/turkishPreview': { turkishPreviewEnabled: () => false },
-    '../../shared/localization/destinationSearch': { normalizeDestinationSearch },
+    '../../shared/localization/destinationSearch': { matchesDestination, normalizeDestinationSearch },
+    './AirportPreview': { AirportLinks: () => null },
     '../../shared/localization/paymentCopy': { paymentCopy },
     '../../shared/localization/destinationLabels': { destinationLabel },
     '../../components/PriceDisplay': { PriceDisplay },

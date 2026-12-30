@@ -35,6 +35,8 @@ const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((modu
 // eslint-disable-next-line react-refresh/only-export-components
 const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
+import { AirportPreview } from '../pages/public/AirportPreview'
+import { requestedAirport } from '../features/booking/airportSelection'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
 import { BookingLookupPage } from '../pages/public/BookingLookupPage'
@@ -86,6 +88,8 @@ function BookingJourneyLayout() {
     // Keep the accepted snapshot for this render, even at the expiry boundary.
     return <Outlet context={receipt} />
   }
+  const airport = requestedAirport(search)
+  if (airport !== 'DLM') return <AirportPreview airport={airport} />
   return <Outlet />
 }
 
