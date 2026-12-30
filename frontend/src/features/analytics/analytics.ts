@@ -10,6 +10,9 @@ type Traffic = 'google_paid' | 'unattributed'
 const measurementId = import.meta.env.VITE_GA_MEASUREMENT_ID ?? ''
 const validId = /^G-[A-Z0-9]+$/.test(measurementId)
 const consentKey = 'vip-analytics-consent'
+// A single saved choice prevents legacy analytics-only permission from being
+// combined with an old or partially written advertising preference.
+const analyticsAndAds = 'analytics-and-ad-measurement-v1'
 const fixtureId = 'G-DWFIXTURE1'
 const flowPrefix = 'vip-analytics-flow:'
 const sourceKey = 'vip-analytics-source'
@@ -25,7 +28,7 @@ type Attribution = { source: Traffic; campaign?: string }
 const memory = new Map<string, Attribution & { seen: Set<BookingEvent> }>()
 const bookingEvents: BookingEvent[] = ['booking_started', 'booking_transfer_engaged', 'booking_transfer_invalid', 'booking_passenger_invalid', 'booking_passenger_step', 'booking_review_step', 'booking_submit_attempted', 'booking_submit_failed', 'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed']
 let initialized = false
-let deniedInPage = false
+let storageFailed = false
 let lastPage: string | null = null
 let traffic: Traffic = 'unattributed'
 let campaign: string | undefined
@@ -36,8 +39,26 @@ function allowedHost(): boolean {
     ? host === 'localhost' || host === '127.0.0.1'
     : host === 'dalamanway.com' || host === 'www.dalamanway.com')
 }
+export function savedAnalyticsChoice(): 'analytics' | 'both' | 'denied' | null {
+  if (storageFailed) return 'denied'
+  try {
+    const value = localStorage.getItem(consentKey)
+    if (value === analyticsAndAds) return 'both'
+    if (value === 'granted') return 'analytics'
+    return value === 'denied' ? 'denied' : null
+  } catch { return 'denied' }
+}
 export function analyticsConsent(): boolean {
-  try { return !deniedInPage && localStorage.getItem(consentKey) === 'granted' } catch { return false }
+  const choice = savedAnalyticsChoice()
+  return choice === 'analytics' || choice === 'both'
+}
+function consentSignals(analytics: boolean, ads: boolean) {
+  return {
+    analytics_storage: analytics ? 'granted' : 'denied',
+    ad_storage: analytics && ads ? 'granted' : 'denied',
+    ad_user_data: analytics && ads ? 'granted' : 'denied',
+    ad_personalization: 'denied',
+  }
 }
 export function subscribeAnalyticsConsent(listener: () => void): () => void {
   listeners.add(listener)
@@ -114,8 +135,10 @@ function installAnalytics(analyticsWindow: AnalyticsWindow) {
   // GA expects the arguments object, not an array, in its dataLayer queue.
   // eslint-disable-next-line prefer-rest-params
   analyticsWindow.gtag = function () { analyticsWindow.dataLayer?.push(arguments) }
-  analyticsWindow.gtag('consent', 'default', { analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
-  analyticsWindow.gtag('set', 'ads_data_redaction', true)
+  analyticsWindow.gtag('consent', 'default', consentSignals(false, false))
+  const ads = savedAnalyticsChoice() === 'both'
+  analyticsWindow.gtag('consent', 'update', consentSignals(true, ads))
+  analyticsWindow.gtag('set', 'ads_data_redaction', !ads)
   analyticsWindow.gtag('set', 'url_passthrough', false)
   analyticsWindow.gtag('js', new Date())
   analyticsWindow.gtag('config', measurementId, {
@@ -141,18 +164,41 @@ function sendToTag(...args: unknown[]): boolean {
   }
 }
 
-export function setAnalyticsConsent(allowed: boolean): void {
-  const previouslyAllowed = analyticsConsent()
-  deniedInPage = !allowed
-  try { localStorage.setItem(consentKey, allowed ? 'granted' : 'denied') } catch { /* Analytics remains optional. */ }
+function clearMeasurementCookies(clearAnalytics: boolean) {
+  try {
+    const host = window.location?.hostname ?? ''
+    const domains = host.split('.').map((_, i, parts) => parts.slice(i).join('.'))
+    for (const item of (document.cookie ?? '').split(';')) {
+      const name = item.split('=')[0].trim()
+      const ga = name === '_ga' || name === `_ga_${measurementId.slice(2)}`
+      if (!(clearAnalytics && ga) && !/^_gcl_[a-zA-Z0-9_]+$/.test(name)) continue
+      const expired = `${name}=; Max-Age=0; Path=/`
+      document.cookie = expired
+      for (const domain of domains) {
+        if (domain.includes('.')) document.cookie = `${expired}; Domain=${domain}`
+      }
+    }
+  } catch { /* Cookies may be unavailable. */ }
+  try { localStorage.removeItem?.('_gcl_ls') } catch { /* Optional storage. */ }
+}
+
+function applyChoice(reportOpening: boolean) {
+  const choice = savedAnalyticsChoice()
+  const allowed = choice === 'analytics' || choice === 'both'
+  const ads = choice === 'both'
   if (allowedHost()) {
-    Reflect.set(window, `ga-disable-${measurementId}`, !allowed)
-    if (initialized) sendToTag('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' })
+    if (allowed) Reflect.set(window, `ga-disable-${measurementId}`, false)
+    if (initialized) {
+      sendToTag('consent', 'update', consentSignals(allowed, ads))
+      sendToTag('set', 'ads_data_redaction', !ads)
+    }
+    if (!ads) clearMeasurementCookies(!allowed)
     if (allowed) {
       initializeAnalytics()
-      // Report only the CURRENT safe public opening, never historical private steps.
-      if (!previouslyAllowed) trackPublicPage(window.location?.pathname ?? '')
+      // Never replay private steps or an earlier conversion after a consent change.
+      if (reportOpening) trackPublicPage(window.location?.pathname ?? '')
     } else {
+      Reflect.set(window, `ga-disable-${measurementId}`, true)
       lastPage = null
       memory.clear()
       clearTraffic()
@@ -162,20 +208,30 @@ export function setAnalyticsConsent(allowed: boolean): void {
           if (key?.startsWith(flowPrefix)) sessionStorage.removeItem(key)
         }
       } catch { /* Optional storage. */ }
-      const host = window.location?.hostname ?? ''
-      const domains = host.split('.').map((_, index, parts) => parts.slice(index).join('.'))
-      for (const item of (document.cookie ?? '').split(';')) {
-        const name = item.split('=')[0].trim()
-        if (name !== '_ga' && name !== `_ga_${measurementId.slice(2)}`) continue
-        const expired = `${name}=; Max-Age=0; Path=/`
-        document.cookie = expired
-        for (const domain of domains) {
-          if (domain.includes('.')) document.cookie = `${expired}; Domain=${domain}`
-        }
-      }
     }
   }
   for (const listener of listeners) listener()
+}
+
+export function setAnalyticsConsent(allowed: boolean, measureAds = false): void {
+  const previouslyAllowed = analyticsConsent()
+  const value = !allowed ? 'denied' : measureAds ? analyticsAndAds : 'granted'
+  try {
+    localStorage.setItem(consentKey, value)
+    storageFailed = localStorage.getItem(consentKey) !== value
+  } catch {
+    storageFailed = true
+    try { localStorage.removeItem?.(consentKey) } catch { /* Fail closed in this tab. */ }
+  }
+  applyChoice(!previouslyAllowed)
+}
+
+// Stop advertising measurement in a booking tab when settings change elsewhere.
+if (typeof window !== 'undefined') {
+  window.addEventListener?.('storage', event => {
+    if (event.key !== consentKey && event.key !== null) return
+    applyChoice(false)
+  })
 }
 
 export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {

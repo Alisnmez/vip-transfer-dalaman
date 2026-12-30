@@ -140,7 +140,11 @@ test.describe('mobile passenger contact', () => {
         return route.fulfill({ json: { id: 901, reference: 'ABCD123', status: 'CONFIRMED' } })
       })
       await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-exact-pilot')
-      await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+      const ads = prefix === '+44'
+      await page.getByRole('button', { name: ads ? 'Allow both' : 'Accept analytics', exact: true }).click()
+      const signals = await page.evaluate(() => window.dataLayer.filter(a => a[0] === 'consent').at(-1)[2])
+      expect(signals).toEqual({ analytics_storage: 'granted', ad_storage: ads ? 'granted' : 'denied',
+        ad_user_data: ads ? 'granted' : 'denied', ad_personalization: 'denied' })
       await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
       const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
         .format(new Date(Date.now() + 86_400_000))
@@ -314,4 +318,23 @@ test('discounted fares leave the full action visible on a short phone after the 
   await expect(page.getByLabel(/Pickup Date/)).toBeFocused()
   await expect(page.getByLabel(/Pickup Date/)).toBeInViewport({ ratio: 1 })
   expect(await stages(page)).toEqual([])
+})
+
+test('saved ad measurement survives a reload and is revocable in a second tab', async ({ page }) => {
+  const latest = () => page.evaluate(() => (window.dataLayer ?? []).filter(a => a[0] === 'consent').at(-1)?.[2])
+  await page.goto(base + '/booking?destination=Marmaris')
+  await page.getByRole('button', { name: 'Allow both', exact: true }).click()
+  await page.reload()
+  await expect.poll(latest).toMatchObject({ ad_user_data: 'granted', ad_personalization: 'denied' })
+  const settings = await page.context().newPage()
+  await settings.route('**/*', route => {
+    const request = route.request()
+    if (new URL(request.url()).origin === base && request.method() === 'GET') return route.continue()
+    return route.abort()
+  })
+  await settings.goto(base + '/faq#analytics-choice')
+  await settings.getByRole('button', { name: 'Reject', exact: true }).click()
+  await expect.poll(latest).toEqual({ ad_user_data: 'denied', ad_storage: 'denied',
+    analytics_storage: 'denied', ad_personalization: 'denied' })
+  await settings.close()
 })

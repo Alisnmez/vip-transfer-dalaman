@@ -347,3 +347,76 @@ test('a blocked tag cannot break the booking or consume its deduplication marker
     assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
   } finally { await cleanup() }
 })
+
+function consentUpdates() {
+  return window.dataLayer.filter(args => args[0] === 'consent' && args[1] === 'update').map(args => args[2])
+}
+const denied = {
+  analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied',
+}
+const analyticsOnly = { ...denied, analytics_storage: 'granted' }
+const combined = { ...analyticsOnly, ad_user_data: 'granted', ad_storage: 'granted' }
+
+test('a saved legacy consent never grants ad measurement, including after reload', async () => {
+  const { analytics, values, cleanup } = await setup()
+  try {
+    values.set('vip-analytics-consent', 'granted')
+    analytics.initializeAnalytics()
+    assert.equal(analytics.savedAnalyticsChoice(), 'analytics')
+    assert.deepEqual(consentUpdates(), [analyticsOnly])
+    assert.equal(window.dataLayer.some(a => a[2]?.ad_user_data === 'granted'), false)
+  } finally { await cleanup() }
+})
+
+test('explicit measurement choice sets v2 signals before config and never replays a booking', async () => {
+  const { analytics, scripts, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(false, true)
+    assert.equal(scripts.length, 0)
+    window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '?email=PRIVATE&gclid=PRIVATE' }
+    analytics.setAnalyticsConsent(true, true)
+    assert.equal(analytics.savedAnalyticsChoice(), 'both')
+    assert.deepEqual([...window.dataLayer[0]], ['consent', 'default', denied])
+    assert.deepEqual([...window.dataLayer[1]], ['consent', 'update', combined])
+    assert.ok(window.dataLayer.findIndex(a => a[0] === 'config') > 1)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), true)
+    analytics.setAnalyticsConsent(true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+    analytics.setAnalyticsConsent(true, true)
+    analytics.setAnalyticsConsent(false)
+    assert.deepEqual(consentUpdates(), [combined, analyticsOnly, combined, denied])
+    assert.equal(scripts.length, 1)
+    assert.equal(events().filter(a => a[1] === 'booking_request_submitted').length, 1)
+    assert.equal(window['ga-disable-G-TEST123'], true)
+    assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|gclid|12345678-/)
+  } finally { await cleanup() }
+})
+
+test('withdrawal removes Ads cookies while preserving GA when analytics stays enabled', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    const deleted = []
+    Object.defineProperty(document, 'cookie', {
+      get: () => '_ga=ok; _gcl_aw=sample; _gcl_au=sample; essential=keep',
+      set: value => deleted.push(value.split('=')[0]),
+    })
+    analytics.setAnalyticsConsent(true, true)
+    analytics.setAnalyticsConsent(true)
+    assert.deepEqual([...new Set(deleted)].sort(), ['_gcl_au', '_gcl_aw'])
+    analytics.setAnalyticsConsent(false)
+    assert.ok(deleted.includes('_ga'))
+    assert.ok(!deleted.includes('essential'))
+  } finally { await cleanup() }
+})
+
+test('failure to save a downgrade fails closed even when a previous choice was both', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true, true)
+    localStorage.setItem = () => { throw new Error('Storage disabled') }
+    analytics.setAnalyticsConsent(true)
+    assert.equal(analytics.analyticsConsent(), false)
+    assert.deepEqual(consentUpdates().at(-1), denied)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
+  } finally { await cleanup() }
+})

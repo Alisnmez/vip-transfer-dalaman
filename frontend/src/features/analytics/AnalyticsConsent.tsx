@@ -1,31 +1,36 @@
 import { useState } from 'react'
 import { useLanguage } from '../../shared/localization/language'
-import { setAnalyticsConsent } from './analytics'
+import { savedAnalyticsChoice, setAnalyticsConsent } from './analytics'
 
 const consentCopy = {
   en: {
     preference: 'Analytics preference', title: 'Optional website analytics',
-    description: 'May Google Analytics measure visits and booking steps? We exclude names, contact details and booking references. Change later at /#analytics-choice.',
+    description: 'Google Analytics uses cookies to measure visits and booking steps. “Allow both” also lets Google Ads use cookies and click IDs to match bookings to ads. No personalised ads. Change your choice in Cookie settings.',
+    both: 'Allow both',
     acceptAnalytics: 'Accept analytics', reject: 'Reject',
   },
   de: {
     preference: 'Analyse-Einstellungen', title: 'Optionale Website-Analyse',
-    description: 'Darf Google Analytics Besuche und Buchungsschritte messen? Ohne Namen, Kontaktdaten oder Buchungsnummern. Änderung unter /#analytics-choice.',
+    description: 'Google Analytics misst Besuche und Buchungsschritte mit Cookies. Mit „Beides erlauben“ darf Google Ads auch Cookies und Klick-IDs nutzen, um Buchungen Anzeigen zuzuordnen. Keine personalisierte Werbung. Änderung in den Cookie-Einstellungen.',
+    both: 'Beides erlauben',
     acceptAnalytics: 'Analyse zulassen', reject: 'Ablehnen',
   },
   ru: {
     preference: 'Настройки аналитики', title: 'Необязательная аналитика сайта',
-    description: 'Разрешить Google Analytics учитывать визиты и этапы бронирования без имён, контактов и номеров брони? Изменить выбор: /#analytics-choice.',
+    description: 'Google Analytics использует файлы cookie для анализа посещений и этапов бронирования. «Разрешить оба» также позволяет Google Ads связывать бронирования с рекламой с помощью файлов cookie и идентификаторов кликов. Без персонализации рекламы. Выбор можно изменить в настройках cookie.',
+    both: 'Разрешить оба',
     acceptAnalytics: 'Разрешить аналитику', reject: 'Отклонить',
   },
   tr: {
     preference: 'Analitik tercihi', title: 'İsteğe bağlı site analitiği',
-    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını ölçebilir mi? İsim, iletişim bilgisi ve rezervasyon kodu paylaşılmaz. Tercih değişikliği için /#analytics-choice.',
+    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını çerezlerle ölçer. “İkisine de izin ver” seçeneği, Google Ads’in çerezleri ve tıklama kimliklerini kullanarak talepleri reklamlarla eşleştirmesine de izin verir. Reklamlar kişiselleştirilmez. Tercihini çerez ayarlarından değiştirebilirsin.',
+    both: 'İkisine de izin ver',
     acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet',
   },
   lt: {
     preference: "Analitikos nuostatos", title: "Pasirenkama svetainės analitika",
-    description: "Ar leidžiate „Google Analytics“ matuoti apsilankymus ir užsakymo etapus? Vardų, kontaktų ir užsakymo kodų neįtraukiame. Pasirinkimą galite keisti adresu /#analytics-choice.",
+    description: '„Google Analytics“ slapukais matuoja apsilankymus ir užsakymo veiksmus. Pasirinkus „Leisti abu“, „Google Ads“ taip pat gali naudoti slapukus ir paspaudimų ID užsakymams susieti su reklama. Reklama nesuasmeninama. Pasirinkimą keiskite slapukų nustatymuose.',
+    both: 'Leisti abu',
     acceptAnalytics: "Leisti analitiką", reject: "Atmesti",
   },
 }
@@ -36,25 +41,25 @@ export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
   const [choice, setChoice] = useState(() => {
     // Only an explicit visit to the preference URL can reopen a saved decision.
     if (window.location.hash === '#analytics-choice') return null
-    try { return localStorage.getItem('vip-analytics-consent') } catch { return 'denied' }
+    return savedAnalyticsChoice()
   })
-  function choose(allowed: boolean) {
+  function choose(allowed: boolean, measureAds = false) {
     if (window.location.hash === '#analytics-choice') {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
     }
-    setAnalyticsConsent(allowed)
-    setChoice(allowed ? 'granted' : 'denied')
+    setAnalyticsConsent(allowed, measureAds)
+    setChoice(savedAnalyticsChoice() ?? 'denied')
   }
-  if (choice === 'granted' || choice === 'denied') {
-    return null
-  }
+  if (choice !== null) return null
+  const button = 'min-h-11 rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2'
   return (
-    <aside aria-label={copy.preference} className={`${booking ? 'mb-5 sm:mb-0 sm:fixed sm:shadow-xl' : 'fixed shadow-xl'} bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-4`}>
+    <aside aria-label={copy.preference} className={`${booking ? 'mb-5 sm:mb-0 sm:fixed sm:shadow-xl' : 'fixed shadow-xl'} bottom-4 left-4 right-4 z-50 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-xl border border-slate-300 bg-white p-4`}>
       <p className="font-semibold text-slate-900">{copy.title}</p>
       <p className="mt-1 text-sm text-slate-700">{copy.description}</p>
-      <div className="mt-3 flex flex-wrap gap-3">
-        <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
-        <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-slate-900" onClick={() => choose(false)}>{copy.reject}</button>
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <button type="button" className={button} onClick={() => choose(false)}>{copy.reject}</button>
+        <button type="button" className={button} onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
+        <button type="button" className={button} onClick={() => choose(true, true)}>{copy.both}</button>
       </div>
     </aside>
   )
