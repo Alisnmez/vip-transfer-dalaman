@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
 import { basePath, turkishPath } from '../../shared/localization/turkishPreview'
+import { airportQuery, requestedAirport } from '../../features/booking/airportSelection'
 import { languageOptions, parseLanguage, useLanguage } from '../../shared/localization/language'
 import { publicNavItems } from './publicNavigation'
 import { matchLocalizedRoute, routeLanguagePath } from '../../shared/localization/route-locales'
@@ -30,6 +31,8 @@ export function PublicNavbar() {
 function PublicNavbarContent() {
   const { language, setLanguage } = useLanguage()
   const { pathname, search, hash, state } = useLocation()
+  const origin = requestedAirport(search)
+  const bookingSearch = origin === 'invalid' ? '' : airportQuery(origin)
   const pagePath = (path: string) => language === 'tr' ? turkishPath(path) : path
   const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   const navigate = useNavigate()
@@ -103,7 +106,7 @@ function PublicNavbarContent() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking')}>
+          <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking') + bookingSearch}>
             {copy.book}
           </Link>
           <div className="relative shrink-0">
@@ -153,7 +156,7 @@ function PublicNavbarContent() {
                 {item.translations[language]}
               </NavLink>
             ))}
-            <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking')}>
+            <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking') + bookingSearch}>
               {copy.book}
             </Link>
           </div>

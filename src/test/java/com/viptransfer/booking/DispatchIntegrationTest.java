@@ -107,6 +107,26 @@ class DispatchIntegrationTest {
   }
 
   @Test
+  void newAirportsAppearOnlyInTheCorrectDispatchDirection() {
+    for (String airport : java.util.List.of("Antalya Airport", "Milas-Bodrum Airport")) {
+      Booking booking = new Booking();
+      booking.setPassengerCount(2);
+      booking.setPickUpLocation(airport);
+      booking.setDropOffLocation(airport.startsWith("Antalya") ? "Side" : "Bitez");
+      booking.setTransferDateTime(LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusDays(4));
+      bookings.saveAndFlush(booking);
+      for (String direction : java.util.List.of("arrival", "departure")) {
+        var result = dispatch.queue("all", 0, "", "", airport, "", direction, "", "",
+            "", "", "", "", "", null, null);
+        @SuppressWarnings("unchecked")
+        var rows = (java.util.List<java.util.Map<String, Object>>) result.get("rows");
+        assertEquals(direction.equals("arrival"), rows.stream().anyMatch(row ->
+            ((Number) row.get("id")).longValue() == booking.getId()));
+      }
+    }
+  }
+
+  @Test
   void routeSearchMatchesPartialDestinationName() {
     Booking booking = new Booking();
     booking.setPassengerCount(2);

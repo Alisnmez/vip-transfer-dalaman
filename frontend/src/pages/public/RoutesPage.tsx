@@ -4,7 +4,8 @@ import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
 import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
-import { normalizeDestinationSearch } from '../../shared/localization/destinationSearch'
+import { AirportLinks } from './AirportPreview'
+import { matchesDestination, normalizeDestinationSearch } from '../../shared/localization/destinationSearch'
 import { destinationLabel } from '../../shared/localization/destinationLabels'
 import { useLanguage } from '../../shared/localization/language'
 import { routeLanguagePath } from '../../shared/localization/route-locales'
@@ -226,7 +227,7 @@ export function RoutesPage() {
   const routes = useMemo(() => {
     const query = normalizeDestinationSearch(search, language)
     return transferPrices
-      .filter((route) => route.vehicleId === selectedVehicle && (normalizeDestinationSearch(route.destination, language).includes(query) || normalizeDestinationSearch(destinationLabel(route.destination, language), language).includes(query)))
+      .filter((route) => route.vehicleId === selectedVehicle && matchesDestination(route.destination, destinationLabel(route.destination, language), query, language))
       .sort((a, b) => language === 'tr' ? destinationLabel(a.destination, language).localeCompare(destinationLabel(b.destination, language), 'tr') : a.destination.localeCompare(b.destination))
   }, [search, selectedVehicle, transferPrices, language])
 
@@ -247,6 +248,7 @@ export function RoutesPage() {
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">
               {copy.intro}
             </p>
+            <AirportLinks selected="DLM" />
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link className="inline-flex min-h-12 items-center justify-center rounded-lg bg-secondary px-7 py-3 text-base font-bold text-on-secondary transition-colors hover:bg-on-secondary-fixed-variant" to={language === 'tr' ? '/tr/booking' : '/booking'}>
                 {copy.book} <span translate="no" aria-hidden="true" className="material-symbols-outlined ml-2 w-5 shrink-0 overflow-hidden text-xl">arrow_forward</span>

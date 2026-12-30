@@ -8,14 +8,27 @@ const fleetIds = ['vip-minivan', 'premium-vip-minivan', 'maybach', 'minibus', 'm
 const money = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
 
 test.skip(process.env.DW_REAL_STAGING !== '1', 'Explicit TEST-only deployed read-only check')
-test('Railway TEST keeps Dalaman prices isolated and denies other airport catalogues', async ({ request }) => {
+test('Railway TEST keeps all three catalogues isolated and rejects unknown or duplicate airport codes', async ({ request }) => {
   const robots = await request.get(site + '/robots.txt')
   expect(robots.status()).toBe(200)
   expect(await robots.text()).toMatch(/^Disallow: \/$/m)
   const prices = await request.get(api + '/route-prices?origin=DLM', { timeout: 60000 })
   expect(prices.status()).toBe(200)
   expect(await prices.json()).toHaveLength(531)
-  for (const query of ['origin=AYT', 'origin=DLM&origin=AYT']) {
+  for (const [code, size] of [['AYT', 46], ['BJV', 40]]) {
+    const response = await request.get(api + '/route-prices?origin=' + code)
+    expect(response.status()).toBe(200)
+    const rows = await response.json()
+    expect(rows).toHaveLength(size)
+    expect(rows.every(p => p.origin === code && p.oneWay > 0 && p.roundTrip > 0)).toBe(true)
+    expect(new Set(rows.map(p => p.destination)).size).toBe(16)
+    const fixture = JSON.parse(await readFile(new URL('../../src/main/resources/regional-test-prices.json', import.meta.url), 'utf8'))
+    for (const row of rows) {
+      expect(row.tariffOneWay).toBe(fixture[code][row.destination][row.vehicleId])
+      expect(row.tariffRoundTrip).toBeCloseTo(row.tariffOneWay * 2, 2)
+    }
+  }
+  for (const query of ['origin=XYZ', 'origin=', 'origin=AYT&origin=BJV', 'origin=DLM&origin=AYT', 'origin=BJV&origin=DLM']) {
     const unsupported = await request.get(api + '/route-prices?' + query)
     expect(unsupported.status()).toBe(400)
   }
@@ -535,4 +548,38 @@ async function verifyLithuanianBooking(page, origin, width) {
 
 test('Railway mobile Lithuanian and Turkish preserve the route and dates', async ({ page }) => {
   await verifyLithuanianBooking(page, site, 390)
+})
+
+test('Railway TEST shows regional prices and keeps route and booking offers consistent', async ({ page, request }) => {
+  test.setTimeout(90000)
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(site + '/tr/routes')
+  const search = page.locator('#all-routes input[type=search]')
+  await search.fill('Ölü Deniz')
+  await expect(page.locator('#all-routes article a[href*="destination=Oludeniz"]')).toHaveCount(1, { timeout: 30000 })
+  await search.fill('Bodrum')
+  await expect(page.locator('#all-routes article')).toHaveCount(14)
+  for (const [code, town, airport, vehicle] of [
+    ['AYT', 'Side', 'Antalya Airport', 'premium-vip-minivan'],
+    ['BJV', 'Bodrum Town Centre', 'Milas-Bodrum Airport', 'vip-minivan'],
+  ]) {
+    await page.goto(site + '/tr/routes?origin=' + code)
+    const preview = page.locator('[data-airport-preview="' + code + '"]')
+    await expect(preview.locator('li')).toHaveCount(16, {timeout: 30000})
+    await expect(preview).toContainText(code === 'AYT' ? 'Kaş' : 'Bodrum Merkez')
+    const entry = preview.locator('[data-town="' + town + '"] [data-vehicle="' + vehicle + '"]')
+    const catalog = await request.get(api + '/route-prices?origin=' + code)
+    const row = (await catalog.json()).find(r => r.destination === town && r.vehicleId === vehicle)
+    for (const [pickup, destination] of [[airport, town], [town, airport]]) {
+      const offer = await request.get(api + '/campaigns/quote', {params: {pickup, destination, vehicle, trip: 'one-way', passengers: 2}})
+      expect(offer.status()).toBe(200)
+      expect((await offer.json()).total).toBe(row.oneWay)
+    }
+    await expect(entry).toContainText(/£|GBP/)
+    await entry.locator('a').click()
+    await expect(page.locator('#booking-pickup')).toHaveValue(airport)
+    await expect(page.locator('#booking-destination')).toHaveValue(town)
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText(/£|GBP/, {timeout: 30000})
+  }
 })

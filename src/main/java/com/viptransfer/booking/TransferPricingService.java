@@ -22,6 +22,7 @@ public class TransferPricingService {
     public static final String DALAMAN_AIRPORT = "Dalaman Airport";
 
     private final JsonNode prices;
+    private final RegionalFares regionalFares;
     private final RoutePriceRepository repository;
 
     public record PublishedPrice(String destination, String vehicleId, BigDecimal oneWay, BigDecimal roundTrip, long version) {}
@@ -32,6 +33,7 @@ public class TransferPricingService {
 
     @Autowired
     public TransferPricingService(ObjectMapper objectMapper, RoutePriceRepository repository) throws IOException {
+        this.regionalFares = new RegionalFares(objectMapper);
         this.repository = repository;
         try (InputStream input = new ClassPathResource("transfer-prices.json").getInputStream()) {
             this.prices = objectMapper.readTree(input);
@@ -43,6 +45,10 @@ public class TransferPricingService {
             if (entry.path("destination").asText().equals(destination) && entry.path("vehicleId").asText().equals(vehicleId)) return true;
         }
         return false;
+    }
+
+    public List<PublishedPrice> regionalPrices(String origin) {
+        return regionalFares.catalogue(origin);
     }
 
     public List<PublishedPrice> publishedPrices() {
@@ -131,7 +137,8 @@ public class TransferPricingService {
         } else if (DALAMAN_AIRPORT.equals(destination)) {
             pricedDestination = pickup;
         } else {
-            throw new IllegalArgumentException("Only airport routes are currently priced.");
+            BigDecimal oneWay = regionalFares.price(pickup, destination, vehicleId);
+            return "round-trip".equals(tripType) ? roundTripPrice(oneWay) : oneWay;
         }
         for (JsonNode entry : prices) {
             if (pricedDestination.equals(entry.path("destination").asText()) && vehicleId.equals(entry.path("vehicleId").asText())) {

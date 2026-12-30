@@ -15,6 +15,7 @@ import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
 import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
+import { airportCode, airportNames, airportQuery, catalogueHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -78,7 +79,11 @@ function focusField(field: HTMLElement | null) {
 export function BookingFormPage() {
   const { language } = useLanguage()
   const t = useBookingCopy()
-  const { findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices()
+  const origin = requestedAirport(useLocation().search)
+  const code = origin === 'invalid' ? 'DLM' : origin
+  const airport = airportNames[code]
+  const regional = code !== 'DLM'
+  const { prices: catalogue, findPrice: findTransferPrice, findPriceDisplay, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(true, code)
   const navigate = useNavigate()
   const { state: journeyState } = useLocation()
   const flow = bookingFlowId(journeyState)
@@ -90,9 +95,12 @@ export function BookingFormPage() {
     trackBookingStage('booking_transfer_engaged', flow)
   }
   const [searchParams] = useSearchParams()
-  const [draft] = useState(readTransferDraft)
+  const [savedDraft] = useState(readTransferDraft)
+  const previous = airportCode(savedDraft.pickUpLocation) ?? airportCode(savedDraft.dropOffLocation)
+  const draft: TransferDraft = (previous && previous !== code) || searchParams.has('changeAirport') ? {} : savedDraft
   const requestedVehicleId = searchParams.get('vehicle')
-  const initialRoute = initialTransferRoute(searchParams.get('destination'), draft)
+  const initialRoute = code === 'DLM' ? initialTransferRoute(searchParams.get('destination'), draft)
+    : regionalRoute(code, searchParams.get('destination'), draft)
   const initialVehicleId = bookingVehicles.some(vehicle => vehicle.id === requestedVehicleId) ? requestedVehicleId! : draft.vehicleId
   const requestedTripType = searchParams.get('tripType')
   const [tripType, setTripType] = useState<'one-way' | 'round-trip'>(
@@ -133,14 +141,15 @@ export function BookingFormPage() {
     ? 'Please choose a return date and time after your outbound pickup.'
     : ''
 
-  const destinations = [...new Set(transferPrices.map((price) => price.destination))]
-  const groupedDestinationOptions = destinationGroups.map((group) => ({
-    ...group,
-    names: group.names.filter((name) => destinations.includes(name)),
+  const destinations = code === 'DLM' ? [...new Set(transferPrices.map((price) => price.destination))] : regionalStops[code]
+  const groups = regional ? [{ label: airport, names: [...destinations] }] : destinationGroups
+  const groupedDestinationOptions = groups.map(group => ({
+    ...group, names: group.names.filter(name => destinations.includes(name)),
   }))
-  const routeDestination = pickUpLocation === 'Dalaman Airport' ? dropOffLocation : dropOffLocation === 'Dalaman Airport' ? pickUpLocation : ''
-  const availableDestinations = pickUpLocation === 'Dalaman Airport' ? destinations : ['Dalaman Airport']
-  const availableVehicles = bookingVehicles.filter((vehicle) => !routeDestination || findTransferPrice(routeDestination, vehicle.id, tripType) !== null)
+  const routeDestination = pickUpLocation === airport ? dropOffLocation : dropOffLocation === airport ? pickUpLocation : ''
+  const availableVehicles = bookingVehicles.filter(vehicle => routeDestination
+    ? findTransferPrice(routeDestination, vehicle.id, tripType) !== null
+    : !regional || catalogue.some(row => row.vehicleId === vehicle.id))
   const effectiveVehicleId = availableVehicles.some((vehicle) => vehicle.id === selectedVehicleId) ? selectedVehicleId : availableVehicles[0]?.id ?? selectedVehicleId
   const price = findTransferPrice(routeDestination, effectiveVehicleId, tripType)
   const priceDisplay = findPriceDisplay(routeDestination, effectiveVehicleId, tripType)
@@ -239,7 +248,7 @@ export function BookingFormPage() {
       return false
     }
     if (price === null) {
-      setFormError('This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
+      setFormError(regional ? 'No fare available for this route. Please contact us.' : 'This route or vehicle has no published price. Please choose Dalaman Airport as one endpoint and a vehicle with a listed price.')
       return false
     }
     const selectionError = validateTransferSelection({
@@ -286,7 +295,7 @@ export function BookingFormPage() {
     } catch {
       // Continue when browser storage is unavailable.
     }
-    navigate('/booking/passenger', { state: journeyState })
+    navigate('/booking/passenger' + airportQuery(code), { state: journeyState })
     return true
   }
 
@@ -296,6 +305,17 @@ export function BookingFormPage() {
 
       <main ref={transferRef} className="pt-24 sm:pt-32 pb-20 px-4 sm:px-margin-page max-w-7xl mx-auto">
         <BookingStepper activeStep={1} />
+        {catalogueHost(window.location.hostname) && <label className="mb-5 block text-sm font-bold text-admin-primary">
+          {t('Airport')}
+          <select id="booking-airport" className="mt-2 block min-h-12 w-full rounded-lg border border-outline-variant bg-white px-4 text-base sm:max-w-sm"
+            value={code} onChange={(event) => {
+              const next = event.target.value
+              // A new airport starts a new flow. Never carry the old fare, leg or vehicle.
+              navigate({ search: '?origin=' + next + '&changeAirport=1' })
+            }}>
+            {Object.entries(airportNames).map(([id, name]) => <option key={id} value={id}>{t(name)} ({id})</option>)}
+          </select>
+        </label>}
         {pricesLoading && <p role="status">{t("Loading current prices...")}</p>}
         {pricesError && <div role="alert">{t(pricesError)} <button type="button" onClick={refreshPrices}>{t("Refresh prices")}</button></div>}
 
@@ -359,8 +379,8 @@ export function BookingFormPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                 <div className="space-y-2">
                   <label htmlFor="booking-pickup" className="font-label-sm text-label-sm text-slate-600 block">{t("Pickup Location")}<RequiredMark /></label>
-                  <select id="booking-pickup" aria-label={t("Pickup Location")} className="w-full px-4 py-3 border border-outline-variant rounded-lg" value={pickUpLocation} onChange={(event) => { const next = event.target.value; setPickUpLocation(next); setDropOffLocation(next === 'Dalaman Airport' ? '' : 'Dalaman Airport'); setFormError('') }}>
-                    <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>
+                  <select id="booking-pickup" aria-label={t("Pickup Location")} className="w-full px-4 py-3 border border-outline-variant rounded-lg" value={pickUpLocation} onChange={(event) => { const next = event.target.value; setPickUpLocation(next); setDropOffLocation(next === airport ? '' : airport); setFormError('') }}>
+                    <option value={airport}>{regional ? t(airport) + ' (' + code + ')' : t("Dalaman Airport (DLM)")}</option>
                     {groupedDestinationOptions.map((group) => (
                       <optgroup key={group.label} label={t(group.label)}>
                         {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
@@ -372,8 +392,8 @@ export function BookingFormPage() {
                   <label htmlFor="booking-destination" className="font-label-sm text-label-sm text-slate-600 block">{t("Destination")}<RequiredMark /></label>
                   <select id="booking-destination" aria-label={t("Destination")} className="w-full px-4 py-3 border border-outline-variant rounded-lg" value={dropOffLocation} onChange={(event) => setDropOffLocation(event.target.value)}>
                     <option value="">{t("Select destination")}</option>
-                    {availableDestinations.includes("Dalaman Airport") && <option value="Dalaman Airport">{t("Dalaman Airport (DLM)")}</option>}
-                    {pickUpLocation === "Dalaman Airport" && groupedDestinationOptions.map((group) => (
+                    {pickUpLocation !== airport && <option value={airport}>{regional ? t(airport) + ' (' + code + ')' : t("Dalaman Airport (DLM)")}</option>}
+                    {pickUpLocation === airport && groupedDestinationOptions.map((group) => (
                       <optgroup key={group.label} label={t(group.label)}>
                         {group.names.map((destination) => <option key={destination} value={destination}>{t(destination)}</option>)}
                       </optgroup>
@@ -383,7 +403,7 @@ export function BookingFormPage() {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
-                <span>{t("Published prices cover transfers between Dalaman Airport and the destinations listed above, in either direction.")}</span>
+                <span>{regional ? t(airport) + ' ↔ ' + t('Destination') : t("Published prices cover transfers between Dalaman Airport and the destinations listed above, in either direction.")}</span>
                 <button type="button" className="rounded-lg border border-outline-variant px-4 py-2 font-semibold text-admin-primary hover:bg-slate-50" onClick={() => {
                   if (!dropOffLocation) return
                   setPickUpLocation(dropOffLocation)
@@ -553,7 +573,7 @@ export function BookingFormPage() {
         <div className="mt-6"><BookingPolicyLinks /></div>
       </main>
 
-      <BookingFooter />
+      <BookingFooter airport={airport} />
     </div>
   )
 }
@@ -815,7 +835,7 @@ function BookingSummary({
             </div>
           </div>
 
-          <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={pickUpLocation === 'Dalaman Airport'} />
+          <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={!!airportCode(pickUpLocation)} />
 
           <div className="flex items-center gap-3 p-3 bg-secondary/10 rounded-lg">
             <span translate="no"
@@ -875,14 +895,14 @@ function SummaryRow({
   )
 }
 
-function BookingFooter() {
+function BookingFooter({ airport }: { airport: string }) {
   const t = useBookingCopy()
   return (
     <footer className="w-full py-8 bg-slate-200 border-t border-outline-variant mt-12">
       <div className="max-w-7xl mx-auto px-margin-page flex flex-col gap-2">
         <img src="/dalamanway-logo.svg?v=dw-307c59f2" alt={t("DalamanWay — Private Airport Transfers")} className="h-12 w-auto max-w-[240px] object-contain" />
         <p className="font-body-md text-body-sm text-slate-600">
-          {t("Private airport transfer booking requests for Dalaman and nearby destinations.")}
+          {airport === airportNames.DLM ? t("Private airport transfer booking requests for Dalaman and nearby destinations.") : t(airport)}
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
           {t("Prices are shown in GBP. Your booking is confirmed after it is successfully saved.")}

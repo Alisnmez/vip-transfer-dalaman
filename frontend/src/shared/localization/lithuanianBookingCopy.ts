@@ -1,5 +1,15 @@
 // Lithuanian booking catalogue. English message keys match the existing booking copy.
 export const lithuanianBookingCopy: ReadonlyMap<string, string> = new Map([
+  ["Trip Type","Kelionės tipas"],
+  ["Airport","Oro uostas"],
+  ["Antalya Airport","Antalijos oro uostas"],
+  ["Milas-Bodrum Airport","Milaso–Bodrumo oro uostas"],
+  ["Bodrum Town Centre","Bodrumo centras"],
+  ["TEST only. No booking will be submitted.","Tik bandymui. Užsakymas nebus pateiktas."],
+  ["Search destinations","Ieškoti vietovės"],
+  ["All vehicles","Visos transporto priemonės"],
+  ["No matching destinations.","Atitinkančių vietovių nėra."],
+  ["Choose transfer","Pasirinkti pervežimą"],
   ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Vardą ir pavardę turi sudaryti bent po dvi raides. Nenaudokite skaitmenų ar simbolių."],
   ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Užsakymą gavome, tačiau nepavyko parodyti kodo. Susisiekite su mumis. Užsakymo nekartokite."],
   ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.", "Patikrinkite JK numerį. Pavyzdžiui, 07700 900982 arba +44 7700 900982."],

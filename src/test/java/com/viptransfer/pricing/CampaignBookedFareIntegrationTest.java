@@ -87,6 +87,51 @@ class CampaignBookedFareIntegrationTest {
         assertSavedFare(booked, standard, null, null, null);
     }
 
+    @ParameterizedTest
+    @CsvSource({"AYT, Antalya Airport, Side, premium-vip-minivan, one-way, 42.00, 40.00",
+                "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 61.24, 58.50"})
+    void regionalCatalogueQuoteAndBookedSnapshotAgree(String origin, String airport, String town, String vehicle,
+                                                       String trip, BigDecimal standard, BigDecimal discounted) throws Exception {
+        var campaign = campaignSettings(true);
+        long id = createCampaign(campaign).path("id").asLong();
+        var rows = mapper.readTree(mvc.perform(get("/route-prices").param("origin", origin))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(origin.equals("AYT") ? 46 : 40, rows.size());
+        int matched = 0;
+        for (var row : rows) {
+            assertEquals(origin, row.path("origin").asText());
+            if (town.equals(row.path("destination").asText()) && vehicle.equals(row.path("vehicleId").asText())) {
+                String field = "round-trip".equals(trip) ? "roundTrip" : "oneWay";
+                assertEquals(0, discounted.compareTo(row.path(field).decimalValue()));
+                matched++;
+            }
+        }
+        assertEquals(1, matched);
+        for (boolean reverse : new boolean[]{false, true}) {
+            String from = reverse ? town : airport;
+            String to = reverse ? airport : town;
+            mvc.perform(get("/campaigns/quote").param("pickup", from).param("destination", to)
+                .param("vehicle", vehicle).param("trip", trip).param("passengers", "2"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.original").value(standard.doubleValue()))
+                .andExpect(jsonPath("$.total").value(discounted.doubleValue()));
+            var booked = createBooking(trip, discounted, from, to, vehicle);
+            assertSavedFare(booked, discounted, id, standard, standard.subtract(discounted));
+            var stored = bookings.findById(booked.path("id").asLong()).orElseThrow();
+            assertEquals(from, stored.getPickUpLocation());
+            assertEquals(to, stored.getDropOffLocation());
+        }
+        campaign.put("endsAt", Instant.now().minusSeconds(10).toString());
+        updateCampaign(id, campaign, true);
+        assertQuoteForAirport(airport, town, vehicle, trip, standard);
+        assertQuoteForAirport(town, airport, vehicle, trip, standard);
+    }
+
+    private void assertQuoteForAirport(String pickup, String destination, String vehicle, String trip, BigDecimal standard) throws Exception {
+        mvc.perform(get("/campaigns/quote").param("pickup", pickup).param("destination", destination)
+            .param("vehicle", vehicle).param("trip", trip).param("passengers", "2"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(standard.doubleValue()));
+    }
+
     private Map<String, Object> campaignSettings(boolean active) {
         Instant now = Instant.now();
         return new HashMap<>(Map.of("name", "QA general campaign price snapshot", "active", active,
@@ -117,9 +162,13 @@ class CampaignBookedFareIntegrationTest {
     }
 
     private JsonNode createBooking(String trip, BigDecimal total) throws Exception {
+        return createBooking(trip, total, AIRPORT, DESTINATION, VEHICLE);
+    }
+
+    private JsonNode createBooking(String trip, BigDecimal total, String from, String to, String vehicle) throws Exception {
         LocalDateTime pickup = LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusDays(4).withNano(0);
         var request = new HashMap<String, Object>(Map.of("customerName", "QA booked fare", "passengerCount", 2,
-                "pickUpLocation", AIRPORT, "dropOffLocation", DESTINATION, "vehicleId", VEHICLE, "tripType", trip,
+                "pickUpLocation", from, "dropOffLocation", to, "vehicleId", vehicle, "tripType", trip,
                 "transferDateTime", pickup.toString(), "phoneNumber", "+447700900123", "email", CUSTOMER_EMAIL,
                 "expectedPrice", total));
         if (trip.equals("round-trip")) request.put("returnDateTime", pickup.plusDays(7).toString());

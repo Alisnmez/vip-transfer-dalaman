@@ -26,7 +26,7 @@ public class OfferQuoteService {
         BigDecimal base = prices.calculatePrice(pickup, destination, vehicle, "one-way", passengers);
         // Keep the existing trip validation and source-of-truth fare path.
         prices.calculatePrice(pickup, destination, vehicle, trip, passengers);
-        String route = "Dalaman Airport".equals(pickup) ? destination : pickup;
+        String route = com.viptransfer.booking.RegionalFares.campaignRoute(pickup, destination);
         return quote(base, route, vehicle, trip, bookedAt, travelAt, coupon, offers.findByPartnerIdIsNullAndActiveTrue());
     }
 

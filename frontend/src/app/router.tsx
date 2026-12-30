@@ -35,6 +35,8 @@ const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((modu
 // eslint-disable-next-line react-refresh/only-export-components
 const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
+import { AirportPreview } from '../pages/public/AirportPreview'
+import { catalogueHost, requestedAirport, savedAirport } from '../features/booking/airportSelection'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
 import { BookingLookupPage } from '../pages/public/BookingLookupPage'
@@ -86,7 +88,15 @@ function BookingJourneyLayout() {
     // Keep the accepted snapshot for this render, even at the expiry boundary.
     return <Outlet context={receipt} />
   }
-  return <Outlet />
+  const airport = requestedAirport(search)
+  if (airport === 'invalid' || (airport !== 'DLM' && !catalogueHost(window.location.hostname))) {
+    return <AirportPreview airport="invalid" />
+  }
+  if (/\/booking\/(passenger|confirmation)\/?$/i.test(pathname)) {
+    const saved = savedAirport()
+    if ((saved ?? 'DLM') !== airport) return <AirportPreview airport="invalid" />
+  }
+  return <Outlet key={airport} />
 }
 
 const translatedRoutes = routeLanguages.filter(language => language !== 'en').flatMap(language =>

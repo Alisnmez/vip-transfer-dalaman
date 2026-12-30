@@ -125,8 +125,8 @@ with legs as (
     if (!direction.isEmpty())
       where +=
           direction.equals("arrival")
-              ? " and lower(origin)='dalaman airport'"
-              : " and lower(destination)='dalaman airport'";
+              ? " and lower(origin) in ('dalaman airport','antalya airport','milas-bodrum airport')"
+              : " and lower(destination) in ('dalaman airport','antalya airport','milas-bodrum airport')";
     if (!need.isEmpty())
       where +=
           need.equals("seat")

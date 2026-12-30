@@ -1,0 +1,156 @@
+{
+  "AYT": {
+    "Lara": {
+      "premium-vip-minivan": 29,
+      "vip-minibus": 38,
+      "minibus-long": 42
+    },
+    "Kundu": {
+      "premium-vip-minivan": 29,
+      "vip-minibus": 38,
+      "minibus-long": 42
+    },
+    "Antalya City Center": {
+      "premium-vip-minivan": 29,
+      "vip-minibus": 38,
+      "minibus-long": 42
+    },
+    "Konyaaltı": {
+      "premium-vip-minivan": 29,
+      "vip-minibus": 38,
+      "minibus-long": 42
+    },
+    "Belek": {
+      "premium-vip-minivan": 33,
+      "vip-minibus": 50,
+      "minibus-long": 54
+    },
+    "Kadriye": {
+      "premium-vip-minivan": 33,
+      "vip-minibus": 50,
+      "minibus-long": 54
+    },
+    "Boğazkent": {
+      "premium-vip-minivan": 38,
+      "vip-minibus": 54,
+      "minibus-long": 58
+    },
+    "Side": {
+      "premium-vip-minivan": 42,
+      "vip-minibus": 58,
+      "minibus-long": 63
+    },
+    "Manavgat": {
+      "premium-vip-minivan": 42,
+      "vip-minibus": 58,
+      "minibus-long": 63
+    },
+    "Kemer": {
+      "premium-vip-minivan": 42,
+      "vip-minibus": 58,
+      "minibus-long": 63
+    },
+    "Tekirova": {
+      "premium-vip-minivan": 50,
+      "vip-minibus": 63,
+      "minibus-long": 67
+    },
+    "Alanya": {
+      "premium-vip-minivan": 63,
+      "vip-minibus": 79,
+      "minibus-long": 88
+    },
+    "Mahmutlar": {
+      "premium-vip-minivan": 71,
+      "vip-minibus": 84,
+      "minibus-long": 92
+    },
+    "Olimpos": {
+      "premium-vip-minivan": 67,
+      "vip-minibus": 79,
+      "minibus-long": 84
+    },
+    "Kaş": {
+      "premium-vip-minivan": 150,
+      "vip-minibus": 167,
+      "minibus-long": 200
+    },
+    "Kalkan": {
+      "premium-vip-minivan": 130
+    }
+  },
+  "BJV": {
+    "Güllük": {
+      "vip-minivan": 23.39,
+      "premium-vip-minivan": 29.24,
+      "minibus-long": 46.78
+    },
+    "Güvercinlik": {
+      "vip-minivan": 18.18,
+      "premium-vip-minivan": 22.97,
+      "minibus-long": 36.36
+    },
+    "Torba": {
+      "vip-minivan": 24.06,
+      "premium-vip-minivan": 30.07,
+      "minibus-long": 48.12
+    },
+    "Bodrum Town Centre": {
+      "vip-minivan": 26.25,
+      "premium-vip-minivan": 32.81,
+      "minibus-long": 52.49
+    },
+    "Gümbet": {
+      "vip-minivan": 28.43,
+      "premium-vip-minivan": 35.54,
+      "minibus-long": 56.87
+    },
+    "Bitez": {
+      "vip-minivan": 30.62,
+      "premium-vip-minivan": 38.28,
+      "minibus-long": 61.24
+    },
+    "Ortakent": {
+      "vip-minivan": 32.81,
+      "premium-vip-minivan": 41.01,
+      "minibus-long": 65.62
+    },
+    "Akyarlar": {
+      "vip-minivan": 38.76,
+      "premium-vip-minivan": 48.45,
+      "minibus-long": 77.52
+    },
+    "Turgutreis": {
+      "vip-minivan": 36.76,
+      "premium-vip-minivan": 45.95,
+      "minibus-long": 73.51
+    },
+    "Gümüşlük": {
+      "vip-minivan": 38.76,
+      "premium-vip-minivan": 48.45,
+      "minibus-long": 77.52
+    },
+    "Yalıkavak": {
+      "vip-minivan": 35.42,
+      "premium-vip-minivan": 44.28,
+      "minibus-long": 70.84
+    },
+    "Göltürkbükü": {
+      "vip-minivan": 32.08,
+      "premium-vip-minivan": 40.1,
+      "minibus-long": 64.16
+    },
+    "Gündoğan": {
+      "vip-minivan": 45
+    },
+    "İçmeler (Bodrum)": {
+      "vip-minivan": 45
+    },
+    "Yalıçiftlik": {
+      "vip-minivan": 50
+    },
+    "Türkbükü": {
+      "vip-minivan": 45
+    }
+  }
+}

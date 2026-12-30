@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import type { AirportCode } from './airportSelection'
 import { request } from './api'
 
 export type TransferPrice = {
+  origin?: AirportCode
   destination: string
   vehicleId: string
   oneWay: number
@@ -54,28 +56,32 @@ export const previewPriceRestore = (id: number) => request<PriceRestorePreview>(
 export const restorePriceHistory = (id: number, revision: string) => request<PriceHistoryDetail>(url + '/history/' + id + '/restore', { method: 'PUT', body: JSON.stringify({ revision }) }, true)
 
 /** Fetch once per page visit or explicit refresh; searches stay entirely local. */
-export function useTransferPrices(enabled = true) {
+export function useTransferPrices(enabled = true, origin: AirportCode = 'DLM') {
   const [prices, setPrices] = useState<TransferPrice[]>([])
   const [revision, setRevision] = useState(0)
   const [loadedRevision, setLoadedRevision] = useState(-1)
   const [error, setError] = useState('')
+  const [loadedAirport, setLoadedAirport] = useState<AirportCode>('DLM')
   const refresh = useCallback(() => setRevision(value => value + 1), [])
   useEffect(() => {
     if (!enabled) return
     let active = true
-    request<TransferPrice[]>(url).then(data => {
+    const endpoint = origin === 'DLM' ? url : url + '?origin=' + origin
+    request<TransferPrice[]>(endpoint).then(data => {
+      if (!Array.isArray(data) || data.some(row => (row.origin ?? 'DLM') !== origin)
+          || (origin !== 'DLM' && data.length === 0)) throw new Error('Invalid airport catalogue')
       if (active) { setPrices(data); setError('') }
     }).catch(() => {
       if (active) { setPrices([]); setError('Unable to load current prices. Please refresh and try again.') }
-    }).finally(() => { if (active) setLoadedRevision(revision) })
+    }).finally(() => { if (active) { setLoadedRevision(revision); setLoadedAirport(origin) } })
     return () => { active = false }
-  }, [enabled, revision])
+  }, [enabled, revision, origin])
   useEffect(() => {
     if (!enabled) return
     window.addEventListener(campaignPricingChangeEvent, refresh)
     return () => window.removeEventListener(campaignPricingChangeEvent, refresh)
   }, [enabled, refresh])
-  const loading = enabled && loadedRevision !== revision
+  const loading = enabled && (loadedRevision !== revision || (loadedAirport ?? 'DLM') !== origin)
   function findPrice(destination: string, vehicleId: string, tripType: 'one-way' | 'round-trip') {
     if (loading || error) return null
     const entry = prices.find(item => item.destination === destination && item.vehicleId === vehicleId)
