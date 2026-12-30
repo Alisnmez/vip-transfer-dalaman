@@ -636,6 +636,6 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
     await entry.locator('a').click()
     await expect(page.locator('#booking-pickup')).toHaveValue(airport)
     await expect(page.locator('#booking-destination')).toHaveValue(town)
-    await expect(page.locator('[data-selected-fare]')).toContainText(/£|GBP/, {timeout: 30000})
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText(/£|GBP/, {timeout: 30000})
   }
 })
