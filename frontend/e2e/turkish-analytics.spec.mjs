@@ -338,3 +338,19 @@ test('saved ad measurement survives a reload and is revocable in a second tab', 
     analytics_storage: 'denied', ad_personalization: 'denied' })
   await settings.close()
 })
+
+test('booking footer reopens preferences without losing the selected transfer or replaying the opening', async ({ page }) => {
+  await page.goto(base + '/booking?destination=Marmaris')
+  await page.getByRole('button', { name: 'Allow both', exact: true }).click()
+  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
+    .format(new Date(Date.now() + 86_400_000))
+  await page.getByLabel(/Pickup Date/).fill(date)
+  await page.getByRole('link', { name: 'Cookie settings' }).click()
+  await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+  await expect(page.getByLabel(/Pickup Date/)).toHaveValue(date)
+  await expect(page.locator('#booking-destination')).toHaveValue('Marmaris(Any Hotel)')
+  expect(await page.evaluate(() => window.dataLayer.filter(a => a[0] === 'consent').at(-1)[2])).toMatchObject({
+    analytics_storage: 'granted', ad_user_data: 'denied', ad_storage: 'denied',
+  })
+  expect(await count(page, 'page_view')).toBe(1)
+})

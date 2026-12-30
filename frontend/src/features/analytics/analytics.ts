@@ -182,7 +182,7 @@ function clearMeasurementCookies(clearAnalytics: boolean) {
   try { localStorage.removeItem?.('_gcl_ls') } catch { /* Optional storage. */ }
 }
 
-function applyChoice(reportOpening: boolean) {
+function applyChoice(reportOpening: boolean, fromAnotherTab = false) {
   const choice = savedAnalyticsChoice()
   const allowed = choice === 'analytics' || choice === 'both'
   const ads = choice === 'both'
@@ -194,7 +194,8 @@ function applyChoice(reportOpening: boolean) {
     }
     if (!ads) clearMeasurementCookies(!allowed)
     if (allowed) {
-      initializeAnalytics()
+      // A settings change elsewhere must never load Google on an idle private tab.
+      if (!fromAnotherTab) initializeAnalytics()
       // Never replay private steps or an earlier conversion after a consent change.
       if (reportOpening) trackPublicPage(window.location?.pathname ?? '')
     } else {
@@ -230,7 +231,7 @@ export function setAnalyticsConsent(allowed: boolean, measureAds = false): void 
 if (typeof window !== 'undefined') {
   window.addEventListener?.('storage', event => {
     if (event.key !== consentKey && event.key !== null) return
-    applyChoice(false)
+    applyChoice(false, true)
   })
 }
 

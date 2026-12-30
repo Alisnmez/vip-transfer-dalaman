@@ -13,7 +13,7 @@ import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
 import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
-import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
+import { AnalyticsConsent, CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
@@ -891,7 +891,7 @@ function BookingFooter() {
           {t("Contact:")} <a href={`mailto:${supportEmail}`} className="underline">{supportEmail}</a>
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
-          © {new Date().getFullYear()} DalamanWay.
+          © {new Date().getFullYear()} DalamanWay. <CookieSettingsLink />
         </p>
       </div>
     </footer>

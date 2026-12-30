@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../shared/localization/language'
 import { savedAnalyticsChoice, setAnalyticsConsent } from './analytics'
 
@@ -35,6 +35,21 @@ const consentCopy = {
   },
 }
 
+const settingsLabels = {
+  en: 'Cookie settings', de: 'Cookie-Einstellungen', ru: 'Настройки cookie', tr: 'Çerez ayarları', lt: 'Slapukų nustatymai',
+}
+
+export function CookieSettingsLink() {
+  const { language } = useLanguage()
+  return (
+    <a className="w-fit text-sm underline underline-offset-4" href="#analytics-choice" onClick={event => {
+      // Preserve the router state and entered booking details on this page.
+      event.preventDefault()
+      window.dispatchEvent(new Event('dw-cookie-settings'))
+    }}>{settingsLabels[language]}</a>
+  )
+}
+
 export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
   const { language } = useLanguage()
   const copy = consentCopy[language]
@@ -43,6 +58,15 @@ export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
     if (window.location.hash === '#analytics-choice') return null
     return savedAnalyticsChoice()
   })
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function showPreferences() {
+      setChoice(null)
+      window.requestAnimationFrame(() => panel.current?.focus())
+    }
+    window.addEventListener('dw-cookie-settings', showPreferences)
+    return () => window.removeEventListener('dw-cookie-settings', showPreferences)
+  }, [])
   function choose(allowed: boolean, measureAds = false) {
     if (window.location.hash === '#analytics-choice') {
       window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
@@ -53,7 +77,7 @@ export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
   if (choice !== null) return null
   const button = 'min-h-11 rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2'
   return (
-    <aside aria-label={copy.preference} className={`${booking ? 'mb-5 sm:mb-0 sm:fixed sm:shadow-xl' : 'fixed shadow-xl'} bottom-4 left-4 right-4 z-50 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-xl border border-slate-300 bg-white p-4`}>
+    <aside ref={panel} tabIndex={-1} aria-label={copy.preference} className={`${booking ? 'mb-5 sm:mb-0 sm:fixed sm:shadow-xl' : 'fixed shadow-xl'} bottom-4 left-4 right-4 z-50 mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-xl border border-slate-300 bg-white p-4`}>
       <p className="font-semibold text-slate-900">{copy.title}</p>
       <p className="mt-1 text-sm text-slate-700">{copy.description}</p>
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">

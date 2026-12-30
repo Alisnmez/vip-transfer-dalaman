@@ -1,3 +1,4 @@
+import { CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { lithuanianGuides } from '../../content/guides/lithuanianGuides'
 import { supportEmail } from '../../features/booking/support'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
@@ -561,6 +562,7 @@ export function HomePage() {
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/faq')}>{copy.faq}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/reviews')}>{copy.reviews}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/contact')}>{copy.contact}</Link></li>
+                <li><CookieSettingsLink /></li>
               </ul>
               <a className="mt-5 inline-block break-all text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`mailto:${supportEmail}`}>{supportEmail}</a>
             </nav>
