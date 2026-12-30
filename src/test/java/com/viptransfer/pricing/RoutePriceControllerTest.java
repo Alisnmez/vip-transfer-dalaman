@@ -83,15 +83,8 @@ class RoutePriceControllerTest {
     }
 
     @Test
-    void publicRegionalFaresAreReadOnlyOutsideTheDedicatedTestEnvironment() throws Exception {
-        for (String[] target : List.of(new String[]{"", ""}, new String[]{"dalamanway-test", "production"}, new String[]{"other", "test"})) {
-            var disabled = new TransferPricingService(mapper, repository, target[0], target[1]);
-            assertEquals(46, disabled.regionalPrices("AYT").size());
-            assertEquals(40, disabled.regionalPrices("BJV").size());
-            assertThrows(IllegalArgumentException.class, () -> disabled.calculatePrice("Bitez", "Milas-Bodrum Airport", "vip-minivan", "round-trip", 2));
-            assertThrows(IllegalArgumentException.class, () -> disabled.calculatePrice("Antalya Airport", "Side", "premium-vip-minivan", "one-way", 2));
-        }
-        var active = new TransferPricingService(mapper, repository, "dalamanway-test", "test");
+    void eachAirportChargesOnlyItsPublishedVehicleFaresInBothDirections() throws Exception {
+        var active = new TransferPricingService(mapper, repository);
         assertEquals(531, active.publishedPrices(List.of()).size());
         for (String code : List.of("AYT", "BJV")) {
             String airport = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
@@ -127,7 +120,7 @@ class RoutePriceControllerTest {
     }
 
     @Test
-    void everyBundledFareRemainsDalamanOnlyInBothDirections() throws Exception {
+    void everyDalamanFareStaysIndependentOfOtherAirportsInBothDirections() throws Exception {
         var pricing = new TransferPricingService(mapper);
         var catalogue = pricing.publishedPrices();
         assertEquals(531, catalogue.size());
@@ -138,10 +131,19 @@ class RoutePriceControllerTest {
                 String vehicle = fare.vehicleId();
                 assertEquals(expected, pricing.calculatePrice(AIRPORT, resort, vehicle, trip, 1));
                 assertEquals(expected, pricing.calculatePrice(resort, AIRPORT, vehicle, trip, 1));
-                assertThrows(IllegalArgumentException.class,
-                    () -> pricing.calculatePrice("Antalya Airport", resort, vehicle, trip, 1));
-                assertThrows(IllegalArgumentException.class,
-                    () -> pricing.calculatePrice(resort, "Antalya Airport", vehicle, trip, 1));
+                for (String code : List.of("AYT", "BJV")) {
+                    var route = pricing.regionalPrices(code).stream()
+                        .filter(r -> r.destination().equals(resort) && r.vehicleId().equals(vehicle)).findFirst();
+                    String other = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
+                    if (route.isPresent()) {
+                        var regional = "one-way".equals(trip) ? route.get().oneWay() : route.get().roundTrip();
+                        assertEquals(regional, pricing.calculatePrice(other, resort, vehicle, trip, 1));
+                        assertEquals(regional, pricing.calculatePrice(resort, other, vehicle, trip, 1));
+                    } else {
+                        assertThrows(IllegalArgumentException.class, () -> pricing.calculatePrice(other, resort, vehicle, trip, 1));
+                        assertThrows(IllegalArgumentException.class, () -> pricing.calculatePrice(resort, other, vehicle, trip, 1));
+                    }
+                }
             }
         }
     }

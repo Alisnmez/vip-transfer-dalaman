@@ -15,7 +15,7 @@ import { trackBookingStage } from '../../features/analytics/analytics'
 import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
 import { AnalyticsConsent, CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { bookingFlowId } from '../../features/booking/receipt'
-import { airportCode, airportNames, airportQuery, catalogueHost, previewHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
+import { airportCode, airportNames, airportQuery, catalogueHost, regionalRoute, regionalStops, requestedAirport } from '../../features/booking/airportSelection'
 import { initialTransferRoute } from '../../features/booking/initialTransferRoute'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
@@ -310,10 +310,6 @@ export function BookingFormPage() {
           <select id="booking-airport" className="mt-2 block min-h-12 w-full rounded-lg border border-outline-variant bg-white px-4 text-base sm:max-w-sm"
             value={code} onChange={(event) => {
               const next = event.target.value
-              if (next !== 'DLM' && !previewHost(window.location.hostname)) {
-                navigate((language === 'tr' ? '/tr/routes' : '/routes') + '?origin=' + next)
-                return
-              }
               // A new airport starts a new flow. Never carry the old fare, leg or vehicle.
               navigate({ search: '?origin=' + next + '&changeAirport=1' })
             }}>
@@ -577,7 +573,7 @@ export function BookingFormPage() {
         <div className="mt-6"><BookingPolicyLinks /></div>
       </main>
 
-      <BookingFooter />
+      <BookingFooter airport={airport} />
     </div>
   )
 }
@@ -899,14 +895,14 @@ function SummaryRow({
   )
 }
 
-function BookingFooter() {
+function BookingFooter({ airport }: { airport: string }) {
   const t = useBookingCopy()
   return (
     <footer className="w-full py-8 bg-slate-200 border-t border-outline-variant mt-12">
       <div className="max-w-7xl mx-auto px-margin-page flex flex-col gap-2">
         <img src="/dalamanway-logo.svg?v=dw-307c59f2" alt={t("DalamanWay — Private Airport Transfers")} className="h-12 w-auto max-w-[240px] object-contain" />
         <p className="font-body-md text-body-sm text-slate-600">
-          {t("Private airport transfer booking requests for Dalaman and nearby destinations.")}
+          {airport === airportNames.DLM ? t("Private airport transfer booking requests for Dalaman and nearby destinations.") : t(airport)}
         </p>
         <p className="font-body-md text-body-sm text-slate-600">
           {t("Prices are shown in GBP. Your booking is confirmed after it is successfully saved.")}

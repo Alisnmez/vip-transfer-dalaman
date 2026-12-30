@@ -361,7 +361,7 @@ export function BookingPassengerPage() {
                     aria-invalid={invalidField === 'address' || undefined}
                     aria-describedby={invalidField === 'address' ? 'passenger-transfer-address-help address-error' : 'passenger-transfer-address-help'}
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
-                    placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
+                    placeholder={origin === 'DLM' ? t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris") : undefined}
                     type="text"
                     value={transferAddress}
                     onChange={(event) => setTransferAddress(event.target.value)}
@@ -372,7 +372,7 @@ export function BookingPassengerPage() {
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="hotel-name" className="font-label-sm text-label-sm text-on-surface-variant">{t("Hotel or Accommodation Name (optional)")}</label>
-                  <input id="hotel-name" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md" placeholder={t("e.g. Green Nature Diamond Hotel")} maxLength={120} value={hotelName} onChange={(event) => setHotelName(event.target.value)} />
+                  <input id="hotel-name" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md" placeholder={origin === 'DLM' ? t("e.g. Green Nature Diamond Hotel") : undefined} maxLength={120} value={hotelName} onChange={(event) => setHotelName(event.target.value)} />
                 </div>
 
                 <div className="flex flex-col gap-2">

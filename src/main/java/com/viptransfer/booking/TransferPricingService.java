@@ -31,15 +31,9 @@ public class TransferPricingService {
         this(objectMapper, null);
     }
 
-    public TransferPricingService(ObjectMapper objectMapper, RoutePriceRepository repository) throws IOException {
-        this(objectMapper, repository, "", "");
-    }
-
     @Autowired
-    public TransferPricingService(ObjectMapper objectMapper, RoutePriceRepository repository,
-            @org.springframework.beans.factory.annotation.Value("${RAILWAY_PROJECT_NAME:}") String project,
-            @org.springframework.beans.factory.annotation.Value("${RAILWAY_ENVIRONMENT_NAME:}") String environment) throws IOException {
-        this.regionalFares = new RegionalFares(objectMapper, project, environment);
+    public TransferPricingService(ObjectMapper objectMapper, RoutePriceRepository repository) throws IOException {
+        this.regionalFares = new RegionalFares(objectMapper);
         this.repository = repository;
         try (InputStream input = new ClassPathResource("transfer-prices.json").getInputStream()) {
             this.prices = objectMapper.readTree(input);

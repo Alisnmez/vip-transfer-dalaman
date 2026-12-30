@@ -28,6 +28,11 @@ export function catalogueHost(hostname: string) {
   return hostname === 'dalamanway.com' || hostname === 'www.dalamanway.com' || previewHost(hostname)
 }
 
+export function regionalBookingHost(hostname: string) {
+  // The Railway proxy intentionally supports catalogue and quote reads only.
+  return catalogueHost(hostname) && hostname !== 'dw-test-web-test.up.railway.app'
+}
+
 export function airportCode(location: unknown): AirportCode | undefined {
   return (Object.keys(airportNames) as AirportCode[]).find(code => airportNames[code] === location)
 }

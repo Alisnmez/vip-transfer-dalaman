@@ -17,14 +17,6 @@ const copy = {
   lt: { airport: 'Oro uostas', draft: 'Maršrutų peržiūra', unavailable: 'Šio oro uosto kelionių kainos ir užsakymai internetu dar nepasiekiami.', choose: 'Pasirinkite išvykimo oro uostą', routes: 'Dalamano maršrutai', unknown: 'Patikrinkite nuorodoje nurodytą oro uostą.' },
 }
 
-const faresCopy = {
-  en: { note: 'Indicative fares per vehicle. Online booking is not yet available for this airport.', contact: 'Enquire about availability' },
-  tr: { note: 'Araç başına tahmini fiyatlardır. Bu havalimanı için henüz çevrim içi rezervasyon yapılmıyor.', contact: 'Müsaitlik için iletişime geçin' },
-  de: { note: 'Richtpreise pro Fahrzeug. Für diesen Flughafen sind noch keine Onlinebuchungen möglich.', contact: 'Verfügbarkeit anfragen' },
-  ru: { note: 'Ориентировочная стоимость за автомобиль. Для этого аэропорта онлайн-бронирование пока недоступно.', contact: 'Уточнить наличие мест' },
-  lt: { note: 'Orientacinės kainos už transporto priemonę. Šiam oro uostui rezervuoti internetu kol kas negalima.', contact: 'Pasiteirauti dėl laisvų vietų' },
-}
-
 const airports = { DLM: 'Dalaman', AYT: 'Antalya', BJV: 'Milas–Bodrum' } as const
 
 export function AirportLinks({ selected }: { selected: AirportChoice }) {
@@ -37,7 +29,7 @@ export function AirportLinks({ selected }: { selected: AirportChoice }) {
       <Link key={code} aria-current={code === selected ? 'page' : undefined}
         className={`inline-flex min-h-12 items-center rounded-lg border px-4 py-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 ${code === selected ? 'border-white bg-white text-admin-primary' : 'border-white/60 text-white underline underline-offset-4'}`}
         to={code === 'DLM' ? path : path + '?origin=' + code}>
-        {airports[code]} ({code}){code !== 'DLM' && <span className="ml-2 text-xs"> · {labels.draft}</span>}
+        {airports[code]} ({code}){code !== 'DLM' && previewHost(window.location.hostname) && <span className="ml-2 text-xs"> · {labels.draft}</span>}
       </Link>
     ))}
   </nav>
@@ -70,14 +62,16 @@ function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
     [town, t(town)].some(label => normalizeDestinationSearch(label, language).includes(search))
     && prices.some(p => p.destination === town && (!vehicle || p.vehicleId === vehicle)))
   const field = 'min-h-12 min-w-0 w-full rounded-lg border border-outline-variant bg-white px-3 text-base text-admin-primary'
-  return <main className="min-h-screen bg-background text-admin-primary" data-airport-preview={airport}>
-    <PublicNavbar hideBooking={!preview} />
+  return <>
+    <PublicNavbar />
+    <main className="min-h-screen bg-background text-admin-primary" data-airport-preview={airport}>
     <section className="bg-admin-primary px-5 pb-10 pt-28 text-white">
       <div className="mx-auto max-w-6xl">
         <h1 className="mt-4 text-3xl font-bold text-white">{t(airportNames[airport])} ({airport})</h1>
         <AirportLinks selected={airport} />
-        <p className="mt-4 font-semibold text-white" data-airport-notice>{preview ? t('TEST only. No booking will be submitted.') : faresCopy[language].note}</p>
-        {!preview && <Link className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-white px-4 font-semibold text-white underline underline-offset-4" to={language === 'tr' ? '/tr/contact' : '/contact'}>{faresCopy[language].contact}</Link>}
+        <p className="mt-4 font-semibold text-white" data-airport-notice>
+          {preview ? t('TEST only. No booking will be submitted.') : t(trip === 'round-trip' ? 'Return total per vehicle' : 'One way per vehicle')}
+        </p>
       </div>
     </section>
     <section className="mx-auto max-w-6xl px-5 py-8">
@@ -109,13 +103,14 @@ function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
                   <span className="text-sm font-bold">{v.name}</span>
                   <PriceDisplay {...price} compact />
                 </div>
-                {preview && <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white"
+                <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white"
                   aria-label={t('Choose transfer') + ' · ' + t(town) + ' · ' + v.name}
-                  to={(language === 'tr' ? '/tr/booking?' : '/booking?') + params}>{t('Choose transfer')} →</Link>}
+                  to={(language === 'tr' ? '/tr/booking?' : '/booking?') + params}>{t('Choose transfer')} →</Link>
               </div>
             })}
           </li>)}
         </ul>}
     </section>
-  </main>
+    </main>
+  </>
 }

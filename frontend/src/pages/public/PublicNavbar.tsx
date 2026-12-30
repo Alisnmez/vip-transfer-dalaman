@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
 import { basePath, turkishPath } from '../../shared/localization/turkishPreview'
+import { airportQuery, requestedAirport } from '../../features/booking/airportSelection'
 import { languageOptions, parseLanguage, useLanguage } from '../../shared/localization/language'
 import { publicNavItems } from './publicNavigation'
 import { matchLocalizedRoute, routeLanguagePath } from '../../shared/localization/route-locales'
@@ -22,14 +23,16 @@ const navigationCopy = {
   }, lt: { main: "Pagrindinis meniu", mobile: "Mobilusis meniu", book: "Užsisakyti", open: "Atverti meniu", close: "Užverti meniu", language: "Svetainės kalba", explore: "Daugiau" },
 }
 
-export function PublicNavbar({ hideBooking = false }: { hideBooking?: boolean } = {}) {
+export function PublicNavbar() {
   const { pathname } = useLocation()
-  return <PublicNavbarContent key={pathname} hideBooking={hideBooking} />
+  return <PublicNavbarContent key={pathname} />
 }
 
-function PublicNavbarContent({ hideBooking }: { hideBooking: boolean }) {
+function PublicNavbarContent() {
   const { language, setLanguage } = useLanguage()
   const { pathname, search, hash, state } = useLocation()
+  const origin = requestedAirport(search)
+  const bookingSearch = origin === 'invalid' ? '' : airportQuery(origin)
   const pagePath = (path: string) => language === 'tr' ? turkishPath(path)
     : language === 'de' && path === '/booking' ? '/de/booking' : path
   const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
@@ -104,9 +107,9 @@ function PublicNavbarContent({ hideBooking }: { hideBooking: boolean }) {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-          {!hideBooking && <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking')}>
+          <Link className="hidden shrink-0 rounded-lg bg-admin-primary px-4 py-3 text-sm font-semibold text-on-primary transition-opacity hover:opacity-90 sm:inline-flex" to={pagePath('/booking') + bookingSearch}>
             {copy.book}
-          </Link>}
+          </Link>
           <div className="relative shrink-0">
             <select
               aria-label={copy.language}
@@ -156,9 +159,9 @@ function PublicNavbarContent({ hideBooking }: { hideBooking: boolean }) {
                 {item.translations[language]}
               </NavLink>
             ))}
-            {!hideBooking && <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking')}>
+            <Link className="mt-3 rounded-lg bg-admin-primary px-5 py-3 text-center font-semibold text-white" onClick={() => setMenuOpen(false)} to={pagePath('/booking') + bookingSearch}>
               {copy.book}
-            </Link>}
+            </Link>
           </div>
         </nav>
       )}

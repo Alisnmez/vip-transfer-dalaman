@@ -16,7 +16,7 @@ import { PriceDisplay } from '../../components/PriceDisplay'
 import { createBooking, request } from '../../features/booking/api'
 import { bookingScheduleLabel, bookingStatus, bookingStatusMessage, formatCurrency } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
-import { airportCode, airportNames } from '../../features/booking/airportSelection'
+import { airportCode, airportNames, regionalBookingHost } from '../../features/booking/airportSelection'
 import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
 import type { TransferDetails, PassengerDetails } from '../../features/booking/validateBookingDetails'
@@ -76,7 +76,7 @@ export function BookingConfirmationPage() {
   const [receipt, setReceipt] = useState<BookingReceipt | null>(() => completedReceipt ?? readReceipt(flow))
   const [transfer] = useState<TransferDetails>(() => readSavedDetails<TransferDetails>('bookingTransferInfo'))
   const airport = airportCode(transfer.pickUpLocation) ?? airportCode(transfer.dropOffLocation) ?? 'DLM'
-  const readOnly = airport !== 'DLM'
+  const readOnly = airport !== 'DLM' && !regionalBookingHost(window.location.hostname)
   const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(receipt === null, airport)
 
   useLayoutEffect(() => {

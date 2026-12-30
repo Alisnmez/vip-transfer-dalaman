@@ -29,8 +29,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"app.admin.username=testadmin", "app.admin.password=testpassword", "app.email.enabled=false",
-        "RAILWAY_PROJECT_NAME=dalamanway-test", "RAILWAY_ENVIRONMENT_NAME=test"})
+@SpringBootTest(properties = {"app.admin.username=testadmin", "app.admin.password=testpassword", "app.email.enabled=false"})
 @AutoConfigureMockMvc
 @Transactional
 class CampaignBookedFareIntegrationTest {
@@ -93,7 +92,8 @@ class CampaignBookedFareIntegrationTest {
                 "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 61.24, 58.50"})
     void regionalCatalogueQuoteAndBookedSnapshotAgree(String origin, String airport, String town, String vehicle,
                                                        String trip, BigDecimal standard, BigDecimal discounted) throws Exception {
-        long id = createCampaign(campaignSettings(true)).path("id").asLong();
+        var campaign = campaignSettings(true);
+        long id = createCampaign(campaign).path("id").asLong();
         var rows = mapper.readTree(mvc.perform(get("/route-prices").param("origin", origin))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertEquals(origin.equals("AYT") ? 46 : 40, rows.size());
@@ -120,6 +120,16 @@ class CampaignBookedFareIntegrationTest {
             assertEquals(from, stored.getPickUpLocation());
             assertEquals(to, stored.getDropOffLocation());
         }
+        campaign.put("endsAt", Instant.now().minusSeconds(10).toString());
+        updateCampaign(id, campaign, true);
+        assertQuoteForAirport(airport, town, vehicle, trip, standard);
+        assertQuoteForAirport(town, airport, vehicle, trip, standard);
+    }
+
+    private void assertQuoteForAirport(String pickup, String destination, String vehicle, String trip, BigDecimal standard) throws Exception {
+        mvc.perform(get("/campaigns/quote").param("pickup", pickup).param("destination", destination)
+            .param("vehicle", vehicle).param("trip", trip).param("passengers", "2"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(standard.doubleValue()));
     }
 
     private Map<String, Object> campaignSettings(boolean active) {

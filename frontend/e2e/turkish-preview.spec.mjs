@@ -229,7 +229,7 @@ for (const [width, prefix, origin, town, price] of [
   [390, '/tr', 'AYT', 'Side', '42'],
   [1280, '', 'BJV', 'Bitez', '30.62'],
 ]) {
-  test('public fare catalogue is read-only at ' + width, async ({ page, request }) => {
+  test('public catalogue links to the correct booking airport at ' + width, async ({ page, request }) => {
     // Fulfil the public hostname entirely from local fixtures. Never send a live request.
     const writes = []
     await page.route('**/*', async route => {
@@ -249,16 +249,78 @@ for (const [width, prefix, origin, town, price] of [
     })
     await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
     await page.setViewportSize({width, height: 900})
-    await page.goto('https://dalamanway.com' + prefix + '/booking?origin=' + origin)
+    await page.goto('https://dalamanway.com' + prefix + '/routes?origin=' + origin)
     await expect(page).toHaveURL(new RegExp('/routes[?]origin=' + origin + '$'))
     const main = page.locator('[data-airport-preview="' + origin + '"]')
     await expect(main.locator('[data-town]')).toHaveCount(16)
     await expect(main.locator('[data-town="' + town + '"]')).toContainText(price)
-    await expect(main.locator('[data-airport-notice]')).toContainText(prefix ? 'rezervasyon' : 'not yet available')
+    await expect(main.locator('[data-airport-notice]')).not.toBeEmpty()
     await expect(main).not.toContainText('TEST only')
-    await expect(main.locator('a[href*="/booking?"],form,input[type=email],input[type=tel]')).toHaveCount(0)
+    await expect(main.locator('form,input[type=email],input[type=tel]')).toHaveCount(0)
+    await expect(main.locator('[data-vehicle] a[href*="booking?origin=' + origin + '"]')).toHaveCount(fares(origin).length)
+    await expect(page.locator('header a[href*="booking?origin=' + origin + '"]').first()).toHaveCount(1)
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await main.locator('[data-town="' + town + '"] [data-vehicle] a').first().click()
+    await expect(page.locator('#booking-airport')).toHaveValue(origin)
+    await expect(page.locator('#booking-destination')).toHaveValue(town)
     expect(writes).toEqual([])
+  })
+}
+
+for (const [origin, airport, town, vehicle, trip, reverse, total] of [
+  ['AYT', 'Antalya Airport', 'Side', 'premium-vip-minivan', 'one-way', false, 40],
+  ['BJV', 'Milas-Bodrum Airport', 'Bitez', 'vip-minivan', 'round-trip', true, 58.5],
+]) {
+  test(origin + ' isolated booking saves the correct airport, direction and campaign fare once', async ({page}) => {
+    await page.setViewportSize({width: reverse ? 1280 : 390, height: 900})
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    const submitted = []
+    const [pickup, destination] = reverse ? [town, airport] : [airport, town]
+    const rows = fares(origin)
+    const row = rows.find(item => item.destination === town && item.vehicleId === vehicle)
+    const field = reverse ? 'roundTrip' : 'oneWay'
+    const original = row[field]
+    row[field] = total
+    await page.route('**/route-prices?origin=*', route => route.fulfill({ json: rows }))
+    await page.route('**/campaigns/quote?*', route => {
+      const params = new URL(route.request().url()).searchParams
+      if (params.get('pickup') !== pickup || params.get('destination') !== destination ||
+          params.get('vehicle') !== vehicle || params.get('trip') !== trip) return route.fulfill({ status: 400 })
+      return route.fulfill({json: {original, discount: original - total, total}})
+    })
+    await page.route('**/bookings', route => {
+      submitted.push(route.request().postDataJSON())
+      return route.fulfill({json: {id: 902, reference: 'ABCD123', status: 'CONFIRMED'}})
+    })
+    const params = new URLSearchParams({origin, destination: town, vehicle, tripType: trip})
+    await page.goto('http://127.0.0.1:4173/booking?' + params)
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£' + total)
+    if (reverse) await page.getByText('Swap pickup and destination', {exact:false}).first().click()
+    const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+    await page.getByLabel(/Pickup Date/).fill(day(4))
+    await page.getByLabel(/Pickup Time/).fill('15:30')
+    if (reverse) {
+      await page.getByLabel(/Return Date/).fill(day(8))
+      await page.getByLabel(/Return Time/).fill('15:30')
+    }
+    await page.getByRole('button', {name:'Next: Passenger Details'}).click()
+    await expect(page).toHaveURL(new RegExp('/booking/passenger[?]origin=' + origin + '$'))
+    await page.getByLabel(/First Name/).fill('Test')
+    await page.getByLabel(/Last Name/).fill('Passenger')
+    await page.getByLabel('Country dialing code').selectOption('+44')
+    await page.locator('#passenger-phone').fill('07700 900123')
+    await page.getByLabel(/Email Address/).fill('booking@example.invalid')
+    await page.getByLabel(/Country of Residence/).selectOption('United Kingdom')
+    await page.locator('#passenger-transfer-address').fill('Example Hotel, ' + town)
+    await page.getByRole('button', {name:'Continue to Confirmation'}).click()
+    await expect(page).toHaveURL(new RegExp('/booking/confirmation[?]origin=' + origin + '$'))
+    await page.getByRole('checkbox', {name:'I confirm that all information provided is correct.'}).check()
+    await page.getByRole('button', {name:'CONFIRM BOOKING',exact:true}).click()
+    await expect(page.getByText('ABCD123', {exact:true})).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('ABCD123', {exact:true})).toBeVisible()
+    expect(submitted).toHaveLength(1)
+    expect(submitted[0]).toMatchObject({pickUpLocation:pickup,dropOffLocation:destination,vehicleId:vehicle,tripType:trip,expectedPrice:total})
   })
 }

@@ -13,13 +13,13 @@ import type { BookingEmailStatus } from '../../features/booking/api'
 import { adminBookingStatusLabel, bookingStatus, formatBookingReceivedAt, formatTransferDateTime } from '../../features/booking/formatters'
 import { bookingEmailHistoryErrorMessage, bookingErrorMessage } from '../../features/booking/api/errors'
 import type { Booking, BookingRequest } from '../../features/booking/types'
+import { airportCode, airportNames } from '../../features/booking/airportSelection'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateAdminSchedule } from '../../features/booking/validateAdminSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 
-const pricedDestinations = [...new Set(transferPrices.map(price => price.destination))]
-const airport = 'Dalaman Airport'
+
 const nextStatuses: Record<string, string[]> = {
   PENDING: ['CONFIRMED', 'CANCELLED'],
   CONFIRMED: ['COMPLETED', 'CANCELLED'],
@@ -31,9 +31,13 @@ export function BookingDetailPage() {
   const t = useAdminCopy()
   const location = useLocation()
   const { bookingId } = useParams()
-  const { prices: currentPrices } = useTransferPrices()
   const id = Number(bookingId)
   const [booking, setBooking] = useState<Booking | null>(null)
+  const code = airportCode(booking?.pickUpLocation) ?? airportCode(booking?.dropOffLocation) ?? 'DLM'
+  const airport = airportNames[code]
+  const { prices: currentPrices, loading: pricesLoading } = useTransferPrices(!!booking, code)
+  const catalogue = code === 'DLM' ? transferPrices : currentPrices.filter(price => price.origin === code)
+  const pricedDestinations = [...new Set(catalogue.map(price => price.destination))]
   const [emailStatuses, setEmailStatuses] = useState<BookingEmailStatus[] | null>(null)
   const [emailError, setEmailError] = useState('')
   const [emailLoading, setEmailLoading] = useState(false)
@@ -102,7 +106,7 @@ export function BookingDetailPage() {
 
   const destination = draft ? (draft.pickUpLocation === airport ? draft.dropOffLocation : draft.pickUpLocation) : ''
   const routeValid = !!draft && (draft.pickUpLocation === airport) !== (draft.dropOffLocation === airport)
-  const selectedPrice = draft && routeValid
+  const selectedPrice = draft && routeValid && !pricesLoading
     ? currentPrices.find(price => price.destination === destination && price.vehicleId === draft.vehicleId)
     : undefined
   const capacityValid = !!draft && validateTransferSelection(draft, booking?.vehicleId) === null
@@ -129,7 +133,7 @@ export function BookingDetailPage() {
     if (scheduleError) { setError(scheduleError); setErrorAction('saving details'); return }
     const destination = draft.pickUpLocation === airport ? draft.dropOffLocation : draft.pickUpLocation
     const validRoute = (draft.pickUpLocation === airport) !== (draft.dropOffLocation === airport)
-    const priced = transferPrices.some(price => price.destination === destination && price.vehicleId === draft.vehicleId)
+    const priced = catalogue.some(price => price.destination === destination && price.vehicleId === draft.vehicleId)
     const fareChanged = draft.pickUpLocation !== booking.pickUpLocation
       || draft.dropOffLocation !== booking.dropOffLocation
       || draft.vehicleId !== booking.vehicleId

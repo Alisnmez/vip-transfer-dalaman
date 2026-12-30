@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { requestedAirport, regionalRoute, catalogueHost, previewHost, regionalStops } from '../src/features/booking/airportSelection.ts'
+import { requestedAirport, regionalRoute, catalogueHost, regionalBookingHost, previewHost, regionalStops } from '../src/features/booking/airportSelection.ts'
 import { initialTransferRoute } from '../src/features/booking/initialTransferRoute.ts'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { destinationLabel } from '../src/shared/localization/destinationLabels.ts'
@@ -41,6 +41,8 @@ test('airport catalogues are public and booking previews remain isolated, contai
   assert.equal(previewHost('dw-test-web-test.up.railway.app'), true)
   for (const host of ['dalamanway.com', 'www.dalamanway.com', 'dw-test-web-test.up.railway.app']) assert.equal(catalogueHost(host), true)
   for (const host of ['dalamanway.com.example.com', 'vip-transfer-dalaman-test.onrender.com', 'test.up.railway.app']) assert.equal(catalogueHost(host), false)
+  for (const host of ['dalamanway.com', 'www.dalamanway.com']) assert.equal(regionalBookingHost(host), true)
+  for (const host of ['dw-test-web-test.up.railway.app', 'dalamanway.com.example.com', 'other']) assert.equal(regionalBookingHost(host), false)
   for (const stops of Object.values(regionalStops)) {
     assert.equal(new Set(stops).size, 16)
     assert.ok(stops.every(stop => typeof stop === 'string'))
