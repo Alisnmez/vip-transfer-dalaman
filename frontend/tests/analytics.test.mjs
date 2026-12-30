@@ -163,6 +163,76 @@ const flowB = 'abcdef12-1234-1234-1234-123456789abc'
 const funnel = ['booking_started', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed', 'booking_passenger_step', 'booking_request_submitted']
 const events = () => window.dataLayer.filter(args => args[0] === 'event')
 
+test('all eight regional campaigns survive a consented route to booking without exposing the URL', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    for (const pair of ['uk-dlm','de-ayt','tr-bjv','uk-ayt','uk-bjv','tr-dlm','tr-ayt','de-dlm']) {
+      const path = pair.startsWith('tr') ? '/tr/routes' : '/routes'
+      window.location = { hostname: 'dalamanway.com', pathname: path, search: '?utm_source=google&utm_medium=cpc&utm_campaign=dw-' + pair + '-routes-27&gclid=PRIVATE' }
+      analytics.setAnalyticsConsent(true)
+      window.location = { hostname: 'dalamanway.com', pathname: '/booking', search: '' }
+      analytics.trackBookingStage('booking_started', flowA)
+      assert.equal(events().at(-1)[2].dw_campaign, pair.replace('-', '_') + '_routes_27')
+      analytics.setAnalyticsConsent(false)
+    }
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE|gclid|utm_|dw-.*-routes-27/)
+  } finally { await cleanup() }
+})
+
+test('only the first explicit combined choice on a direct German booking can classify the current document landing', async () => {
+  const landing = 'https://dalamanway.com/de/routes/marmaris?utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-pilot&gclid=PRIVATE'
+  for (const [mode, expected] of [['both','de'], ['analytics'], ['rejected'], ['different'], ['duplicate'], ['later'], ['external'], ['retagged']]) {
+    const { analytics, cleanup } = await setup()
+    try {
+      let reads = 0
+      window.performance = { getEntriesByType: () => {
+        reads++
+        return [{ type: 'navigate', name: mode === 'external' ? landing.replace('dalamanway.com', 'example.org')
+          : mode === 'duplicate' ? landing + '&utm_campaign=PRIVATE' : landing }]
+      } }
+      window.history = { state: { idx: mode === 'later' ? 2 : 1 } }
+      window.location = new URL('https://dalamanway.com/de/booking?destination=' + (mode === 'different' ? 'Fethiye' : 'Marmaris(Any%20Hotel)') +
+        (mode === 'retagged' ? '&utm_medium=email' : ''))
+      analytics.trackPublicPage('/de/booking')
+      if (mode === 'rejected') analytics.setAnalyticsConsent(false)
+      assert.equal(reads, 0)
+      assert.equal(sessionStorage.length, 0)
+      analytics.setAnalyticsConsent(true, mode !== 'analytics')
+      if (['analytics','rejected'].includes(mode)) assert.equal(reads, 0)
+      assert.equal(events()[0][2].dw_campaign, expected)
+      assert.equal(window.dataLayer.find(e => e[0] === 'config')[2].page_location, 'https://dalamanway.com/de/booking')
+      assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|Marmaris|utm_|gclid|dw-de-dlm/)
+      analytics.setAnalyticsConsent(false)
+      analytics.setAnalyticsConsent(true, true)
+      assert.equal(events().at(-1)[2].dw_campaign, undefined)
+    } finally { await cleanup() }
+  }
+})
+
+test('first step progress, bounded blocker and booking value are consented and never replayed', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    analytics.setAnalyticsConsent(true)
+    for (const stage of ['booking_date_entered','booking_time_entered','booking_transfer_continue']) {
+      assert.equal(analytics.trackBookingStage(stage, flowA), true)
+      assert.equal(analytics.trackBookingStage(stage, flowA), false)
+    }
+    analytics.trackBookingStage('booking_transfer_invalid', flowA, 'pickup_date')
+    assert.equal(events().at(-1)[2].dw_blocker, 'pickup_date')
+    analytics.trackBookingStage('booking_request_submitted', flowA, 42.5)
+    assert.equal(events().at(-1)[2].value, undefined)
+    analytics.setAnalyticsConsent(true, true)
+    assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA, 42.5), false)
+    analytics.trackBookingStage('booking_transfer_invalid', flowB, 'PRIVATE')
+    assert.equal(events().at(-1)[2].dw_blocker, undefined)
+    analytics.trackBookingStage('booking_request_submitted', flowB, 42.5)
+    assert.equal(events().at(-1)[2].value, 42.5)
+    assert.equal(events().at(-1)[2].currency, 'GBP')
+    assert.doesNotMatch(JSON.stringify(sessionStorage.getItem('vip-analytics-flow:' + flowB)), /42\.5|PRIVATE/)
+    assert.doesNotMatch(JSON.stringify(events()), /PRIVATE/)
+  } finally { await cleanup() }
+})
+
 test('consented UTM classification and all booking stages are bounded and emitted once, not click or booking IDs', async () => {
   const { analytics, cleanup, scripts } = await setup()
   try {

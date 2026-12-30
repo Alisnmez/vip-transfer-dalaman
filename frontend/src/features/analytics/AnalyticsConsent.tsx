@@ -5,31 +5,31 @@ import { savedAnalyticsChoice, setAnalyticsConsent } from './analytics'
 const consentCopy = {
   en: {
     preference: 'Analytics preference', title: 'Optional website analytics',
-    description: 'Google Analytics uses cookies to measure visits and booking steps. “Allow both” also lets Google Ads use cookies and click IDs to match bookings to ads. No personalised ads. Change your choice in Cookie settings.',
+    description: 'Google Analytics uses cookies to measure visits and booking steps. “Allow both” also measures quoted fares and lets Google Ads match bookings to ads using cookies and click IDs. No personalised ads. Change your choice in Cookie settings.',
     both: 'Allow both',
     acceptAnalytics: 'Accept analytics', reject: 'Reject',
   },
   de: {
     preference: 'Analyse-Einstellungen', title: 'Optionale Website-Analyse',
-    description: 'Google Analytics misst Besuche und Buchungsschritte mit Cookies. Mit „Beides erlauben“ darf Google Ads auch Cookies und Klick-IDs nutzen, um Buchungen Anzeigen zuzuordnen. Keine personalisierte Werbung. Änderung in den Cookie-Einstellungen.',
+    description: 'Google Analytics misst Besuche und Buchungsschritte mit Cookies. „Beides erlauben“ erfasst auch den Buchungswert und ordnet Buchungen über Cookies und Klick-IDs Google Ads zu. Keine personalisierte Werbung. Änderung in den Cookie-Einstellungen.',
     both: 'Beides erlauben',
     acceptAnalytics: 'Analyse zulassen', reject: 'Ablehnen',
   },
   ru: {
     preference: 'Настройки аналитики', title: 'Необязательная аналитика сайта',
-    description: 'Google Analytics использует файлы cookie для анализа посещений и этапов бронирования. «Разрешить оба» также позволяет Google Ads связывать бронирования с рекламой с помощью файлов cookie и идентификаторов кликов. Без персонализации рекламы. Выбор можно изменить в настройках cookie.',
+    description: 'Google Analytics использует cookie для анализа посещений и этапов бронирования. «Разрешить оба» также позволяет учитывать стоимость брони и связывать её с Google Ads через cookie и ID кликов. Без персонализации рекламы. Выбор можно изменить в настройках cookie.',
     both: 'Разрешить оба',
     acceptAnalytics: 'Разрешить аналитику', reject: 'Отклонить',
   },
   tr: {
     preference: 'Analitik tercihi', title: 'İsteğe bağlı site analitiği',
-    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını çerezlerle ölçer. “İkisine de izin ver” seçeneği, Google Ads’in çerezleri ve tıklama kimliklerini kullanarak talepleri reklamlarla eşleştirmesine de izin verir. Reklamlar kişiselleştirilmez. Tercihini çerez ayarlarından değiştirebilirsin.',
+    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını çerezlerle ölçer. “İkisine de izin ver” seçeneğiyle rezervasyon tutarı da ölçülür. Google Ads, çerezler ve tıklama kimlikleriyle rezervasyonları reklamlarla eşleştirebilir. Kişiselleştirme yoktur. Tercihini çerez ayarlarından değiştirebilirsin.',
     both: 'İkisine de izin ver',
     acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet',
   },
   lt: {
     preference: "Analitikos nuostatos", title: "Pasirenkama svetainės analitika",
-    description: '„Google Analytics“ slapukais matuoja apsilankymus ir užsakymo veiksmus. Pasirinkus „Leisti abu“, „Google Ads“ taip pat gali naudoti slapukus ir paspaudimų ID užsakymams susieti su reklama. Reklama nesuasmeninama. Pasirinkimą keiskite slapukų nustatymuose.',
+    description: '„Google Analytics“ slapukais matuoja apsilankymus ir užsakymo veiksmus. „Leisti abu“ taip pat leidžia matuoti užsakymo vertę ir pagal slapukus bei paspaudimų ID susieti užsakymus su „Google Ads“ reklama. Reklama nesuasmeninama. Pasirinkimą keiskite slapukų nustatymuose.',
     both: 'Leisti abu',
     acceptAnalytics: "Leisti analitiką", reject: "Atmesti",
   },

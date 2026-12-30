@@ -248,7 +248,7 @@ export function BookingConfirmationPage() {
       saveReceiptToStorages(savedReceipt, availableReceiptStorages())
       if (flow) markBookingFlowComplete(flow)
       setReceipt(savedReceipt)
-      trackBookingStage('booking_request_submitted', flow)
+      trackBookingStage('booking_request_submitted', flow, booking.price === quote.total ? booking.price : undefined)
       try {
         sessionStorage.removeItem('bookingTransferInfo')
         sessionStorage.removeItem('bookingPassengerInfo')

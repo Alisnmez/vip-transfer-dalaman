@@ -564,6 +564,16 @@ for (const [slug, value] of [['marmaris', destination], ['fethiye', 'Fethiye Cit
     await page.getByRole('button', { name: 'Weiter zu den Fahrgastdaten' }).click()
     await expect(page.getByLabel(/Vorname/).first()).toBeVisible()
     expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('bookingTransferInfo')).dropOffLocation)).toBe(value)
+    const phone = page.locator('#passenger-phone')
+    const code = phone.locator('..').locator('select')
+    await phone.fill(slug === 'marmaris' ? '+49 (0)151 00000000' : '004915100000000')
+    await expect(code).toHaveValue('+49')
+    await phone.fill('00447700900982')
+    await expect(code).toHaveValue('+44')
+    await code.selectOption('+90')
+    await phone.fill('+49 151 00000000')
+    await expect(code).toHaveValue('+90')
+    expect(await page.evaluate(() => (window.dataLayer ?? []).length)).toBe(0)
   })
 }
 
