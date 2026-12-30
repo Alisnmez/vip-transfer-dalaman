@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { requestedAirport, previewHost, previewStops } from '../src/features/booking/airportSelection.ts'
+import { requestedAirport, regionalRoute, previewHost, regionalStops } from '../src/features/booking/airportSelection.ts'
 import { initialTransferRoute } from '../src/features/booking/initialTransferRoute.ts'
 import { transferPrices } from '../src/features/booking/pricing.ts'
 import { destinationLabel } from '../src/shared/localization/destinationLabels.ts'
@@ -36,14 +36,23 @@ test('only absent or explicit Dalaman origins use the current tariff, duplicates
   for (const value of ['?origin=BJV&destination=Bitez', '?origin=Milas-Bodrum+Airport']) assert.equal(requestedAirport(value), 'BJV')
 })
 
-test('airport previews are TEST only, contain distinct place names and do not add fare rows', () => {
+test('airport catalogues are TEST only, contain distinct place names and do not alter DLM', () => {
   for (const host of ['dalamanway.com', 'www.dalamanway.com', 'test.up.railway.app']) assert.equal(previewHost(host), false)
   assert.equal(previewHost('dw-test-web-test.up.railway.app'), true)
-  for (const stops of Object.values(previewStops)) {
-    assert.equal(new Set(stops).size, 6)
+  for (const stops of Object.values(regionalStops)) {
+    assert.equal(new Set(stops).size, 16)
     assert.ok(stops.every(stop => typeof stop === 'string'))
   }
-  assert.ok(previewStops.AYT.includes('Kaş'))
-  assert.ok(previewStops.BJV.includes('Bodrum'))
+  assert.ok(regionalStops.AYT.includes('Kaş'))
+  assert.ok(regionalStops.BJV.includes('Bodrum Town Centre'))
   assert.equal(keys.includes('Bodrum'), false)
+})
+
+test('changing airports clears the old draft and keeps directions only for matching endpoints', () => {
+  assert.deepEqual(regionalRoute('AYT', null, draft), { pickUpLocation: 'Antalya Airport', dropOffLocation: '' })
+  const inbound = { pickUpLocation: 'Side', dropOffLocation: 'Antalya Airport' }
+  assert.deepEqual(regionalRoute('AYT', null, inbound), inbound)
+  assert.deepEqual(regionalRoute('BJV', 'Side', inbound), { pickUpLocation: 'Milas-Bodrum Airport', dropOffLocation: '' })
+  assert.equal(regionalRoute('BJV', 'Bodrum', inbound).dropOffLocation, 'Bodrum Town Centre')
+  assert.equal(regionalRoute('AYT', 'Kalkan', inbound).dropOffLocation, 'Kalkan')
 })

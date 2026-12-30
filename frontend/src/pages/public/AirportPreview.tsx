@@ -1,13 +1,19 @@
 import { Link } from 'react-router-dom'
-import { previewHost, previewStops, type AirportChoice } from '../../features/booking/airportSelection'
+import { useState } from 'react'
+import { useBookingCopy } from '../../shared/localization/bookingCopy'
+import { normalizeDestinationSearch } from '../../shared/localization/destinationSearch'
+import { bookingVehicles } from '../../features/booking/bookingVehicles'
+import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { PriceDisplay } from '../../components/PriceDisplay'
+import { airportNames, previewHost, regionalStops, type AirportChoice } from '../../features/booking/airportSelection'
 import { useLanguage } from '../../shared/localization/language'
 
 const copy = {
-  en: { airport: 'Airport', centre: 'Bodrum town centre', draft: 'Route preview', unavailable: 'Online fares and bookings are unavailable for this airport.', choose: 'Choose a departure airport', routes: 'View Dalaman routes', unknown: 'Check the airport in your link.' },
-  tr: { airport: 'Havalimanı', centre: 'Bodrum Merkez', draft: 'Rota önizlemesi', unavailable: 'Bu havalimanı için henüz fiyat ve çevrim içi rezervasyon yok.', choose: 'Kalkış havalimanını seçin', routes: 'Dalaman rotalarını göster', unknown: 'Bağlantıdaki havalimanını kontrol edin.' },
-  de: { airport: 'Flughafen', centre: 'Bodrum Zentrum', draft: 'Streckenvorschau', unavailable: 'Für diesen Flughafen sind noch keine Preise oder Onlinebuchungen verfügbar.', choose: 'Abflughafen auswählen', routes: 'Strecken ab Dalaman ansehen', unknown: 'Bitte prüfen Sie den Flughafen im Link.' },
-  ru: { airport: 'Аэропорт', centre: 'Центр Бодрума', draft: 'Предпросмотр маршрутов', unavailable: 'Для этого аэропорта пока нет цен и онлайн-бронирования.', choose: 'Выберите аэропорт отправления', routes: 'Маршруты из Даламана', unknown: 'Проверьте аэропорт в ссылке.' },
-  lt: { airport: 'Oro uostas', centre: 'Bodrumo centras', draft: 'Maršrutų peržiūra', unavailable: 'Šio oro uosto kelionių kainos ir užsakymai internetu dar nepasiekiami.', choose: 'Pasirinkite išvykimo oro uostą', routes: 'Dalamano maršrutai', unknown: 'Patikrinkite nuorodoje nurodytą oro uostą.' },
+  en: { airport: 'Airport', draft: 'Route preview', unavailable: 'Online fares and bookings are unavailable for this airport.', choose: 'Choose a departure airport', routes: 'View Dalaman routes', unknown: 'Check the airport in your link.' },
+  tr: { airport: 'Havalimanı', draft: 'Rota önizlemesi', unavailable: 'Bu havalimanı için henüz fiyat ve çevrim içi rezervasyon yok.', choose: 'Kalkış havalimanını seçin', routes: 'Dalaman rotalarını göster', unknown: 'Bağlantıdaki havalimanını kontrol edin.' },
+  de: { airport: 'Flughafen', draft: 'Streckenvorschau', unavailable: 'Für diesen Flughafen sind noch keine Preise oder Onlinebuchungen verfügbar.', choose: 'Abflughafen auswählen', routes: 'Strecken ab Dalaman ansehen', unknown: 'Bitte prüfen Sie den Flughafen im Link.' },
+  ru: { airport: 'Аэропорт', draft: 'Предпросмотр маршрутов', unavailable: 'Для этого аэропорта пока нет цен и онлайн-бронирования.', choose: 'Выберите аэропорт отправления', routes: 'Маршруты из Даламана', unknown: 'Проверьте аэропорт в ссылке.' },
+  lt: { airport: 'Oro uostas', draft: 'Maršrutų peržiūra', unavailable: 'Šio oro uosto kelionių kainos ir užsakymai internetu dar nepasiekiami.', choose: 'Pasirinkite išvykimo oro uostą', routes: 'Dalamano maršrutai', unknown: 'Patikrinkite nuorodoje nurodytą oro uostą.' },
 }
 
 const airports = { DLM: 'Dalaman', AYT: 'Antalya', BJV: 'Milas–Bodrum' } as const
@@ -28,28 +34,79 @@ export function AirportLinks({ selected }: { selected: AirportChoice }) {
   </nav>
 }
 
-// Do not mount price, coupon or passenger components when the airport has no published fares.
 export function AirportPreview({ airport }: { airport: Exclude<AirportChoice, 'DLM'> }) {
   const { language } = useLanguage()
   const labels = copy[language]
-  const showStops = airport !== 'invalid' && previewHost(window.location.hostname)
-  return <main className="min-h-screen bg-background" data-airport-preview={airport}>
+  if (airport !== 'invalid' && previewHost(window.location.hostname)) {
+    return <RegionalRoutes airport={airport} key={airport} />
+  }
+  return <main className="min-h-screen bg-background px-5 pt-28 text-admin-primary" data-airport-preview="invalid">
     <meta name="robots" content="noindex,nofollow" />
-    <section className="bg-admin-primary px-5 pb-12 pt-28 text-white">
-      <div className="mx-auto max-w-4xl">
-        <p className="text-sm font-bold">{showStops ? labels.draft : labels.airport}</p>
-        <h1 className="mt-3 text-3xl font-bold text-white">{airport === 'invalid' ? labels.unknown : airports[airport] + ' (' + airport + ')'}</h1>
-        <p className="mt-3 text-base text-white" role="status">{labels.unavailable}</p>
+    <h1 className="text-2xl font-bold">{labels.unknown}</h1>
+    <p className="mt-3" role="status">{labels.unavailable}</p>
+    <Link className="mt-6 inline-flex min-h-12 items-center rounded-lg bg-admin-primary px-5 py-3 font-bold text-white" to={language === 'tr' ? '/tr/routes' : '/routes'}>{labels.routes}</Link>
+  </main>
+}
+
+function RegionalRoutes({ airport }: { airport: 'AYT' | 'BJV' }) {
+  const { language } = useLanguage()
+  const t = useBookingCopy()
+  const [query, setQuery] = useState('')
+  const [vehicle, setVehicle] = useState('')
+  const [trip, setTrip] = useState<'one-way' | 'round-trip'>('one-way')
+  const { prices, loading, error, refresh, findPriceDisplay } = useTransferPrices(true, airport)
+  const fleet = bookingVehicles.filter(v => prices.some(p => p.vehicleId === v.id))
+  const search = normalizeDestinationSearch(query, language)
+  const matches = regionalStops[airport].filter(town =>
+    [town, t(town)].some(label => normalizeDestinationSearch(label, language).includes(search))
+    && prices.some(p => p.destination === town && (!vehicle || p.vehicleId === vehicle)))
+  const field = 'min-h-12 min-w-0 w-full rounded-lg border border-outline-variant bg-white px-3 text-base text-admin-primary'
+  return <main className="min-h-screen bg-background text-admin-primary" data-airport-preview={airport}>
+    <meta name="robots" content="noindex,nofollow" />
+    <section className="bg-admin-primary px-5 py-10 text-white">
+      <div className="mx-auto max-w-6xl">
+        <Link className="inline-flex min-h-11 items-center text-sm font-bold text-white underline" to={language === 'tr' ? '/tr' : '/'}>← DalamanWay</Link>
+        <h1 className="mt-4 text-3xl font-bold text-white">{t(airportNames[airport])} ({airport})</h1>
         <AirportLinks selected={airport} />
+        <p className="mt-4 text-sm text-white">{t('TEST only. No booking will be submitted.')}</p>
       </div>
     </section>
-    <div className="mx-auto max-w-4xl px-5 py-8">
-      {showStops && <ul className="mb-6 grid gap-3 sm:grid-cols-2">
-        {previewStops[airport].map(stop => <li className="rounded-xl border border-outline-variant bg-white p-4 font-semibold text-admin-primary" key={stop}>
-          {airport} <span aria-hidden="true">→</span> {stop === 'Bodrum' ? labels.centre : stop}
-        </li>)}
-      </ul>}
-      <Link className="inline-flex min-h-12 items-center rounded-lg bg-admin-primary px-5 py-3 font-bold text-white" to={language === 'tr' ? '/tr/routes' : '/routes'}>{labels.routes}</Link>
-    </div>
+    <section className="mx-auto max-w-6xl px-5 py-8">
+      <div className="mb-6 grid gap-3 md:grid-cols-3">
+        <input type="search" aria-label={t('Search destinations')} placeholder={t('Search destinations')} className={field}
+          value={query} onChange={event => setQuery(event.target.value)} />
+        <select aria-label={t('Vehicle')} className={field} value={vehicle} onChange={event => setVehicle(event.target.value)}>
+          <option value="">{t('All vehicles')}</option>
+          {fleet.map(v => <option value={v.id} key={v.id}>{v.name}</option>)}
+        </select>
+        <select aria-label={t('Trip Type')} className={field} value={trip}
+          onChange={event => setTrip(event.target.value === 'round-trip' ? 'round-trip' : 'one-way')}>
+          <option value="one-way">{t('One way per vehicle')}</option>
+          <option value="round-trip">{t('Return total per vehicle')}</option>
+        </select>
+      </div>
+      {loading ? <p role="status">{t('Loading current prices...')}</p>
+        : error ? <div role="alert">{t(error)} <button type="button" onClick={refresh} className="font-bold underline">{t('Refresh prices')}</button></div>
+        : !matches.length ? <p role="status">{t('No matching destinations.')}</p>
+        : <ul className="grid gap-5 md:grid-cols-2">
+          {matches.map(town => <li key={town} data-town={town} className="min-w-0 rounded-xl border border-outline-variant bg-white p-4 shadow-sm">
+            <h2 className="mb-3 text-xl font-bold">{airport} → {t(town)}</h2>
+            {fleet.map(v => {
+              const price = findPriceDisplay(town, v.id, trip)
+              if (!price || (vehicle && vehicle !== v.id)) return null
+              const params = new URLSearchParams({ origin: airport, destination: town, vehicle: v.id, tripType: trip })
+              return <div key={v.id} data-vehicle={v.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant py-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-sm font-bold">{v.name}</span>
+                  <PriceDisplay {...price} compact />
+                </div>
+                <Link className="inline-flex min-h-11 items-center rounded-lg bg-admin-primary px-4 py-2 text-sm font-semibold text-white"
+                  aria-label={t('Choose transfer') + ' · ' + t(town) + ' · ' + v.name}
+                  to={(language === 'tr' ? '/tr/booking?' : '/booking?') + params}>{t('Choose transfer')} →</Link>
+              </div>
+            })}
+          </li>)}
+        </ul>}
+    </section>
   </main>
 }

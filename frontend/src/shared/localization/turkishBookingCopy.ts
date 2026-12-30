@@ -1,5 +1,15 @@
 // Turkish booking catalogue. English message keys match the existing booking copy.
 export const turkishBookingCopy: ReadonlyMap<string, string> = new Map([
+  ["Trip Type","Yolculuk türü"],
+  ["Airport","Havalimanı"],
+  ["Antalya Airport","Antalya Havalimanı"],
+  ["Milas-Bodrum Airport","Milas-Bodrum Havalimanı"],
+  ["Bodrum Town Centre","Bodrum Merkez"],
+  ["TEST only. No booking will be submitted.","Yalnızca TEST. Rezervasyon oluşturulmaz."],
+  ["Search destinations","Varış noktası ara"],
+  ["All vehicles","Tüm araçlar"],
+  ["No matching destinations.","Eşleşen varış noktası yok."],
+  ["Choose transfer","Transfer seç"],
   ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Ad ve soyad en az ikişer harf içermelidir. Rakam veya simge kullanmayın."],
   ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Rezervasyon talebiniz alındı ancak rezervasyon kodunuz görüntülenemedi. Yeni bir rezervasyon yapmadan destek ekibimizle iletişime geçin."],
   ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.", "Birleşik Krallık telefon numaranızı kontrol edin. 07700 900982 veya +44 7700 900982 biçiminde girebilirsiniz."],

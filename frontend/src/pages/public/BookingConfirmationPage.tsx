@@ -16,6 +16,7 @@ import { PriceDisplay } from '../../components/PriceDisplay'
 import { createBooking, request } from '../../features/booking/api'
 import { bookingScheduleLabel, bookingStatus, bookingStatusMessage, formatCurrency } from '../../features/booking/formatters'
 import { BookingApiError, bookingErrorMessage } from '../../features/booking/api/errors'
+import { airportCode, airportNames } from '../../features/booking/airportSelection'
 import { campaignPricingChangeEvent, useTransferPrices } from '../../features/booking/useTransferPrices'
 import { validateBookingDetails } from '../../features/booking/validateBookingDetails'
 import type { TransferDetails, PassengerDetails } from '../../features/booking/validateBookingDetails'
@@ -73,7 +74,10 @@ export function BookingConfirmationPage() {
   const flow = bookingFlowId(useLocation().state)
   const completedReceipt = useOutletContext<BookingReceipt | null>()
   const [receipt, setReceipt] = useState<BookingReceipt | null>(() => completedReceipt ?? readReceipt(flow))
-  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(receipt === null)
+  const [transfer] = useState<TransferDetails>(() => readSavedDetails<TransferDetails>('bookingTransferInfo'))
+  const airport = airportCode(transfer.pickUpLocation) ?? airportCode(transfer.dropOffLocation) ?? 'DLM'
+  const readOnly = airport !== 'DLM'
+  const { findPrice: findTransferPrice, loading: pricesLoading, error: pricesError, refresh: refreshPrices } = useTransferPrices(receipt === null, airport)
 
   useLayoutEffect(() => {
     if (receipt !== null) window.scrollTo(0, 0)
@@ -82,7 +86,6 @@ export function BookingConfirmationPage() {
   const [error, setError] = useState('')
   const [submissionUncertain, setSubmissionUncertain] = useState(false)
 
-  const [transfer] = useState<TransferDetails>(() => readSavedDetails<TransferDetails>('bookingTransferInfo'))
   const [passenger] = useState<PassengerDetails>(() => readSavedDetails<PassengerDetails>('bookingPassengerInfo'))
   const analyticsAllowed = useAnalyticsConsent()
   useEffect(() => {
@@ -91,7 +94,7 @@ export function BookingConfirmationPage() {
   }, [analyticsAllowed, flow, receipt, transfer, passenger])
 
   const display = (v: unknown) => v == null || v === '' ? t('Not provided') : String(v)
-  const routeDestination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
+  const routeDestination = transfer.pickUpLocation === airportNames[airport] ? transfer.dropOffLocation : transfer.dropOffLocation === airportNames[airport] ? transfer.pickUpLocation : ''
   const catalogPrice = routeDestination && transfer.vehicleId && transfer.tripType ? findTransferPrice(routeDestination, transfer.vehicleId, transfer.tripType) : null
   const [coupon, setCoupon] = useState(() => (new URLSearchParams(window.location.search).get('coupon') || '').trim().toUpperCase())
   const [couponDraft, setCouponDraft] = useState(coupon)
@@ -157,7 +160,7 @@ export function BookingConfirmationPage() {
   const returnSchedule = transfer.returnDate && transfer.returnTime ? transfer.returnDate + ' ' + transfer.returnTime : t("Not provided")
 
   function handleConfirm() {
-    if (!detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null || !quote || quoteLoading || quoteError || couponPending) return
+    if (readOnly || !detailsAccepted || receipt !== null || pricesLoading || pricesError || catalogPrice === null || !quote || quoteLoading || quoteError || couponPending) return
     void run(async () => {
     setError('')
     setSubmissionUncertain(false)
@@ -466,7 +469,7 @@ export function BookingConfirmationPage() {
               <h2 className="font-title-md text-title-md">{t("Payment Information")}</h2>
             </div>
             <div className="flex-grow space-y-4">
-              <CashPaymentSummary amountGbp={finalPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
+              <CashPaymentSummary amountGbp={finalPrice} tripType={transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'} startsAtAirport={!!airportCode(transfer.pickUpLocation)} />
               <p className="font-label-sm text-on-surface-variant">
                 {t("Your booking will be confirmed after a successful save. No separate operator approval is required.")}
               </p>
@@ -490,11 +493,12 @@ export function BookingConfirmationPage() {
             </label>
             {error && <p role="alert" className="text-error">{t(error)}</p>}
             {submissionUncertain && <p role="status" className="max-w-lg text-sm text-on-surface-variant">{t("The request may have reached us. Keep this page open. You can retry using the same button; the booking reference key is reused for this request. If you remain unsure, contact support before starting a new booking.")}</p>}
+            {readOnly && <p role="status" className="font-semibold text-admin-primary">{t('TEST only. No booking will be submitted.')}</p>}
             <ProcessingButton
               processing={processing}
               processingLabel={t("PROCESSING...")}
               className="w-full md:w-auto px-12 py-5 bg-admin-primary text-on-primary font-title-md text-title-md rounded-full shadow-lg hover:shadow-xl transition-standard active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
-              disabled={!detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null || !quote || quoteLoading || !!quoteError || couponPending}
+              disabled={readOnly || !detailsAccepted || processing || receipt !== null || pricesLoading || !!pricesError || catalogPrice === null || !quote || quoteLoading || !!quoteError || couponPending}
               onClick={handleConfirm}
               type="button"
             >

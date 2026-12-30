@@ -1,3 +1,4 @@
+import { airportCode, airportNames, regionalStops } from './airportSelection.ts'
 import { findTransferPrice, transferVehicles } from './pricing.ts'
 import { bookingVehicles } from './bookingVehicles.ts'
 
@@ -12,7 +13,8 @@ export type TransferSelection = {
 }
 
 export function validateTransferSelection(transfer: TransferSelection, savedVehicleId?: string | null): string | null {
-  const airport = 'Dalaman Airport'
+  const code = airportCode(transfer.pickUpLocation) ?? airportCode(transfer.dropOffLocation)
+  const airport = code && airportNames[code]
   let destination: string | undefined
   if (transfer.pickUpLocation === airport) {
     destination = transfer.dropOffLocation
@@ -20,9 +22,10 @@ export function validateTransferSelection(transfer: TransferSelection, savedVehi
     destination = transfer.pickUpLocation
   }
 
-  if (!destination || !transfer.vehicleId ||
+  if (!code || !destination || !transfer.vehicleId ||
       (transfer.tripType !== 'one-way' && transfer.tripType !== 'round-trip') ||
-      findTransferPrice(destination, transfer.vehicleId, transfer.tripType) === null) {
+      (code === 'DLM' ? findTransferPrice(destination, transfer.vehicleId, transfer.tripType) === null
+        : !regionalStops[code].includes(destination))) {
     return 'Your route or vehicle is no longer available. Please return to the transfer step.'
   }
 

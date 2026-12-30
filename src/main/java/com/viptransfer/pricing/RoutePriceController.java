@@ -44,13 +44,19 @@ public class RoutePriceController {
 
     public record DisplayedPrice(String destination,String vehicleId,BigDecimal oneWay,BigDecimal roundTrip,long version,
         BigDecimal originalOneWay,BigDecimal originalRoundTrip,BigDecimal savingOneWay,BigDecimal savingRoundTrip,
-        BigDecimal tariffOneWay,BigDecimal tariffRoundTrip) {}
+        BigDecimal tariffOneWay,BigDecimal tariffRoundTrip,
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL) String origin) {}
     @GetMapping
     @Transactional(readOnly = true)
     public List<DisplayedPrice> list(@RequestParam(name = "origin", required = false) List<String> origins) {
         // Keep the legacy request without an origin. Never substitute DLM for an unpublished airport.
         if (origins != null && !origins.equals(List.of("DLM"))
                 && !origins.equals(List.of(TransferPricingService.DALAMAN_AIRPORT))) {
+            if (origins.size() == 1) {
+                String code = origins.get(0);
+                var rows = pricing.regionalPrices(code);
+                if (!rows.isEmpty()) return display(rows, code);
+            }
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported price catalogue origin.");
         }
         return list();
@@ -58,15 +64,21 @@ public class RoutePriceController {
 
     @Transactional(readOnly = true)
     public List<DisplayedPrice> list() {
+        return display(pricing.publishedPrices(), null);
+    }
+
+    private List<DisplayedPrice> display(List<TransferPricingService.PublishedPrice> catalogue, String origin) {
         var campaigns = offers == null ? List.<PricingOffer>of() : offers.findByPartnerIdIsNullAndActiveTrue();
         var now = java.time.Instant.now();
-        return pricing.publishedPrices().stream().map(row -> {
-            if (quotes == null) return new DisplayedPrice(row.destination(),row.vehicleId(),row.oneWay(),row.roundTrip(),row.version(),null,null,null,null,row.oneWay(),row.roundTrip());
-            var one = quotes.quote(row,"one-way",now,campaigns);
-            var round = quotes.quote(row,"round-trip",now,campaigns);
+        return catalogue.stream().map(row -> {
+            if (quotes == null) return new DisplayedPrice(row.destination(),row.vehicleId(),row.oneWay(),row.roundTrip(),row.version(),null,null,null,null,row.oneWay(),row.roundTrip(),origin);
+            var scoped = origin == null ? row : new TransferPricingService.PublishedPrice(
+                origin + ":" + row.destination(), row.vehicleId(), row.oneWay(), row.roundTrip(), row.version());
+            var one = quotes.quote(scoped,"one-way",now,campaigns);
+            var round = quotes.quote(scoped,"round-trip",now,campaigns);
             return new DisplayedPrice(row.destination(),row.vehicleId(),one.total(),round.total(),row.version(),
                 one.discount().signum()>0?one.original():null,round.discount().signum()>0?round.original():null,
-                one.discount().signum()>0?one.discount():null,round.discount().signum()>0?round.discount():null,row.oneWay(),row.roundTrip());
+                one.discount().signum()>0?one.discount():null,round.discount().signum()>0?round.discount():null,row.oneWay(),row.roundTrip(),origin);
         }).toList();
     }
 

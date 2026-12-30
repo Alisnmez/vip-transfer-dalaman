@@ -138,12 +138,21 @@ for (const width of [390, 1280]) {
   })
 }
 
+const regional = JSON.parse(readFileSync(new URL('../../src/main/resources/regional-test-prices.json', import.meta.url), 'utf8'))
+function fares(code) {
+  return Object.entries(regional[code]).flatMap(([destination, vehicles]) =>
+    Object.entries(vehicles).map(([vehicleId, oneWay]) => ({ origin: code, destination, vehicleId, oneWay, roundTrip: 2 * oneWay, version: -1 })))
+}
+
 for (const width of [390, 1280]) {
-  test('Dalaman search accepts Turkish spelling and isolates AYT and BJV at ' + width, async ({ page }) => {
-    const base = 'http://127.0.0.1:4173'
+  test('Dalaman search and regional fleet, return and airport switch at ' + width, async ({ page }) => {
+    await page.route('**/route-prices?origin=*', route => {
+      const code = new URL(route.request().url()).searchParams.get('origin')
+      return route.fulfill({ json: fares(code) })
+    })
     await page.setViewportSize({ width, height: 900 })
     await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
-    await page.goto(base + '/routes')
+    await page.goto('http://127.0.0.1:4173/routes')
     const results = page.locator('#all-routes article')
     const search = page.locator('#all-routes input[type=search]')
     for (const [q, key] of [['Kaş', 'Kas'], ['Ölü Deniz', 'Oludeniz'], ['Kalkan', 'Kalkan']]) {
@@ -155,35 +164,62 @@ for (const width of [390, 1280]) {
     await expect(results).toHaveCount(14)
     for (const code of ['AYT', 'BJV']) {
       await page.locator('[data-airport-links] a[href*="origin=' + code + '"]').click()
-      const preview = page.locator('[data-airport-preview="' + code + '"]')
-      await expect(preview.locator('li')).toHaveCount(6)
-      await expect(preview).not.toContainText(/£|GBP|€/)
-      await expect(preview.locator('a[href*="booking"]')).toHaveCount(0)
+      const list = page.locator('[data-airport-preview="' + code + '"]')
+      await expect(list.locator('li')).toHaveCount(16)
+      await expect(list.locator('[data-vehicle]')).toHaveCount(fares(code).length)
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     }
     await page.goBack()
-    await expect(page.locator('[data-airport-preview="AYT"]')).toBeVisible()
-    await page.locator('[data-airport-links] a[href="/routes"]').click()
-    await expect(results).toHaveCount(59)
+    const preview = page.locator('[data-airport-preview="AYT"]')
+    await preview.getByRole('searchbox').fill('Kas')
+    await expect(preview.locator('li')).toHaveCount(1)
+    await preview.getByRole('searchbox').fill('Side')
+    await preview.getByRole('combobox').last().selectOption('round-trip')
+    const row = preview.locator('[data-town="Side"] [data-vehicle="premium-vip-minivan"]')
+    await expect(row).toContainText('£84')
+    await row.locator('a').click()
+    await expect(page.locator('#booking-pickup')).toHaveValue('Antalya Airport')
+    await expect(page.locator('#booking-destination')).toHaveValue('Side')
+    await expect(page.locator('[data-selected-fare]')).toContainText('£84')
+    await page.getByText('Swap pickup and destination', {exact:false}).first().click()
+    await expect(page.locator('#booking-destination')).toHaveValue('Antalya Airport')
+    await expect(page.locator('[data-selected-fare]')).toContainText('£84')
+    await page.locator('#booking-airport').selectOption('BJV')
+    await expect(page.locator('#booking-pickup')).toHaveValue('Milas-Bodrum Airport')
+    await expect(page.locator('#booking-destination')).toHaveValue('')
+    await expect(page.locator('[data-selected-fare]')).toHaveCount(0)
+    await page.locator('#booking-destination').selectOption('Bitez')
+    await expect(page.locator('[data-selected-fare]')).toContainText('£30.62')
+    await page.locator('#booking-airport').selectOption('DLM')
+    await expect(page.locator('#booking-pickup')).toHaveValue('Dalaman Airport')
+    await expect(page.locator('#booking-destination')).toHaveValue('')
   })
 }
 
-test('invalid airport links do not mount Dalaman quotes or booking inputs', async ({ page }) => {
+test('ambiguous and mismatched links cannot mount Dalaman quotes or booking inputs', async ({ page }) => {
   const requests = []
   page.on('request', request => {
     if (/route-prices|campaigns\/quote/.test(request.url())) requests.push(request.url())
   })
-  for (const [path, code] of [
-    ['/booking?origin=AYT&destination=Side', 'AYT'],
-    ['/tr/booking?origin=BJV&destination=Bitez', 'BJV'],
-    ['/routes/kalkan?origin=AYT', 'AYT'],
-    ['/booking/passenger?origin=BJV', 'BJV'],
-    ['/routes?origin=DLM&origin=BJV', 'invalid'],
-    ['/booking?origin=unknown', 'invalid'],
-  ]) {
+  for (const path of ['/routes/kalkan?origin=AYT', '/booking/passenger?origin=BJV',
+    '/routes?origin=DLM&origin=BJV', '/booking?origin=unknown', '/booking?origin=BJV&origin=AYT']) {
     await page.goto('http://127.0.0.1:4173' + path)
-    await expect(page.locator('[data-airport-preview="' + code + '"]')).toBeVisible()
+    await expect(page.locator('[data-airport-preview="invalid"]')).toBeVisible()
     await expect(page.locator('#booking-destination, #all-routes')).toHaveCount(0)
   }
   expect(requests).toEqual([])
+})
+
+test('old Dalaman response and delayed airport replies never supply a regional quote', async ({ page }) => {
+  await page.route('**/route-prices?origin=AYT', async route => {
+    await new Promise(resolve => setTimeout(resolve, 600))
+    await route.fulfill({ json: fares('AYT') }).catch(() => {})
+  })
+  await page.route('**/route-prices?origin=BJV', route => route.fulfill({ json: catalogue }))
+  await page.goto('http://127.0.0.1:4173/routes?origin=AYT')
+  await page.locator('[data-airport-links] a[href*="origin=BJV"]').click()
+  const scope = page.locator('[data-airport-preview="BJV"]')
+  await expect(scope.getByRole('alert')).toBeVisible()
+  await expect(scope.locator('a[href*="booking"]')).toHaveCount(0)
+  await expect(scope).not.toContainText('£')
 })

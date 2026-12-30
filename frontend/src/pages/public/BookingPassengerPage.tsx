@@ -18,6 +18,7 @@ import { validateTransferSelection } from '../../features/booking/validateTransf
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+import { airportCode, airportNames, airportQuery, requestedAirport } from '../../features/booking/airportSelection'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { isValidCashFare } from '../../features/booking/paymentTerms'
 import { PriceDisplay } from '../../components/PriceDisplay'
@@ -66,7 +67,7 @@ function readPassengerDraft(): SavedPassenger {
 function isAirportPickup(): boolean {
   try {
     const saved = JSON.parse(sessionStorage.getItem('bookingTransferInfo') || '{}')
-    return saved?.pickUpLocation === 'Dalaman Airport'
+    return !!airportCode(saved?.pickUpLocation)
   } catch {
     return true
   }
@@ -80,7 +81,9 @@ function focusInvalidContact(input: HTMLElement | null) {
 export function BookingPassengerPage() {
   const t = useBookingCopy()
   const navigate = useNavigate()
-  const { state: journeyState } = useLocation()
+  const { state: journeyState, search } = useLocation()
+  const origin = requestedAirport(search)
+  const suffix = origin === 'invalid' ? '' : airportQuery(origin)
   const flow = bookingFlowId(journeyState)
   const analyticsAllowed = useAnalyticsConsent()
   useEffect(() => {
@@ -213,7 +216,7 @@ export function BookingPassengerPage() {
       setError('Your browser could not save the passenger details. Please enable site storage and try again.')
       return false
     }
-    navigate('/booking/confirmation', { state: journeyState })
+    navigate('/booking/confirmation' + suffix, { state: journeyState })
     return true
   }
 
@@ -396,7 +399,7 @@ export function BookingPassengerPage() {
               <div className="mt-12 flex justify-between items-center border-t border-outline-variant pt-8">
                 <Link
                   className="flex items-center gap-2 px-6 py-3 border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface-variant hover:bg-slate-100 transition-colors active:scale-95"
-                  to="/booking" state={journeyState}
+                  to={'/booking' + suffix} state={journeyState}
                 >
                   <span translate="no" className="material-symbols-outlined text-base">
                     arrow_back
@@ -530,7 +533,6 @@ function FormField({
 function PassengerSummary() {
   const { language } = useLanguage()
   const t = useBookingCopy()
-  const { findPriceDisplay } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
   const [transfer] = useState<Record<string, unknown>>(() => {
     try {
@@ -541,7 +543,9 @@ function PassengerSummary() {
       return {}
     }
   })
-  const destination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
+  const airport = airportCode(transfer.pickUpLocation) ?? airportCode(transfer.dropOffLocation) ?? 'DLM'
+  const { findPriceDisplay } = useTransferPrices(true, airport)
+  const destination = transfer.pickUpLocation === airportNames[airport] ? transfer.dropOffLocation : transfer.dropOffLocation === airportNames[airport] ? transfer.pickUpLocation : ''
   const tripType = transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'
   const priceDisplay = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPriceDisplay(destination, transfer.vehicleId, tripType) : null
   const priceGbp = priceDisplay?.amount ?? null
@@ -586,7 +590,7 @@ function PassengerSummary() {
                 {priceDisplay && isValidCashFare(priceGbp) ? <PriceDisplay {...priceDisplay} /> : t("Price to be confirmed")}
               </div>
             </div>
-            <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
+            <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={!!airportCode(transfer.pickUpLocation)} />
             <div className="flex items-center gap-3 text-status-closed bg-white/5 p-3 rounded-lg">
               <span translate="no"
                 className="material-symbols-outlined"

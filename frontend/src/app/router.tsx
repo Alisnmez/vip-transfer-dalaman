@@ -36,7 +36,7 @@ const PartnersPage = lazy(() => import('../pages/admin/PartnersPage').then((modu
 const CampaignsPage = lazy(() => import('../pages/admin/CampaignsPage').then((module) => ({ default: module.CampaignsPage })))
 import { BookingConfirmationPage } from '../pages/public/BookingConfirmationPage'
 import { AirportPreview } from '../pages/public/AirportPreview'
-import { requestedAirport } from '../features/booking/airportSelection'
+import { previewHost, requestedAirport, savedAirport } from '../features/booking/airportSelection'
 import { BookingFormPage } from '../pages/public/BookingFormPage'
 import { BookingPassengerPage } from '../pages/public/BookingPassengerPage'
 import { BookingLookupPage } from '../pages/public/BookingLookupPage'
@@ -89,8 +89,14 @@ function BookingJourneyLayout() {
     return <Outlet context={receipt} />
   }
   const airport = requestedAirport(search)
-  if (airport !== 'DLM') return <AirportPreview airport={airport} />
-  return <Outlet />
+  if (airport === 'invalid' || (airport !== 'DLM' && !previewHost(window.location.hostname))) {
+    return <AirportPreview airport="invalid" />
+  }
+  if (/\/booking\/(passenger|confirmation)\/?$/i.test(pathname)) {
+    const saved = savedAirport()
+    if ((saved ?? 'DLM') !== airport) return <AirportPreview airport="invalid" />
+  }
+  return <Outlet key={airport} />
 }
 
 const translatedRoutes = routeLanguages.filter(language => language !== 'en').flatMap(language =>

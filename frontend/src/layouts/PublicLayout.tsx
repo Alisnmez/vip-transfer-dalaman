@@ -19,7 +19,7 @@ export function PublicLayout() {
   const path = pathname.toLowerCase().replace(/^\/tr(?=\/|$)/, '').replace(/\/+$/, '') || '/'
   const airport = requestedAirport(search)
   if (airport !== 'DLM' && /^\/(?:(?:de|ru)\/)?routes(?:\/|$)/.test(path)) {
-    return <AirportPreview airport={airport} />
+    return <AirportPreview key={airport} airport={path === '/routes' ? airport : 'invalid'} />
   }
   const protectMarketingCopy = marketingPages.has(path) || /^(?:\/(?:de|ru|tr))?\/routes\/[^/]+$/.test(path) || /^\/guides\/[^/]+$/.test(path)
   return (

@@ -71,6 +71,33 @@ class RoutePriceControllerTest {
     }
 
     @Test
+    void regionalTariffsAreOnlyEnabledInTheDedicatedTestEnvironment() throws Exception {
+        for (String[] target : List.of(new String[]{"dalamanway-test", "production"}, new String[]{"other", "test"})) {
+            var disabled = new TransferPricingService(mapper, repository, target[0], target[1]);
+            assertTrue(disabled.regionalPrices("AYT").isEmpty());
+            assertThrows(IllegalArgumentException.class, () -> disabled.calculatePrice("Antalya Airport", "Side", "premium-vip-minivan", "one-way", 2));
+        }
+        var active = new TransferPricingService(mapper, repository, "dalamanway-test", "test");
+        assertEquals(531, active.publishedPrices(List.of()).size());
+        for (String code : List.of("AYT", "BJV")) {
+            String airport = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
+            var rows = active.regionalPrices(code);
+            assertEquals(16, rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().count());
+            for (var row : rows) {
+                assertTrue(row.oneWay().signum() > 0 && row.oneWay().scale() <= 2);
+                assertEquals(row.oneWay(), active.calculatePrice(airport, row.destination(), row.vehicleId(), "one-way", 1));
+                assertEquals(row.oneWay().multiply(BigDecimal.valueOf(2)), active.calculatePrice(row.destination(), airport, row.vehicleId(), "round-trip", 1));
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Bitez", "vip-minivan", "one-way", 2));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Milas-Bodrum Airport", "Side", "premium-vip-minivan", "one-way", 2));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Milas-Bodrum Airport", "vip-minivan", "one-way", 2));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Side", "Antalya Airport", "maybach", "one-way", 2));
+        assertEquals("AYT:Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", "Antalya Airport"));
+        assertEquals("Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", AIRPORT));
+    }
+
+    @Test
     void foreignFaresCannotOverrideDalamanPricesOrVersionsInALoadedSnapshot() throws Exception {
         var pricing = new TransferPricingService(mapper);
         RoutePrice dalaman = existingRow("60.25", null, 7L);
