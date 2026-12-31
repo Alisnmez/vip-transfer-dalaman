@@ -804,6 +804,7 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   page.on('dialog', dialog => dialog.accept())
   await mark.first().click()
   await expect(mark).toHaveCount(1)
+  await expect(page.getByRole('article')).toHaveCount(1)
   await expect(results).toContainText('Return')
   expect(calls).toEqual([{ leg: 'outbound', body: { expectedPickup: '2027-01-01T10:15:00', pickupConfirmed: true, revision: 1 } }])
   const mail = page.getByRole('region', { name: 'Pickup email', exact: true })
@@ -835,6 +836,7 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   await expect(undo).toHaveCount(1)
   await page.getByRole('button', { name: '24-hour pickup confirmations' }).click()
   await expect(mark).toHaveCount(1)
+  await expect(page.getByRole('article')).toHaveCount(1)
   await expect(results).toContainText('Return')
   expect(calls.at(-1)).toEqual({ leg: 'return', body: { expectedPickup: '2027-01-01T16:15:00', pickupConfirmed: false, revision: 2 } })
   expect(requests.filter(r => r.path.startsWith('/bookings') && r.method !== 'GET')).toEqual([])
@@ -2973,6 +2975,7 @@ test('driver assignment records the agreed TL fee and displays the converted mar
   await fee.getByLabel('Fee for this journey').fill('2250')
   await fee.getByLabel('TL per £1').fill('60')
   await expect(fee).toContainText('£12.50')
+  await fee.screenshot({path:'test-results/fixture/driver-fee.png', animations:'disabled'})
   await page.getByRole('button', {name:'Save assignment'}).click()
   await expect.poll(() => writes.length).toBe(1)
   expect(writes[0].cost).toEqual({minor:225000, currency:'TRY', tryPerGbp:'60'})
@@ -2982,9 +2985,11 @@ test('driver assignment records the agreed TL fee and displays the converted mar
 test('receipts remain separate for both directions and require explicit confirmation on mobile', async ({page}) => {
   await adminFixture(page)
   const rows = ['outbound','return'].map((leg,index) => ({
-    bookingId:901, leg, pickup:'Airport', destination:'Hotel', pickupTime:'2026-12-01T10:00',
-    driver:index ? 'Second driver' : 'First driver', phone:'123', plate:'Test', farePence:5000,
-    cost:{minor:3750,currency:'GBP',tryPerGbp:null}, amountPence:1250, review:false,
+    bookingId:901, leg, pickup:index ? 'Marmaris' : 'Dalaman Airport', destination:index ? 'Dalaman Airport' : 'Marmaris',
+    pickupTime:index ? '2026-12-08T15:00' : '2026-12-01T10:00',
+    driver:index ? 'Demo B' : 'Demo A', phone:'', plate:'', farePence:5000,
+    cost:index ? {minor:216000,currency:'TRY',tryPerGbp:'60'} : {minor:3750,currency:'GBP',tryPerGbp:null},
+    amountPence:index ? 1400 : 1250, review:false,
     revision:0, dispatchRevision:1, receivedAt:null,
   }))
   const writes = []
@@ -2997,6 +3002,12 @@ test('receipts remain separate for both directions and require explicit confirma
   })
   await page.getByRole('link', { name:'Driver receipts', exact:true }).click()
   await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(page.getByText('£26.50', {exact:true}).first()).toBeVisible()
+  await page.setViewportSize({width:1480,height:1000})
+  await page.getByLabel('Admin language').selectOption('tr')
+  await expect(page.getByRole('heading', {name:'Şoför tahsilatları'})).toBeVisible()
+  await page.screenshot({path:'test-results/fixture/driver-receipts-tr.png', fullPage:true, animations:'disabled'})
+  await page.getByLabel('Yönetim paneli dili').selectOption('en')
   await page.setViewportSize({width:360,height:800})
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   const mark = page.getByRole('button', {name:'Mark as received'})
@@ -3006,10 +3017,11 @@ test('receipts remain separate for both directions and require explicit confirma
   page.once('dialog', d => d.accept())
   await mark.first().click()
   await expect(mark).toHaveCount(1)
-  await expect(page.getByRole('article')).toContainText('Second driver')
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('article')).toContainText('Demo B')
   expect(writes).toHaveLength(1)
   expect(writes[0]).toMatchObject({received:true, revision:0, farePence:5000, dispatchRevision:1})
   await page.getByRole('button', {name:/Money received/}).click()
-  await expect(page.getByRole('article')).toContainText('First driver')
+  await expect(page.getByRole('article')).toContainText('Demo A')
   await expect(mark).toHaveCount(0)
 })

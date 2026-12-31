@@ -17,7 +17,6 @@ function AdminLoading() {
 }
 import { PublicLayout } from '../layouts/PublicLayout'
 // eslint-disable-next-line react-refresh/only-export-components
-const DriverReceiptsPage = lazy(() => import('../pages/admin/DriverReceiptsPage').then(module => ({ default: module.DriverReceiptsPage })))
 const CalendarPage = lazy(() => import('../pages/admin/CalendarPage').then((module) => ({ default: module.CalendarPage })))
 // eslint-disable-next-line react-refresh/only-export-components
 const BookingDetailPage = lazy(() => import('../pages/admin/BookingDetailPage').then((module) => ({ default: module.BookingDetailPage })))
@@ -148,7 +147,7 @@ export const router = createBrowserRouter([
     element: <Suspense fallback={null}><AdminLayout /></Suspense>,
     children: [
       { index: true, element: <Suspense fallback={<AdminLoading />}><DashboardPage /></Suspense> },
-      { path: 'driver-receipts', element: <Suspense fallback={<AdminLoading />}><DriverReceiptsPage /></Suspense> },
+      { path: 'driver-receipts', lazy: async () => ({ Component: (await import('../pages/admin/DriverReceiptsPage')).DriverReceiptsPage }) },
       { path: 'calendar', element: <Suspense fallback={<AdminLoading />}><CalendarPage /></Suspense> },
       { path: 'bookings', element: <Suspense fallback={<AdminLoading />}><BookingListPage /></Suspense> },
       { path: 'reviews', element: <Suspense fallback={<AdminLoading />}><ReviewModerationPage /></Suspense> },
