@@ -6,6 +6,7 @@ import { ProcessingButton } from '../../components/ProcessingButton'
 import { adminBookingStatusLabel, bookingStatus } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 import type { Booking } from '../../features/booking/types'
+import { calendarLegsByDay } from '../../features/booking/calendarLegs'
 
 type View = 'Month' | 'Week' | 'Day'
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -72,15 +73,9 @@ export function CalendarPage() {
   const loading = loadedKey !== `${monthsKey}:${refreshKey}`
   const filtered = (loading ? [] : bookings).filter(booking => filter === 'ALL' ||
     (filter === 'ACTIVE' ? ['PENDING', 'CONFIRMED'].includes(bookingStatus(booking.status)) : bookingStatus(booking.status) === filter))
-  const byDay = new Map<string, Booking[]>()
-  for (const booking of filtered) {
-    const day = booking.transferDateTime?.slice(0, 10)
-    if (day) byDay.set(day, [...(byDay.get(day) ?? []), booking])
-  }
-  for (const entries of byDay.values()) entries.sort((a, b) => a.transferDateTime.localeCompare(b.transferDateTime))
+  const byDay = calendarLegsByDay(filtered, new Set(visibleDays))
   const selectedBookings = byDay.get(selectedDay) ?? []
-  const visibleDaySet = new Set(visibleDays)
-  const visibleCount = filtered.filter(booking => visibleDaySet.has(booking.transferDateTime?.slice(0, 10))).length
+  const visibleCount = [...byDay.values()].reduce((count, items) => count + items.length, 0)
 
   function navigate(direction: number) {
     const current = parseDay(anchor)
@@ -149,22 +144,23 @@ export function CalendarPage() {
             const items = byDay.get(day) ?? []
             const isOutside = selectedView === 'Month' && monthOf(day) !== monthOf(anchor)
             return (
-              <div key={day} className={`min-w-0 border-b border-r p-2 sm:p-3 ${selectedView === 'Month' ? 'min-h-40' : 'min-h-[360px]'} ${isOutside ? 'bg-slate-50/70' : 'bg-white'} ${day === today ? 'border-t-4 border-t-secondary' : ''}`}>
+              <div key={day} data-calendar-day={day} className={`min-w-0 border-b border-r p-2 sm:p-3 ${selectedView === 'Month' ? 'min-h-40' : 'min-h-[360px]'} ${isOutside ? 'bg-slate-50/70' : 'bg-white'} ${day === today ? 'border-t-4 border-t-secondary' : ''}`}>
                 <button type="button" onClick={() => selectDay(day)} className="mb-3 flex w-full items-center justify-between rounded px-1 py-1 text-left hover:bg-surface-container-low">
                   <span className={`font-bold ${day === today ? 'rounded-full bg-primary px-2 py-1 text-white' : ''}`}>{selectedView === 'Month' ? parseDay(day).getDate() : day.slice(5)}</span>
                   <span className="rounded bg-surface-container-low px-2 py-1 text-xs font-semibold">{items.length}</span>
                 </button>
                 <div className="space-y-2">
-                  {items.map(booking => {
+                  {items.map(leg => {
+                    const { booking } = leg
                     const status = bookingStatus(booking.status)
-                    return <Link key={booking.id} to={`/admin/bookings/${booking.id}`}
+                    return <Link key={leg.key} to={`/admin/bookings/${booking.id}`}
                       className={`event-card block rounded-lg border border-l-4 p-2 shadow-sm transition-shadow hover:shadow-md ${statusColors[status] ?? 'border-l-primary bg-white'}`}>
                       <div className="mb-1 flex items-center justify-between gap-1">
-                        <strong className="text-xs">{booking.transferDateTime.slice(11, 16)}</strong>
+                        <strong className="text-xs">{leg.pickupTime.slice(11, 16)} · {t(leg.direction)}</strong>
                         <span className="truncate text-[10px] font-semibold">{t(adminBookingStatusLabel(status))}</span>
                       </div>
                       <p className="truncate text-xs font-bold" title={booking.customerName}>{booking.customerName}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{leg.origin} → {leg.destination}</p>
                       <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} {t("pax")}</p>
                     </Link>
                   })}
@@ -207,12 +203,13 @@ export function CalendarPage() {
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4">
             {selectedBookings.length === 0 && <p className="text-on-surface-variant">{t("No matching transfers on this day.")}</p>}
-            {selectedBookings.map(booking => {
+            {selectedBookings.map(leg => {
+              const { booking } = leg
               const status = bookingStatus(booking.status)
-              return <Link key={booking.id} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
-                <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{t(adminBookingStatusLabel(status))}</span></div>
-                <p className="mt-2 text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                <p className="mt-2 text-xs text-on-surface">{t("Booking #")}{booking.id} · {booking.passengerCount} {t("passengers · £")}{Number(booking.price).toFixed(2)}</p>
+              return <Link key={leg.key} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
+                <div className="flex justify-between gap-2"><strong>{leg.pickupTime.slice(11, 16)} · {t(leg.direction)} · {booking.customerName}</strong><span className="text-xs font-bold">{t(adminBookingStatusLabel(status))}</span></div>
+                <p className="mt-2 text-sm">{leg.origin} → {leg.destination}</p>
+                <p className="mt-2 text-xs text-on-surface">{t("Booking #")}{booking.id} · {booking.passengerCount} {t("passengers")} · {t("Total booking fare")} £{Number(booking.price).toFixed(2)}</p>
                 <p className="mt-2 text-xs font-semibold text-primary">{t("Open booking details")}</p>
               </Link>
             })}

@@ -21,8 +21,17 @@ public interface BookingRepository extends JpaRepository<Booking, Long>, JpaSpec
     Optional<Booking> findByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
 
 
-    java.util.List<Booking> findByTransferDateTimeGreaterThanEqualAndTransferDateTimeLessThanOrderByTransferDateTimeAsc(
-            java.time.LocalDateTime start, java.time.LocalDateTime end);
+    // A round trip can have either or both legs inside the requested local month.
+    // OR returns the original booking once even when both legs match.
+    @org.springframework.data.jpa.repository.Query("""
+            select b from Booking b
+            where (b.transferDateTime >= :start and b.transferDateTime < :end)
+               or (b.returnDateTime >= :start and b.returnDateTime < :end)
+            order by b.transferDateTime asc, b.id asc
+            """)
+    java.util.List<Booking> findCalendarBookings(
+            @org.springframework.data.repository.query.Param("start") java.time.LocalDateTime start,
+            @org.springframework.data.repository.query.Param("end") java.time.LocalDateTime end);
 
     long countByStatus(String status);
 

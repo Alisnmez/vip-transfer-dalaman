@@ -697,6 +697,7 @@ export const adminTranslations = new Map<string, string>([
   ["Commission on hold or reversed","Komisyon bekletildi veya geri alındı"],
   ["Status not recorded","Durum kaydedilmemiş"],
   ["Fare","Ücret"],
+  ["Total booking fare","Toplam rezervasyon ücreti"],
   ["· Cash received","· Alınan nakit"],
   ["· Edit cash or refund","· Tahsilatı veya iadeyi düzenle"],
   ["Save these cash, refund and cost figures for this booking?","Bu rezervasyonun tahsilat, iade ve maliyet bilgileri kaydedilsin mi?"],

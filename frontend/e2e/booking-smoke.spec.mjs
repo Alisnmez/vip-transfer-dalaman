@@ -259,7 +259,7 @@ test('a late lookup notice does not replace the result for the current form', as
 
 // Exercise the real admin UI against deterministic, disposable API fixtures.
 // PostgreSQL integration tests verify the real API separately.
-async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus, calendarRows = 1 } = {}) {
+async function adminFixture(page, { width = 1280, height = 900, extraDashboardBookings = false, scrollRows = 0, customerEmail = 'test@example.invalid', unreadTransfers = false, calendarStatus, calendarRows = 1, calendarBookings } = {}) {
   await page.setViewportSize({ width, height })
   const turkeyDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' })
   const day = turkeyDate.format(new Date())
@@ -343,10 +343,15 @@ async function adminFixture(page, { width = 1280, height = 900, extraDashboardBo
         ? { content: longBookings.slice(page * 25, (page + 1) * 25), totalElements: scrollRows, totalPages: Math.ceil(scrollRows / 25), number: page }
         : { content: [booking], totalElements: 1, totalPages: 1, number: 0 })
     }
-    if (path === '/bookings/calendar') return reply(url.searchParams.get('month') === day.slice(0, 7) ? Array.from({ length: calendarRows }, (_, i) => ({
-      ...booking, id: booking.id + i, customerName: i ? `Calendar fixture ${i + 1}` : booking.customerName,
-      status: calendarStatus ?? booking.status,
-    })) : [])
+    if (path === '/bookings/calendar') {
+      const month = url.searchParams.get('month')
+      const rows = calendarBookings ?? Array.from({ length: calendarRows }, (_, i) => ({
+        ...booking, id: booking.id + i, customerName: i ? `Calendar fixture ${i + 1}` : booking.customerName,
+        status: calendarStatus ?? booking.status,
+      }))
+      // Mirror the API booking-level contract; a booking can appear in both monthly responses.
+      return reply(rows.filter(row => [row.transferDateTime, row.returnDateTime].some(time => time?.slice(0, 7) === month)))
+    }
     if (path === '/bookings/901/email-status') return reply([])
     if (path === '/bookings/901/status') { booking.status = req.postDataJSON().status; return reply(booking) }
     if (path === '/bookings/901') {
@@ -930,6 +935,62 @@ test('admin Calendar changes views and periods and filters booking status', asyn
   await page.getByRole('button', { name: 'Next period' }).click()
   await page.getByRole('button', { name: 'Today', exact: true }).click()
   await expect(page.getByRole('link', { name: /Menu test passenger/ })).toBeVisible()
+})
+
+test('admin Calendar shows both legs on their local dates, reverses return route and counts once', async ({ page }) => {
+  const localToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+  const monthDate = new Date(localToday.slice(0, 7) + '-01T12:00:00Z')
+  monthDate.setUTCMonth(monthDate.getUTCMonth() + 1)
+  const outboundDay = monthDate.toISOString().slice(0, 7) + '-17'
+  monthDate.setUTCMonth(monthDate.getUTCMonth() + 1)
+  const returnDay = monthDate.toISOString().slice(0, 7) + '-10'
+  const booking = {
+    id: 901, customerName: 'Round trip fixture', passengerCount: 2, price: 90, status: 'CONFIRMED',
+    pickUpLocation: 'Dalaman Airport', dropOffLocation: 'Test Marina',
+    transferDateTime: outboundDay + 'T14:10:00', returnDateTime: returnDay + 'T15:25:00',
+    tripType: 'round-trip',
+  }
+  await adminFixture(page, { calendarBookings: [booking] })
+  await page.locator('#admin-navigation').getByRole('link', { name: 'Calendar', exact: true }).click()
+  await page.getByRole('button', { name: 'Month', exact: true }).click()
+  const next = page.getByRole('button', { name: 'Next period' })
+  await next.click()
+  const cards = page.locator('a.event-card').filter({ hasText: 'Round trip fixture' })
+  const outbound = page.locator(`[data-calendar-day="${outboundDay}"]`).locator('a.event-card')
+  await expect(outbound).toHaveCount(1)
+  await expect(outbound).toContainText('14:10 · Outbound')
+  await expect(outbound).toContainText('Dalaman Airport → Test Marina')
+  await expect(outbound).toHaveAttribute('href', '/admin/bookings/901')
+  await expect(cards).toHaveCount(1)
+  await next.click()
+  const dateCell = page.locator(`[data-calendar-day="${returnDay}"]`)
+  const inbound = dateCell.locator('a.event-card')
+  await expect(inbound).toHaveCount(1)
+  await expect(inbound).toContainText('15:25 · Return')
+  await expect(inbound).toContainText('Test Marina → Dalaman Airport')
+  await expect(inbound).toHaveAttribute('href', '/admin/bookings/901')
+  await expect(cards).toHaveCount(1)
+  await expect(page.getByText('1 transfers in selected period', { exact: false })).toBeVisible()
+  await page.getByLabel('Booking status', { exact: true }).selectOption('CANCELLED')
+  await expect(cards).toHaveCount(0)
+  await page.getByLabel('Booking status', { exact: true }).selectOption('CONFIRMED')
+  await expect(inbound).toBeVisible()
+  await dateCell.getByRole('button', { name: '10 1', exact: true }).click()
+  const agenda = page.getByRole('dialog', { name: 'Daily transfer agenda' })
+  await expect(agenda.getByText(returnDay + ' · 1 transfers', { exact: true })).toBeVisible()
+  await expect(agenda.getByRole('link', { name: /15:25 · Return · Round trip fixture/ })).toHaveAttribute('href', '/admin/bookings/901')
+  await expect(agenda.getByText('Test Marina → Dalaman Airport', { exact: true })).toBeVisible()
+  await expect(agenda.getByText(/Total booking fare £90\.00/)).toBeVisible()
+  await agenda.getByRole('button', { name: 'Close agenda', exact: true }).click()
+  await page.getByRole('button', { name: 'Day', exact: true }).click()
+  await expect(page.getByRole('heading', { name: returnDay, exact: true })).toBeVisible()
+  await expect(inbound).toBeVisible()
+  await page.getByRole('button', { name: 'Week', exact: true }).click()
+  await expect(inbound).toBeVisible()
+  await expect(cards).toHaveCount(1)
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(inbound).toBeVisible()
+  await expect(cards).toHaveCount(1)
 })
 
 test('admin booking records and cancelled calendar details have readable contrast', async ({ page }) => {

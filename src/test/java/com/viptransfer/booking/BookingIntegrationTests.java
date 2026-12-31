@@ -65,6 +65,52 @@ class BookingIntegrationTests {
 
 
     @Test
+    @Transactional
+    void calendarReturnsEitherLegOnceWithExclusiveMonthBoundaries() throws Exception {
+        var month = java.time.YearMonth.now(java.time.ZoneId.of("Europe/Istanbul")).plusMonths(7);
+        var start = month.atDay(1).atStartOfDay();
+        var end = month.plusMonths(1).atDay(1).atStartOfDay();
+        Long incoming = saveCalendarFixture(start.minusMonths(1), start);
+        Long both = saveCalendarFixture(start.plusHours(1), end.minusSeconds(1));
+        Long outgoing = saveCalendarFixture(end.minusMinutes(1), end);
+        Long only = saveCalendarFixture(start.plusDays(5), null);
+        Long before = saveCalendarFixture(start.minusDays(2), start.minusSeconds(1));
+        Long after = saveCalendarFixture(end, null);
+        Long spanning = saveCalendarFixture(start.minusDays(1), end.plusDays(1));
+        var fixtureIds = java.util.Set.of(incoming, both, outgoing, only, before, after, spanning);
+        assertEquals(List.of(incoming, both, only, outgoing),
+                bookingRepository.findCalendarBookings(start, end).stream()
+                        .map(Booking::getId).filter(fixtureIds::contains).toList());
+        // The API is admin-only and includes the original dates for the return card.
+        mockMvc.perform(get("/bookings/calendar").param("month", month.toString()))
+                .andExpect(status().isUnauthorized());
+        String auth = "Basic " + Base64.getEncoder()
+                .encodeToString("admin:test-admin-password".getBytes(StandardCharsets.UTF_8));
+        String json = mockMvc.perform(get("/bookings/calendar").param("month", month.toString())
+                        .header("Authorization", auth))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        var returnedIds = new java.util.ArrayList<Long>();
+        for (var row : objectMapper.readTree(json)) {
+            long id = row.get("id").asLong();
+            if (fixtureIds.contains(id)) returnedIds.add(id);
+            if (id == incoming) {
+                assertEquals(start.minusMonths(1), LocalDateTime.parse(row.get("transferDateTime").asText()));
+                assertEquals(start, LocalDateTime.parse(row.get("returnDateTime").asText()));
+            }
+        }
+        assertEquals(List.of(incoming, both, only, outgoing), returnedIds);
+    }
+
+    private Long saveCalendarFixture(LocalDateTime outbound, LocalDateTime inbound) {
+        Booking booking = new Booking();
+        booking.setTransferDateTime(outbound);
+        booking.setReturnDateTime(inbound);
+        booking.setTripType(inbound == null ? "one-way" : "round-trip");
+        booking.setStatus("CONFIRMED");
+        return bookingRepository.save(booking).getId();
+    }
+
+    @Test
     void bookingPageRequiresAdminAndRejectsInvalidPagination() throws Exception {
         mockMvc.perform(get("/bookings/page"))
                 .andExpect(status().isUnauthorized());
