@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 
+test.use({ baseURL: 'http://127.0.0.1:4173' })
+
 const labels = {
   en: 'Complimentary water and soft drinks',
   tr: 'Ücretsiz su ve alkolsüz içecekler',
@@ -13,7 +15,7 @@ for (const [locale, label] of Object.entries(labels)) {
     await page.route('**/campaigns', route => route.fulfill({ json: [] }))
     await page.addInitScript(lang => localStorage.setItem('dalamanway-language', lang), locale)
     for (const [path, selector] of [['/', '.dw-home-vehicle-card'], ['/vehicles', '.dw-fleet-vehicle-card']]) {
-      await page.goto(locale === 'tr' ? '/tr' + (path === '/' ? '' : path) : path)
+      await page.goto(locale === 'tr' ? '/tr' + (path === '/' ? '' : path) : path, { waitUntil: 'domcontentloaded' })
       const cards = page.locator(selector)
       await expect(cards).toHaveCount(7)
       const standard = cards.filter({ has: page.getByRole('heading', { name: /^Standard / }) })
