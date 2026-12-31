@@ -745,19 +745,41 @@ test('a past outbound pickup cannot close a booking with a future return', async
   expect(requests.some(r => r.method === 'PATCH')).toBe(false)
 })
 
+test('the thank-you link opens the review form without submitting a review', async ({ page }) => {
+  const writes = []
+  await page.route('**/reviews**', route => {
+    if (route.request().isNavigationRequest()) return route.fallback()
+    if (route.request().method() !== 'GET') writes.push(route.request().method())
+    return route.fulfill({ json: { content: [], totalPages: 0, number: 0, totalElements: 0 } })
+  })
+  await page.setViewportSize({ width: 375, height: 600 })
+  await page.goto('http://127.0.0.1:4173/reviews#share-review')
+  await expect(page.locator('#share-review')).toBeInViewport()
+  await expect(page.locator('#share-review form')).toBeVisible()
+  expect(writes).toEqual([])
+})
+
 test('24-hour pickup replies are per leg, reversible and independent of booking status on mobile', async ({ page }) => {
   const { requests } = await adminFixture(page, { width: 360 })
   const calls = []
+  const emails = []
   const rows = ['outbound', 'return'].map((leg, i) => ({
     id: 901, customer_name: 'Reply fixture', leg, local_pickup: '2027-01-01 ' + (i ? '16' : '10') + ':15:00',
     origin: i ? 'Hotel' : 'Airport', destination: i ? 'Airport' : 'Hotel', status: 'CONFIRMED', priority: 1,
     stage: 'Assigned', can_reconfirm: true, needs_reconfirmation: true, pickup_confirmed_at: null, revision: 1,
+    pickup_email_available: true, pickup_email_status: null, driver: 'Alex', phone: i ? null : '+447700900001', plate: '48 ABC',
   }))
   await page.route('**/bookings/dispatch**', async route => {
     const request = route.request()
     const url = new URL(request.url())
     const pending = rows.filter(r => r.needs_reconfirmation)
     if (url.pathname.endsWith('/counts')) return route.fulfill({ json: { reconfirm: pending.length } })
+    if (url.pathname === '/bookings/dispatch/901') return route.fulfill({ json: rows })
+    if (request.method() === 'POST') {
+      emails.push({ path: url.pathname, body: request.postDataJSON(), csrf: request.headers()['x-csrf-token'] })
+      rows[0].pickup_email_status = 'PENDING'
+      return route.fulfill({ status: 202, json: { queued: true } })
+    }
     if (request.method() === 'PUT') {
       const body = request.postDataJSON()
       const row = rows.find(r => url.pathname === '/bookings/dispatch/901/' + r.leg)
@@ -774,6 +796,7 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   const results = page.getByRole('list', { name: 'Transfer results' })
   const mark = results.getByRole('button', { name: 'Customer confirmed', exact: true })
   await expect(mark).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Send email' })).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   page.once('dialog', dialog => dialog.dismiss())
   await mark.first().click()
@@ -783,8 +806,28 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   await expect(mark).toHaveCount(1)
   await expect(results).toContainText('Return')
   expect(calls).toEqual([{ leg: 'outbound', body: { expectedPickup: '2027-01-01T10:15:00', pickupConfirmed: true, revision: 1 } }])
+  const mail = page.getByRole('region', { name: 'Pickup email', exact: true })
+  const open = mail.getByRole('button', { name: 'Send email', exact: true })
+  await open.click()
+  await expect(mail).toContainText('Alex')
+  await expect(mail).toContainText('48 ABC')
+  const send = mail.getByRole('button', { name: 'Send to customer', exact: true })
+  await expect(send).toBeDisabled()
+  await mail.getByRole('button', { name: 'Cancel', exact: true }).click()
+  expect(emails).toEqual([])
+  await open.click()
+  await mail.getByLabel('Meeting point', { exact: true }).fill('  Arrivals hall  ')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await send.click()
+  await expect(mail).toContainText('Pickup email queued.')
+  await expect(open).toHaveCount(0)
+  expect(emails).toEqual([{ path: '/bookings/dispatch/901/outbound', csrf: 'fixture-csrf-token',
+    body: { revision: 2, expectedPickup: '2027-01-01T10:15:00', meetingPoint: 'Arrivals hall' } }])
   await mark.click()
   await expect(page.getByText('No pickups are awaiting confirmation in the next 24 hours.')).toBeVisible()
+  await expect(open).toBeDisabled()
+  await expect(mail).toContainText('Save an assigned driver’s name and phone number before sending.')
+  expect(emails).toHaveLength(1)
   await page.getByRole('link', { name: 'View all pickups and undo a confirmation' }).click()
   const undo = results.getByRole('button', { name: 'Undo confirmation' })
   await expect(undo).toHaveCount(2)

@@ -17,6 +17,10 @@ import java.util.Locale;
 /** Queue inside the booking transaction; delivery never runs on the customer's request thread. */
 @Service
 public class BookingEmails {
+    public static final String PICKUP_QUEUED = "Pickup email queued (24h)";
+    private static final String REVIEW_URL = "https://dalamanway.com/reviews#share-review";
+    private static final String FACEBOOK_URL = "https://www.facebook.com/DalamanWay/";
+    private static final java.time.ZoneId TURKEY = java.time.ZoneId.of("Europe/Istanbul");
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
     private final EmailSettings settings;
@@ -40,7 +44,7 @@ public class BookingEmails {
         String description = switch (event) {
             case "CONFIRMED" -> "Thank you for choosing DalamanWay! Your transfer booking is confirmed. Your journey details are listed below. Please keep your booking reference for future communication. Our team will arrange your transfer.";
             case "CANCELLED" -> "Your booking has been cancelled by the operator.";
-            case "COMPLETED" -> "Thank you for choosing DalamanWay for your transfer. We hope you enjoyed a comfortable journey and look forward to welcoming you again.";
+            case "COMPLETED" -> "Thank you for choosing DalamanWay. We hope you enjoyed your journey.";
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
         String details = "Booking reference: " + booking.getReference()
@@ -60,7 +64,22 @@ public class BookingEmails {
             case "COMPLETED" -> "Thank you for travelling with DalamanWay";
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
-        enqueue(booking.getId(), event, email, "DalamanWay | " + subject + " (" + booking.getReference() + ")", text, customerHtml(booking, event, description).replace("DETAIL_CHANGES", ""));
+        String html;
+        if ("COMPLETED".equals(event)) {
+            text = "DalamanWay\n\n" + description + "\nHow was your transfer? We’d love to hear from you."
+                    + "\n\nLeave a review: " + REVIEW_URL + "\nFollow us on Facebook: " + FACEBOOK_URL
+                    + "\n\nBooking reference: " + booking.getReference();
+            html = brandedEmail("COMPLETED", "#2A9D8F", "Thank you for travelling with us",
+                    "How was your transfer? We’d love to hear about your experience.",
+                    """
+                    <p style="margin:0 0 20px"><a href="%s" style="display:inline-block;background:#15766D;color:#fff;text-decoration:none;padding:13px 22px;border-radius:7px;font-size:15px;font-weight:700">Leave a review</a></p>
+                    <p style="margin:0 0 24px"><a href="%s" style="color:#1E3A5F;font-size:14px;text-decoration:underline">Follow us on Facebook</a></p>
+                    <p style="font-size:13px;color:#64748b;margin:0">Booking reference: %s</p>
+                    """.formatted(REVIEW_URL, FACEBOOK_URL, escape(booking.getReference())));
+        } else {
+            html = customerHtml(booking, event, description).replace("DETAIL_CHANGES", "");
+        }
+        enqueue(booking.getId(), event, email, "DalamanWay | " + subject + " (" + booking.getReference() + ")", text, html);
         // Gmail keeps both customer messages in Sent. Retain separate cancellation and request alerts.
         boolean copyToSender = ("CONFIRMED".equals(event) || "COMPLETED".equals(event))
                 && "gmail".equalsIgnoreCase(settings.provider())
@@ -204,7 +223,6 @@ public class BookingEmails {
         String headline = switch (event) {
             case "CONFIRMED" -> "Your transfer is confirmed";
             case "CANCELLED" -> "Your booking has been cancelled";
-            case "COMPLETED" -> "Thank you for travelling with us";
             case "UPDATED" -> "Your transfer details have been updated";
             case "MANAGEMENT_RECEIVED" -> "We received your booking request";
             case "CHANGE_APPROVED" -> "Your booking change is approved";
@@ -220,7 +238,7 @@ public class BookingEmails {
             default -> event;
         };
         String statusColor = switch (event) {
-            case "CONFIRMED", "COMPLETED", "UPDATED", "CHANGE_APPROVED", "MANAGEMENT_RECEIVED" -> "#2A9D8F";
+            case "CONFIRMED", "UPDATED", "CHANGE_APPROVED", "MANAGEMENT_RECEIVED" -> "#2A9D8F";
             case "CHANGE_DECLINED", "CANCELLATION_DECLINED" -> "#B42318";
             case "CANCELLED" -> "#B42318";
             default -> "#A16207";
@@ -236,6 +254,16 @@ public class BookingEmails {
                 + (booking.getFlightNumber() == null || booking.getFlightNumber().isBlank() ? "" : row("Flight number", booking.getFlightNumber()))
                 + row("round-trip".equals(booking.getTripType()) ? "Quoted total fare" : "Quoted fare",
                     "£" + booking.getPrice().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString());
+        String content = """
+                DETAIL_CHANGES<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0">DETAIL_ROWS</table>
+                <p style="font-size:13px;line-height:1.7;color:#64748b;margin:24px 0 0">PAYMENT_TERMS</p>
+                <p style="font-size:14px;line-height:1.7;color:#475569;margin:16px 0 0">Need help? Simply reply to this email and include your booking reference.</p>
+                <p style="margin:24px 0 0"><a href="https://dalamanway.com" style="display:inline-block;background:#2A9D8F;color:#fff;text-decoration:none;padding:13px 22px;border-radius:7px;font-size:14px;font-weight:700">Visit DalamanWay</a></p>
+                """.replace("PAYMENT_TERMS", escape(paymentTerms(booking))).replace("DETAIL_ROWS", rows);
+        return brandedEmail(status, statusColor, headline, description, content);
+    }
+
+    private static String brandedEmail(String status, String statusColor, String headline, String description, String body) {
         return """
                 <!doctype html><html lang="en"><head><meta charset="UTF-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -250,19 +278,66 @@ public class BookingEmails {
                 <div style="display:inline-block;padding:7px 12px;border-radius:20px;background:#f1f5f9;color:STATUS_COLOR;font-size:12px;font-weight:700;letter-spacing:1px">STATUS_TEXT</div>
                 <h1 style="font-size:25px;line-height:1.3;margin:20px 0 12px;color:#1E3A5F">HEADLINE_TEXT</h1>
                 <p style="font-size:15px;line-height:1.7;color:#475569;margin:0 0 24px">DESCRIPTION_TEXT</p>
-                DETAIL_CHANGES<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0">DETAIL_ROWS</table>
-                <p style="font-size:13px;line-height:1.7;color:#64748b;margin:24px 0 0">PAYMENT_TERMS</p>
-                <p style="font-size:14px;line-height:1.7;color:#475569;margin:16px 0 0">Need help? Simply reply to this email and include your booking reference.</p>
-                <p style="margin:24px 0 0"><a href="https://dalamanway.com" style="display:inline-block;background:#2A9D8F;color:#fff;text-decoration:none;padding:13px 22px;border-radius:7px;font-size:14px;font-weight:700">Visit DalamanWay</a></p>
+                MESSAGE_BODY
                 </td></tr><tr><td style="background:#f1f5f9;padding:22px 32px;text-align:center;color:#64748b;font-size:12px;line-height:1.7">
                 DalamanWay · Private Airport Transfers<br>Thank you for choosing us for your journey.
                 </td></tr></table></td></tr></table></body></html>
                 """.replace("STATUS_COLOR", statusColor).replace("STATUS_TEXT", escape(status))
                 .replace("HEADLINE_TEXT", escape(headline)).replace("DESCRIPTION_TEXT", escape(description))
-                .replace("DETAIL_ROWS", rows).replace("PAYMENT_TERMS", escape(paymentTerms(booking)));
+                .replace("MESSAGE_BODY", body);
+    }
+
+    /** Manual dispatch only. The caller locks the booking and checks the confirmed leg and revision. */
+    public boolean queuePickup(Booking booking, String leg, String driver, String phone, String plate, String meetingPoint) {
+        String email = booking.getEmail();
+        boolean returning = "return".equals(leg);
+        if (!settings.enabled() || (!returning && !"outbound".equals(leg))
+                || !"CONFIRMED".equals(booking.getStatus()) || email == null || email.isBlank()
+                || email.strip().toLowerCase(Locale.ROOT).endsWith(".invalid")
+                || driver == null || driver.isBlank() || phone == null || phone.isBlank()
+                || meetingPoint == null || meetingPoint.isBlank()) return false;
+        var local = returning ? booking.getReturnDateTime() : booking.getTransferDateTime();
+        if (local == null) return false;
+        Instant pickup = local.atZone(TURKEY).toInstant();
+        Instant now = Instant.now();
+        if (!pickup.isAfter(now) || pickup.isAfter(now.plus(24, ChronoUnit.HOURS))) return false;
+        String event = returning ? "PICKUP_RETURN" : "PICKUP_OUTBOUND";
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM booking_email_outbox
+                    WHERE booking_id = ? AND event_type = ? AND expires_at = ?)
+                """, Boolean.class, booking.getId(), event, java.sql.Timestamp.from(pickup)))) return false;
+
+        String origin = returning ? booking.getDropOffLocation() : booking.getPickUpLocation();
+        String destination = returning ? booking.getPickUpLocation() : booking.getDropOffLocation();
+        String title = returning ? "Your return transfer" : "Your upcoming transfer";
+        String greeting = "Please meet your driver at the location below. If you need help finding them, give them a call.";
+        var fields = new LinkedHashMap<String, String>();
+        fields.put("Pick-up", local.format(DATE_FORMAT) + " (Türkiye time)");
+        fields.put("Route", origin + " → " + destination);
+        fields.put("Meeting point", meetingPoint.strip());
+        fields.put("Driver", driver.strip());
+        fields.put("Driver’s phone", phone.strip());
+        if (plate != null && !plate.isBlank()) fields.put("Number plate", plate.strip());
+        fields.put("Booking reference", booking.getReference());
+        StringBuilder text = new StringBuilder("DalamanWay\n\n").append(title).append("\n").append(greeting).append("\n");
+        StringBuilder rows = new StringBuilder();
+        fields.forEach((name, value) -> {
+            text.append("\n").append(name).append(": ").append(value);
+            rows.append(row(name, value));
+        });
+        String html = brandedEmail("PICK-UP REMINDER", "#15766D", title, greeting,
+                "<table role='presentation' cellpadding='0' cellspacing='0' width='100%' style='table-layout:fixed;overflow-wrap:anywhere;border-top:1px solid #e2e8f0'>"
+                        + rows + "</table>");
+        enqueue(booking.getId(), event, email, "DalamanWay | " + title + " (" + booking.getReference() + ")",
+                text + "\n\nThank you for choosing DalamanWay.", html, pickup);
+        return true;
     }
 
     private void enqueue(Long bookingId, String event, String recipient, String subject, String text, String html) {
+        enqueue(bookingId, event, recipient, subject, text, html, Instant.now().plus(23, ChronoUnit.HOURS));
+    }
+
+    private void enqueue(Long bookingId, String event, String recipient, String subject, String text, String html, Instant expiresAt) {
         var payload = new LinkedHashMap<String, Object>();
         payload.put("from", settings.from()); payload.put("to", List.of(recipient));
         payload.put("reply_to", settings.replyTo()); payload.put("subject", subject); payload.put("text", text);
@@ -274,7 +349,7 @@ public class BookingEmails {
                     (id, booking_id, event_type, payload, status, attempts, created_at, next_attempt_at, expires_at)
                     VALUES (?, ?, ?, ?, 'PENDING', 0, ?, ?, ?)
                     """, UUID.randomUUID(), bookingId, event, json.writeValueAsString(payload),
-                    java.sql.Timestamp.from(now), java.sql.Timestamp.from(now), java.sql.Timestamp.from(now.plus(23, ChronoUnit.HOURS)));
+                    java.sql.Timestamp.from(now), java.sql.Timestamp.from(now), java.sql.Timestamp.from(expiresAt));
         } catch (JsonProcessingException error) {
             throw new IllegalStateException("Could not serialize booking notification.");
         }

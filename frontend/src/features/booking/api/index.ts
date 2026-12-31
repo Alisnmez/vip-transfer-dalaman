@@ -280,6 +280,8 @@ export function cancelBookingFromManagementRequest(id: number, adminNote: string
 
 export type DispatchRow = {
   can_reconfirm: boolean; needs_reconfirmation: boolean; pickup_confirmed_at: string | null
+  pickup_email_available: boolean
+  pickup_email_status: 'PENDING' | 'SENDING' | 'ACCEPTED' | 'FAILED' | null
   id: number; leg: string; local_pickup: string; customer_name: string; origin: string; destination: string
   status: string; priority: number; driver: string | null; phone: string | null; plate: string | null
   capacity: number | null; stage: string; revision: number; reviewed_at: string | null; assigned_at: string | null; last_request: string | null; verified_at: string | null; reviewed_priority: number | null; available_local: string | null
@@ -287,6 +289,18 @@ export type DispatchRow = {
 export const dispatchQueue = (params: string) => request<{ rows: DispatchRow[]; total: number }>(`${BOOKING_URL}/dispatch?${params}`, undefined, true)
 export const dispatchCounts = () => request<Record<string, number>>(`${BOOKING_URL}/dispatch/counts`, undefined, true)
 export const dispatchDetails = (id: number) => request<DispatchRow[]>(`${BOOKING_URL}/dispatch/${id}`, undefined, true)
+export async function sendPickupEmail(row: DispatchRow, meetingPoint: string) {
+  // This is a separate, explicit action. Both Basic and session writes must send a CSRF token.
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  const result = await request<{ queued: boolean }>(`${BOOKING_URL}/dispatch/${row.id}/${row.leg}`, {
+    method: 'POST',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({
+      revision: row.revision, expectedPickup: row.local_pickup.replace(' ', 'T'), meetingPoint: meetingPoint.trim(),
+    }),
+  }, true)
+  if (result?.queued !== true) throw bookingInvalidSuccessResponse()
+}
 export const updateDispatch = (row: DispatchRow, values: Record<string, unknown>) =>
   request<{warning: string}>(`${BOOKING_URL}/dispatch/${row.id}/${row.leg}`, {
     method: 'PUT', body: JSON.stringify({ ...values, revision: row.revision }),
