@@ -88,7 +88,8 @@ The owner selected `dalamanway.booking@gmail.com` as the actual sender and suppo
 - Frontend: `VITE_SUPPORT_EMAIL=dalamanway.booking@gmail.com`; contact, receipt and booking support links share this setting.
 - Gmail uses authenticated `smtp.gmail.com:587`, required STARTTLS, server identity checks, and finite timeouts. The production backend uses paid Render compute; free instances block SMTP ports.
 - The owner enables Google 2-Step Verification if needed, generates a dedicated app password, and enters it directly as backend `EMAIL_GMAIL_APP_PASSWORD`. Never use the normal Google password or paste credentials into chat, source files or frontend configuration.
-- The From address is enforced as the selected Gmail account. Replies and operator notifications use the same mailbox. Enable after an authorized recipient test.
+- Gmail uses the authenticated account as the sender. When the operator is that same address, each new booking queues only the customer confirmation. Check the admin booking list for new bookings and Gmail Sent for outgoing confirmations. A separate operator address still receives its own notification.
+- Change and cancellation requests continue to alert the operator. Cancellation and completion messages also keep their existing recipients. Do not clear EMAIL_OPERATOR to suppress the initial confirmation. Test with a mock sender before release.
 - SMTP does not provide an idempotency API. The worker commits `SENDING` before network delivery. A process interruption leaves `SENDING` for review; ambiguous SMTP errors become `FAILED` with `SMTP_UNKNOWN` and are not automatically resent. This prevents blind duplicate sends but requires operator review of uncertain events. Resend's known transient failures retain bounded retries.
 - Acceptance is not proof of inbox delivery. Verify Gmail Sent, recipient inbox/spam and a reply. Existing queued messages are not rewritten automatically.
 

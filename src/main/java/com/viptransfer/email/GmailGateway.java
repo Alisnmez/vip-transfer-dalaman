@@ -21,6 +21,10 @@ import java.nio.charset.StandardCharsets;
 @ConditionalOnProperty(name = "app.email.provider", havingValue = "gmail")
 public class GmailGateway implements EmailGateway {
     private static final String ACCOUNT = "dalamanway.booking@gmail.com";
+    static boolean isSendingAccount(String address) {
+        return address != null && ACCOUNT.equalsIgnoreCase(address.strip());
+    }
+
     private final JavaMailSender sender;
     private final ObjectMapper json;
 
