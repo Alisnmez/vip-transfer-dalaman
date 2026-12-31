@@ -159,6 +159,7 @@ public class BookingManagementRequestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A completed transfer cannot be cancelled.");
         }
         if (!"CANCELLED".equals(bookingStatus)) {
+            bookingRepository.clearPickupConfirmations(booking);
             booking.setStatus("CANCELLED");
             bookingRepository.save(booking);
             if (partnerProgram != null) partnerProgram.statusChanged(booking);

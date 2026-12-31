@@ -709,20 +709,92 @@ test('2027 partner report is read-only, scoped to the selected partner and hidde
 })
 
 test('admin Dashboard renders API counts, refreshes and opens booking details', async ({ page }) => {
-  const { requests } = await adminFixture(page)
+  const { booking, requests } = await adminFixture(page)
+  booking.transferDateTime = '2020-01-02T18:45:00'
   await expect(page.getByText('Total bookings', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Refresh', exact: true }).click()
   await expect.poll(() => requests.filter(r => r.path === '/bookings/dashboard').length).toBe(2)
   await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
   await expect(page.getByRole('heading', { name: 'Booking #901' })).toBeVisible()
+  const status = page.getByLabel('Booking status', { exact: true })
+  page.once('dialog', dialog => dialog.dismiss())
+  await status.selectOption('COMPLETED')
+  await expect(status).toHaveValue('CONFIRMED')
+  expect(requests.some(r => r.method === 'PATCH')).toBe(false)
   page.once('dialog', async dialog => {
     expect(dialog.message()).toContain('Mark this transfer as completed?')
+    expect(dialog.message()).toContain('thank-you email')
+    expect(dialog.message()).toContain('No copy goes back to the sender.')
     await dialog.accept()
   })
   await expect(page.getByLabel('Booking status', { exact: true }).locator('option')).toHaveText(['Confirmed', 'Completed', 'Cancelled'])
   await page.getByLabel('Booking status', { exact: true }).selectOption('COMPLETED')
   await expect(page.getByLabel('Booking status', { exact: true })).toHaveValue('COMPLETED')
-  await expect.poll(() => requests.some(r => r.path === '/bookings/901/status' && r.method === 'PATCH' && JSON.parse(r.body).status === 'COMPLETED')).toBe(true)
+  expect(requests.filter(r => r.path === '/bookings/901/status' && r.method === 'PATCH').map(r => JSON.parse(r.body)))
+    .toEqual([{ status: 'COMPLETED', completionConfirmed: true }])
+})
+
+test('a past outbound pickup cannot close a booking with a future return', async ({ page }) => {
+  const { booking, requests } = await adminFixture(page)
+  Object.assign(booking, { tripType: 'round-trip', transferDateTime: '2020-01-02T18:45:00', returnDateTime: '2099-01-03T11:00:00' })
+  await page.getByRole('region', { name: 'Latest bookings' }).getByRole('link', { name: /#901.*Menu test passenger/ }).click()
+  const status = page.getByLabel('Booking status', { exact: true })
+  await status.selectOption('COMPLETED')
+  await expect(page.getByText(/You cannot complete this booking before the final pick-up/)).toBeVisible()
+  await expect(status).toHaveValue('CONFIRMED')
+  expect(requests.some(r => r.method === 'PATCH')).toBe(false)
+})
+
+test('24-hour pickup replies are per leg, reversible and independent of booking status on mobile', async ({ page }) => {
+  const { requests } = await adminFixture(page, { width: 360 })
+  const calls = []
+  const rows = ['outbound', 'return'].map((leg, i) => ({
+    id: 901, customer_name: 'Reply fixture', leg, local_pickup: '2027-01-01 ' + (i ? '16' : '10') + ':15:00',
+    origin: i ? 'Hotel' : 'Airport', destination: i ? 'Airport' : 'Hotel', status: 'CONFIRMED', priority: 1,
+    stage: 'Assigned', can_reconfirm: true, needs_reconfirmation: true, pickup_confirmed_at: null, revision: 1,
+  }))
+  await page.route('**/bookings/dispatch**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const pending = rows.filter(r => r.needs_reconfirmation)
+    if (url.pathname.endsWith('/counts')) return route.fulfill({ json: { reconfirm: pending.length } })
+    if (request.method() === 'PUT') {
+      const body = request.postDataJSON()
+      const row = rows.find(r => url.pathname === '/bookings/dispatch/901/' + r.leg)
+      calls.push({ leg: row.leg, body })
+      row.revision++
+      row.needs_reconfirmation = !body.pickupConfirmed
+      row.pickup_confirmed_at = body.pickupConfirmed ? '2027-01-01T04:30:00Z' : null
+      return route.fulfill({ json: { warning: '' } })
+    }
+    const result = url.searchParams.get('view') === 'reconfirm' ? pending : rows
+    return route.fulfill({ json: { rows: result, total: result.length } })
+  })
+  await page.getByRole('link', { name: /24-hour pickup confirmations/ }).click()
+  const results = page.getByRole('list', { name: 'Transfer results' })
+  const mark = results.getByRole('button', { name: 'Customer confirmed', exact: true })
+  await expect(mark).toHaveCount(2)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  page.once('dialog', dialog => dialog.dismiss())
+  await mark.first().click()
+  expect(calls).toHaveLength(0)
+  page.on('dialog', dialog => dialog.accept())
+  await mark.first().click()
+  await expect(mark).toHaveCount(1)
+  await expect(results).toContainText('Return')
+  expect(calls).toEqual([{ leg: 'outbound', body: { expectedPickup: '2027-01-01T10:15:00', pickupConfirmed: true, revision: 1 } }])
+  await mark.click()
+  await expect(page.getByText('No pickups are awaiting confirmation in the next 24 hours.')).toBeVisible()
+  await page.getByRole('link', { name: 'View all pickups and undo a confirmation' }).click()
+  const undo = results.getByRole('button', { name: 'Undo confirmation' })
+  await expect(undo).toHaveCount(2)
+  await undo.last().click()
+  await expect(undo).toHaveCount(1)
+  await page.getByRole('button', { name: '24-hour pickup confirmations' }).click()
+  await expect(mark).toHaveCount(1)
+  await expect(results).toContainText('Return')
+  expect(calls.at(-1)).toEqual({ leg: 'return', body: { expectedPickup: '2027-01-01T16:15:00', pickupConfirmed: false, revision: 2 } })
+  expect(requests.filter(r => r.path.startsWith('/bookings') && r.method !== 'GET')).toEqual([])
 })
 
 const sidebarOrder = ['Dashboard', 'Bookings', 'Calendar', 'Manage Booking Requests', 'Route Prices', 'Campaigns & Coupons', 'Partners', 'Customer Reviews']

@@ -30,6 +30,13 @@ public class BookingEmails {
         // Suppress synthetic/special-use recipients; never send these tests to the operator either.
         String email = booking.getEmail();
         if (email == null || email.isBlank() || email.toLowerCase(java.util.Locale.ROOT).endsWith(".invalid")) return;
+        // BookingService holds the booking row lock. Reopening and completing the booking
+        // again must not create another customer/operator pair, even after an uncertain send.
+        if ("COMPLETED".equals(event) && Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM booking_email_outbox WHERE booking_id = ? AND event_type = 'COMPLETED')",
+                Boolean.class, booking.getId()))) {
+            return;
+        }
         String description = switch (event) {
             case "CONFIRMED" -> "Thank you for choosing DalamanWay! Your transfer booking is confirmed. Your journey details are listed below. Please keep your booking reference for future communication. Our team will arrange your transfer.";
             case "CANCELLED" -> "Your booking has been cancelled by the operator.";
@@ -54,11 +61,11 @@ public class BookingEmails {
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
         enqueue(booking.getId(), event, email, "DalamanWay | " + subject + " (" + booking.getReference() + ")", text, customerHtml(booking, event, description).replace("DETAIL_CHANGES", ""));
-        // Gmail already keeps the customer's confirmation in Sent. Keep actionable alerts separate.
-        boolean confirmationToSelf = "CONFIRMED".equals(event)
+        // Gmail keeps both customer messages in Sent. Retain separate cancellation and request alerts.
+        boolean copyToSender = ("CONFIRMED".equals(event) || "COMPLETED".equals(event))
                 && "gmail".equalsIgnoreCase(settings.provider())
                 && GmailGateway.isSendingAccount(settings.operator());
-        if (!confirmationToSelf && settings.operator() != null && !settings.operator().isBlank()) {
+        if (!copyToSender && settings.operator() != null && !settings.operator().isBlank()) {
             enqueue(booking.getId(), event, settings.operator(), "[Operator] DalamanWay #" + booking.getId() + " — " + event,
                     description + "\n\n" + details + "\nReview details in the admin panel: https://dalamanway.com/admin/bookings/" + booking.getId(), null);
         }
