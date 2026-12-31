@@ -21,12 +21,12 @@ class BookingCalendarTest {
         BookingService service = new BookingService(repository, mock(TransferPricingService.class),
                 new ObjectMapper(), mock(PlatformTransactionManager.class), mock(com.viptransfer.email.BookingEmails.class));
         YearMonth month = YearMonth.of(2027, 1);
-        when(repository.findByTransferDateTimeGreaterThanEqualAndTransferDateTimeLessThanOrderByTransferDateTimeAsc(
+        when(repository.findCalendarBookings(
                 LocalDateTime.of(2027, 1, 1, 0, 0),
                 LocalDateTime.of(2027, 2, 1, 0, 0))).thenReturn(List.of(new Booking()));
 
         assertEquals(1, service.getCalendarBookings(month).size());
-        verify(repository).findByTransferDateTimeGreaterThanEqualAndTransferDateTimeLessThanOrderByTransferDateTimeAsc(
+        verify(repository).findCalendarBookings(
                 LocalDateTime.of(2027, 1, 1, 0, 0), LocalDateTime.of(2027, 2, 1, 0, 0));
         verify(repository, never()).findAll();
     }

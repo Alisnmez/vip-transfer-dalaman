@@ -209,7 +209,7 @@ public class BookingService {
         if (month.isBefore(earliest) || month.isAfter(latest)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Calendar month is out of range.");
         }
-        return bookingRepository.findByTransferDateTimeGreaterThanEqualAndTransferDateTimeLessThanOrderByTransferDateTimeAsc(
+        return bookingRepository.findCalendarBookings(
                 month.atDay(1).atStartOfDay(), month.plusMonths(1).atDay(1).atStartOfDay());
     }
 
