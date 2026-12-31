@@ -1,3 +1,26 @@
+const drinks = {
+  en: 'Complimentary water and soft drinks',
+  tr: 'Ücretsiz su ve alkolsüz içecekler',
+  de: 'Kostenloses Wasser und Softdrinks',
+  ru: 'Бесплатная вода и безалкогольные напитки',
+  lt: 'Nemokamas vanduo ir gaivieji gėrimai',
+} as const
+
+// Historical pricing IDs do not describe the service level. In particular,
+// vip-minivan is the Standard Vito. Keep its booking and price identity intact.
+const standard = {
+  includesDrinks: false,
+  amenities: ['Air conditioning', 'Child seats on request'],
+} as const
+const vip = {
+  includesDrinks: true,
+  amenities: ['Air conditioning', drinks.en, 'Child seats on request'],
+} as const
+
+export function complimentaryDrinks(vehicle: { includesDrinks: boolean }, language: keyof typeof drinks) {
+  return vehicle.includesDrinks ? drinks[language] : null
+}
+
 export const fleetCatalogue = [
   {
     name: 'Standard Vito',
@@ -6,7 +29,7 @@ export const fleetCatalogue = [
     passengers: '1–5',
     luggage: 5,
     feature: 'Private transfer for up to 5 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...standard,
     exteriorPhoto: '/images/vehicles/standard-vito-exterior.webp',
     interiorPhoto: '/images/vehicles/standard-vito-interior.webp',
     exteriorWidth: 1440,
@@ -21,7 +44,7 @@ export const fleetCatalogue = [
     passengers: '1–5',
     luggage: 6,
     feature: 'Private transfer for up to 5 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...vip,
     exteriorPhoto: '/images/vehicles/vip-vito-exterior.webp',
     interiorPhoto: '/images/vehicles/vip-vito-interior.webp',
     exteriorWidth: 1279,
@@ -36,7 +59,7 @@ export const fleetCatalogue = [
     passengers: '1–4',
     luggage: 4,
     feature: 'Private transfer for up to 4 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...vip,
     exteriorPhoto: '/images/vehicles/maybach-exterior.webp',
     interiorPhoto: '/images/vehicles/maybach-interior.webp',
     exteriorWidth: 1440,
@@ -51,7 +74,7 @@ export const fleetCatalogue = [
     passengers: '1–9',
     luggage: 8,
     feature: 'Private transfer for up to 9 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...standard,
     exteriorPhoto: '/images/vehicles/standard-sprinter-9-exterior.webp',
     interiorPhoto: '/images/vehicles/standard-sprinter-9-interior.webp',
     exteriorWidth: 1440,
@@ -66,7 +89,7 @@ export const fleetCatalogue = [
     passengers: '1–15',
     luggage: 16,
     feature: 'Private transfer for up to 15 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...standard,
     exteriorPhoto: '/images/vehicles/standard-sprinter-15-exterior.webp',
     interiorPhoto: '/images/vehicles/standard-sprinter-15-interior.webp',
     exteriorWidth: 1440,
@@ -81,7 +104,7 @@ export const fleetCatalogue = [
     passengers: '1–9',
     luggage: 12,
     feature: 'Private transfer for up to 9 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...vip,
     exteriorPhoto: '/images/vehicles/vip-sprinter-9-exterior.webp',
     interiorPhoto: '/images/vehicles/vip-sprinter-9-interior.webp',
     exteriorWidth: 1440,
@@ -96,7 +119,7 @@ export const fleetCatalogue = [
     passengers: '1–15',
     luggage: 16,
     feature: 'Private transfer for up to 15 passengers.',
-    amenities: ['Air conditioning', 'Bottled water', 'Child seats on request'],
+    ...vip,
     exteriorPhoto: '/images/vehicles/vip-sprinter-15-exterior.webp',
     interiorPhoto: '/images/vehicles/vip-sprinter-15-interior.webp',
     exteriorWidth: 1440,

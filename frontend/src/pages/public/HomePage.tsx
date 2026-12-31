@@ -8,7 +8,7 @@ import { campaignThemePreviewHref, testCampaignTheme } from '../../components/te
 
 import { turkishGuides } from '../../content/guides/turkishGuides'
 import { travelGuides } from '../../content/guides'
-import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
+import { complimentaryDrinks, fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useLanguage } from '../../shared/localization/language'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { GuestPhotos } from './GuestPhotos'
@@ -382,11 +382,11 @@ export function HomePage() {
                     ['wifi', 'Wi-Fi'],
                     ['ac_unit', language === 'lt' ? 'Oro kondicionierius' : language === 'tr' ? 'Klima' : 'A/C'],
                     ['usb', 'USB'],
-                    ['water_drop', language === 'lt' ? 'Nemokamas vanduo ir gėrimai' : language === 'tr' ? 'Ücretsiz su ve içecekler' : language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
+                    ['water_drop', complimentaryDrinks(vehicle, language)],
                     ['tv', 'TV'],
                     ['airline_seat_recline_extra', language === 'lt' ? 'Odinės sėdynės' : language === 'tr' ? 'Deri koltuklar' : 'Leather seats'],
                     ['child_care', language === 'lt' ? 'Vaikiškos kėdutės pagal pageidavimą' : language === 'tr' ? 'Talep üzerine çocuk koltuğu' : 'Child seats on request'],
-                  ].map(([icon, label]) => (
+                  ].map(([icon, label]) => label && (
                     <span key={label} className="inline-flex items-center gap-1 rounded-md border border-outline-variant bg-white px-2 py-1 text-on-surface-variant">
                       <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base text-secondary">{icon}</span>{label}
                     </span>
