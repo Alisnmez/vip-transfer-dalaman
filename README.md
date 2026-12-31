@@ -1,3 +1,5 @@
+![DalamanWay booking platform — portfolio illustration](docs/portfolio-banner.svg)
+
 # DalamanWay — airport transfer booking platform
 
 **Live product:** [dalamanway.com](https://dalamanway.com/) · **Engineering case study:** [architecture and quality decisions](https://github.com/Alisnmez/Alisnmez/blob/main/case-studies/dalamanway.md)
