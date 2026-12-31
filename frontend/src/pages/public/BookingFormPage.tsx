@@ -23,7 +23,7 @@ import type { TransferPriceDisplay } from '../../features/booking/useTransferPri
 import { PriceDisplay } from '../../components/PriceDisplay'
 import { parseTurkeyDateTime, turkeyToday } from '../../features/booking/turkeyTime'
 import { destinationGroups } from '../../features/booking/destinationGroups'
-import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
+import { validateTransferSchedule, type TransferSchedule } from '../../features/booking/validateTransferSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
@@ -71,6 +71,13 @@ function readTransferDraft(): TransferDraft {
   } catch {
     return {}
   }
+}
+
+// Compare the input and decide which field to focus at the same instant.
+function scheduleIssue(schedule: TransferSchedule, pickup: number | null) {
+  const now = Date.now()
+  const message = validateTransferSchedule(schedule, now)
+  return message ? { message, invalidPickup: pickup === null || pickup <= now } : null
 }
 
 function focusField(field: HTMLElement | null) {
@@ -255,12 +262,10 @@ export function BookingFormPage() {
       setFormError(pricesError || 'Please wait while current prices load.')
       return pricesError ? 'price_error' : 'price_loading'
     }
-    const scheduleError = validateTransferSchedule({
-      pickUpDate, pickUpTime, tripType, returnDate, returnTime,
-    })
-    if (scheduleError) {
-      setFormError(scheduleError)
-      if (pickupTimestamp === null || pickupTimestamp <= Date.now()) focusField(pickupTimeRef.current)
+    const issue = scheduleIssue({ pickUpDate, pickUpTime, tripType, returnDate, returnTime }, pickupTimestamp)
+    if (issue) {
+      setFormError(issue.message)
+      if (issue.invalidPickup) focusField(pickupTimeRef.current)
       else focusField(!returnDate ? returnDateRef.current : returnTimeRef.current)
       return 'schedule'
     }
@@ -744,7 +749,7 @@ function TextField({
           id={fieldId}
           ref={inputRef}
           aria-invalid={error ? true : undefined}
-          aria-describedby={[type === 'date' || type === 'time' ? 'transfer-local-time' : '', error ? fieldId + '-error' : ''].filter(Boolean).join(' ') || undefined}
+          aria-describedby={error ? fieldId + '-error' : type === 'date' || type === 'time' ? 'transfer-local-time' : undefined}
           required={required}
           className="w-full pl-10 pr-4 py-3 border border-outline-variant rounded-lg focus:ring-2 focus:ring-admin-primary focus:border-admin-primary font-body-md text-body-md outline-none"
           onChange={(event) => onChange?.(event.target.value)}
