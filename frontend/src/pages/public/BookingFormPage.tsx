@@ -23,12 +23,14 @@ import type { TransferPriceDisplay } from '../../features/booking/useTransferPri
 import { PriceDisplay } from '../../components/PriceDisplay'
 import { parseTurkeyDateTime, turkeyToday } from '../../features/booking/turkeyTime'
 import { destinationGroups } from '../../features/booking/destinationGroups'
-import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
+import { validateTransferSchedule, type TransferSchedule } from '../../features/booking/validateTransferSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useLanguage } from '../../shared/localization/language'
+
+const previewVehicles = new Set<string>(['vip-minivan', 'premium-vip-minivan', 'maybach'])
 
 type TransferDraft = {
   tripType?: 'one-way' | 'round-trip'
@@ -69,6 +71,13 @@ function readTransferDraft(): TransferDraft {
   } catch {
     return {}
   }
+}
+
+// Compare the input and decide which field to focus at the same instant.
+function scheduleIssue(schedule: TransferSchedule, pickup: number | null) {
+  const now = Date.now()
+  const message = validateTransferSchedule(schedule, now)
+  return message ? { message, invalidPickup: pickup === null || pickup <= now } : null
 }
 
 function focusField(field: HTMLElement | null) {
@@ -147,12 +156,24 @@ export function BookingFormPage() {
     ...group, names: group.names.filter(name => destinations.includes(name)),
   }))
   const routeDestination = pickUpLocation === airport ? dropOffLocation : dropOffLocation === airport ? pickUpLocation : ''
-  const availableVehicles = bookingVehicles.filter(vehicle => routeDestination
-    ? findTransferPrice(routeDestination, vehicle.id, tripType) !== null
-    : !regional || catalogue.some(row => row.vehicleId === vehicle.id))
-  const effectiveVehicleId = availableVehicles.some((vehicle) => vehicle.id === selectedVehicleId) ? selectedVehicleId : availableVehicles[0]?.id ?? selectedVehicleId
-  const price = findTransferPrice(routeDestination, effectiveVehicleId, tripType)
-  const priceDisplay = findPriceDisplay(routeDestination, effectiveVehicleId, tripType)
+  const availableVehicles = bookingVehicles.filter(vehicle => {
+    if (!routeDestination) return !regional || catalogue.some(row => row.vehicleId === vehicle.id)
+    const amount = findTransferPrice(routeDestination, vehicle.id, tripType)
+    return amount !== null && Number.isFinite(amount) && amount > 0
+  })
+  // Regional catalogues have their own entry-level vehicles. Never substitute
+  // a higher Dalaman class if the standard fare is temporarily missing.
+  const effectiveVehicleId = availableVehicles.some(vehicle => vehicle.id === selectedVehicleId)
+    ? selectedVehicleId : regional ? availableVehicles[0]?.id ?? selectedVehicleId : 'vip-minivan'
+  const quickChoices = availableVehicles.flatMap(vehicle => {
+    if (!routeDestination || !previewVehicles.has(vehicle.id)) return []
+    const fare = findPriceDisplay(routeDestination, vehicle.id, tripType)
+    return fare ? [{ vehicle, fare }] : []
+  })
+  const quickSelection = quickChoices.length > 1 && quickChoices.some(({ vehicle }) => vehicle.id === effectiveVehicleId)
+  const priceDisplay = availableVehicles.some(vehicle => vehicle.id === effectiveVehicleId)
+    ? findPriceDisplay(routeDestination, effectiveVehicleId, tripType) : null
+  const price = priceDisplay?.amount ?? null
   // Report only the presently valid selection/visible price, without their values.
   const routeReady = !!routeDestination && destinations.includes(routeDestination)
   const vehicleReady = routeReady && availableVehicles.some(vehicle => vehicle.id === effectiveVehicleId)
@@ -196,6 +217,12 @@ export function BookingFormPage() {
   const safeLuggages = Math.max(0, luggages)
   const overCapacity = safePassengers > maxAllowedPassengers || safeLuggages > maxAllowedLuggage
 
+  function selectVehicle(id: string) {
+    setSelectedVehicleId(id)
+    setFormError('')
+    trackInteraction()
+  }
+
   function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     trackInteraction()
@@ -235,12 +262,10 @@ export function BookingFormPage() {
       setFormError(pricesError || 'Please wait while current prices load.')
       return pricesError ? 'price_error' : 'price_loading'
     }
-    const scheduleError = validateTransferSchedule({
-      pickUpDate, pickUpTime, tripType, returnDate, returnTime,
-    })
-    if (scheduleError) {
-      setFormError(scheduleError)
-      if (pickupTimestamp === null || pickupTimestamp <= Date.now()) focusField(pickupTimeRef.current)
+    const issue = scheduleIssue({ pickUpDate, pickUpTime, tripType, returnDate, returnTime }, pickupTimestamp)
+    if (issue) {
+      setFormError(issue.message)
+      if (issue.invalidPickup) focusField(pickupTimeRef.current)
       else focusField(!returnDate ? returnDateRef.current : returnTimeRef.current)
       return 'schedule'
     }
@@ -305,9 +330,9 @@ export function BookingFormPage() {
 
       <main ref={transferRef} className="pt-24 sm:pt-32 pb-20 px-4 sm:px-margin-page max-w-7xl mx-auto">
         <BookingStepper activeStep={1} />
-        {catalogueHost(window.location.hostname) && <label className="mb-5 block text-sm font-bold text-admin-primary">
+        {catalogueHost(window.location.hostname) && <label className="mb-3 flex items-center gap-3 text-sm font-bold text-admin-primary sm:mb-5 sm:block">
           {t('Airport')}
-          <select id="booking-airport" className="mt-2 block min-h-12 w-full rounded-lg border border-outline-variant bg-white px-4 text-base sm:max-w-sm"
+          <select id="booking-airport" className="block min-h-12 min-w-0 w-full sm:mt-2 rounded-lg border border-outline-variant bg-white px-4 text-base sm:max-w-sm"
             value={code} onChange={(event) => {
               const next = event.target.value
               // A new airport starts a new flow. Never carry the old fare, leg or vehicle.
@@ -326,17 +351,26 @@ export function BookingFormPage() {
                 {t("Transfer Information")}
               </h1>
               <div className="space-y-2 text-sm text-slate-700" data-transfer-preview>
-                <div role="status" aria-live="polite" aria-atomic="true">
-                  {routeDestination && priceDisplay && priceDisplay.amount > 0 ? <>
-                    <p className="font-semibold text-admin-primary break-words">{t(pickUpLocation)} → {t(dropOffLocation)}</p>
-                    <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                {routeReady && availableVehicles.length > 0 ? <>
+                  <div className="font-semibold text-admin-primary break-words">
+                    <p>{t(pickUpLocation)} → {t(dropOffLocation)}</p>
+                    <p className="text-xs font-medium text-slate-600">{tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</p>
+                  </div>
+                  {quickChoices.length > 1 && <QuickFares quickChoices={quickChoices} effectiveVehicleId={effectiveVehicleId}
+                    safePassengers={safePassengers} safeLuggages={safeLuggages} onSelect={selectVehicle} />}
+                  <div role="status" aria-live="polite" aria-atomic="true">
+                    {priceDisplay ? quickSelection ? <>
+                      <span className="sr-only">{selectedVehicle.name} {formatCurrency(priceDisplay.amount, 'GBP', language)}</span>
+                      <PriceDisplay {...priceDisplay} savingsOnly />
+                    </> : <div className="flex flex-wrap items-baseline gap-x-2">
                       <strong data-selected-fare className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
-                      <span>{selectedVehicle.name} · {tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</span>
-                    </div>
-                  </> : !pricesLoading && !pricesError && <p>{routeDestination
-                    ? t("No fare available for this route. Please contact us.")
-                    : t("Choose a destination to see the price before entering your travel dates.")}</p>}
-                </div>
+                      <span>{selectedVehicle.name}</span>
+                    </div> : <p>{t("Select Vehicle Type")}</p>}
+                  </div>
+                  <p data-fixed-fare className="text-sm font-medium leading-5 text-admin-primary">{paymentCopy[language].fixedFare}</p>
+                </> : !pricesLoading && !pricesError && <p role="status">{routeDestination
+                  ? t("No fare available for this route. Please contact us.")
+                  : t("Choose a destination to see the price before entering your travel dates.")}</p>}
                 <p>{t("No deposit. Pay your driver in cash in GBP or the quoted EUR amount.")}{" "}
                   <a className="underline underline-offset-2" href={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} target="_blank" rel="noopener noreferrer">{t("Changes and cancellations")}</a>
                 </p>
@@ -413,6 +447,7 @@ export function BookingFormPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-stack-md">
+                <p id="transfer-local-time" className="text-sm font-semibold text-admin-primary md:col-span-3">{paymentCopy[language].localTime}</p>
                 <TextField
                   icon="calendar_today"
                   label={t("Pickup Date")} required
@@ -477,13 +512,13 @@ export function BookingFormPage() {
 
                     return (
                       <button
-                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected ? 'hidden sm:block' : ''} ${
+                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected && (!routeDestination || vehicleReady) ? 'hidden sm:block' : ''} ${
                           isSelected
                             ? 'border-2 border-admin-primary bg-primary-fixed/20'
                             : 'border border-outline-variant hover:border-admin-primary bg-white'
                         }`}
                         key={vehicle.id}
-                        onClick={() => setSelectedVehicleId(vehicle.id)}
+                        onClick={() => selectVehicle(vehicle.id)}
                         type="button"
                         aria-pressed={isSelected}
                       >
@@ -586,12 +621,52 @@ export function BookingFormPage() {
   )
 }
 
+function QuickFares({ quickChoices, effectiveVehicleId, safePassengers, safeLuggages, onSelect }: {
+  quickChoices: { vehicle: (typeof bookingVehicles)[number]; fare: TransferPriceDisplay }[]
+  effectiveVehicleId: string
+  safePassengers: number
+  safeLuggages: number
+  onSelect: (id: string) => void
+}) {
+  const { language } = useLanguage()
+  const t = useBookingCopy()
+  return <div role="group" aria-label={t("Select Vehicle Type")} data-quick-fares
+    className={quickChoices.length === 3 ? 'grid grid-cols-3 gap-1.5 sm:gap-3' : 'grid grid-cols-2 gap-2'}>
+    {quickChoices.map(({ vehicle, fare }) => {
+      const selected = effectiveVehicleId === vehicle.id
+      const fits = safePassengers <= vehicle.maxPassengers && safeLuggages <= vehicle.maxLuggage
+      const limits = t("Max") + ' ' + vehicle.maxPassengers + ' ' + t("passengers") + ', ' + vehicle.maxLuggage + ' ' + t("luggage")
+      return <button key={vehicle.id} type="button" aria-pressed={selected} disabled={!fits}
+        data-quick-vehicle={vehicle.id} title={limits} onClick={() => onSelect(vehicle.id)}
+        className={`min-w-0 scroll-mt-24 scroll-mb-28 rounded-lg border px-1 py-2 text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary disabled:cursor-not-allowed disabled:line-through ${selected
+          ? 'border-admin-primary bg-primary-fixed/20 ring-1 ring-inset ring-admin-primary'
+          : 'border-outline-variant bg-white hover:border-admin-primary'}`}>
+        <span className="flex min-h-8 items-center justify-center text-xs font-semibold leading-4 sm:text-sm">
+          {selected && <span aria-hidden="true" className="mr-0.5">✓</span>}{vehicle.name}
+        </span>
+        <strong data-selected-fare={selected ? '' : undefined} className="block break-words text-base leading-6 tabular-nums sm:text-lg">
+          {formatCurrency(fare.amount, 'GBP', language)}
+        </strong>
+        <span className="sr-only">{limits}</span>
+        <span aria-hidden="true" className="flex items-center justify-center gap-1 text-xs text-slate-700">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <circle cx="8" cy="4" r="3" /><path d="M2 15v-1a6 5 0 0 1 12 0v1" />
+          </svg>{vehicle.maxPassengers}
+          <svg className="ml-1" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <rect x="2" y="4" width="12" height="10" rx="2" /><path d="M6 4V2h4v2M5 7v4m6-4v4" />
+          </svg>{vehicle.maxLuggage}
+        </span>
+      </button>
+    })}
+  </div>
+}
+
 function BookingStepper({ activeStep }: { activeStep: number }) {
   const t = useBookingCopy()
   const steps = [t("Transfer"), t("Passenger"), t("Confirmation")]
 
   return (
-    <div className="w-full max-w-4xl mx-auto mb-5 sm:mb-12">
+    <div className="w-full max-w-4xl mx-auto mb-3 sm:mb-12">
       <div className="flex items-center justify-between">
         {steps.map((step, index) => {
           const stepNumber = index + 1
@@ -674,7 +749,7 @@ function TextField({
           id={fieldId}
           ref={inputRef}
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? fieldId + '-error' : undefined}
+          aria-describedby={error ? fieldId + '-error' : type === 'date' || type === 'time' ? 'transfer-local-time' : undefined}
           required={required}
           className="w-full pl-10 pr-4 py-3 border border-outline-variant rounded-lg focus:ring-2 focus:ring-admin-primary focus:border-admin-primary font-body-md text-body-md outline-none"
           onChange={(event) => onChange?.(event.target.value)}

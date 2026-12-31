@@ -429,3 +429,111 @@ test('desktop checkout continues without a cookie decision or a floating panel o
   expect(await page.evaluate(() => localStorage.getItem('vip-analytics-consent'))).toBeNull()
   expect(await stages(page)).toEqual([])
 })
+
+const fareIds = ['vip-minivan', 'premium-vip-minivan', 'maybach']
+const pounds = value => new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' }).format(value)
+const quick = (page, id) => page.locator('[data-quick-vehicle="' + id + '"]')
+
+for (const [width, height] of [[320, 568], [360, 640], [390, 844], [1280, 800]]) {
+  test('first screen quotes, selection and direction at ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height })
+    await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+    for (const destination of ['Marmaris(Any Hotel)', 'Icmeler(Any Hotel)', '']) {
+      const slug = destination.split('(')[0] || 'empty'
+      await page.goto(base + '/booking' + (destination ? '?destination=' + encodeURIComponent(destination) : ''))
+      await expect(page.locator('#booking-destination')).toHaveValue(destination)
+      const preview = page.locator('[data-transfer-preview]')
+      const total = page.locator('aside [data-selected-fare]')
+      if (destination) {
+        const fare = id => catalogue.find(row => row.vehicleId === id && row.destination === destination)
+        await expect(preview.locator('[data-quick-vehicle]')).toHaveCount(3)
+        await expect(quick(page, fareIds[0])).toHaveAttribute('aria-pressed', 'true')
+        for (const id of fareIds) {
+          await expect(quick(page, id)).toContainText(pounds(fare(id).oneWay))
+          await expect(quick(page, id)).toBeInViewport({ ratio: 1 })
+        }
+        await expect(preview.locator('[data-fixed-fare]')).toContainText('provided your journey details stay the same')
+        if (width === 360 || width === 390) {
+          const note = await preview.locator('[data-fixed-fare]').boundingBox()
+          const action = await page.locator('.transfer-actions').boundingBox()
+          expect(note.y + note.height).toBeLessThanOrEqual(action.y)
+        }
+        expect(await page.evaluate(() => window.scrollY)).toBe(0)
+        await page.screenshot({ path: info.outputPath('opening-' + slug + '-' + width + '.png') })
+        await quick(page, fareIds[1]).click()
+        await expect(total).toContainText(pounds(fare(fareIds[1]).oneWay))
+        await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+        await page.getByRole('button', { name: /Swap pickup and destination/ }).click()
+        await expect(page.locator('#booking-pickup')).toHaveValue(destination)
+        for (const id of fareIds) await expect(quick(page, id)).toContainText(pounds(fare(id).roundTrip))
+        await quick(page, 'maybach').click()
+        await expect(preview.locator('[data-selected-fare]')).toHaveText(pounds(fare('maybach').roundTrip))
+        await expect(total).toContainText(pounds(fare('maybach').roundTrip))
+        await expect(page.getByLabel(/Return Time/)).toHaveAccessibleDescription(/UTC\+3/)
+        await expect(page.getByLabel(/Pickup Time/)).toHaveAccessibleDescription(/UTC\+3/)
+      } else {
+        await expect(preview).toContainText('Choose a destination')
+        await expect(preview).not.toContainText('£')
+        await expect(preview.locator('[data-quick-vehicle]')).toHaveCount(0)
+        await page.screenshot({ path: info.outputPath('opening-empty-' + width + '.png') })
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+      expect(await stages(page)).toEqual([])
+    }
+  })
+}
+
+test('published fares refresh at the UK 31 December boundary without resetting selection', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.clock.install({ time: new Date('2026-12-31T23:59:40Z') })
+  let ended = false
+  await page.route('**/campaigns', route => route.fulfill({ json: [{
+    id: 1, type: 'PERCENTAGE', value: 5, bannerEnabled: true, bannerTemplate: 'XMAS_CLASSIC',
+    startsAt: '2026-12-01T00:00:00Z', endsAt: '2027-01-01T00:00:00Z',
+  }] }))
+  const normal = [52.50, 64, 76]
+  const sale = [50, 61, 72]
+  await page.route('**/route-prices', route => route.fulfill({ json: fareIds.map((vehicleId, i) => ({
+    destination: 'Marmaris(Any Hotel)', vehicleId, version: 1,
+    oneWay: ended ? normal[i] : sale[i], roundTrip: 2 * (ended ? normal[i] : sale[i]),
+    originalOneWay: ended ? null : normal[i], savingOneWay: ended ? null : normal[i] - sale[i],
+  })) }))
+  await page.goto(base + '/booking?destination=Marmaris')
+  await expect(page.locator('.dw-campaign').first()).toBeVisible()
+  for (const [i, id] of fareIds.entries()) await expect(quick(page, id)).toContainText(pounds(sale[i]))
+  await expect(page.locator('[data-transfer-preview]')).toContainText('You save £2.50')
+  await quick(page, 'maybach').click()
+  ended = true
+  await page.clock.fastForward(21000)
+  for (const [i, id] of fareIds.entries()) await expect(quick(page, id)).toContainText(pounds(normal[i]))
+  await expect(quick(page, 'maybach')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-transfer-preview]')).not.toContainText('You save')
+  await expect(page.locator('aside [data-selected-fare]')).toContainText(pounds(normal[2]))
+  expect(await stages(page)).toEqual([])
+})
+
+test('no invented standard price or automatic paid upgrade when the tariff is missing', async ({ page }) => {
+  await page.route('**/route-prices', route => route.fulfill({ json: catalogue.filter(row => row.vehicleId !== 'vip-minivan') }))
+  await page.goto(base + '/booking?destination=Marmaris')
+  await expect(page.locator('[data-quick-vehicle]')).toHaveCount(2)
+  await expect(quick(page, 'vip-minivan')).toHaveCount(0)
+  await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toHaveCount(0)
+  await quick(page, 'premium-vip-minivan').click()
+  await expect(quick(page, 'premium-vip-minivan')).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('late analytics choice on the passenger step keeps the page private and never reports home', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-exact-pilot')
+  await expect(quick(page, 'vip-minivan')).toBeVisible()
+  await page.getByLabel(/Pickup Date/).fill(new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10))
+  await page.getByLabel(/Pickup Time/).fill('15:30')
+  await page.getByRole('button', { name: 'Next: Passenger Details' }).click()
+  await expect(page.getByLabel(/First Name/)).toBeVisible()
+  expect(await stages(page)).toEqual([])
+  await page.getByRole('button', { name: 'Accept analytics' }).click()
+  const data = await page.evaluate(() => window.dataLayer.map(entry => [...entry]))
+  expect(data.find(e => e[0] === 'config')[2].page_location).toBe('https://dalamanway.com/booking')
+  expect(await count(page, 'page_view')).toBe(0)
+  expect(JSON.stringify(data)).not.toMatch(/\/passenger|utm_|Marmaris|gclid|dw-uk/)
+})
