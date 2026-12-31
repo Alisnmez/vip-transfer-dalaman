@@ -31,6 +31,14 @@ class BookingSecurityTest {
 
     @Test
     void privateBookingEndpointsRejectAnonymousRequests() throws Exception {
+        for (String leg : java.util.List.of("outbound", "return")) {
+            String url = "/bookings/dispatch/1/" + leg;
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url)
+                    .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(url)
+                    .header("Authorization", adminAuthorization()).header("X-Admin-Request", "1")
+                    .contentType("application/json").content("{}")).andExpect(status().isForbidden());
+        }
         mockMvc.perform(get("/bookings")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/bookings/page")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/bookings/calendar").param("month", "2035-01")).andExpect(status().isUnauthorized());

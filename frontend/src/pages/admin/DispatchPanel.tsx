@@ -7,6 +7,7 @@ import {
   dispatchHistory,
   dispatchCounts,
   updateDispatch,
+  sendPickupEmail,
   type DispatchRow,
 } from '../../features/booking/api'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
@@ -244,20 +245,117 @@ export function DispatchCards() {
   )
 }
 
+type ConfirmedPickup = Pick<DispatchRow, 'id' | 'leg' | 'revision' | 'local_pickup'>
+
+function PickupEmail({ row, disabled, details = false, dirty = false }: {
+  row: DispatchRow
+  disabled: boolean
+  details?: boolean
+  dirty?: boolean
+}) {
+  const t = useAdminCopy()
+  const [open, setOpen] = useState(false)
+  const [point, setPoint] = useState('')
+  const [submission, setSubmission] = useState<'idle' | 'posting' | 'queued' | 'unknown'>('idle')
+  const locked = useRef(false)
+  if (!row.can_reconfirm || !row.pickup_confirmed_at) return null
+  const phone = row.phone?.trim() || ''
+  const hasDriver = ['Assigned', 'Notified'].includes(row.stage) && !!row.driver?.trim()
+    && /^\+?[0-9 ().-]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))
+  const problem = dirty ? t("Save the driver changes before sending.")
+    : !hasDriver ? t("Save an assigned driver’s name and phone number before sending.")
+      : !row.pickup_email_available ? t("Check the customer’s email address and email settings.") : ''
+  const status = row.pickup_email_status ?? (submission === 'queued' ? 'PENDING' : null)
+  const statusText = status === 'ACCEPTED' ? t("Pickup email accepted by the email provider.")
+    : status === 'FAILED' ? t("Pickup email failed. Check the email history.")
+      : status === 'PENDING' ? t("Pickup email queued.")
+        : status === 'SENDING' || submission === 'posting' ? t("Sending pickup email…")
+          : submission === 'unknown' ? t("Sending could not be verified. Check the email history before trying again.") : ''
+  const validPoint = point.trim().length >= 2 && point.length <= 180 && !/[\r\n]/.test(point)
+  async function send() {
+    if (!open || disabled || locked.current || status || problem || !validPoint) return
+    locked.current = true
+    setSubmission('posting')
+    try {
+      await sendPickupEmail(row, point)
+      setSubmission('queued')
+    } catch {
+      // The write may have succeeded despite a lost response. Never replay it automatically.
+      setSubmission('unknown')
+    } finally {
+      window.dispatchEvent(new Event('dispatch-updated'))
+    }
+  }
+  return (
+    <section aria-label={t("Pickup email")} className="min-w-0 space-y-3 break-words rounded-xl border border-teal-200 bg-teal-50/60 p-4 text-sm text-slate-800">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <strong className="text-admin-primary">#{row.id} · {row.customer_name} · {row.leg === 'return' ? t("Return") : t("Outbound")}</strong>
+          <p className="tabular-nums">{t("Turkey time (UTC+3) ·")} {row.local_pickup.slice(0, 16).replace('T', ' ')}</p>
+        </div>
+        {!open && !statusText && <button type="button" className={action + ' disabled:opacity-50'}
+          disabled={disabled || !!problem} onClick={() => setOpen(true)}>{t("Send email")}</button>}
+      </div>
+      {statusText ? (
+        <p role="status" className={status === 'FAILED' || submission === 'unknown' ? 'text-red-800' : 'font-medium text-teal-900'}>{statusText}</p>
+      ) : problem ? (
+        <p>{problem}{!details && <> <Link className="font-semibold underline" to={`/admin/bookings/${row.id}`}>{t("View details")}</Link></>}</p>
+      ) : open ? (
+        <>
+          <div className="space-y-1">
+            <p className="font-medium">{row.origin} → {row.destination}</p>
+            <p>{t("Driver:")} {row.driver} · {row.phone}</p>
+            {row.plate?.trim() && <p>{t("Vehicle plate")} · {row.plate}</p>}
+          </div>
+          <label className="block font-medium">{t("Meeting point")}
+            <input className={field + ' mt-1 font-normal'} type="text" required minLength={2} maxLength={180}
+              value={point} onChange={event => setPoint(event.target.value)} placeholder={t("e.g. Main entrance of the hotel")} />
+          </label>
+          <p className="text-slate-700">{t("Write the meeting point in English. The customer will receive it with the pickup reminder and driver details in one email.")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="min-h-11 rounded-lg bg-admin-primary px-4 py-2 font-semibold text-white disabled:opacity-50"
+              onClick={() => void send()} disabled={disabled || !validPoint}>{t("Send to customer")}</button>
+            <button type="button" className={action} onClick={() => { setOpen(false); setPoint('') }}>{t("Cancel")}</button>
+          </div>
+        </>
+      ) : null}
+    </section>
+  )
+}
+
+// The confirmed leg leaves the queue. Read its new revision before offering the separate send action.
+function RecentPickupEmail({ pickup }: { pickup: ConfirmedPickup }) {
+  const t = useAdminCopy()
+  const [loader] = useState(() => () => dispatchDetails(pickup.id))
+  const { data, error } = useDispatchData(loader)
+  const row = Array.isArray(data) && data.find(item => item.id === pickup.id && item.leg === pickup.leg)
+  if (error) return <p role="alert">{t("Check the saved pickup in Next 24 hours before sending an email.")}</p>
+  if (!row || row.local_pickup !== pickup.local_pickup || row.revision <= pickup.revision) return null
+  return <PickupEmail key={row.revision} row={row} disabled={false} />
+}
+
 export function DispatchQueue() {
   const [params, setParams] = useSearchParams()
+  const [recent, setRecent] = useState<ConfirmedPickup>()
   const query = params.toString()
   return (
-    <QueueResults key={query} query={query} apply={(next) => setParams(next)} />
+    <QueueResults key={query} query={query} recent={recent} onConfirmed={setRecent} apply={(next) => {
+      if (next.get('view') !== 'reconfirm') setRecent(undefined)
+      setParams(next)
+    }} />
   )
 }
 
 function QueueResults({
   query,
   apply,
+  recent,
+  onConfirmed,
 }: {
   query: string
   apply: (params: URLSearchParams) => void
+  recent: ConfirmedPickup | undefined
+  onConfirmed: (value: ConfirmedPickup | undefined) => void
 }) {
   const t = useAdminCopy()
   const [loader] = useState(() => () => dispatchQueue(query))
@@ -288,12 +386,16 @@ function QueueResults({
     savingRef.current = true
     setSaving(true)
     setNotice('')
+    onConfirmed(undefined)
     try {
       await updateDispatch(row, {
         pickupConfirmed: confirmed,
         expectedPickup: row.local_pickup.replace(' ', 'T'),
       })
       setNotice(confirmed ? t("Pickup confirmation saved for [0].", summary) : t("Confirmation removed for [0].", summary))
+      if (confirmationQueue && confirmed) {
+        onConfirmed({ id: row.id, leg: row.leg, revision: row.revision, local_pickup: row.local_pickup })
+      }
       window.dispatchEvent(new Event('dispatch-updated'))
     } catch {
       setNotice(t("Could not save your change. Check the latest pickup details before trying again."))
@@ -384,7 +486,7 @@ function QueueResults({
         <section className="space-y-1 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
           <h2 className="text-base font-bold">{t("24-hour pickup confirmations")}</h2>
           <p>{t("Contact the customer for each pickup due in the next 24 hours (Turkey time). Only mark a pickup after they confirm it.")}</p>
-          <p>{t("This sends no messages and does not complete the booking.")}</p>
+          <p>{t("Confirmation does not send anything or complete the booking. You can send the pickup email separately.")}</p>
           <Link className="inline-block py-2 font-semibold underline" to="/admin/bookings?view=next24">{t("View all pickups and undo a confirmation")}</Link>
         </section>
       )}
@@ -517,6 +619,7 @@ function QueueResults({
         ))}
       </div>
       {notice && <p role="status" className="break-words rounded-lg border bg-white p-3 text-sm font-medium">{notice}</p>}
+      {confirmationQueue && recent && <RecentPickupEmail key={recent.id + recent.leg + recent.revision} pickup={recent} />}
       {error && <p role="alert">{t(error)}</p>}
       {data ? (
         <>
@@ -542,6 +645,9 @@ function QueueResults({
                       className={'min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50 ' + (row.pickup_confirmed_at ? 'border-outline-variant text-admin-primary' : 'bg-admin-primary text-white')}>
                       {row.pickup_confirmed_at ? t("Undo confirmation") : t("Customer confirmed")}
                     </button>
+                    {params.get('view') === 'next24' && row.pickup_confirmed_at && <div className="w-full min-w-0">
+                      <PickupEmail key={row.revision} row={row} disabled={saving || !!error} />
+                    </div>}
                   </div>
                 )}
               </li>
@@ -574,6 +680,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
     }).catch(() => { setNotice('Could not mark notice as read. Please use Mark notice as read.') })
   }, [data, readNoticeLeg, reload])
   const [busy, setBusy] = useState(false)
+  const [edited, setEdited] = useState<Record<string, number>>({})
   return (
     <section className="mb-5 space-y-3">
       <h2 className="text-xl font-bold">{t("Driver assignment")}</h2>
@@ -581,8 +688,9 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
       {error && <p role="alert">{t(error)}</p>}
       {notice && <p role="status">{t(notice)}</p>}
       {data?.map((row) => (
+        <div key={row.leg + row.revision} className="min-w-0 space-y-2">
         <form
-          key={row.leg + row.revision}
+          onChange={() => setEdited(current => ({ ...current, [row.leg]: row.revision }))}
           className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-2"
           onSubmit={async (e) => {
             e.preventDefault()
@@ -694,6 +802,8 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             >{t("Mark notice as read")} </button>
           )}
         </form>
+        <PickupEmail row={row} details dirty={edited[row.leg] === row.revision} disabled={busy || !!error} />
+        </div>
       ))}
       <h3 className="font-bold">{t("Activity history")}</h3>
       {history.error && <p role="alert">{t(history.error)}</p>}

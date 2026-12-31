@@ -41,6 +41,23 @@ class DispatchIntegrationTest {
         null, null, null, null, null, false, false, revision, null, value, pickup);
   }
 
+  @Test
+  void disabledEmailCannotSendEvenForConfirmedAssignedPickup() {
+    var pickup = turkeyNow().plusHours(4);
+    Booking b = trip(pickup, null);
+    b.setEmail("customer@example.com");
+    bookings.saveAndFlush(b);
+    long id = b.getId();
+    dispatch.update(id, "outbound", new DispatchController.Update(
+        "Driver", "+905551234567", null, 4, "Assigned", false, false, 0, null));
+    dispatch.update(id, "outbound", confirmation(pickup, 1, true));
+    assertEquals(false, dispatch.details(id).getFirst().get("pickup_email_available"));
+    var error = assertThrows(ResponseStatusException.class, () -> dispatch.pickupEmail(
+        id, "outbound", new DispatchController.PickupEmail(2, pickup, "Arrivals hall")));
+    assertEquals(409, error.getStatusCode().value());
+    org.mockito.Mockito.verifyNoInteractions(bookingEmails);
+  }
+
   @SuppressWarnings("unchecked")
   private java.util.List<java.util.Map<String, Object>> pendingPickups() {
     var result = dispatch.queue("reconfirm", 0, "", "", "Reconfirmation test route",
@@ -318,4 +335,132 @@ class DispatchIntegrationTest {
     assertEquals(0, ((Number) dispatch.details(booking.getId()).get(0).get("priority")).intValue());
   }
 
+}
+
+// Keep the real transactional outbox, but prevent provider calls and scheduled deliveries.
+@SpringBootTest(properties = {
+    "app.email.enabled=true", "app.email.provider=resend", "app.email.api-key=test-key-not-real",
+    "app.email.from=DalamanWay <bookings@example.com>", "app.email.reply-to=operator@example.com",
+    "app.email.operator=operator@example.com", "app.email.initial-delay-ms=86400000"
+})
+@Transactional
+class DispatchPickupEmailIntegrationTest {
+  @Autowired DispatchController dispatch;
+  @Autowired BookingRepository bookings;
+  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  com.viptransfer.email.ResendGateway gateway;
+
+  private final LocalDateTime pickup =
+      LocalDateTime.now(ZoneId.of("Europe/Istanbul")).withNano(0).plusHours(2);
+  private final LocalDateTime returning = pickup.plusHours(5);
+
+  private Booking trip() {
+    Booking b = new Booking();
+    b.setPassengerCount(2);
+    b.setCustomerName("Mail fixture");
+    b.setEmail("customer@example.com");
+    b.setTripType("round-trip");
+    b.setPrice(new java.math.BigDecimal("100.00"));
+    b.setPickUpLocation("Dalaman Airport");
+    b.setDropOffLocation("Hotel");
+    b.setTransferDateTime(pickup);
+    b.setReturnDateTime(returning);
+    return bookings.saveAndFlush(b);
+  }
+
+  private void assign(long id, String leg, int revision, String phone, String stage) {
+    dispatch.update(id, leg, new DispatchController.Update(
+        "Pickup driver", phone, null, 4, stage, false, false, revision, null));
+  }
+
+  private void confirm(long id, String leg, int revision, boolean value) {
+    dispatch.update(id, leg, new DispatchController.Update(
+        null, null, null, null, null, false, false, revision, null, value,
+        leg.equals("return") ? returning : pickup));
+  }
+
+  private int count(long id) {
+    return jdbc.queryForObject("select count(*) from booking_email_outbox where booking_id=?",
+        Integer.class, id);
+  }
+
+  private void rejected(long id, int revision, LocalDateTime when, String point, int status) {
+    var error = assertThrows(ResponseStatusException.class, () -> dispatch.pickupEmail(
+        id, "outbound", new DispatchController.PickupEmail(revision, when, point)));
+    assertEquals(status, error.getStatusCode().value());
+  }
+
+  @Test
+  void manualActionQueuesOncePerLegAndReportsActualOutboxState() throws Exception {
+    long id = trip().getId();
+    assign(id, "outbound", 0, "+905551234567", "Assigned");
+    confirm(id, "outbound", 1, true);
+    assign(id, "return", 0, "+905551234567", "Notified");
+    confirm(id, "return", 1, true);
+    assertEquals(0, count(id));
+    var row = dispatch.details(id).getFirst();
+    assertEquals(true, row.get("pickup_email_available"));
+    assertFalse(row.containsKey("email"));
+    assertNull(row.get("pickup_email_status"));
+    var mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
+        .standaloneSetup(dispatch).build();
+    mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+        .post("/bookings/dispatch/{id}/outbound", id)
+        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+        .content("""
+            {"revision":2,"expectedPickup":"%s","meetingPoint":"Arrivals hall"}
+            """.formatted(pickup)))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isAccepted())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+            .jsonPath("$.queued").value(true));
+    assertEquals(1, count(id));
+    assertEquals("Pickup email queued (24h)", dispatch.history(id).getFirst().get("description"));
+    var detail = dispatch.details(id);
+    assertEquals("PENDING", detail.getFirst().get("pickup_email_status"));
+    assertNull(detail.get(1).get("pickup_email_status"));
+    assertEquals(row.get("revision"), detail.getFirst().get("revision"));
+    assertEquals("CONFIRMED", detail.getFirst().get("status"));
+    assertEquals(true, dispatch.pickupEmail(id, "return",
+        new DispatchController.PickupEmail(2, returning, "Hotel reception")).get("queued"));
+    assertEquals(2, count(id));
+    String returnEmail = jdbc.queryForObject("select payload from booking_email_outbox where booking_id=? "
+        + "and event_type='PICKUP_RETURN'", String.class, id);
+    assertTrue(returnEmail.contains("Hotel → Dalaman Airport"));
+    assertTrue(returnEmail.contains("Hotel reception") && returnEmail.contains("Your return transfer"));
+    assertFalse(returnEmail.contains("Arrivals hall") || returnEmail.contains("Number plate"));
+    for (String state : java.util.List.of("PENDING", "SENDING", "ACCEPTED", "FAILED")) {
+      assertEquals(1, jdbc.update("update booking_email_outbox set status=? where booking_id=? "
+          + "and event_type='PICKUP_OUTBOUND'", state, id));
+      assertEquals(state, dispatch.details(id).getFirst().get("pickup_email_status"));
+      rejected(id, 2, pickup, "Arrivals hall", 409);
+    }
+    assertEquals(2, count(id));
+    org.mockito.Mockito.verifyNoInteractions(gateway);
+  }
+
+  @Test
+  void rejectsUnconfirmedStaleMissingAndRevokedInformation() {
+    Booking b = trip();
+    long id = b.getId();
+    assign(id, "outbound", 0, null, "Assigned");
+    rejected(id, 1, pickup, "Arrivals hall", 409);
+    confirm(id, "outbound", 1, true);
+    rejected(id, 2, pickup, "Arrivals hall", 409);
+    assign(id, "outbound", 2, "+905551234567", "Assigned");
+    rejected(id, 2, pickup, "Arrivals hall", 409);
+    rejected(id, 3, pickup.plusMinutes(5), "Arrivals hall", 409);
+    for (String point : java.util.List.of(" ", "A", "A\nB", "x".repeat(181)))
+      rejected(id, 3, pickup, point, 400);
+    b.setEmail("test@example.invalid");
+    bookings.saveAndFlush(b);
+    assertEquals(false, dispatch.details(id).getFirst().get("pickup_email_available"));
+    rejected(id, 3, pickup, "Arrivals hall", 409);
+    b.setEmail("customer@example.com");
+    bookings.saveAndFlush(b);
+    confirm(id, "outbound", 3, false);
+    rejected(id, 4, pickup, "Arrivals hall", 409);
+    assertEquals(0, count(id));
+    org.mockito.Mockito.verifyNoInteractions(gateway);
+  }
 }

@@ -1,5 +1,7 @@
 package com.viptransfer.booking;
 
+import com.viptransfer.email.BookingEmails;
+import com.viptransfer.email.EmailSettings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.*;
@@ -16,12 +18,17 @@ class DispatchController {
   private final BookingRepository bookings;
   private final DispatchRepository dispatch;
   private final NamedParameterJdbcTemplate sql;
+  private final BookingEmails bookingEmails;
+  private final EmailSettings emailSettings;
 
   DispatchController(
-      BookingRepository bookings, DispatchRepository dispatch, NamedParameterJdbcTemplate sql) {
+      BookingRepository bookings, DispatchRepository dispatch, NamedParameterJdbcTemplate sql,
+      BookingEmails bookingEmails, EmailSettings emailSettings) {
     this.bookings = bookings;
     this.dispatch = dispatch;
     this.sql = sql;
+    this.bookingEmails = bookingEmails;
+    this.emailSettings = emailSettings;
   }
 
   // Both legs exist in the queue even before the first operational update.
@@ -61,9 +68,31 @@ with legs as (
 )
 """;
 
-  private static Map<String, Object> times() {
+  // Only project mail state for returned rows. Counts, driver scheduling and confirmation
+  // remain independent of mail, including in installations without the optional outbox.
+  private String selectRows() {
+    if (!Boolean.TRUE.equals(sql.getJdbcOperations().queryForObject(
+        "select to_regclass('booking_email_outbox') is not null", Boolean.class)))
+      return QUEUE + "select q.*, false as pickup_email_available,"
+          + " cast(null as varchar) as pickup_email_status ";
+    return QUEUE + """
+        select q.*,
+          (:emailEnabled and exists (
+              select 1 from booking recipient where recipient.id=q.id
+              and recipient.email ~ '^[^@,;<>[:space:][:cntrl:]]+@[^@,;<>[:space:][:cntrl:]]+[.][^@,;<>[:space:][:cntrl:]]+$'
+              and lower(recipient.email) not like '%.invalid'
+          )) as pickup_email_available,
+          (select o.status from booking_email_outbox o
+           where o.booking_id=q.id and o.expires_at=(q.pickup at time zone 'Europe/Istanbul')
+             and o.event_type=case when q.leg='return' then 'PICKUP_RETURN' else 'PICKUP_OUTBOUND' end
+           order by o.created_at desc, o.id desc limit 1) as pickup_email_status
+        """;
+  }
+
+  private Map<String, Object> times() {
     var now = LocalDateTime.now(ZoneId.of("Europe/Istanbul"));
     var p = new HashMap<String, Object>();
+    p.put("emailEnabled", emailSettings.enabled());
     p.put("confirmedEvent", DispatchActivity.PICKUP_CONFIRMED);
     p.put("clearedEvent", DispatchActivity.PICKUP_CLEARED);
     p.put("now", now);
@@ -195,7 +224,7 @@ with legs as (
             : "priority, pickup, id, leg";
     var rows =
         sql.queryForList(
-            QUEUE + "select *" + where + " order by " + order + " limit 25 offset :offset", p);
+            selectRows() + where + " order by " + order + " limit 25 offset :offset", p);
     return Map.of("rows", rows, "total", total);
   }
 
@@ -216,7 +245,7 @@ with legs as (
   List<Map<String, Object>> details(@PathVariable long id) {
     var p = times();
     p.put("id", id);
-    return sql.queryForList(QUEUE + "select * from queue where id=:id order by pickup", p);
+    return sql.queryForList(selectRows() + " from queue q where id=:id order by pickup", p);
   }
 
   @GetMapping("/{id}/history")
@@ -225,6 +254,67 @@ with legs as (
         "select leg, description, occurred_at from dispatch_activity where booking_id=:id order by"
             + " id desc limit 100",
         Map.of("id", id));
+  }
+
+  record PickupEmail(Integer revision, LocalDateTime expectedPickup, String meetingPoint) {}
+
+  // Separate manual action. Neither confirmation nor driver assignment calls this endpoint.
+  @PostMapping("/{id}/{leg}")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Transactional
+  Map<String, Boolean> pickupEmail(
+      @PathVariable long id, @PathVariable String leg, @RequestBody PickupEmail request) {
+    if (!Set.of("outbound", "return").contains(leg) || request.revision() == null
+        || request.revision() < 0 || request.expectedPickup() == null)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the selected pickup.");
+    String point = request.meetingPoint();
+    if (point == null || point.strip().length() < 2 || point.length() > 180 || !singleLine(point))
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Enter a meeting point on one line (2–180 characters).");
+
+    // Serialize with schedule edits, confirmation changes and double-clicks. Only use
+    // contact details from the saved assignment and booking, never from the browser.
+    var booking = bookings.findByIdForUpdate(id)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    var p = times();
+    p.put("id", id);
+    p.put("leg", leg);
+    p.put("revision", request.revision());
+    p.put("expectedPickup", request.expectedPickup());
+    var rows = sql.queryForList(selectRows() + """
+         from queue q where id=:id and leg=:leg and revision=:revision and pickup=:expectedPickup
+           and can_reconfirm and pickup_confirmed_at is not null and stage in ('Assigned','Notified')
+        """, p);
+    if (rows.size() != 1)
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Refresh and check the confirmed pickup, driver assignment and 24-hour window.");
+    var row = rows.getFirst();
+    if (row.get("pickup_email_status") != null)
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "This pickup already has an email. Check the email history.");
+    if (!Boolean.TRUE.equals(row.get("pickup_email_available")))
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Check the customer address and email availability.");
+    String driver = (String) row.get("driver");
+    String phone = (String) row.get("phone");
+    String plate = (String) row.get("plate");
+    if (driver == null || driver.isBlank() || !singleLine(driver)
+        || phone == null || !phone.strip().matches("\\+?[0-9 ().-]+")
+        || !phone.replaceAll("[^0-9]", "").matches("[0-9]{7,15}")
+        || (plate != null && !singleLine(plate)))
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Check the saved driver name, phone number and vehicle plate.");
+    if (!bookingEmails.queuePickup(booking, leg, driver.strip(), phone.strip(),
+        plate == null ? null : plate.strip(), point.strip()))
+      throw new ResponseStatusException(HttpStatus.CONFLICT,
+          "Could not queue the pickup email. Check email history before trying again.");
+    recordActivity(id, leg, BookingEmails.PICKUP_QUEUED);
+    return Map.of("queued", true);
+  }
+
+  private static boolean singleLine(String value) {
+    return value.codePoints().noneMatch(c -> Character.isISOControl(c)
+        || c == 0x2028 || c == 0x2029);
   }
 
   record Update(

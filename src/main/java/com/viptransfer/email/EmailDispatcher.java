@@ -67,13 +67,18 @@ public class EmailDispatcher {
 
     private Pending claimOne() {
         var rows = jdbc.query("""
-                SELECT id, payload, attempts, expires_at FROM booking_email_outbox
+                SELECT id, payload, attempts, expires_at, event_type FROM booking_email_outbox
                 WHERE status = 'PENDING' AND next_attempt_at <= now()
                 ORDER BY created_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
                 """, (rs, row) -> new Pending(rs.getObject("id", UUID.class), rs.getString("payload"),
-                rs.getInt("attempts"), rs.getTimestamp("expires_at").toInstant()));
+                rs.getInt("attempts"), rs.getTimestamp("expires_at").toInstant(), rs.getString("event_type")));
         if (rows.isEmpty()) return null;
         Pending pending = rows.getFirst();
+        if (("PICKUP_OUTBOUND".equals(pending.event()) || "PICKUP_RETURN".equals(pending.event()))
+                && !pickupStillCurrent(pending)) {
+            fail(pending, "PICKUP_CHANGED");
+            return null;
+        }
         jdbc.update("UPDATE booking_email_outbox SET status='SENDING', attempts=attempts+1 WHERE id=?", pending.id());
         return pending;
     }
@@ -81,5 +86,26 @@ public class EmailDispatcher {
         jdbc.update("UPDATE booking_email_outbox SET status='FAILED', last_error=? WHERE id=?", code, pending.id());
         log.error("Booking email event {} requires operator review ({})", pending.id(), code);
     }
-    private record Pending(UUID id, String payload, int attempts, Instant expires) { }
+    // Recheck before each attempt, including delayed retries. A changed assignment,
+    // revoked confirmation, reschedule or cancellation invalidates the saved message.
+    private boolean pickupStillCurrent(Pending pending) {
+        String leg = "PICKUP_RETURN".equals(pending.event()) ? "return" : "outbound";
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (
+                    SELECT 1 FROM booking_email_outbox o
+                    JOIN booking b ON b.id = o.booking_id
+                    JOIN dispatch_leg d ON d.booking_id = b.id AND d.leg = ?
+                    WHERE o.id = ? AND b.status = 'CONFIRMED' AND d.stage IN ('Assigned', 'Notified')
+                      AND b.email = (o.payload::jsonb -> 'to' ->> 0)
+                      AND o.expires_at = ((CASE WHEN d.leg = 'return' THEN b.return_date_time
+                                                 ELSE b.transfer_date_time END) AT TIME ZONE 'Europe/Istanbul')
+                      AND (SELECT description FROM dispatch_activity a
+                           WHERE a.booking_id = b.id AND a.leg = d.leg
+                             AND a.description NOT IN ('Customer information verified', 'Notice reviewed')
+                           ORDER BY a.id DESC LIMIT 1) = ?
+                )
+                """, Boolean.class, leg, pending.id(), BookingEmails.PICKUP_QUEUED));
+    }
+
+    private record Pending(UUID id, String payload, int attempts, Instant expires, String event) { }
 }

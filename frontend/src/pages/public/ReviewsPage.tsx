@@ -214,6 +214,11 @@ function ReviewContent() {
   const [page, setPage] = useState(0)
   const [totalPages, setTotalPages] = useState(0)
   useEffect(() => {
+    if (window.location.hash !== '#share-review') return
+    const frame = window.requestAnimationFrame(() => document.getElementById('share-review')?.scrollIntoView())
+    return () => window.cancelAnimationFrame(frame)
+  }, [])
+  useEffect(() => {
     let active = true
     loadReviewPage(page).then(result => {
       if (!active) return
