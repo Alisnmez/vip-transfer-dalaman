@@ -29,6 +29,7 @@ for (const [width, language, login, keyLabel, show, exit, passengerLabel] of [
   [1280, 'en', 'Partner sign in', 'Access key', 'View my statement', 'Sign out', 'Passengers'],
   [320, 'de', 'Partner-Login', 'Zugangsschlüssel', 'Abrechnung anzeigen', 'Abmelden', 'Fahrgäste'],
   [390, 'ru', 'Вход для партнёров', 'Ключ доступа', 'Открыть выписку', 'Выйти', 'Пассажиры'],
+  [390, 'lt', 'Partnerių prisijungimas', 'Prieigos raktas', 'Peržiūrėti suvestinę', 'Atsijungti', 'Keleiviai'],
 ]) {
   test('partner statement protects keys and counts completed passengers once in ' + language, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -55,6 +56,7 @@ for (const [width, language, login, keyLabel, show, exit, passengerLabel] of [
     await page.getByRole('link', { name: login }).click()
     await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
     const key = page.getByLabel(keyLabel, { exact: true })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await key.fill('QA-HOST')
     await page.getByRole('button', { name: show }).click()
     await expect(page.getByRole('alert')).toBeVisible()
@@ -62,6 +64,9 @@ for (const [width, language, login, keyLabel, show, exit, passengerLabel] of [
     await key.fill(secret)
     await key.press('Enter')
     await expect(page.getByRole('heading', { name: 'Test guesthouse' })).toBeVisible()
+    await expect(page.getByTestId('partner-balance').locator('dt')).toHaveCount(4)
+    await expect(page.getByTestId('partner-balance').locator('dd').first()).toHaveText(/1[,.]50/)
+    await expect(page.getByTestId('partner-details').locator('dt')).toHaveCount(6)
     await expect(page.locator('main dt').filter({ hasText: passengerLabel }).first().locator('..').locator('dd')).toHaveText('3')
     await expect(page.locator('main')).toContainText('QA-HOST')
     await expect(page.locator('main')).toContainText(/1[,.]50/)
@@ -70,6 +75,8 @@ for (const [width, language, login, keyLabel, show, exit, passengerLabel] of [
     expect(page.url()).not.toContain(secret)
     expect(await page.evaluate(() => JSON.stringify([localStorage,sessionStorage]))).not.toContain(secret)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    await page.getByRole('button', { name: exit }).focus()
+    await expect(page.getByRole('button', { name: exit })).toBeFocused()
     await page.getByRole('button', { name: exit }).click()
     await expect(key).toHaveValue('')
     await expect(page.getByText('Test guesthouse')).toHaveCount(0)

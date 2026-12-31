@@ -2862,6 +2862,7 @@ test('current DW logo renders across public navigation and booking footers', asy
 test('only the selected partner gets a new access key and revocation hides it', async ({ page }) => {
   await adminFixture(page)
   const actions = []
+  let releaseIssue
   const key = 'DW-' + 'P'.repeat(43)
   const totals = { outstanding: 0, credit: 0, bookings: 0, eligible_bookings: 0, earned: 0, pending: 0,
     bonus: 0, paid: 0, balance: 0, net_revenue: 0, contribution: 0, unknown_costs: 0 }
@@ -2877,6 +2878,7 @@ test('only the selected partner gets a new access key and revocation hides it', 
       expect(req.headers()['x-admin-request']).toBe('1')
       const action = req.postDataJSON().action
       actions.push(action)
+      if (actions.length === 3 && action === 'ISSUE') await new Promise(resolve => { releaseIssue = resolve })
       return route.fulfill({ json: { key: action === 'ISSUE' ? key : null } })
     }
     return route.fulfill({ json: { totals, bookings: [], payments: [], bonuses: [], events: [], reports: [], legacy: [] } })
@@ -2895,4 +2897,16 @@ test('only the selected partner gets a new access key and revocation hides it', 
   await expect(page.getByText('Portal access revoked.')).toBeVisible()
   await expect(page.getByText(key)).toHaveCount(0)
   expect(actions).toEqual(['ISSUE', 'REVOKE'])
+  // A response arriving after the access panel was closed must not reveal a new key.
+  await page.getByRole('button', { name: 'Generate new key' }).click()
+  await expect.poll(() => typeof releaseIssue).toBe('function')
+  const summary = page.getByText('Partner portal access', { exact: true })
+  await summary.click()
+  await expect(summary.locator('..')).not.toHaveAttribute('open', '')
+  await summary.click()
+  await expect(summary.locator('..')).toHaveAttribute('open', '')
+  releaseIssue()
+  await expect(page.getByRole('button', { name: 'Generate new key' })).toBeEnabled()
+  await expect(page.getByText(key)).toHaveCount(0)
+  expect(actions).toEqual(['ISSUE', 'REVOKE', 'ISSUE'])
 })
