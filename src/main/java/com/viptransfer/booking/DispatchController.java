@@ -31,12 +31,15 @@ with legs as (
     select b.*, 'outbound' as leg, transfer_date_time as pickup from booking b
     union all
     select b.*, 'return' as leg, return_date_time as pickup from booking b where return_date_time is not null
-), queue as (
+), operations as (
     select b.id, b.leg, b.pickup, cast(b.pickup as varchar) as local_pickup, b.customer_name, b.status, b.vehicle_id, b.trip_type,
         b.passenger_count, b.baby_seat_count, b.special_requests, b.created_at,
         case when b.leg='outbound' then b.pick_up_location else b.drop_off_location end as origin,
         case when b.leg='outbound' then b.drop_off_location else b.pick_up_location end as destination,
         m.last_request,
+        case when c.description=:confirmedEvent then c.occurred_at end as pickup_confirmed_at,
+        coalesce(b.status='CONFIRMED' and b.pickup>:now and b.pickup<=:day
+            and coalesce(d.stage,'Unassigned') not in ('In progress','Finished'), false) as can_reconfirm,
         d.driver, d.phone, d.plate, d.capacity, d.available_after, cast(d.available_after as varchar) as available_local, d.assigned_at, d.reviewed_at, d.verified_at, d.reviewed_priority,
         coalesce(d.stage,'Unassigned') as stage, coalesce(d.revision,0) as revision,
         case when b.status in ('CANCELLED','COMPLETED') or d.stage='Finished' then 5
@@ -47,12 +50,22 @@ with legs as (
              else 4 end as priority
     from legs b left join dispatch_leg d on b.id=d.booking_id and b.leg=d.leg
     left join lateral (select max(r.created_at) as last_request from booking_management_request r where r.booking_id=b.id and r.status='NEW') m on true
+    left join lateral (
+        select a.description, a.occurred_at from dispatch_activity a
+        where a.booking_id=b.id and a.leg=b.leg and a.description in (:confirmedEvent,:clearedEvent)
+        order by a.id desc limit 1
+    ) c on true
+), queue as (
+    select operations.*, (can_reconfirm and pickup_confirmed_at is null) as needs_reconfirmation
+    from operations
 )
 """;
 
   private static Map<String, Object> times() {
     var now = LocalDateTime.now(ZoneId.of("Europe/Istanbul"));
     var p = new HashMap<String, Object>();
+    p.put("confirmedEvent", DispatchActivity.PICKUP_CONFIRMED);
+    p.put("clearedEvent", DispatchActivity.PICKUP_CLEARED);
     p.put("now", now);
     p.put("two", now.plusHours(2));
     p.put("day", now.plusDays(1));
@@ -79,7 +92,9 @@ with legs as (
           "today",
           "pickup>=:today and pickup<:tomorrow and priority<5",
           "next24",
-          "pickup>=:now and pickup<:day and priority<5",
+          "pickup>=:now and pickup<=:day and priority<5",
+          "reconfirm",
+          "needs_reconfirmation",
           "active",
           "stage='In progress' and priority<5",
           "new",
@@ -175,7 +190,7 @@ with legs as (
     var total = sql.queryForObject(QUEUE + "select count(*)" + where, p, Long.class);
     p.put("offset", page * 25);
     String order =
-        Set.of("today", "next24", "active").contains(view)
+        Set.of("today", "next24", "reconfirm", "active").contains(view)
             ? "pickup, id, leg"
             : "priority, pickup, id, leg";
     var rows =
@@ -220,8 +235,16 @@ with legs as (
       String stage,
       boolean reviewOnly,
       boolean verifyCustomer,
-      int revision,
-      LocalDateTime availableAfter) {}
+      Integer revision,
+      LocalDateTime availableAfter,
+      Boolean pickupConfirmed,
+      LocalDateTime expectedPickup) {
+    Update(String driver, String phone, String plate, Integer capacity, String stage,
+        boolean reviewOnly, boolean verifyCustomer, int revision, LocalDateTime availableAfter) {
+      this(driver, phone, plate, capacity, stage, reviewOnly, verifyCustomer, revision,
+          availableAfter, null, null);
+    }
+  }
 
   @PutMapping("/{id}/{leg}")
   @Transactional
@@ -231,14 +254,22 @@ with legs as (
         bookings
             .findByIdForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    boolean pickupAction = change.pickupConfirmed() != null;
+    if (pickupAction && leg.equals("return") && booking.getReturnDateTime() == null)
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "This return is no longer scheduled.");
     if (!leg.equals("outbound") && !(leg.equals("return") && booking.getReturnDateTime() != null))
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
     var item = dispatch.findByBookingIdAndLeg(id, leg).orElseGet(DispatchLeg::new);
-    if (item.revision != change.revision())
+    if ((pickupAction && change.revision() == null)
+        || item.revision != Objects.requireNonNullElse(change.revision(), 0))
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Refresh before editing this transfer.");
     item.bookingId = id;
     item.leg = leg;
+    if (pickupAction) {
+      updatePickupConfirmation(item, change);
+      return Map.of("warning", "");
+    }
     String warning = "";
     if (!change.reviewOnly() && !change.verifyCustomer()) {
       if ("CANCELLED".equals(booking.getStatus()) || "COMPLETED".equals(booking.getStatus()))
@@ -310,6 +341,37 @@ with legs as (
             : change.reviewOnly()
                 ? "Notice reviewed"
                 : item.stage + (item.driver == null ? "" : " · " + item.driver);
+    recordActivity(id, leg, description);
+    return Map.of("warning", warning);
+  }
+
+  // Caller holds the booking row lock, shared with schedule edits and other dispatch actions.
+  // This action never reviews a notice, verifies contact data, assigns a driver or sends mail.
+  private void updatePickupConfirmation(DispatchLeg item, Update change) {
+    if (change.expectedPickup() == null || change.reviewOnly() || change.verifyCustomer()
+        || change.stage() != null || change.driver() != null || change.phone() != null
+        || change.plate() != null || change.capacity() != null || change.availableAfter() != null)
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Check the pickup confirmation.");
+
+    var p = times();
+    p.put("id", item.bookingId);
+    p.put("leg", item.leg);
+    p.put("expectedPickup", change.expectedPickup());
+    var pending = sql.queryForList(
+        QUEUE + "select needs_reconfirmation from queue where id=:id and leg=:leg"
+            + " and can_reconfirm and pickup=:expectedPickup", p, Boolean.class);
+    if (pending.isEmpty())
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Pickup changed or is outside the confirmation window.");
+    if (!pending.get(0).equals(change.pickupConfirmed())) return;
+
+    item.revision++;
+    dispatch.saveAndFlush(item);
+    recordActivity(item.bookingId, item.leg, change.pickupConfirmed()
+        ? DispatchActivity.PICKUP_CONFIRMED : DispatchActivity.PICKUP_CLEARED);
+  }
+
+  private void recordActivity(long id, String leg, String description) {
     sql.update(
         "insert into dispatch_activity (booking_id,leg,description,occurred_at) values"
             + " (:id,:leg,:description,:at)",
@@ -323,6 +385,5 @@ with legs as (
             "at",
             java.sql.Timestamp.from(Instant.now())));
 
-    return Map.of("warning", warning);
   }
 }

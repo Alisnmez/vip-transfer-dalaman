@@ -113,24 +113,39 @@ class BookingCreationTest {
             assertEquals("dalamanway.booking@gmail.com", alert.path("to").path(0).asText());
             assertTrue(alert.path("text").asText().contains("/admin/management-requests"));
         }
-        for (String event : List.of("CANCELLED", "COMPLETED")) {
-            clearInvocations(jdbc);
-            emails.queue(booking, event);
-            assertEquals(2, outboxRows().size());
-        }
+        clearInvocations(jdbc);
+        emails.queue(booking, "CANCELLED");
+        assertEquals(2, outboxRows().size());
+    }
+
+    @Test
+    void gmailKeepsTheCustomerThankYouWithoutASecondCopyToTheSender() throws Exception {
+        var booking = service.createBooking(request);
+        clearInvocations(jdbc);
+        gmailOutbox("dalamanway.booking@gmail.com").queue(booking, "COMPLETED");
+        var rows = outboxRows();
+        assertEquals(1, rows.size());
+        assertEquals("COMPLETED", rows.getFirst()[3]);
+        var message = json.readTree((String) rows.getFirst()[4]);
+        assertEquals(1, message.path("to").size());
+        assertEquals(request.getEmail(), message.path("to").path(0).asText());
+        assertTrue(message.path("subject").asText().contains("Thank you for travelling with DalamanWay"));
+        assertFalse(message.toString().contains("/admin/"));
     }
 
     @Test
     void gmailNotifiesAnIndependentOperatorAndRecognisesTheSenderRegardlessOfCase() throws Exception {
         var booking = service.createBooking(request);
-        clearInvocations(jdbc);
-        gmailOutbox("dispatch@example.com").queue(booking, "CONFIRMED");
-        assertEquals(2, outboxRows().size());
-        var alert = json.readTree((String) outboxRows().getLast()[4]);
-        assertEquals("dispatch@example.com", alert.path("to").path(0).asText());
-        clearInvocations(jdbc);
-        gmailOutbox(" DalamanWay.Booking@Gmail.com ").queue(booking, "CONFIRMED");
-        assertEquals(1, outboxRows().size());
+        for (String event : List.of("CONFIRMED", "COMPLETED")) {
+            clearInvocations(jdbc);
+            gmailOutbox("dispatch@example.com").queue(booking, event);
+            assertEquals(2, outboxRows().size());
+            var alert = json.readTree((String) outboxRows().getLast()[4]);
+            assertEquals("dispatch@example.com", alert.path("to").path(0).asText());
+            clearInvocations(jdbc);
+            gmailOutbox(" DalamanWay.Booking@Gmail.com ").queue(booking, event);
+            assertEquals(1, outboxRows().size());
+        }
     }
 
     private void assertSingleInitialConfirmation() throws Exception {

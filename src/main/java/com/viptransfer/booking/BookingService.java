@@ -341,6 +341,20 @@ public class BookingService {
         appendChange(changes, "Passengers", existingBooking.getPassengerCount(), dto.getPassengerCount());
         appendChange(changes, "Trip type", existingBooking.getTripType(), dto.getTripType());
         if (fareChanged) appendChange(changes, "Quoted fare (GBP)", existingBooking.getPrice(), updatedFare);
+        // A shared route change affects both legs. A time-only edit affects just that pickup.
+        boolean routeChanged = !Objects.equals(existingBooking.getPickUpLocation(), dto.getPickUpLocation())
+                || !Objects.equals(existingBooking.getDropOffLocation(), dto.getDropOffLocation())
+                || !sameAddressField(existingBooking.getTransferAddress(), dto.getTransferAddress())
+                || !sameAddressField(existingBooking.getHotelName(), dto.getHotelName());
+        if (routeChanged || !Objects.equals(existingBooking.getTransferDateTime(), dto.getTransferDateTime())) {
+            bookingRepository.advanceLegRevision(id, "outbound");
+            bookingRepository.clearPickupConfirmation(id, "outbound");
+        }
+        if ((existingBooking.getReturnDateTime() != null || dto.getReturnDateTime() != null)
+                && (routeChanged || !Objects.equals(existingBooking.getReturnDateTime(), dto.getReturnDateTime()))) {
+            if (dto.getReturnDateTime() != null) bookingRepository.advanceLegRevision(id, "return");
+            bookingRepository.clearPickupConfirmation(id, "return");
+        }
         existingBooking.setCustomerName(dto.getCustomerName());
         existingBooking.setPassengerCount(dto.getPassengerCount());
         existingBooking.setPickUpLocation(dto.getPickUpLocation());
@@ -372,6 +386,11 @@ public class BookingService {
         return saved;
     }
 
+    // The edit form sends an empty string for previously unset optional address fields.
+    private static boolean sameAddressField(String before, String after) {
+        return Objects.toString(before, "").strip().equals(Objects.toString(after, "").strip());
+    }
+
     private static void appendChange(StringBuilder changes, String label, Object before, Object after) {
         if (!Objects.equals(before, after)) {
             changes.append(label).append(": ")
@@ -382,6 +401,11 @@ public class BookingService {
 
     @Transactional
     public Booking updateStatus(Long id, String status) {
+        return updateStatus(id, status, false);
+    }
+
+    @Transactional
+    public Booking updateStatus(Long id, String status, boolean completionConfirmed) {
         if (status == null || !java.util.Set.of("CONFIRMED", "COMPLETED", "CANCELLED").contains(status)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid booking status.");
         }
@@ -402,6 +426,28 @@ public class BookingService {
         if (!allowed) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Invalid booking status transition from " + current + " to " + status + ".");
+        }
+        // Re-read and validate the whole journey under the same row lock as schedule edits.
+        if ("COMPLETED".equals(status)) {
+            if (!completionConfirmed) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Confirm that all journeys are complete before marking this booking as completed.");
+            }
+            var outbound = booking.getTransferDateTime();
+            var returning = booking.getReturnDateTime();
+            if (outbound == null || ("round-trip".equals(booking.getTripType()) && returning == null)
+                    || (returning != null && !returning.isAfter(outbound))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Check the booking's pick-up times before completing it.");
+            }
+            var lastPickup = returning == null ? outbound : returning;
+            if (lastPickup.isAfter(java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")))) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "The final pick-up time in Türkiye has not been reached.");
+            }
+        }
+        if ("CANCELLED".equals(status) || "COMPLETED".equals(current)) {
+            bookingRepository.clearPickupConfirmations(booking);
         }
         booking.setStatus(status);
         Booking saved = bookingRepository.save(booking);

@@ -141,7 +141,7 @@ export function DashboardPage() {
             <section aria-labelledby="started-pickups" className="overflow-hidden rounded-xl border border-outline-variant bg-white">
               <header className="border-b border-outline-variant px-4 py-4 sm:px-6">
                 <h2 id="started-pickups" className="text-lg font-bold text-admin-primary">{t("Confirmed pickups past their scheduled time")}</h2>
-                <p className="text-sm text-on-surface-variant">{t("Latest scheduled pickup first. Mark a transfer completed from its booking details.")}</p>
+                <p className="text-sm text-on-surface-variant">{t("Complete a booking in its details only after all transfers, including any return, have finished.")}</p>
               </header>
               <TransferList bookings={started} nowMs={nowMs} />
             </section>

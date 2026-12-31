@@ -77,8 +77,10 @@ public class BookingController {
     }
 
     @PatchMapping("/{id:[0-9]+}/status")
-    public Booking updateStatus(@PathVariable Long id, @RequestBody java.util.Map<String, String> payload) {
-        return bookingService.updateStatus(id, payload.get("status"));
+    public Booking updateStatus(@PathVariable Long id, @RequestBody java.util.Map<String, Object> payload) {
+        // Do not let JSON strings or numbers coerce to a positive acknowledgement.
+        String status = payload.get("status") instanceof String value ? value : null;
+        return bookingService.updateStatus(id, status, Boolean.TRUE.equals(payload.get("completionConfirmed")));
     }
 
     @PostMapping("/management-requests")

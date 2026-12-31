@@ -17,6 +17,7 @@ import { BookingUnreadBadge } from '../../features/booking/components/BookingUnr
 
 const views = {
   all: 'All transfers',
+  reconfirm: '24-hour pickup confirmations',
   critical: 'Critical issues',
   urgent: 'Urgent transfers',
   unread: 'Unread notifications',
@@ -41,6 +42,7 @@ const action =
 
 
 const tones: Record<string, string> = {
+  reconfirm: 'border-teal-300 bg-teal-50 text-teal-900',
   critical: 'border-red-200 bg-red-50 text-red-800',
   urgent: 'border-orange-200 bg-orange-50 text-orange-800',
   unread: 'border-violet-200 bg-violet-50 text-violet-800',
@@ -63,6 +65,8 @@ function TransferSummary({ row, compact = false }: { row: DispatchRow; compact?:
   const badgeList = (
     <div className="flex flex-wrap gap-1.5">
       <StatusTag label={status} tone={statusTone} />
+      {row.pickup_confirmed_at && <StatusTag label="Pickup confirmed by customer" tone="confirmed" />}
+      {row.needs_reconfirmation && <StatusTag label="Awaiting customer reply" tone="reconfirm" />}
       {row.priority < 5 && <StatusTag label={row.stage === 'Unassigned' ? t("Driver required") : row.stage === 'In progress' ? t("In progress") : t("Driver assigned")} tone={row.stage === 'Unassigned' ? 'unassigned' : row.stage === 'In progress' ? 'active' : 'confirmed'} />}
       {row.priority <= 2 && <StatusTag label={priorities[row.priority]} tone={['critical', 'urgent', 'unread'][row.priority]} />}
       {row.last_request && <StatusTag label={t("Customer request")} tone="unread" />}
@@ -222,12 +226,16 @@ export function DispatchCards() {
         .map(([key, label]) => (
           <Link
             key={key}
-            className="group flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-outline-variant bg-white p-4 text-admin-primary transition-shadow hover:shadow-sm focus-visible:outline focus-visible:outline-admin-primary"
+            className={'group flex min-w-0 justify-between gap-3 rounded-xl border p-4 transition-shadow hover:shadow-sm focus-visible:outline focus-visible:outline-admin-primary ' +
+              (key === 'reconfirm' ? 'col-span-full items-center ' + tones.reconfirm : 'flex-col border-outline-variant bg-white text-admin-primary')}
             to={`/admin/bookings?view=${key}`}
           >
-            <span className="text-sm font-medium leading-snug">{t(label)}</span>
+            <span className="text-sm font-medium leading-snug">
+              {t(label)}
+              {key === 'reconfirm' && <span className="mt-1 block text-xs font-normal">{t("Pickups still awaiting a customer reply")}</span>}
+            </span>
             <span className="flex items-center justify-between gap-2">
-              <strong className="text-2xl tabular-nums">{data?.[key] ?? '…'}</strong>
+              <strong className="text-2xl tabular-nums">{error ? '—' : data?.[key] ?? '…'}</strong>
               <span aria-hidden="true" className={'h-2.5 w-2.5 shrink-0 rounded-full border ' + tones[key]} />
             </span>
           </Link>
@@ -253,12 +261,48 @@ function QueueResults({
 }) {
   const t = useAdminCopy()
   const [loader] = useState(() => () => dispatchQueue(query))
-  const { data, error } = useDispatchData(loader)
+  const { data, error, reload } = useDispatchData(loader)
   const params = new URLSearchParams(query)
+  const confirmationQueue = params.get('view') === 'reconfirm'
+  const [notice, setNotice] = useState('')
+  const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const requestedPage = Number(params.get('page') || 0)
   const page = Number.isSafeInteger(requestedPage) && requestedPage >= 0 ? requestedPage : 0
   const pageSize = 25
   const totalPages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))
+  useEffect(() => {
+    if (confirmationQueue && data && page >= totalPages) {
+      const next = new URLSearchParams(query)
+      next.set('page', String(totalPages - 1))
+      apply(next)
+    }
+  }, [apply, confirmationQueue, data, page, query, totalPages])
+  async function recordReply(row: DispatchRow) {
+    if (savingRef.current || !row.can_reconfirm) return
+    const confirmed = !row.pickup_confirmed_at
+    const leg = row.leg === 'return' ? t("Return") : t("Outbound")
+    const summary = '#' + row.id + ' · ' + row.customer_name + ' · ' + leg + ' · ' + row.local_pickup.slice(0, 16).replace('T', ' ')
+    const prompt = confirmed ? t("Has the customer confirmed this pickup?") : t("Put this pickup back on the confirmation list?")
+    if (!window.confirm(prompt + '\n' + summary + '\n' + row.origin + ' → ' + row.destination)) return
+    savingRef.current = true
+    setSaving(true)
+    setNotice('')
+    try {
+      await updateDispatch(row, {
+        pickupConfirmed: confirmed,
+        expectedPickup: row.local_pickup.replace(' ', 'T'),
+      })
+      setNotice(confirmed ? t("Pickup confirmation saved for [0].", summary) : t("Confirmation removed for [0].", summary))
+      window.dispatchEvent(new Event('dispatch-updated'))
+    } catch {
+      setNotice(t("Could not save your change. Check the latest pickup details before trying again."))
+    } finally {
+      reload()
+      savingRef.current = false
+      setSaving(false)
+    }
+  }
   const results = useRef<HTMLDivElement>(null)
   const filterLabels: Record<string, string> = {
     status: 'Status', assignment: 'Assignment', reviewed: 'Review', direction: 'Direction',
@@ -318,7 +362,7 @@ function QueueResults({
       <nav aria-label={t("Transfer queues")} className="space-y-3">
         {[
           { title: "Transfer overview", keys: ["all", "today", "next24", "active"] },
-          { title: "Needs your attention", keys: ["critical", "urgent", "unread", "new", "unassigned"] },
+          { title: "Needs your attention", keys: ["reconfirm", "critical", "urgent", "unread", "new", "unassigned"] },
         ].map(group => <div key={group.title}><h2 className="mb-2 text-sm font-semibold text-slate-700">{t(group.title)}</h2><div className="flex flex-wrap gap-2">{group.keys.map(k => {
           const v = views[k as keyof typeof views]
           return (
@@ -336,6 +380,14 @@ function QueueResults({
           </button>
         )})}</div></div>)}
       </nav>
+      {confirmationQueue && (
+        <section className="space-y-1 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-950">
+          <h2 className="text-base font-bold">{t("24-hour pickup confirmations")}</h2>
+          <p>{t("Contact the customer for each pickup due in the next 24 hours (Turkey time). Only mark a pickup after they confirm it.")}</p>
+          <p>{t("This sends no messages and does not complete the booking.")}</p>
+          <Link className="inline-block py-2 font-semibold underline" to="/admin/bookings?view=next24">{t("View all pickups and undo a confirmation")}</Link>
+        </section>
+      )}
       {activeFilters.length > 0 && (
         <div aria-label={t("Active transfer filters")} className="flex flex-wrap items-center gap-2 rounded-xl border border-outline-variant bg-white p-3 text-sm">
           <span className="font-semibold text-admin-primary">{t("Active filters:")}</span>
@@ -464,14 +516,15 @@ function QueueResults({
           </button>
         ))}
       </div>
+      {notice && <p role="status" className="break-words rounded-lg border bg-white p-3 text-sm font-medium">{notice}</p>}
       {error && <p role="alert">{t(error)}</p>}
       {data ? (
         <>
           <div ref={results} className="flex scroll-mt-20 flex-wrap items-center justify-between gap-2">
-            <p className="text-sm font-semibold text-admin-primary">{data.rows.length ? t("[0]–[1] of [2] transfer legs", page * pageSize + 1, page * pageSize + data.rows.length, data.total) : t("0 transfer legs shown")}<span className="mt-0.5 block text-xs font-normal text-slate-600">{t("Sorted by operational priority")}</span></p>
+            <p className="text-sm font-semibold text-admin-primary">{data.rows.length ? t("[0]–[1] of [2] transfer legs", page * pageSize + 1, page * pageSize + data.rows.length, data.total) : t("0 transfer legs shown")}<span className="mt-0.5 block text-xs font-normal text-slate-600">{confirmationQueue ? t("Earliest pickup first") : t("Sorted by operational priority")}</span></p>
             {totalPages > 1 && <BookingPager label={t("Transfer")} top page={page} totalPages={totalPages} onPage={paginate} />}
           </div>
-          {data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">{t("No transfers match these filters. Try clearing filters or choosing another view.")}</p>}
+          {!error && data.rows.length === 0 && <p className="rounded-xl border border-outline-variant bg-white p-5 text-sm text-on-surface-variant">{confirmationQueue && !activeFilters.length ? t("No pickups are awaiting confirmation in the next 24 hours.") : t("No transfers match these filters. Try clearing filters or choosing another view.")}</p>}
           {data.rows.length > 0 && <ul aria-label={t("Transfer results")} className="divide-y divide-outline-variant rounded-xl border border-outline-variant bg-white">
             {data.rows.map((row) => (
               <li key={row.id + row.leg}>
@@ -482,6 +535,15 @@ function QueueResults({
                 >
                   <TransferSummary row={row} compact />
                 </Link>
+                {(confirmationQueue || params.get('view') === 'next24') && row.can_reconfirm && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-4">
+                    <Link state={{ dispatchQuery: query }} to={`/admin/bookings/${row.id}`} className="py-2 text-sm font-semibold text-admin-primary underline">{t("Customer contact details")}</Link>
+                    <button type="button" disabled={saving || !!error} onClick={() => void recordReply(row)}
+                      className={'min-h-11 rounded-lg border px-4 py-2 text-sm font-semibold disabled:opacity-50 ' + (row.pickup_confirmed_at ? 'border-outline-variant text-admin-primary' : 'bg-admin-primary text-white')}>
+                      {row.pickup_confirmed_at ? t("Undo confirmation") : t("Customer confirmed")}
+                    </button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>}
@@ -565,6 +627,9 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             {row.leg === 'return' ? t("Return") : t("Outbound")} ·{' '}
             {row.local_pickup.slice(0, 16)} · {t(row.stage)}
           </strong>
+          {row.can_reconfirm && <Link to={'/admin/bookings?view=' + (row.pickup_confirmed_at ? 'next24' : 'reconfirm')} className="text-sm font-semibold text-admin-primary underline sm:col-span-2">
+            {row.pickup_confirmed_at ? t("Pickup confirmed by customer") : t("Awaiting customer reply")} · {t("24-hour pickup confirmations")}
+          </Link>}
           {[
             ['driver', 'Driver name'],
             ['phone', 'Driver phone'],
@@ -638,7 +703,7 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             {new Date(event.occurred_at).toLocaleString(t("en-GB"), {
               timeZone: 'Europe/Istanbul',
             })}{' '}
-            · {event.leg} · {event.description}
+            · {event.leg === 'return' ? t("Return") : t("Outbound")} · {t(event.description)}
           </li>
         ))}
       </ol>

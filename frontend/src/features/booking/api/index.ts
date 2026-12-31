@@ -222,10 +222,13 @@ export function updateBooking(id: number, data: BookingRequest) {
   }, true)
 }
 
-export function updateBookingStatus(id: number, status: string) {
+export function updateBookingStatus(id: number, status: string, completionConfirmed = false) {
+  if (status === 'COMPLETED' && completionConfirmed !== true) {
+    throw new Error('Booking completion requires explicit confirmation.')
+  }
   return request<Booking>(`${BOOKING_URL}/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(status === 'COMPLETED' ? { status, completionConfirmed } : { status }),
   }, true)
 }
 
@@ -276,6 +279,7 @@ export function cancelBookingFromManagementRequest(id: number, adminNote: string
 }
 
 export type DispatchRow = {
+  can_reconfirm: boolean; needs_reconfirmation: boolean; pickup_confirmed_at: string | null
   id: number; leg: string; local_pickup: string; customer_name: string; origin: string; destination: string
   status: string; priority: number; driver: string | null; phone: string | null; plate: string | null
   capacity: number | null; stage: string; revision: number; reviewed_at: string | null; assigned_at: string | null; last_request: string | null; verified_at: string | null; reviewed_priority: number | null; available_local: string | null

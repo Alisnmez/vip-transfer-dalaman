@@ -16,6 +16,7 @@ import type { Booking, BookingRequest } from '../../features/booking/types'
 import { airportCode, airportNames } from '../../features/booking/airportSelection'
 import { transferPrices } from '../../features/booking/pricing'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
+import { parseTurkeyDateTime } from '../../features/booking/turkeyTime'
 import { validateAdminSchedule } from '../../features/booking/validateAdminSchedule'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 
@@ -25,6 +26,14 @@ const nextStatuses: Record<string, string[]> = {
   CONFIRMED: ['COMPLETED', 'CANCELLED'],
   COMPLETED: ['CONFIRMED'],
   CANCELLED: [],
+}
+
+// API timestamps have no zone. Preserve optional seconds when checking the final pick-up.
+function pickupInstant(value: string | null | undefined) {
+  const parts = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::([0-5]\d(?:\.\d{1,9})?))?$/.exec(value ?? '')
+  if (!parts) return null
+  const minute = parseTurkeyDateTime(parts[1], parts[2])
+  return minute === null ? null : minute + Math.ceil(Number(parts[3] ?? 0) * 1000)
 }
 
 export function BookingDetailPage() {
@@ -74,15 +83,37 @@ export function BookingDetailPage() {
   }
 
   async function changeStatus(status: string) {
-    if (!booking || status === bookingStatus(booking.status)) return
+    if (!booking || booking.id !== id || saving || status === bookingStatus(booking.status)) return
     if (!(nextStatuses[bookingStatus(booking.status)] ?? []).includes(status)) return
     if (bookingStatus(booking.status) === 'PENDING' && status === 'CONFIRMED' && !window.confirm(t("Confirm this legacy pending booking? Driver assignment is separate. Check email history for notification status."))) return
-    if (status === 'COMPLETED' && !window.confirm(t("Mark this transfer as completed? A thank-you email will be queued if email is enabled and the customer address is eligible."))) return
     if (status === 'CANCELLED' && !window.confirm(t("Cancel this booking?"))) return
     if (bookingStatus(booking.status) === 'COMPLETED' && !window.confirm(t("Reopen this completed booking as [0]? Only do this to correct an incorrectly completed booking. No new confirmation email will be queued.", t(adminBookingStatusLabel(status))))) return
     await runSaving(async () => {
+      let completionConfirmed = false
+      if (status === 'COMPLETED') {
+        const returning = !!booking.returnDateTime || booking.tripType?.trim().toLowerCase().replace(/[_ ]/g, '-') === 'round-trip'
+        const pickup = returning ? booking.returnDateTime : booking.transferDateTime
+        const instant = pickupInstant(pickup)
+        if (!pickup || instant === null || instant > Date.now()) {
+          setNotice('')
+          setErrorAction('updating status')
+          setError(!pickup || instant === null
+            ? t("Check the final pick-up time before completing this booking. Return bookings require a return pick-up time.")
+            : t("You cannot complete this booking before the final pick-up at [0] (Turkey time).", formatTransferDateTime(pickup)))
+          return
+        }
+        const finalLeg = returning
+          ? t("Booking #[0] · Return pick-up [1] (Turkey time). Confirm only after both the outbound and return transfers have finished.", booking.id, formatTransferDateTime(pickup))
+          : t("Booking #[0] · Pick-up [1] (Turkey time). Confirm only after the passenger has reached the destination.", booking.id, formatTransferDateTime(pickup))
+        completionConfirmed = window.confirm([
+          t("Mark this transfer as completed?"),
+          finalLeg,
+          t("If eligible, the customer will receive a thank-you email on first completion. No copy goes back to the sender."),
+        ].join('\n\n'))
+        if (!completionConfirmed) return
+      }
       setError(''); setNotice('')
-      try { setBooking(await updateBookingStatus(booking.id, status)); setNotice('Status updated successfully.'); window.dispatchEvent(new Event('dispatch-updated')) }
+      try { setBooking(await updateBookingStatus(booking.id, status, completionConfirmed)); setNotice('Status updated successfully.'); window.dispatchEvent(new Event('dispatch-updated')) }
       catch (err) { setError(bookingErrorMessage(err, 'status')); setErrorAction('updating status') }
     })
   }
@@ -153,7 +184,7 @@ export function BookingDetailPage() {
     if (fareChanged && !window.confirm(t("Update booking fare from £[0] to £[1]?[2]", Number(booking.price).toFixed(2), previewFare?.toFixed(2), bookingStatus(booking.status) === 'COMPLETED' ? ' ' + t('This trip is already completed; this will correct its historical fare.') : ' ' + t('Confirm the new price with the customer before saving.')))) return
     await runSaving(async () => {
       setError(''); setNotice('')
-      try { setBooking(await updateBooking(booking.id, draft)); setEditing(false); setNotice('Booking details saved.') }
+      try { setBooking(await updateBooking(booking.id, draft)); setEditing(false); setNotice('Booking details saved.'); window.dispatchEvent(new Event('dispatch-updated')) }
       catch (err) { setError(bookingErrorMessage(err, 'edit')); setErrorAction('saving details') }
     })
   }
