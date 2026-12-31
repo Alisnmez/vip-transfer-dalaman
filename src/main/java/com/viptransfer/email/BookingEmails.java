@@ -54,7 +54,11 @@ public class BookingEmails {
             default -> throw new IllegalArgumentException("Unsupported booking email event.");
         };
         enqueue(booking.getId(), event, email, "DalamanWay | " + subject + " (" + booking.getReference() + ")", text, customerHtml(booking, event, description).replace("DETAIL_CHANGES", ""));
-        if (settings.operator() != null && !settings.operator().isBlank()) {
+        // Gmail already keeps the customer's confirmation in Sent. Keep actionable alerts separate.
+        boolean confirmationToSelf = "CONFIRMED".equals(event)
+                && "gmail".equalsIgnoreCase(settings.provider())
+                && GmailGateway.isSendingAccount(settings.operator());
+        if (!confirmationToSelf && settings.operator() != null && !settings.operator().isBlank()) {
             enqueue(booking.getId(), event, settings.operator(), "[Operator] DalamanWay #" + booking.getId() + " — " + event,
                     description + "\n\n" + details + "\nReview details in the admin panel: https://dalamanway.com/admin/bookings/" + booking.getId(), null);
         }
