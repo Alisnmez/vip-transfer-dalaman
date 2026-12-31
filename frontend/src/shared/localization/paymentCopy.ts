@@ -9,6 +9,7 @@ const changeDeadlines = {
 
 export const paymentCopy = {
   en: {
+    localTime: 'Use local time in Türkiye (UTC+3) for all pickups.',
     fixedFare: 'Your fare is fixed once you book, provided your journey details stay the same.',
     title: 'Cash payment',
     cashSummary: 'No online payment. Pay the driver in cash on the transfer service day, in GBP or the stated EUR alternative.',
@@ -35,6 +36,7 @@ export const paymentCopy = {
     roundTripQuestion: 'How does round-trip payment work?',
   },
   de: {
+    localTime: 'Für alle Abholungen gilt die Ortszeit in der Türkei (UTC+3).',
     fixedFare: 'Nach der Buchung bleibt Ihr Fahrpreis gleich, solange sich Ihre Reisedaten nicht ändern.',
     title: 'Barzahlung',
     cashSummary: 'Keine Online-Zahlung. Bezahlen Sie den Fahrer am Transfertag in bar, in GBP oder zum angegebenen EUR-Alternativpreis.',
@@ -61,6 +63,7 @@ export const paymentCopy = {
     roundTripQuestion: 'Wie wird eine Hin- und Rückfahrt bezahlt?',
   },
   ru: {
+    localTime: 'Указывайте время всех поездок по местному времени Турции (UTC+3).',
     fixedFare: 'После бронирования стоимость трансфера не изменится, если условия поездки останутся прежними.',
     title: 'Оплата наличными',
     cashSummary: 'Онлайн-оплаты нет. Оплатите наличными водителю в день трансфера в GBP или по указанной альтернативной цене в EUR.',
@@ -87,6 +90,7 @@ export const paymentCopy = {
     roundTripQuestion: 'Как оплачивается поездка туда и обратно?',
   },
   tr: {
+    localTime: 'Tüm alınış saatlerini Türkiye yerel saatine (UTC+3) göre girin.',
     fixedFare: 'Yolculuk bilgileriniz değişmediği sürece ücretiniz rezervasyon yaptığınız andan itibaren sabittir.',
     title: "Nakit ödeme",
     cashSummary: "Çevrim içi ödeme yoktur. Transfer hizmetinin verildiği gün şoförünüze GBP veya belirtilen EUR alternatifiyle nakit ödeme yapın.",
@@ -113,6 +117,7 @@ export const paymentCopy = {
     roundTripQuestion: "Gidiş-dönüş ödemesi nasıl yapılır?",
   },
   lt: {
+    localTime: 'Visus paėmimo laikus nurodykite Turkijos vietos laiku (UTC+3).',
     fixedFare: "Užsakius kaina nekinta, jei nesikeičia kelionės duomenys.",
     title: "Mokėjimas grynaisiais",
     cashSummary: "Internetu mokėti nereikia. Kelionės dieną mokėkite vairuotojui grynaisiais svarais sterlingų arba nurodytą sumą eurais.",

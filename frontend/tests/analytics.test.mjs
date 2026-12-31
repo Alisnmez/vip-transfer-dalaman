@@ -23,7 +23,7 @@ async function setup() {
     key: index => [...sessionValues.keys()][index] ?? null,
     get length() { return sessionValues.size },
   }
-  globalThis.window = { dataLayer: [], location: { hostname: 'dalamanway.com', pathname: '/admin' } }
+  globalThis.window = { dataLayer: [], location: { hostname: 'dalamanway.com', pathname: '/booking/passenger' } }
   globalThis.document = {
     createElement: () => ({}),
     head: { appendChild: script => scripts.push(script) },
@@ -489,4 +489,61 @@ test('failure to save a downgrade fails closed even when a previous choice was b
     assert.deepEqual(consentUpdates().at(-1), denied)
     assert.equal(analytics.trackBookingStage('booking_request_submitted', flowA), false)
   } finally { await cleanup() }
+})
+
+test('booking consent never attributes a private step to the homepage or replays a view', async () => {
+  for (const step of ['passenger', 'confirmation']) {
+    const { analytics, cleanup } = await setup()
+    try {
+      window.location = new URL('https://dalamanway.com/booking/' + step + '?reference=PRIVATE')
+      analytics.setAnalyticsConsent(true, true)
+      assert.equal(events().length, 0)
+      analytics.trackBookingStage(step === 'passenger' ? 'booking_passenger_step' : 'booking_review_step', flowA)
+      analytics.trackAnalyticsEvent('whatsapp_click')
+      const commands = window.dataLayer.filter(args => ['config', 'event'].includes(args[0]))
+      assert.deepEqual(commands.map(args => args[2].page_location), Array(3).fill('https://dalamanway.com/booking'))
+      assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|reference=|pickup|\/passenger|\/confirmation/)
+    } finally { await cleanup() }
+  }
+})
+
+test('unsupported paths never initialize a tag or emit a fictitious home contact', async () => {
+  for (const path of ['/admin', '/partners/account', '/booking/lookup', '/unknown', '']) {
+    const { analytics, scripts, cleanup } = await setup()
+    try {
+      window.location.pathname = path
+      analytics.setAnalyticsConsent(true)
+      analytics.trackPublicPage(path)
+      assert.equal(analytics.trackAnalyticsEvent('whatsapp_click'), false)
+      assert.equal(scripts.length, 0)
+      assert.deepEqual(events(), [])
+      window.location.pathname = '/'
+      analytics.trackPublicPage('/')
+      assert.deepEqual(events().map(e => e[2].page_path), ['/'])
+      window.location.pathname = path
+      assert.equal(analytics.trackAnalyticsEvent('whatsapp_click'), false)
+      assert.equal(events().length, 1)
+    } finally { await cleanup() }
+  }
+})
+
+test('paid public entry reports a clean page and a custom group without overriding GA session attribution', async () => {
+  for (const path of ['/booking', '/tr/booking', '/de/booking', '/de/routes/marmaris']) {
+    const { analytics, cleanup } = await setup()
+    try {
+      window.location = new URL('https://dalamanway.com' + path + '?utm_source=google&utm_medium=cpc&utm_campaign=dw-de-dlm-pilot&gclid=PRIVATE#PRIVATE')
+      analytics.trackPublicPage(path)
+      assert.equal(window.dataLayer.length, 0)
+      analytics.setAnalyticsConsent(true, true)
+      analytics.trackPublicPage(path)
+      assert.equal(events().length, 1)
+      assert.equal(events()[0][2].dw_campaign, 'de')
+      for (const args of window.dataLayer.filter(a => a[0] === 'config' || a[0] === 'event')) {
+        assert.equal(args[2].page_location, 'https://dalamanway.com' + path)
+        assert.equal(args[2].page_path, path)
+        assert.equal(args[2].page_referrer, '')
+      }
+      assert.doesNotMatch(JSON.stringify(window.dataLayer), /PRIVATE|gclid|utm_|campaign_source|campaign_medium|campaign_name/)
+    } finally { await cleanup() }
+  }
 })

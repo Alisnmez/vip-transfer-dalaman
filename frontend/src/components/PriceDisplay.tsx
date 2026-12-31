@@ -8,6 +8,7 @@ export type PriceDisplayProps = {
   currency?: 'GBP' | 'EUR'
   className?: string
   compact?: boolean
+  savingsOnly?: boolean
 }
 
 const priceCopy = {
@@ -18,21 +19,22 @@ const priceCopy = {
 }
 
 /** Presentation only: final fares and any comparison/saving must come from the server. */
-export function PriceDisplay({ amount, original, saving, currency = 'GBP', className = '', compact = false }: PriceDisplayProps) {
+export function PriceDisplay({ amount, original, saving, currency = 'GBP', className = '', compact = false, savingsOnly = false }: PriceDisplayProps) {
   const { language } = useLanguage()
   const copy = priceCopy[language]
   if (!Number.isFinite(amount) || amount < 0) return <span className={className}>{copy.missing}</span>
   const hasSaving = typeof original === 'number' && Number.isFinite(original) && original > 0 && original > amount
     && typeof saving === 'number' && Number.isFinite(saving) && saving > 0
 
+  if (savingsOnly && !hasSaving) return null
   return (
-    <span className={`inline-flex flex-col gap-1 align-middle tabular-nums ${className}`}>
+    <span className={`inline-flex ${savingsOnly ? 'flex-wrap items-center gap-x-3' : 'flex-col'} gap-y-1 align-middle tabular-nums ${className}`}>
       {hasSaving && <span className="text-xs font-normal text-slate-500">
         <span>{copy.original}: </span><s>{formatCurrency(original, currency, language)}</s>
       </span>}
-      <span className={`font-bold leading-tight text-admin-primary ${compact ? 'text-lg' : 'text-2xl sm:text-3xl'}`}>
+      {!savingsOnly && <span className={`font-bold leading-tight text-admin-primary ${compact ? 'text-lg' : 'text-2xl sm:text-3xl'}`}>
         <span className="sr-only">{copy.current}: </span>{formatCurrency(amount, currency, language)}
-      </span>
+      </span>}
       {hasSaving && <span className="text-xs font-semibold leading-snug text-secondary">
         {copy.saving} {formatCurrency(saving, currency, language)}
       </span>}

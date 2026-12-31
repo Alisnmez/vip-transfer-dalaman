@@ -649,3 +649,50 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
     await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText(/£|GBP/, {timeout: 30000})
   }
 })
+
+test('Railway first-screen vehicle fares match the live TEST catalogue on both mobile widths', async ({ page, request }, info) => {
+  test.setTimeout(150000)
+  const response = await request.get(api + '/route-prices', { timeout: 60000 })
+  expect(response.ok()).toBeTruthy()
+  const catalogue = await response.json()
+  await page.addInitScript(() => localStorage.setItem('dalamanway-language', 'en'))
+  await page.route('**/*', route => {
+    const req = route.request()
+    return new URL(req.url()).origin === site && ['GET', 'HEAD'].includes(req.method()) ? route.continue() : route.abort()
+  })
+  for (const [width, height] of [[360, 640], [390, 844]]) {
+    await page.setViewportSize({ width, height })
+    for (const name of [destination, 'Icmeler(Any Hotel)', '']) {
+      const slug = name.split('(')[0] || 'empty'
+      await page.goto(site + '/booking' + (name ? '?destination=' + encodeURIComponent(name) : ''))
+      const preview = page.locator('[data-transfer-preview]')
+      await expect(page.locator('#booking-destination')).toHaveValue(name)
+      if (name) {
+        await expect(preview.locator('[data-quick-vehicle]')).toHaveCount(3, { timeout: 20000 })
+        for (const id of fleetIds.slice(0, 3)) {
+          const fare = catalogue.find(row => row.vehicleId === id && row.destination === name)
+          const item = preview.locator('[data-quick-vehicle="' + id + '"]')
+          await expect(item).toContainText(money(fare.oneWay))
+          await expect(item).toBeInViewport({ ratio: 1 })
+          await expect(item).toHaveAttribute('aria-pressed', String(id === 'vip-minivan'))
+        }
+        const note = await preview.locator('[data-fixed-fare]').boundingBox()
+        const action = await page.locator('.transfer-actions').boundingBox()
+        expect(note.y + note.height).toBeLessThanOrEqual(action.y)
+      } else {
+        await expect(preview).toContainText('Choose a destination', { timeout: 20000 })
+        await expect(preview).not.toContainText('£')
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true)
+      await page.screenshot({ path: info.outputPath('railway-opening-' + slug + '-' + width + '.png') })
+      if (name) {
+        await preview.locator('[data-quick-vehicle="premium-vip-minivan"]').click()
+        await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+        const vip = catalogue.find(row => row.vehicleId === 'premium-vip-minivan' && row.destination === name)
+        await expect(preview.locator('[data-selected-fare]')).toHaveText(money(vip.roundTrip))
+        await expect(page.locator('aside [data-selected-fare]')).toContainText(money(vip.roundTrip))
+      }
+      expect(await page.evaluate(() => (window.dataLayer ?? []).length)).toBe(0)
+    }
+  }
+})

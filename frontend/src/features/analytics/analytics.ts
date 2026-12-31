@@ -84,10 +84,17 @@ function canMeasure(): boolean {
 const trackedPublicPaths = ['/', '/routes', '/vehicles', '/services', '/contact', '/faq', '/reviews', '/guides', '/booking-policy', '/booking']
 const trackedPublicPattern = /^\/(?:(?:de|ru)\/)?routes\/(?:marmaris|fethiye|oludeniz|gocek|icmeler|dalyan|sarigerme|kalkan|kas)$|^\/guides\/[a-z0-9-]+$/
 function safePath(pathname: string): string | null {
+  if (!pathname || pathname.startsWith('//')) return null
   const path = pathname.replace(/\/$/, '') || '/'
   if (path === '/de/booking') return path
   const publicPath = path.replace(/^\/tr(?=\/|$)/, '') || '/'
   return trackedPublicPaths.includes(publicPath) || trackedPublicPattern.test(publicPath) ? path : null
+}
+// Private checkout steps share one public label for tag configuration and
+// contact events. Never invent a home visit or report a private page view.
+function measurementPath(): string | null {
+  const path = window.location.pathname
+  return /^\/booking\/(?:passenger|confirmation)\/?$/.test(path) ? '/booking' : safePath(path)
 }
 function pageParams(path: string) {
   return { page_path: path, page_location: 'https://dalamanway.com' + path, page_referrer: '', page_title: 'DalamanWay' }
@@ -163,16 +170,18 @@ function parameters({ source, campaign }: Attribution) {
 
 export function initializeAnalytics(): void {
   if (initialized || !canMeasure()) return
+  const path = measurementPath()
+  if (!path) return
   const analyticsWindow = window as AnalyticsWindow
   try {
-    installAnalytics(analyticsWindow)
+    installAnalytics(analyticsWindow, path)
     initialized = true
   } catch {
     // A blocked tag or a read-only data layer must not prevent a booking.
   }
 }
 
-function installAnalytics(analyticsWindow: AnalyticsWindow) {
+function installAnalytics(analyticsWindow: AnalyticsWindow, path: string) {
   analyticsWindow.dataLayer = analyticsWindow.dataLayer ?? []
   // GA expects the arguments object, not an array, in its dataLayer queue.
   // eslint-disable-next-line prefer-rest-params
@@ -185,7 +194,7 @@ function installAnalytics(analyticsWindow: AnalyticsWindow) {
   analyticsWindow.gtag('js', new Date())
   analyticsWindow.gtag('config', measurementId, {
     send_page_view: false, anonymize_ip: true, allow_google_signals: false,
-    allow_ad_personalization_signals: false, ...pageParams(safePath(window.location.pathname ?? '') ?? '/'),
+    allow_ad_personalization_signals: false, ...pageParams(path),
   })
   const script = document.createElement('script')
   script.async = true
@@ -289,6 +298,8 @@ export function trackAnalyticsEvent(event: AnalyticsEvent): boolean {
 }
 function emitEvent(event: AnalyticsEvent, attribution: Attribution, detail?: TransferBlocker | number): boolean {
   if (!canMeasure() || (event !== 'whatsapp_click' && !bookingEvents.includes(event))) return false
+  const path = measurementPath()
+  if (!path) return false
   initializeAnalytics()
   const blocker = event === 'booking_transfer_invalid' && typeof detail === 'string' && blockers.includes(detail)
     ? { dw_blocker: detail } : {}
@@ -297,7 +308,7 @@ function emitEvent(event: AnalyticsEvent, attribution: Attribution, detail?: Tra
     typeof detail === 'number' && Number.isFinite(detail) && detail > 0 && detail <= 100000
     ? { value: Math.round(detail * 100) / 100, currency: 'GBP' } : {}
   return sendToTag('event', event, {
-    ...pageParams(event === 'whatsapp_click' ? safePath(window.location?.pathname ?? '') ?? '/' : '/booking'),
+    ...pageParams(event === 'whatsapp_click' ? path : '/booking'),
     ...parameters(attribution), ...blocker, ...amount,
   })
 }
