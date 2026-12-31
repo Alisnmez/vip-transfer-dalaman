@@ -184,7 +184,7 @@ export function BookingDetailPage() {
     if (fareChanged && !window.confirm(t("Update booking fare from £[0] to £[1]?[2]", Number(booking.price).toFixed(2), previewFare?.toFixed(2), bookingStatus(booking.status) === 'COMPLETED' ? ' ' + t('This trip is already completed; this will correct its historical fare.') : ' ' + t('Confirm the new price with the customer before saving.')))) return
     await runSaving(async () => {
       setError(''); setNotice('')
-      try { setBooking(await updateBooking(booking.id, draft)); setEditing(false); setNotice('Booking details saved.') }
+      try { setBooking(await updateBooking(booking.id, draft)); setEditing(false); setNotice('Booking details saved.'); window.dispatchEvent(new Event('dispatch-updated')) }
       catch (err) { setError(bookingErrorMessage(err, 'edit')); setErrorAction('saving details') }
     })
   }

@@ -344,8 +344,8 @@ public class BookingService {
         // A shared route change affects both legs. A time-only edit affects just that pickup.
         boolean routeChanged = !Objects.equals(existingBooking.getPickUpLocation(), dto.getPickUpLocation())
                 || !Objects.equals(existingBooking.getDropOffLocation(), dto.getDropOffLocation())
-                || !Objects.equals(existingBooking.getTransferAddress(), dto.getTransferAddress())
-                || !Objects.equals(existingBooking.getHotelName(), dto.getHotelName());
+                || !sameAddressField(existingBooking.getTransferAddress(), dto.getTransferAddress())
+                || !sameAddressField(existingBooking.getHotelName(), dto.getHotelName());
         if (routeChanged || !Objects.equals(existingBooking.getTransferDateTime(), dto.getTransferDateTime())) {
             bookingRepository.advanceLegRevision(id, "outbound");
             bookingRepository.clearPickupConfirmation(id, "outbound");
@@ -384,6 +384,11 @@ public class BookingService {
             bookingEmails.queueUpdated(saved, changes.toString().stripTrailing());
         }
         return saved;
+    }
+
+    // The edit form sends an empty string for previously unset optional address fields.
+    private static boolean sameAddressField(String before, String after) {
+        return Objects.toString(before, "").strip().equals(Objects.toString(after, "").strip());
     }
 
     private static void appendChange(StringBuilder changes, String label, Object before, Object after) {

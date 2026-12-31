@@ -152,6 +152,9 @@ class DispatchIntegrationTest {
     dto.setReturnDateTime(inbound.plusHours(1));
     dto.setVehicleId(booking.getVehicleId());
     dto.setTripType(booking.getTripType());
+    dto.setHotelName("");
+    dto.setTransferAddress(" ");
+    dto.setPhoneNumber("+447700900123");
     bookingService.updateBooking(id, dto);
     entityManager.flush();
     entityManager.clear();
