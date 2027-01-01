@@ -53,7 +53,33 @@ const photoCopy = {
   },
 }
 
-export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle = true, exteriorOnly = false }: { vehicleId: string; name: string; className?: string; showToggle?: boolean; exteriorOnly?: boolean }) {
+export type VehicleView = 'exterior' | 'interior'
+
+export function VehicleViewSwitch({ view, onChange }: { view: VehicleView; onChange: (view: VehicleView) => void }) {
+  const { language } = useLanguage()
+  return (
+    <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 sm:w-auto" data-vehicle-views>
+      {(['exterior', 'interior'] as const).map(side => (
+        <button key={side} type="button" aria-controls="booking-vehicles" aria-pressed={view === side}
+          onClick={() => onChange(side)}
+          className={`min-h-11 rounded-lg px-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary sm:px-4 ${
+            view === side ? 'bg-white text-admin-primary shadow-sm' : 'text-slate-600 hover:text-admin-primary'
+          }`}>
+          {photoCopy[language][side]}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle = true, exteriorOnly = false, view }: {
+  vehicleId: string
+  name: string
+  className?: string
+  showToggle?: boolean
+  exteriorOnly?: boolean
+  view?: VehicleView
+}) {
   const { language } = useLanguage()
   const copy = photoCopy[language]
   const [showInterior, setShowInterior] = useState(false)
@@ -64,6 +90,23 @@ export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle =
   const vehicle = fleetCatalogue.find(item => item.bookingVehicleId === vehicleId)
   const exterior = vehicle?.exteriorPhoto
   const interior = exteriorOnly ? undefined : vehicle?.interiorPhoto
+  // A controlled view is used inside the booking button: one image, no hover swap or nested controls.
+  if (view) {
+    const cabin = view === 'interior' && interior && !interiorFailed
+    const src = cabin ? interior : exterior
+    const width = cabin ? vehicle?.interiorWidth : vehicle?.exteriorWidth
+    const height = cabin ? vehicle?.interiorHeight : vehicle?.exteriorHeight
+    return (
+      <div className={`flex w-full items-center justify-center overflow-hidden bg-slate-100 ${className}`}>
+        {src && (cabin || !exteriorFailed) ? (
+          <img key={src} src={src} srcSet={responsiveSources(src, width)} sizes="auto, (max-width: 639px) 100vw, 360px"
+            width={width} height={height} alt={cabin ? copy.interiorAlt(name) : copy.exteriorAlt(name)}
+            loading="lazy" decoding="async" className="h-full w-full object-contain"
+            onError={() => cabin ? setInteriorFailed(true) : setExteriorFailed(true)} />
+        ) : <span className="text-sm text-slate-600">{name}</span>}
+      </div>
+    )
+  }
   const interiorVisible = Boolean(interior && !interiorFailed && (showInterior || previewInterior))
   return (
     <div className={`relative w-full overflow-hidden bg-slate-100 ${className}`}

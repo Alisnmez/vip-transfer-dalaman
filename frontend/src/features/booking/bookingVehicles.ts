@@ -6,6 +6,7 @@ import { fleetCatalogue } from '../vehicle-type/fleetCatalogue.ts'
 export const bookingVehicles = fleetCatalogue.map(vehicle => ({
   id: vehicle.bookingVehicleId,
   name: vehicle.name,
+  includesDrinks: vehicle.includesDrinks,
   maxPassengers: vehicle.maxPassengers,
   maxLuggage: vehicle.luggage,
 }))

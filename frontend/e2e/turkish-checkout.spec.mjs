@@ -203,3 +203,71 @@ test('homepage retains the brand and matching metadata after a route visit', asy
   await expect(page).toHaveURL(base + '/')
   await checkHome()
 })
+
+for (const [locale, width, air, drinks] of [
+  ['en', 1440, 'Air conditioning', 'Complimentary water and soft drinks'],
+  ['tr', 390, 'Klima', 'Ücretsiz su ve alkolsüz içecekler'],
+  ['de', 320, 'Klimaanlage', 'Kostenloses Wasser und Softdrinks'],
+  ['ru', 1024, 'Кондиционер', 'Бесплатная вода и безалкогольные напитки'],
+  ['lt', 768, 'Oro kondicionierius', 'Nemokamas vanduo ir gaivieji gėrimai'],
+]) {
+  test('booking vehicle photos and inclusions ' + locale + ' at ' + width, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(base + '/booking')
+    if (locale !== 'en') await language(page).selectOption(locale)
+    const picker = page.locator('[data-vehicle-picker]')
+    const common = picker.locator('[data-booking-amenities]')
+    const options = picker.locator('#booking-vehicles > button')
+    const views = picker.locator('[data-vehicle-views] button')
+    await expect(common.getByRole('listitem')).toHaveCount(6)
+    await expect(common).toContainText(air)
+    await expect(common).not.toContainText(drinks)
+    await expect(options).toHaveCount(7)
+    if (width < 640) {
+      await expect(picker.locator('#booking-vehicles > button:visible')).toHaveCount(1)
+      await picker.locator('button[aria-expanded][aria-controls="booking-vehicles"]').click()
+    }
+    await expect(picker.locator('#booking-vehicles > button:visible')).toHaveCount(7)
+    const standard = options.filter({ has: page.getByRole('heading', { name: /^Standard / }) })
+    const vip = options.filter({ has: page.getByRole('heading', { name: /^VIP / }) })
+    await expect(standard).toHaveCount(3)
+    await expect(standard.filter({ hasText: /water_drop/ })).toHaveCount(0)
+    await expect(standard.filter({ hasText: drinks })).toHaveCount(0)
+    await expect(vip.filter({ hasText: drinks })).toHaveCount(4)
+    await expect(picker.locator('button button')).toHaveCount(0)
+    const photos = options.locator('img')
+    const verify = async side => {
+      await expect(photos).toHaveCount(7)
+      await expect(photos.first()).toHaveAttribute('src', new RegExp(side + '[.]webp$'))
+      // Scroll each image into view so the test exercises the actual lazy loading path.
+      for (const img of await photos.all()) {
+        await img.scrollIntoViewIfNeeded()
+        await img.evaluate(el => el.decode())
+      }
+      expect(await photos.evaluateAll((images, side) => images.every(img => {
+        const { width, height } = img.getBoundingClientRect()
+        return img.src.endsWith(side + '.webp') && img.naturalWidth > 0 && width > 0 && height > 0
+          && getComputedStyle(img).objectFit === 'contain' && Math.abs(width / height - 1.5) < 0.02
+      }), side)).toBe(true)
+      expect(await picker.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      if (locale === 'en' || locale === 'tr') {
+        await picker.screenshot({path: info.outputPath('booking-' + side + '-' + width + '.png'), animations: 'disabled'})
+      }
+    }
+    await verify('exterior')
+    await destination(page).selectOption('Marmaris(Any Hotel)')
+    await vip.first().click()
+    const fare = vip.first().locator('[data-selected-fare]')
+    await expect(fare).toContainText(/£|GBP/)
+    const before = await fare.textContent()
+    await views.last().click()
+    await verify('interior')
+    await expect(vip.first()).toHaveAttribute('aria-pressed', 'true')
+    await expect(fare).toHaveText(before)
+    await views.first().click()
+    await expect(photos.first()).toHaveAttribute('src', /exterior[.]webp$/)
+    await expect(fare).toHaveText(before)
+    await expect(destination(page)).toHaveValue('Marmaris(Any Hotel)')
+    await fitsViewport(page)
+  })
+}
