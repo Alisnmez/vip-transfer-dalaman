@@ -1,6 +1,7 @@
 import { WhatsAppButton } from '../../features/booking/WhatsAppButton'
 import { VehiclePhoto } from './VehiclePhoto'
-import { complimentaryDrinks, fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
+import { VehicleAmenities } from './VehicleAmenities'
+import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
 import { relatedLinks } from '../../features/info/relatedLinks'
 import { siteFaq } from '../../features/info/siteFaq'
@@ -289,15 +290,6 @@ export function FAQPage() {
   )
 }
 
-const confirmedAmenities = {
-  tr: ['Ücretsiz Wi-Fi', 'Klima', 'USB şarj', null, 'TV ve eğlence', 'Deri koltuklar', 'Talep üzerine çocuk koltuğu'],
-  en: ['Free Wi-Fi', 'Air conditioning', 'USB charging', null, 'TV & entertainment', 'Leather seating', 'Child seats on request'],
-  de: ['Kostenloses WLAN', 'Klimaanlage', 'USB-Lademöglichkeit', null, 'TV & Unterhaltung', 'Ledersitze', 'Kindersitze auf Anfrage'],
-  ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', null, 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'], lt: ["Nemokamas belaidis internetas", "Oro kondicionierius", "USB įkrovimas", null, "Televizija ir pramogos", "Odinės sėdynės", "Vaikiškos kėdutės pagal pageidavimą"],
-} as const
-
-const amenityIcons = ['wifi', 'ac_unit', 'usb', 'water_drop', 'tv', 'airline_seat_recline_extra', 'child_care'] as const
-
 export function VehiclesPage() {
   const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   const { language } = useLanguage()
@@ -316,7 +308,6 @@ export function VehiclesPage() {
         <section aria-label={copy.category} className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {fleetCatalogue.map((vehicle) => {
             const feature = language === 'en' ? vehicle.feature : fleetCopy[language].feature(vehicle.maxPassengers)
-            const refreshments = complimentaryDrinks(vehicle, language)
             return (
               <article className="dw-fleet-vehicle-card relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
                 <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
@@ -328,17 +319,7 @@ export function VehiclesPage() {
                     <span className="flex items-center gap-1"><span className="material-symbols-outlined text-lg">luggage</span>{vehicle.luggage} {copy.bags}</span>
                   </div>
                   <p className="text-sm text-on-surface-variant">{feature}</p>
-                  <ul className="grid grid-cols-1 gap-2 text-sm text-on-surface-variant sm:grid-cols-2">
-                    {confirmedAmenities[language].map((label, index) => {
-                      const amenity = label ?? refreshments
-                      return amenity && (
-                        <li className="flex items-center gap-2" key={amenity}>
-                          <span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">{amenityIcons[index]}</span>
-                          <span>{amenity}</span>
-                        </li>
-                      )
-                    })}
-                  </ul>
+                  <VehicleAmenities vehicle={vehicle} />
                   <Link to={`${language === 'tr' ? '/tr' : ''}/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
                     {copy.bookVehicle}
                   </Link>

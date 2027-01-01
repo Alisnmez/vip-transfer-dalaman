@@ -1,5 +1,6 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
 import { VehiclePhoto } from './VehiclePhoto'
+import { VehicleAmenities } from './VehicleAmenities'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { bookingScheduleLabel, formatCurrency } from '../../features/booking/formatters'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
@@ -29,8 +30,6 @@ import { validateTransferSelection } from '../../features/booking/validateTransf
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useLanguage } from '../../shared/localization/language'
-
-const previewVehicles = new Set<string>(['vip-minivan', 'premium-vip-minivan', 'maybach'])
 
 type TransferDraft = {
   tripType?: 'one-way' | 'round-trip'
@@ -165,12 +164,6 @@ export function BookingFormPage() {
   // a higher Dalaman class if the standard fare is temporarily missing.
   const effectiveVehicleId = availableVehicles.some(vehicle => vehicle.id === selectedVehicleId)
     ? selectedVehicleId : regional ? availableVehicles[0]?.id ?? selectedVehicleId : 'vip-minivan'
-  const quickChoices = availableVehicles.flatMap(vehicle => {
-    if (!routeDestination || !previewVehicles.has(vehicle.id)) return []
-    const fare = findPriceDisplay(routeDestination, vehicle.id, tripType)
-    return fare ? [{ vehicle, fare }] : []
-  })
-  const quickSelection = quickChoices.length > 1 && quickChoices.some(({ vehicle }) => vehicle.id === effectiveVehicleId)
   const priceDisplay = availableVehicles.some(vehicle => vehicle.id === effectiveVehicleId)
     ? findPriceDisplay(routeDestination, effectiveVehicleId, tripType) : null
   const price = priceDisplay?.amount ?? null
@@ -352,20 +345,13 @@ export function BookingFormPage() {
               </h1>
               <div className="space-y-2 text-sm text-slate-700" data-transfer-preview>
                 {routeReady && availableVehicles.length > 0 ? <>
-                  <div className="font-semibold text-admin-primary break-words">
-                    <p>{t(pickUpLocation)} → {t(dropOffLocation)}</p>
-                    <p className="text-xs font-medium text-slate-600">{tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</p>
-                  </div>
-                  {quickChoices.length > 1 && <QuickFares quickChoices={quickChoices} effectiveVehicleId={effectiveVehicleId}
-                    safePassengers={safePassengers} safeLuggages={safeLuggages} onSelect={selectVehicle} />}
-                  <div role="status" aria-live="polite" aria-atomic="true">
-                    {priceDisplay ? quickSelection ? <>
-                      <span className="sr-only">{selectedVehicle.name} {formatCurrency(priceDisplay.amount, 'GBP', language)}</span>
+                  <p className="font-semibold text-admin-primary break-words">{t(pickUpLocation)} → {t(dropOffLocation)}</p>
+                  <div role="status" aria-live="polite" aria-atomic="true" className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                    {priceDisplay ? <>
+                      <strong data-selected-fare className="text-xl tabular-nums text-admin-primary">{formatCurrency(priceDisplay.amount, 'GBP', language)}</strong>
+                      <span className="text-xs font-medium text-slate-600">{tripType === 'round-trip' ? t("Return total per vehicle") : t("One way per vehicle")}</span>
                       <PriceDisplay {...priceDisplay} savingsOnly />
-                    </> : <div className="flex flex-wrap items-baseline gap-x-2">
-                      <strong data-selected-fare className="text-xl text-admin-primary"><PriceDisplay {...priceDisplay} compact /></strong>
-                      <span>{selectedVehicle.name}</span>
-                    </div> : <p>{t("Select Vehicle Type")}</p>}
+                    </> : <p>{t("Select Vehicle Type")}</p>}
                   </div>
                   <p data-fixed-fare className="text-sm font-medium leading-5 text-admin-primary">{paymentCopy[language].fixedFare}</p>
                 </> : !pricesLoading && !pricesError && <p role="status">{routeDestination
@@ -512,7 +498,7 @@ export function BookingFormPage() {
 
                     return (
                       <button
-                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected && (!routeDestination || vehicleReady) ? 'hidden sm:block' : ''} ${
+                        className={`relative min-w-0 flex-col overflow-hidden text-left rounded-xl cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected && (!routeDestination || vehicleReady) ? 'hidden sm:flex' : 'flex'} ${
                           isSelected
                             ? 'border-2 border-admin-primary bg-primary-fixed/20'
                             : 'border border-outline-variant hover:border-admin-primary bg-white'
@@ -522,29 +508,32 @@ export function BookingFormPage() {
                         type="button"
                         aria-pressed={isSelected}
                       >
-                        <VehiclePhoto vehicleId={vehicle.id} name={vehicle.name} className="h-32 mb-4 rounded-lg" showToggle={false} />
-                        <h3 className="font-label-sm text-label-sm text-admin-primary mb-1">
-                          {vehicle.name}
-                        </h3>
-                        <p className="text-[11px] text-slate-600 mb-3">
-                          {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
-                        </p>
-                        <div className="flex justify-between items-center">
-                          <span data-selected-fare={isSelected ? '' : undefined} className="font-title-md text-title-md text-admin-primary">
-                            {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
-                          </span>
-                          <span
-                            className={`material-symbols-outlined w-6 overflow-hidden text-secondary ${
-                              isSelected ? '' : 'opacity-0'
-                            }`}
-                            style={{
-                              fontVariationSettings: isSelected
-                                ? "'FILL' 1"
-                                : "'FILL' 0",
-                            }}
-                          >
-                            check_circle
-                          </span>
+                        <VehiclePhoto vehicleId={vehicle.id} name={vehicle.name} className="h-56 shrink-0" showToggle={false} />
+                        <div className="flex w-full flex-1 flex-col p-4">
+                          <h3 className="font-label-sm text-label-sm text-admin-primary mb-1">
+                            {vehicle.name}
+                          </h3>
+                          <p className="text-[11px] text-slate-600 mb-3">
+                            {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
+                          </p>
+                          <VehicleAmenities vehicle={vehicle} booking />
+                          <div className="mt-auto flex justify-between items-center">
+                            <span data-selected-fare={isSelected ? '' : undefined} className="font-title-md text-title-md text-admin-primary">
+                              {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
+                            </span>
+                            <span
+                              className={`material-symbols-outlined w-6 overflow-hidden text-secondary ${
+                                isSelected ? '' : 'opacity-0'
+                              }`}
+                              style={{
+                                fontVariationSettings: isSelected
+                                  ? "'FILL' 1"
+                                  : "'FILL' 0",
+                              }}
+                            >
+                              check_circle
+                            </span>
+                          </div>
                         </div>
                       </button>
                     )
@@ -619,46 +608,6 @@ export function BookingFormPage() {
       <BookingFooter airport={airport} />
     </div>
   )
-}
-
-function QuickFares({ quickChoices, effectiveVehicleId, safePassengers, safeLuggages, onSelect }: {
-  quickChoices: { vehicle: (typeof bookingVehicles)[number]; fare: TransferPriceDisplay }[]
-  effectiveVehicleId: string
-  safePassengers: number
-  safeLuggages: number
-  onSelect: (id: string) => void
-}) {
-  const { language } = useLanguage()
-  const t = useBookingCopy()
-  return <div role="group" aria-label={t("Select Vehicle Type")} data-quick-fares
-    className={quickChoices.length === 3 ? 'grid grid-cols-3 gap-1.5 sm:gap-3' : 'grid grid-cols-2 gap-2'}>
-    {quickChoices.map(({ vehicle, fare }) => {
-      const selected = effectiveVehicleId === vehicle.id
-      const fits = safePassengers <= vehicle.maxPassengers && safeLuggages <= vehicle.maxLuggage
-      const limits = t("Max") + ' ' + vehicle.maxPassengers + ' ' + t("passengers") + ', ' + vehicle.maxLuggage + ' ' + t("luggage")
-      return <button key={vehicle.id} type="button" aria-pressed={selected} disabled={!fits}
-        data-quick-vehicle={vehicle.id} title={limits} onClick={() => onSelect(vehicle.id)}
-        className={`min-w-0 scroll-mt-24 scroll-mb-28 rounded-lg border px-1 py-2 text-admin-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-admin-primary disabled:cursor-not-allowed disabled:line-through ${selected
-          ? 'border-admin-primary bg-primary-fixed/20 ring-1 ring-inset ring-admin-primary'
-          : 'border-outline-variant bg-white hover:border-admin-primary'}`}>
-        <span className="flex min-h-8 items-center justify-center text-xs font-semibold leading-4 sm:text-sm">
-          {selected && <span aria-hidden="true" className="mr-0.5">✓</span>}{vehicle.name}
-        </span>
-        <strong data-selected-fare={selected ? '' : undefined} className="block break-words text-base leading-6 tabular-nums sm:text-lg">
-          {formatCurrency(fare.amount, 'GBP', language)}
-        </strong>
-        <span className="sr-only">{limits}</span>
-        <span aria-hidden="true" className="flex items-center justify-center gap-1 text-xs text-slate-700">
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <circle cx="8" cy="4" r="3" /><path d="M2 15v-1a6 5 0 0 1 12 0v1" />
-          </svg>{vehicle.maxPassengers}
-          <svg className="ml-1" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <rect x="2" y="4" width="12" height="10" rx="2" /><path d="M6 4V2h4v2M5 7v4m6-4v4" />
-          </svg>{vehicle.maxLuggage}
-        </span>
-      </button>
-    })}
-  </div>
 }
 
 function BookingStepper({ activeStep }: { activeStep: number }) {

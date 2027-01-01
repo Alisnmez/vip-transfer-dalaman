@@ -2873,7 +2873,9 @@ test('mobile paid landing shows the selected vehicle total before dates and pres
   await vehicle('Standard Sprinter 1–9').click()
   await expect(warning).toHaveCount(0)
   await expect(page.getByLabel('Passengers', { exact: true })).toHaveValue('6')
-  await expect(preview).toContainText('Standard Sprinter 1–9')
+  await expect(page.locator('aside')).toContainText('Standard Sprinter 1–9')
+  await expect(preview).not.toContainText('Standard Sprinter 1–9')
+  await expect(preview.locator('[data-selected-fare]')).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
 
