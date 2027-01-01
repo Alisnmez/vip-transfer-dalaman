@@ -84,7 +84,7 @@ for (const width of [1280, 390]) {
         && Math.abs(img.clientHeight - 14 * parseFloat(getComputedStyle(document.documentElement).fontSize)) <= 1
     })).toBe(true)
     await expect(page.locator('[data-vehicle-views]')).toHaveCount(0)
-    await expect(page.locator('[data-quick-fares] [data-booking-amenities]')).toHaveCount(0)
+    await expect(page.locator('[data-transfer-preview] button, [data-quick-fares], [data-quick-vehicle]')).toHaveCount(0)
     const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 86400000))
     await page.getByLabel(/Pickup Date/).fill(tomorrow)
     await page.getByLabel(/Pickup Time/).fill('15:30')
@@ -662,7 +662,7 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
   }
 })
 
-test('Railway first-screen vehicle fares match the live TEST catalogue on both mobile widths', async ({ page, request }, info) => {
+test('Railway shows one fare above the form and keeps vehicle selection in the full cards', async ({ page, request }, info) => {
   test.setTimeout(150000)
   const response = await request.get(api + '/route-prices', { timeout: 60000 })
   expect(response.ok()).toBeTruthy()
@@ -680,14 +680,11 @@ test('Railway first-screen vehicle fares match the live TEST catalogue on both m
       const preview = page.locator('[data-transfer-preview]')
       await expect(page.locator('#booking-destination')).toHaveValue(name)
       if (name) {
-        await expect(preview.locator('[data-quick-vehicle]')).toHaveCount(3, { timeout: 20000 })
-        for (const id of fleetIds.slice(0, 3)) {
-          const fare = catalogue.find(row => row.vehicleId === id && row.destination === name)
-          const item = preview.locator('[data-quick-vehicle="' + id + '"]')
-          await expect(item).toContainText(money(fare.oneWay))
-          await expect(item).toBeInViewport({ ratio: 1 })
-          await expect(item).toHaveAttribute('aria-pressed', String(id === 'vip-minivan'))
-        }
+        const standard = catalogue.find(row => row.vehicleId === 'vip-minivan' && row.destination === name)
+        await expect(preview.locator('[data-selected-fare]')).toHaveText(money(standard.oneWay), { timeout: 20000 })
+        await expect(preview.locator('[data-selected-fare]')).toBeInViewport({ ratio: 1 })
+        await expect(preview.locator('button, [data-quick-vehicle], [data-quick-fares]')).toHaveCount(0)
+        await expect(preview).not.toContainText(/Vito|Maybach|Sprinter/)
         const note = await preview.locator('[data-fixed-fare]').boundingBox()
         const action = await page.locator('.transfer-actions').boundingBox()
         expect(note.y + note.height).toBeLessThanOrEqual(action.y)
@@ -698,7 +695,16 @@ test('Railway first-screen vehicle fares match the live TEST catalogue on both m
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && scrollY === 0)).toBe(true)
       await page.screenshot({ path: info.outputPath('railway-opening-' + slug + '-' + width + '.png') })
       if (name) {
-        await preview.locator('[data-quick-vehicle="premium-vip-minivan"]').click()
+        await page.getByRole('button', { name: 'Compare vehicles' }).click()
+        const cards = page.locator('#booking-vehicles > button')
+        const names = ['Standard Vito', 'VIP Vito', 'VIP Maybach']
+        for (const [i, id] of fleetIds.slice(0, 3).entries()) {
+          const fare = catalogue.find(row => row.vehicleId === id && row.destination === name)
+          const item = cards.filter({ has: page.getByRole('heading', { name: names[i], exact: true }) })
+          await expect(item).toContainText(money(fare.oneWay))
+          await expect(item).toHaveAttribute('aria-pressed', String(id === 'vip-minivan'))
+        }
+        await cards.filter({ has: page.getByRole('heading', { name: 'VIP Vito', exact: true }) }).click()
         await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
         const vip = catalogue.find(row => row.vehicleId === 'premium-vip-minivan' && row.destination === name)
         await expect(preview.locator('[data-selected-fare]')).toHaveText(money(vip.roundTrip))
