@@ -28,19 +28,26 @@ export function VehicleAmenities({ vehicle, booking = false }: {
   const items = confirmedAmenities[language].map((label, index) => {
     const amenity = label ?? (booking ? null : refreshments)
     if (!amenity) return null
-    const icon = <span aria-hidden="true" className={booking
-      ? 'material-symbols-outlined w-4 shrink-0 overflow-hidden text-base leading-5 text-secondary'
-      : 'material-symbols-outlined w-5 shrink-0 overflow-hidden text-lg leading-5 text-secondary'}>{amenityIcons[index]}</span>
-    const text = <span className="min-w-0 [overflow-wrap:anywhere]">{amenity}</span>
-    return booking
-      ? <span data-vehicle-feature key={amenity} className="flex min-w-0 items-start gap-1.5">{icon}{text}</span>
-      : <li key={amenity} className="flex min-w-0 items-center gap-2">{icon}{text}</li>
+    if (!booking) {
+      return (
+        <li className="flex items-center gap-2" key={amenity}>
+          <span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">{amenityIcons[index]}</span>
+          <span>{amenity}</span>
+        </li>
+      )
+    }
+    return (
+      <span data-vehicle-feature key={amenity} className="flex min-w-0 items-start gap-1.5">
+        <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base leading-5 text-secondary">{amenityIcons[index]}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{amenity}</span>
+      </span>
+    )
   })
   if (!booking) {
     return <ul className="grid grid-cols-1 gap-2 text-sm text-on-surface-variant sm:grid-cols-2">{items}</ul>
   }
   return (
-    <span data-booking-amenities className="mt-3 block w-full border-t border-slate-200 pt-2 text-xs leading-5 text-slate-700">
+    <span data-booking-amenities className="mb-3 block w-full border-t border-slate-200 pt-2 text-xs leading-5 text-slate-700">
       <span className="mb-1.5 block font-semibold text-admin-primary">{included[language]}</span>
       <span className="grid grid-cols-2 gap-x-2 gap-y-1.5">{items}</span>
       {refreshments && (
