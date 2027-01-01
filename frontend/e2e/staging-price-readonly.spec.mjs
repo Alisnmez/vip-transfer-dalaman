@@ -75,7 +75,14 @@ for (const width of [1280, 390]) {
     await expect(card.getByText('Current price: ' + money(selected.oneWay), { exact: true })).toBeVisible({ timeout: 30000 })
     await expect(card.locator('[data-vehicle-feature]')).toHaveCount(6)
     await expect(card.locator('[data-booking-amenities]')).toContainText('Free Wi-Fi')
-    await expect(card.locator('.h-32 > img[src$="-exterior.webp"]')).toHaveCSS('object-fit', 'cover')
+    const exterior = card.locator('.h-56 > img[src$="-exterior.webp"]')
+    await expect(exterior).toHaveCSS('object-fit', 'cover')
+    await page.mouse.move(1, 1)
+    expect(await exterior.evaluate(img => {
+      const button = img.closest('button')
+      return Math.abs(img.clientWidth - button.clientWidth) <= 1
+        && Math.abs(img.clientHeight - 14 * parseFloat(getComputedStyle(document.documentElement).fontSize)) <= 1
+    })).toBe(true)
     await expect(page.locator('[data-vehicle-views]')).toHaveCount(0)
     await expect(page.locator('[data-quick-fares] [data-booking-amenities]')).toHaveCount(0)
     const tomorrow = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(Date.now() + 86400000))

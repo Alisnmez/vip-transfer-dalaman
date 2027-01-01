@@ -211,8 +211,18 @@ for (const [locale, width, air, drinks] of [
   ['ru', 1024, 'Кондиционер', 'Бесплатная вода и безалкогольные напитки'],
   ['lt', 768, 'Oro kondicionierius', 'Nemokamas vanduo ir gaivieji gėrimai'],
 ]) {
-  test('original booking cards with vehicle inclusions ' + locale + ' at ' + width, async ({ page }) => {
+  test('booking matches fleet photos and lists inclusions ' + locale + ' at ' + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 })
+    const photoMetrics = photos => photos.evaluateAll(images => images.map(img => ({
+      src: img.getAttribute('src'),
+      height: img.clientHeight,
+      fit: getComputedStyle(img).objectFit,
+      position: getComputedStyle(img).objectPosition,
+    })))
+    await page.goto(base + '/vehicles')
+    const reference = page.locator('.dw-fleet-vehicle-card img[src$="-exterior.webp"]')
+    await expect(reference).toHaveCount(7)
+    const fleetPhotos = await photoMetrics(reference)
     await page.goto(base + '/booking')
     if (locale !== 'en') await language(page).selectOption(locale)
     const picker = page.locator('#booking-vehicles')
@@ -237,8 +247,25 @@ for (const [locale, width, air, drinks] of [
     await expect(standard.filter({ hasText: drinks })).toHaveCount(0)
     await expect(vip.filter({ hasText: drinks })).toHaveCount(4)
     await expect(picker.locator('button button')).toHaveCount(0)
-    await expect(options.locator('.h-32 > img[src$="-exterior.webp"]')).toHaveCount(7)
-    await expect(vip.first().locator('img').first()).toHaveCSS('object-fit', 'cover')
+    const photos = options.locator('img[src$="-exterior.webp"]')
+    await expect(photos).toHaveCount(7)
+    await page.mouse.move(1, 1)
+    for (const img of await photos.all()) {
+      await img.scrollIntoViewIfNeeded()
+      await img.evaluate(el => el.decode())
+    }
+    expect(await photoMetrics(photos)).toEqual(fleetPhotos)
+    expect(await photos.evaluateAll(images => images.every(img => {
+      const button = img.closest('button')
+      const box = button.getBoundingClientRect()
+      const photo = img.getBoundingClientRect()
+      return img.naturalWidth > 0 && photo.height > 0 && Math.abs(button.clientWidth - photo.width) < 1
+        && Math.abs(photo.top - box.top - button.clientTop) < 1 && Math.abs(photo.left - box.left - button.clientLeft) < 1
+        && button.scrollWidth <= button.clientWidth + 1
+    }))).toBe(true)
+    if (width === 1440 || width === 390) {
+      await picker.screenshot({path: info.outputPath('booking-fleet-' + width + '.png'), animations: 'disabled'})
+    }
     await expect(options.first().locator('h3')).toHaveText('Standard Vito')
     await destination(page).selectOption('Marmaris(Any Hotel)')
     await vip.first().click()

@@ -513,7 +513,7 @@ export function BookingFormPage() {
 
                     return (
                       <button
-                        className={`relative min-w-0 text-left rounded-xl p-4 cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected && (!routeDestination || vehicleReady) ? 'hidden sm:block' : ''} ${
+                        className={`relative min-w-0 flex-col overflow-hidden text-left rounded-xl cursor-pointer transition-all active:scale-95 ${!compareVehicles && !isSelected && (!routeDestination || vehicleReady) ? 'hidden sm:flex' : 'flex'} ${
                           isSelected
                             ? 'border-2 border-admin-primary bg-primary-fixed/20'
                             : 'border border-outline-variant hover:border-admin-primary bg-white'
@@ -523,30 +523,32 @@ export function BookingFormPage() {
                         type="button"
                         aria-pressed={isSelected}
                       >
-                        <VehiclePhoto vehicleId={vehicle.id} name={vehicle.name} className="h-32 mb-4 rounded-lg" showToggle={false} />
-                        <h3 className="font-label-sm text-label-sm text-admin-primary mb-1">
-                          {vehicle.name}
-                        </h3>
-                        <p className="text-[11px] text-slate-600 mb-3">
-                          {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
-                        </p>
-                        <VehicleAmenities vehicle={vehicle} booking />
-                        <div className="flex justify-between items-center">
-                          <span data-selected-fare={isSelected ? '' : undefined} className="font-title-md text-title-md text-admin-primary">
-                            {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
-                          </span>
-                          <span
-                            className={`material-symbols-outlined w-6 overflow-hidden text-secondary ${
-                              isSelected ? '' : 'opacity-0'
-                            }`}
-                            style={{
-                              fontVariationSettings: isSelected
-                                ? "'FILL' 1"
-                                : "'FILL' 0",
-                            }}
-                          >
-                            check_circle
-                          </span>
+                        <VehiclePhoto vehicleId={vehicle.id} name={vehicle.name} className="h-56 shrink-0" showToggle={false} />
+                        <div className="flex w-full flex-1 flex-col p-4">
+                          <h3 className="font-label-sm text-label-sm text-admin-primary mb-1">
+                            {vehicle.name}
+                          </h3>
+                          <p className="text-[11px] text-slate-600 mb-3">
+                            {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
+                          </p>
+                          <VehicleAmenities vehicle={vehicle} booking />
+                          <div className="mt-auto flex justify-between items-center">
+                            <span data-selected-fare={isSelected ? '' : undefined} className="font-title-md text-title-md text-admin-primary">
+                              {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
+                            </span>
+                            <span
+                              className={`material-symbols-outlined w-6 overflow-hidden text-secondary ${
+                                isSelected ? '' : 'opacity-0'
+                              }`}
+                              style={{
+                                fontVariationSettings: isSelected
+                                  ? "'FILL' 1"
+                                  : "'FILL' 0",
+                              }}
+                            >
+                              check_circle
+                            </span>
+                          </div>
                         </div>
                       </button>
                     )
