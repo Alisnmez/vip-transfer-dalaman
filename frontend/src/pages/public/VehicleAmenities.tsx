@@ -2,11 +2,11 @@ import { complimentaryDrinks } from '../../features/vehicle-type/fleetCatalogue'
 import { useLanguage } from '../../shared/localization/language'
 
 const included = {
-  en: 'Included with every vehicle',
-  tr: 'Tüm araçlarda fiyata dahil',
-  de: 'In jedem Fahrzeug inklusive',
-  ru: 'В каждом автомобиле включено',
-  lt: 'Visuose automobiliuose įskaičiuota',
+  en: 'Included in the fare',
+  tr: 'Fiyata dahil',
+  de: 'Im Preis enthalten',
+  ru: 'Включено в стоимость',
+  lt: 'Įskaičiuota į kainą',
 } as const
 
 const confirmedAmenities = {
@@ -19,28 +19,36 @@ const confirmedAmenities = {
 
 const amenityIcons = ['wifi', 'ac_unit', 'usb', 'water_drop', 'tv', 'airline_seat_recline_extra', 'child_care'] as const
 
-// In the booking comparison, list the common features once and put extras on each eligible card.
-export function VehicleAmenities({ vehicle }: { vehicle?: { includesDrinks: boolean } }) {
+export function VehicleAmenities({ vehicle, booking = false }: {
+  vehicle: { includesDrinks: boolean }
+  booking?: boolean
+}) {
   const { language } = useLanguage()
-  const refreshments = vehicle && complimentaryDrinks(vehicle, language)
+  const refreshments = complimentaryDrinks(vehicle, language)
   const items = confirmedAmenities[language].map((label, index) => {
-    const amenity = label ?? refreshments
-    return amenity && (
-      <li className="flex min-w-0 items-center gap-2" key={amenity}>
-        <span aria-hidden="true" className="material-symbols-outlined w-5 shrink-0 overflow-hidden text-lg leading-5 text-secondary">{amenityIcons[index]}</span>
-        <span className="min-w-0 [overflow-wrap:anywhere]">{amenity}</span>
-      </li>
-    )
+    const amenity = label ?? (booking ? null : refreshments)
+    if (!amenity) return null
+    const icon = <span aria-hidden="true" className={booking
+      ? 'material-symbols-outlined w-4 shrink-0 overflow-hidden text-base leading-5 text-secondary'
+      : 'material-symbols-outlined w-5 shrink-0 overflow-hidden text-lg leading-5 text-secondary'}>{amenityIcons[index]}</span>
+    const text = <span className="min-w-0 [overflow-wrap:anywhere]">{amenity}</span>
+    return booking
+      ? <span data-vehicle-feature key={amenity} className="flex min-w-0 items-start gap-1.5">{icon}{text}</span>
+      : <li key={amenity} className="flex min-w-0 items-center gap-2">{icon}{text}</li>
   })
-  if (vehicle) {
+  if (!booking) {
     return <ul className="grid grid-cols-1 gap-2 text-sm text-on-surface-variant sm:grid-cols-2">{items}</ul>
   }
   return (
-    <div data-booking-amenities className="rounded-xl bg-slate-50 px-3 py-3 sm:px-4">
-      <p className="mb-2 text-sm font-bold text-admin-primary">{included[language]}</p>
-      <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs leading-5 text-slate-700 sm:grid-cols-3 sm:text-[13px]">
-        {items}
-      </ul>
-    </div>
+    <span data-booking-amenities className="mt-3 block w-full border-t border-slate-200 pt-2 text-xs leading-5 text-slate-700">
+      <span className="mb-1.5 block font-semibold text-admin-primary">{included[language]}</span>
+      <span className="grid grid-cols-2 gap-x-2 gap-y-1.5">{items}</span>
+      {refreshments && (
+        <span className="mt-2 flex items-center gap-1.5 rounded-lg bg-teal-50 px-2 py-1 font-semibold text-teal-800">
+          <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base">water_drop</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{refreshments}</span>
+        </span>
+      )}
+    </span>
   )
 }

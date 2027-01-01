@@ -1,7 +1,6 @@
 import { normalizeFlightNumber } from '../../shared/utils/inputValidation'
-import { VehiclePhoto, VehicleViewSwitch, type VehicleView } from './VehiclePhoto'
+import { BookingVehicleCard, VehicleViewSwitch, type VehicleView } from './VehiclePhoto'
 import { VehicleAmenities } from './VehicleAmenities'
-import { complimentaryDrinks } from '../../features/vehicle-type/fleetCatalogue'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { bookingScheduleLabel, formatCurrency } from '../../features/booking/formatters'
 import { bookingVehicles } from '../../features/booking/bookingVehicles'
@@ -505,7 +504,6 @@ export function BookingFormPage() {
                   </div>
                   <VehicleViewSwitch view={vehicleView} onChange={setVehicleView} />
                 </div>
-                <VehicleAmenities />
                 {availableVehicles.length > 1 && <button type="button" aria-expanded={compareVehicles} aria-controls="booking-vehicles"
                   className="sm:hidden min-h-11 w-full rounded-lg border border-admin-primary px-3 py-2 font-semibold text-admin-primary"
                   onClick={() => setCompareVehicles(shown => !shown)}>
@@ -516,23 +514,19 @@ export function BookingFormPage() {
                   {availableVehicles.map((vehicle) => {
                     const isSelected = effectiveVehicleId === vehicle.id
                     const vehiclePrice = findPriceDisplay(routeDestination, vehicle.id, tripType)
-                    const refreshments = complimentaryDrinks(vehicle, language)
                     const hideOnMobile = !compareVehicles && !isSelected && (!routeDestination || vehicleReady)
 
                     return (
-                      <button
+                      <BookingVehicleCard
                         className={`min-w-0 flex-col rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary ${hideOnMobile ? 'hidden sm:flex' : 'flex'} ${
                           isSelected
                             ? 'border-admin-primary bg-primary-fixed/20 ring-1 ring-inset ring-admin-primary'
                             : 'border-outline-variant bg-white hover:border-admin-primary'
                         }`}
                         key={vehicle.id}
-                        onClick={() => selectVehicle(vehicle.id)}
-                        type="button"
-                        aria-pressed={isSelected}
+                        vehicleId={vehicle.id} name={vehicle.name} view={vehicleView}
+                        onSelect={() => selectVehicle(vehicle.id)} selected={isSelected}
                       >
-                        <VehiclePhoto vehicleId={vehicle.id} name={vehicle.name} view={vehicleView}
-                          className="aspect-[3/2] shrink-0 rounded-lg" />
                         <div className="mt-3 flex w-full items-start justify-between gap-2">
                           <h3 className="min-w-0 text-base font-bold leading-6 text-admin-primary">{vehicle.name}</h3>
                           <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
@@ -545,19 +539,14 @@ export function BookingFormPage() {
                         <p className="mt-1 text-xs leading-5 text-slate-600">
                           {t("Max")} {vehicle.maxPassengers} {t("passengers")}{vehicle.maxLuggage === null ? '' : `, ${vehicle.maxLuggage} ${t("luggage")}`}
                         </p>
-                        {refreshments && (
-                          <span className="mt-2 flex max-w-full items-center gap-1.5 rounded-lg bg-teal-50 px-2 py-1 text-xs font-semibold leading-5 text-teal-800">
-                            <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base">water_drop</span>
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{refreshments}</span>
-                          </span>
-                        )}
+                        <VehicleAmenities vehicle={vehicle} booking />
                         <div className="mt-auto w-full pt-3">
                           <span data-selected-fare={isSelected ? '' : undefined}
                             className="block border-t border-slate-200 pt-2 text-sm font-semibold text-admin-primary">
                             {vehiclePrice ? <PriceDisplay {...vehiclePrice} compact /> : t("Select destination")}
                           </span>
                         </div>
-                      </button>
+                      </BookingVehicleCard>
                     )
                   })}
                 </div>

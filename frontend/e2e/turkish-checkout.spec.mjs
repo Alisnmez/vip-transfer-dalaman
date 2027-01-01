@@ -216,13 +216,15 @@ for (const [locale, width, air, drinks] of [
     await page.goto(base + '/booking')
     if (locale !== 'en') await language(page).selectOption(locale)
     const picker = page.locator('[data-vehicle-picker]')
-    const common = picker.locator('[data-booking-amenities]')
     const options = picker.locator('#booking-vehicles > button')
     const views = picker.locator('[data-vehicle-views] button')
-    await expect(common.getByRole('listitem')).toHaveCount(6)
-    await expect(common).toContainText(air)
-    await expect(common).not.toContainText(drinks)
     await expect(options).toHaveCount(7)
+    await expect(picker.locator('[data-booking-amenities]')).toHaveCount(7)
+    await expect(options.locator('[data-booking-amenities]').filter({ hasText: air })).toHaveCount(7)
+    for (const card of await options.all()) {
+      await expect(card.locator('[data-vehicle-feature]')).toHaveCount(6)
+      await expect(card.locator('[data-booking-amenities]')).toContainText(/Wi-Fi|WLAN|belaidis/)
+    }
     if (width < 640) {
       await expect(picker.locator('#booking-vehicles > button:visible')).toHaveCount(1)
       await picker.locator('button[aria-expanded][aria-controls="booking-vehicles"]').click()
@@ -235,26 +237,50 @@ for (const [locale, width, air, drinks] of [
     await expect(standard.filter({ hasText: drinks })).toHaveCount(0)
     await expect(vip.filter({ hasText: drinks })).toHaveCount(4)
     await expect(picker.locator('button button')).toHaveCount(0)
-    const photos = options.locator('img')
+    const frames = options.locator('[data-booking-photo]')
+    const photos = frames.locator('img[aria-hidden="false"]')
     const verify = async side => {
-      await expect(photos).toHaveCount(7)
-      await expect(photos.first()).toHaveAttribute('src', new RegExp(side + '[.]webp$'))
-      // Scroll each image into view so the test exercises the actual lazy loading path.
-      for (const img of await photos.all()) {
-        await img.scrollIntoViewIfNeeded()
-        await img.evaluate(el => el.decode())
+      await page.mouse.move(1, 1)
+      await expect(frames).toHaveCount(7)
+      for (const frame of await frames.all()) {
+        await frame.scrollIntoViewIfNeeded()
+        await frame.locator('img[src$="-' + side + '.webp"]').evaluate(img => img.decode())
+        await expect(frame).toHaveAttribute('data-booking-photo', side)
       }
+      await expect(photos).toHaveCount(7)
       expect(await photos.evaluateAll((images, side) => images.every(img => {
         const { width, height } = img.getBoundingClientRect()
+        const frame = img.closest('[data-booking-photo]').getBoundingClientRect()
         return img.src.endsWith(side + '.webp') && img.naturalWidth > 0 && width > 0 && height > 0
-          && getComputedStyle(img).objectFit === 'contain' && Math.abs(width / height - 1.5) < 0.02
+          && getComputedStyle(img).objectFit === 'contain' && Math.abs(width - frame.width) < 1
+          && Math.abs(height - frame.height) < 1
+          && (side !== 'exterior' || Math.abs(height - width * img.naturalHeight / img.naturalWidth) < 1)
       }), side)).toBe(true)
       expect(await picker.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+      expect(await options.evaluateAll(cards => cards.every(card => card.scrollWidth <= card.clientWidth + 1))).toBe(true)
       if (locale === 'en' || locale === 'tr') {
         await picker.screenshot({path: info.outputPath('booking-' + side + '-' + width + '.png'), animations: 'disabled'})
       }
     }
     await verify('exterior')
+    const dimensions = () => frames.evaluateAll(list => list.map(el => [el.clientWidth, el.clientHeight]))
+    const measured = await dimensions()
+    const preview = async (card, from, to) => {
+      const frame = card.locator('[data-booking-photo]')
+      await card.locator('[data-booking-amenities]').hover()
+      await expect(frame).toHaveAttribute('data-booking-photo', to)
+      await expect(picker.locator('[data-booking-photo="' + to + '"]')).toHaveCount(1)
+      expect(await dimensions()).toEqual(measured)
+      await page.mouse.move(1, 1)
+      await expect(frame).toHaveAttribute('data-booking-photo', from)
+    }
+    await vip.first().dispatchEvent('pointerover', { pointerType: 'touch' })
+    await expect(frames.nth(1)).toHaveAttribute('data-booking-photo', 'exterior')
+    if (width >= 640) {
+      await preview(vip.first(), 'exterior', 'interior')
+      await preview(vip.nth(2), 'exterior', 'interior')
+      await expect(standard.first()).toHaveAttribute('aria-pressed', 'true')
+    }
     await destination(page).selectOption('Marmaris(Any Hotel)')
     await vip.first().click()
     const fare = vip.first().locator('[data-selected-fare]')
@@ -262,6 +288,8 @@ for (const [locale, width, air, drinks] of [
     const before = await fare.textContent()
     await views.last().click()
     await verify('interior')
+    expect(await dimensions()).toEqual(measured)
+    if (width >= 640) await preview(vip.nth(2), 'interior', 'exterior')
     await expect(vip.first()).toHaveAttribute('aria-pressed', 'true')
     await expect(fare).toHaveText(before)
     await views.first().click()

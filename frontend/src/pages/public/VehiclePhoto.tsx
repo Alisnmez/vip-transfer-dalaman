@@ -1,6 +1,6 @@
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import imageVariants from '../../features/vehicle-type/imageVariants.json'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useLanguage } from '../../shared/localization/language'
 
 const variants: Record<string, { src: string; width: number }[]> = imageVariants
@@ -72,14 +72,61 @@ export function VehicleViewSwitch({ view, onChange }: { view: VehicleView; onCha
   )
 }
 
-export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle = true, exteriorOnly = false, view }: {
+// Keep preview state on the card. Hovering must never select a vehicle or reset the form.
+export function BookingVehicleCard({ vehicleId, name, view, selected, onSelect, className, children }: {
   vehicleId: string
   name: string
-  className?: string
-  showToggle?: boolean
-  exteriorOnly?: boolean
-  view?: VehicleView
+  view: VehicleView
+  selected: boolean
+  onSelect: () => void
+  className: string
+  children: ReactNode
 }) {
+  const { language } = useLanguage()
+  const copy = photoCopy[language]
+  const vehicle = fleetCatalogue.find(item => item.bookingVehicleId === vehicleId)
+  const [hovered, setHovered] = useState(false)
+  const [exteriorFailed, setExteriorFailed] = useState(false)
+  const [cabinUrl, setCabinUrl] = useState<string>()
+  const [cabinFailed, setCabinFailed] = useState(false)
+  const wantsCabin = (view === 'interior') !== hovered
+  const showingCabin = wantsCabin && Boolean(cabinUrl) && !cabinFailed
+  const sizes = 'auto, (max-width: 639px) 100vw, 360px'
+
+  return (
+    <button className={className} type="button" aria-pressed={selected} onClick={onSelect}
+      onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true) }}
+      onPointerLeave={() => setHovered(false)} onPointerCancel={() => setHovered(false)}>
+      {vehicle && (
+        <span data-booking-photo={showingCabin ? 'interior' : 'exterior'}
+          className="relative block w-full shrink-0 overflow-hidden rounded-lg bg-slate-100"
+          style={{ aspectRatio: vehicle.exteriorWidth + ' / ' + vehicle.exteriorHeight }}>
+          {!exteriorFailed ? (
+            <img src={vehicle.exteriorPhoto} srcSet={responsiveSources(vehicle.exteriorPhoto, vehicle.exteriorWidth)}
+              sizes={sizes} width={vehicle.exteriorWidth} height={vehicle.exteriorHeight}
+              loading="lazy" decoding="async" alt={copy.exteriorAlt(name)} aria-hidden={showingCabin}
+              className="absolute inset-0 h-full w-full object-contain" onError={() => setExteriorFailed(true)} />
+          ) : <span className="absolute inset-0 grid place-items-center text-sm text-slate-600">{name}</span>}
+          {/* A loaded cabin fades over the exterior without moving the card or cutting off portrait photos. */}
+          {vehicle.interiorPhoto && !cabinFailed && (wantsCabin || cabinUrl) && (
+            <span aria-hidden={!showingCabin} className={`pointer-events-none absolute inset-0 overflow-hidden bg-slate-900 transition-opacity duration-200 motion-reduce:transition-none ${showingCabin ? 'opacity-100' : 'opacity-0'}`}>
+              {cabinUrl && <span aria-hidden="true" className="absolute -inset-4 bg-cover bg-center opacity-60 blur-lg"
+                style={{ backgroundImage: 'url("' + cabinUrl + '")' }} />}
+              <img src={vehicle.interiorPhoto} srcSet={responsiveSources(vehicle.interiorPhoto, vehicle.interiorWidth)}
+                sizes={sizes} width={vehicle.interiorWidth} height={vehicle.interiorHeight}
+                loading="lazy" decoding="async" alt={copy.interiorAlt(name)} aria-hidden={!showingCabin}
+                className="relative h-full w-full object-contain" onLoad={event => setCabinUrl(event.currentTarget.currentSrc)}
+                onError={() => setCabinFailed(true)} />
+            </span>
+          )}
+        </span>
+      )}
+      {children}
+    </button>
+  )
+}
+
+export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle = true, exteriorOnly = false }: { vehicleId: string; name: string; className?: string; showToggle?: boolean; exteriorOnly?: boolean }) {
   const { language } = useLanguage()
   const copy = photoCopy[language]
   const [showInterior, setShowInterior] = useState(false)
@@ -90,23 +137,6 @@ export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle =
   const vehicle = fleetCatalogue.find(item => item.bookingVehicleId === vehicleId)
   const exterior = vehicle?.exteriorPhoto
   const interior = exteriorOnly ? undefined : vehicle?.interiorPhoto
-  // A controlled view is used inside the booking button: one image, no hover swap or nested controls.
-  if (view) {
-    const cabin = view === 'interior' && interior && !interiorFailed
-    const src = cabin ? interior : exterior
-    const width = cabin ? vehicle?.interiorWidth : vehicle?.exteriorWidth
-    const height = cabin ? vehicle?.interiorHeight : vehicle?.exteriorHeight
-    return (
-      <div className={`flex w-full items-center justify-center overflow-hidden bg-slate-100 ${className}`}>
-        {src && (cabin || !exteriorFailed) ? (
-          <img key={src} src={src} srcSet={responsiveSources(src, width)} sizes="auto, (max-width: 639px) 100vw, 360px"
-            width={width} height={height} alt={cabin ? copy.interiorAlt(name) : copy.exteriorAlt(name)}
-            loading="lazy" decoding="async" className="h-full w-full object-contain"
-            onError={() => cabin ? setInteriorFailed(true) : setExteriorFailed(true)} />
-        ) : <span className="text-sm text-slate-600">{name}</span>}
-      </div>
-    )
-  }
   const interiorVisible = Boolean(interior && !interiorFailed && (showInterior || previewInterior))
   return (
     <div className={`relative w-full overflow-hidden bg-slate-100 ${className}`}
