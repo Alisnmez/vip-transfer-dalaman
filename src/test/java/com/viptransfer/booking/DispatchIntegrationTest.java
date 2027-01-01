@@ -302,17 +302,20 @@ class DispatchIntegrationTest {
     Booking booking = new Booking();
     booking.setPassengerCount(2);
     booking.setPickUpLocation("Dalaman Airport");
-    booking.setDropOffLocation("Marmaris Centre");
+    // Isolate this partial match from other suites' Marmaris bookings on the 25-row page.
+    booking.setDropOffLocation("Grand Marmaris Dispatch Test Hotel");
     booking.setTransferDateTime(
         LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusDays(4));
     bookings.saveAndFlush(booking);
 
+    trip(turkeyNow().plusDays(4), null); // A non-matching trip must be excluded.
     var result = dispatch.queue(
-        "all", 0, "", "", "Marmaris", "", "", "", "",
+        "all", 0, "", "", "Marmaris Dispatch Test", "", "", "", "",
         "", "", "", "", "", null, null);
     @SuppressWarnings("unchecked")
     var rows = (java.util.List<java.util.Map<String, Object>>) result.get("rows");
 
+    assertEquals(1, rows.size(), "Only the matching destination should be returned");
     assertTrue(rows.stream().anyMatch(row ->
         ((Number) row.get("id")).longValue() == booking.getId()));
   }
