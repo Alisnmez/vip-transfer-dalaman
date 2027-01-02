@@ -163,7 +163,7 @@ class RoutePriceControllerTest {
     void antalyaPricesNeverInheritDalamanFaresInEitherDirection() throws Exception {
         var pricing = new TransferPricingService(mapper, repository);
         for (String trip : List.of("one-way", "round-trip")) {
-            var standardVito = Map.of("Side", "33.50", "Belek", "26.50", "Lara", "26.50", "Kalkan", "120.50");
+            var standardVito = Map.of("Side", "46.50", "Belek", "34.50", "Lara", "26.50", "Kalkan", "120.50");
             for (var entry : standardVito.entrySet()) {
                 var single = new BigDecimal(entry.getValue());
                 var fare = "one-way".equals(trip) ? single : single.multiply(BigDecimal.valueOf(2));

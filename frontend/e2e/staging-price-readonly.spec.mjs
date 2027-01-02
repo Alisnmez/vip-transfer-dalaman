@@ -21,7 +21,15 @@ test('Railway TEST keeps all three catalogues isolated and rejects unknown or du
     const rows = await response.json()
     expect(rows).toHaveLength(16 * fleetIds.length)
     for (const town of new Set(rows.map(r => r.destination))) {
-      expect(rows.filter(r => r.destination === town).map(r => r.vehicleId).sort()).toEqual([...fleetIds].sort())
+      const fares = Object.fromEntries(rows.filter(r => r.destination === town).map(r => [r.vehicleId, r.tariffOneWay]))
+      expect(Object.keys(fares).sort()).toEqual([...fleetIds].sort())
+      for (const [lower, higher] of [
+        ['vip-minivan', 'premium-vip-minivan'], ['premium-vip-minivan', 'maybach'],
+        ['vip-minivan', 'minibus'], ['minibus', 'minibus-long'], ['minibus', 'vip-minibus'],
+        ['minibus-long', 'vip-minibus-long'], ['vip-minibus', 'vip-minibus-long'],
+      ]) {
+        expect(fares[higher], code + ' / ' + town + ' / ' + higher).toBeGreaterThan(fares[lower])
+      }
     }
     expect(rows.every(p => p.origin === code && p.oneWay > 0 && p.roundTrip > 0)).toBe(true)
     expect(new Set(rows.map(p => p.destination)).size).toBe(16)
@@ -680,6 +688,7 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
     ['BJV', 'Bodrum Town Centre', 'Milas-Bodrum Airport', 'vip-minivan'],
     ['AYT', 'Kalkan', 'Antalya Airport', 'vip-minibus-long'],
     ['BJV', 'Torba', 'Milas-Bodrum Airport', 'minibus'],
+    ['BJV', 'Güvercinlik', 'Milas-Bodrum Airport', 'minibus-long'],
   ]) {
     await page.goto(site + '/tr/routes?origin=' + code)
     const preview = page.locator('[data-airport-preview="' + code + '"]')

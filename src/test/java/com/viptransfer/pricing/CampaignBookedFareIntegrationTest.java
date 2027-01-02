@@ -88,9 +88,9 @@ class CampaignBookedFareIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"AYT, Antalya Airport, Side, premium-vip-minivan, one-way, 42.00, 40.00",
+    @CsvSource({"AYT, Antalya Airport, Side, premium-vip-minivan, one-way, 51.00, 48.50",
                 "AYT, Antalya Airport, Side, maybach, one-way, 62.00, 59.00",
-                "BJV, Milas-Bodrum Airport, Torba, minibus, round-trip, 86.00, 81.00",
+                "BJV, Milas-Bodrum Airport, Torba, minibus, round-trip, 128.00, 121.50",
                 "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 62.00, 58.50",
                 "BJV, Milas-Bodrum Airport, Torba, vip-minivan, one-way, 24.50, 23.00",
                 "BJV, Milas-Bodrum Airport, Torba, vip-minivan, round-trip, 49.00, 46.00"})

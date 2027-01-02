@@ -179,19 +179,19 @@ for (const width of [390, 1280]) {
     await preview.getByRole('searchbox').fill('Side')
     await preview.getByRole('combobox').last().selectOption('round-trip')
     const row = preview.locator('[data-town="Side"] [data-vehicle="premium-vip-minivan"]')
-    await expect(row).toContainText('£84')
+    await expect(row).toContainText('£102.00')
     await row.locator('a').click()
     await expect(page.locator('#booking-pickup')).toHaveValue('Antalya Airport')
     await expect(page.locator('#booking-destination')).toHaveValue('Side')
-    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£84')
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£102.00')
     await page.getByText('Swap pickup and destination', {exact:false}).first().click()
     await expect(page.locator('#booking-destination')).toHaveValue('Antalya Airport')
-    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£84')
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£102.00')
     await page.locator('#booking-airport').selectOption('BJV')
     await expect(page.locator('#booking-pickup')).toHaveValue('Milas-Bodrum Airport')
     await expect(page.locator('#booking-destination')).toHaveValue('')
     await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toHaveCount(0)
-    await expect(page.locator('[data-selected-fare]').filter({hasText: /£84/})).toHaveCount(0)
+    await expect(page.locator('[data-selected-fare]').filter({hasText: /£102\.00/})).toHaveCount(0)
     await page.locator('#booking-destination').selectOption('Bitez')
     await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£31.00')
     await page.locator('#booking-airport').selectOption('DLM')
@@ -229,7 +229,7 @@ test('old Dalaman response and delayed airport replies never supply a regional q
 })
 
 for (const [width, prefix, origin, town, price] of [
-  [390, '/tr', 'AYT', 'Side', '42'],
+  [390, '/tr', 'AYT', 'Side', '51,00'],
   [1280, '', 'BJV', 'Bitez', '31.00'],
 ]) {
   test('public catalogue links to the correct booking airport at ' + width, async ({ page, request }) => {
@@ -276,7 +276,7 @@ for (const [width, prefix, origin, town, price] of [
 }
 
 for (const [origin, airport, town, vehicle, trip, reverse, total] of [
-  ['AYT', 'Antalya Airport', 'Side', 'premium-vip-minivan', 'one-way', false, 40],
+  ['AYT', 'Antalya Airport', 'Side', 'premium-vip-minivan', 'one-way', false, 48.5],
   ['BJV', 'Milas-Bodrum Airport', 'Bitez', 'vip-minivan', 'round-trip', true, 58.5],
 ]) {
   test(origin + ' isolated booking saves the correct airport, direction and campaign fare once', async ({page}) => {

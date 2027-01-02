@@ -2,293 +2,293 @@
   "AYT": {
     "Lara": {
       "premium-vip-minivan": 29,
-      "vip-minibus": 38,
+      "vip-minibus": 49.5,
       "minibus-long": 42,
       "vip-minivan": 26.45,
       "maybach": 40.82,
-      "minibus": 31.3,
-      "vip-minibus-long": 47.54
+      "minibus": 40.82,
+      "vip-minibus-long": 50
     },
     "Kundu": {
       "premium-vip-minivan": 29,
-      "vip-minibus": 38,
+      "vip-minibus": 47.04,
       "minibus-long": 42,
       "vip-minivan": 27.82,
       "maybach": 41.37,
-      "minibus": 31.3,
+      "minibus": 40.98,
       "vip-minibus-long": 48.93
     },
     "Antalya City Center": {
       "premium-vip-minivan": 29,
-      "vip-minibus": 38,
+      "vip-minibus": 56.11,
       "minibus-long": 42,
       "vip-minivan": 26.66,
       "maybach": 41.44,
-      "minibus": 31.3,
-      "vip-minibus-long": 56.24
+      "minibus": 41.48,
+      "vip-minibus-long": 57
     },
     "Konyaaltı": {
-      "premium-vip-minivan": 29,
-      "vip-minibus": 38,
-      "minibus-long": 42,
-      "vip-minivan": 23,
+      "premium-vip-minivan": 32.86,
+      "vip-minibus": 50,
+      "minibus-long": 47.04,
+      "vip-minivan": 30.15,
       "maybach": 45.19,
-      "minibus": 31.3,
-      "vip-minibus-long": 47.54
+      "minibus": 43.48,
+      "vip-minibus-long": 50.5
     },
     "Belek": {
-      "premium-vip-minivan": 33,
-      "vip-minibus": 50,
+      "premium-vip-minivan": 37.82,
+      "vip-minibus": 59,
       "minibus-long": 54,
-      "vip-minivan": 26.17,
+      "vip-minivan": 34.32,
       "maybach": 49.98,
-      "minibus": 41.18,
-      "vip-minibus-long": 58.6
+      "minibus": 49.98,
+      "vip-minibus-long": 59.5
     },
     "Kadriye": {
-      "premium-vip-minivan": 33,
+      "premium-vip-minivan": 33.5,
       "vip-minibus": 50,
       "minibus-long": 54,
-      "vip-minivan": 26.17,
+      "vip-minivan": 32.9,
       "maybach": 56.92,
       "minibus": 46.65,
       "vip-minibus-long": 62.48
     },
     "Boğazkent": {
       "premium-vip-minivan": 38,
-      "vip-minibus": 54,
+      "vip-minibus": 66.6,
       "minibus-long": 58,
       "vip-minivan": 35.82,
       "maybach": 51.65,
-      "minibus": 44.47,
+      "minibus": 56.92,
       "vip-minibus-long": 71.09
     },
     "Side": {
-      "premium-vip-minivan": 42,
-      "vip-minibus": 58,
-      "minibus-long": 63,
-      "vip-minivan": 33.31,
+      "premium-vip-minivan": 50.69,
+      "vip-minibus": 70.73,
+      "minibus-long": 67.87,
+      "vip-minivan": 46.48,
       "maybach": 61.64,
-      "minibus": 47.77,
+      "minibus": 66.14,
       "vip-minibus-long": 76.48
     },
     "Manavgat": {
-      "premium-vip-minivan": 42,
-      "vip-minibus": 58,
-      "minibus-long": 63,
-      "vip-minivan": 33.31,
+      "premium-vip-minivan": 55.9,
+      "vip-minibus": 69.31,
+      "minibus-long": 70.57,
+      "vip-minivan": 48.94,
       "maybach": 63.52,
-      "minibus": 47.77,
+      "minibus": 65.81,
       "vip-minibus-long": 76.48
     },
     "Kemer": {
-      "premium-vip-minivan": 42,
-      "vip-minibus": 58,
-      "minibus-long": 63,
-      "vip-minivan": 33.31,
+      "premium-vip-minivan": 48.61,
+      "vip-minibus": 67,
+      "minibus-long": 64.5,
+      "vip-minivan": 46.31,
       "maybach": 57.69,
-      "minibus": 47.77,
-      "vip-minibus-long": 65.37
+      "minibus": 63.97,
+      "vip-minibus-long": 67.5
     },
     "Tekirova": {
-      "premium-vip-minivan": 50,
-      "vip-minibus": 63,
-      "minibus-long": 67,
-      "vip-minivan": 39.65,
+      "premium-vip-minivan": 55.82,
+      "vip-minibus": 76.93,
+      "minibus-long": 75.92,
+      "vip-minivan": 54.15,
       "maybach": 62.06,
-      "minibus": 51.89,
+      "minibus": 74.97,
       "vip-minibus-long": 78.09
     },
     "Alanya": {
-      "premium-vip-minivan": 63,
-      "vip-minibus": 79,
-      "minibus-long": 88,
-      "vip-minivan": 49.96,
+      "premium-vip-minivan": 71.31,
+      "vip-minibus": 96.5,
+      "minibus-long": 97.5,
+      "vip-minivan": 69.64,
       "maybach": 89.96,
-      "minibus": 65.07,
-      "vip-minibus-long": 93.14
+      "minibus": 95.8,
+      "vip-minibus-long": 98
     },
     "Mahmutlar": {
-      "premium-vip-minivan": 71,
-      "vip-minibus": 84,
-      "minibus-long": 92,
-      "vip-minivan": 56.31,
+      "premium-vip-minivan": 78.77,
+      "vip-minibus": 101,
+      "minibus-long": 101,
+      "vip-minivan": 76.36,
       "maybach": 94.13,
-      "minibus": 69.18,
-      "vip-minibus-long": 94.64
+      "minibus": 100.5,
+      "vip-minibus-long": 101.5
     },
     "Olimpos": {
-      "premium-vip-minivan": 67,
-      "vip-minibus": 79,
-      "minibus-long": 84,
-      "vip-minivan": 53.14,
-      "maybach": 76.91,
-      "minibus": 65.07,
+      "premium-vip-minivan": 78,
+      "vip-minibus": 95.75,
+      "minibus-long": 103.14,
+      "vip-minivan": 77.5,
+      "maybach": 78.5,
+      "minibus": 87.47,
       "vip-minibus-long": 134.8
     },
     "Kaş": {
       "premium-vip-minivan": 150,
-      "vip-minibus": 167,
-      "minibus-long": 200,
+      "vip-minibus": 198.73,
+      "minibus-long": 203.5,
       "vip-minivan": 135.11,
       "maybach": 152.72,
-      "minibus": 137.54,
-      "vip-minibus-long": 242.83
+      "minibus": 188.09,
+      "vip-minibus-long": 204
     },
     "Kalkan": {
       "premium-vip-minivan": 130,
       "vip-minivan": 120.23,
       "maybach": 145.78,
       "minibus": 158.55,
-      "minibus-long": 228.76,
-      "vip-minibus": 188.57,
-      "vip-minibus-long": 277.75
+      "minibus-long": 199,
+      "vip-minibus": 199,
+      "vip-minibus-long": 199.5
     }
   },
   "BJV": {
     "Güllük": {
       "vip-minivan": 23.39,
       "premium-vip-minivan": 29.24,
-      "minibus-long": 46.78,
+      "minibus-long": 54,
       "maybach": 64.56,
-      "minibus": 41.33,
-      "vip-minibus": 51.86,
-      "vip-minibus-long": 58.7
+      "minibus": 52.5,
+      "vip-minibus": 53,
+      "vip-minibus-long": 54.5
     },
     "Güvercinlik": {
       "vip-minivan": 18.18,
       "premium-vip-minivan": 22.97,
-      "minibus-long": 36.36,
+      "minibus-long": 64,
       "maybach": 62.06,
-      "minibus": 32.12,
-      "vip-minibus": 57.48,
-      "vip-minibus-long": 63.72
+      "minibus": 58.5,
+      "vip-minibus": 59,
+      "vip-minibus-long": 64.5
     },
     "Torba": {
       "vip-minivan": 24.06,
       "premium-vip-minivan": 30.07,
-      "minibus-long": 48.12,
+      "minibus-long": 66.5,
       "maybach": 65.4,
-      "minibus": 42.51,
+      "minibus": 63.93,
       "vip-minibus": 66.06,
-      "vip-minibus-long": 74.78
+      "vip-minibus-long": 67
     },
     "Bodrum Town Centre": {
       "vip-minivan": 26.25,
       "premium-vip-minivan": 32.81,
-      "minibus-long": 52.49,
+      "minibus-long": 67.5,
       "maybach": 68.52,
-      "minibus": 46.37,
-      "vip-minibus": 68.97,
-      "vip-minibus-long": 78.08
+      "minibus": 67,
+      "vip-minibus": 67.5,
+      "vip-minibus-long": 68
     },
     "Gümbet": {
       "vip-minivan": 28.43,
       "premium-vip-minivan": 35.54,
-      "minibus-long": 56.87,
+      "minibus-long": 69.5,
       "maybach": 68.52,
-      "minibus": 50.24,
-      "vip-minibus": 69.81,
-      "vip-minibus-long": 79.02
+      "minibus": 68.09,
+      "vip-minibus": 69.5,
+      "vip-minibus-long": 70
     },
     "Bitez": {
       "vip-minivan": 30.62,
       "premium-vip-minivan": 38.28,
-      "minibus-long": 61.24,
+      "minibus-long": 73.37,
       "maybach": 75.6,
-      "minibus": 54.1,
-      "vip-minibus": 69.81,
+      "minibus": 70.5,
+      "vip-minibus": 71,
       "vip-minibus-long": 76.36
     },
     "Ortakent": {
       "vip-minivan": 32.81,
       "premium-vip-minivan": 41.01,
-      "minibus-long": 65.62,
+      "minibus-long": 78.5,
       "maybach": 79.77,
-      "minibus": 57.97,
-      "vip-minibus": 75,
-      "vip-minibus-long": 84.9
+      "minibus": 75.5,
+      "vip-minibus": 76,
+      "vip-minibus-long": 79
     },
     "Akyarlar": {
       "vip-minivan": 38.76,
       "premium-vip-minivan": 48.45,
-      "minibus-long": 77.52,
+      "minibus-long": 83,
       "maybach": 91.81,
-      "minibus": 68.48,
-      "vip-minibus": 83.13,
-      "vip-minibus-long": 94.11
+      "minibus": 82.5,
+      "vip-minibus": 83,
+      "vip-minibus-long": 83.5
     },
     "Turgutreis": {
       "vip-minivan": 36.76,
       "premium-vip-minivan": 45.95,
-      "minibus-long": 73.51,
+      "minibus-long": 80.5,
       "maybach": 90.18,
-      "minibus": 64.94,
-      "vip-minibus": 81.13,
-      "vip-minibus-long": 91.84
+      "minibus": 80,
+      "vip-minibus": 80.5,
+      "vip-minibus-long": 81
     },
     "Gümüşlük": {
       "vip-minivan": 38.76,
       "premium-vip-minivan": 48.45,
-      "minibus-long": 77.52,
+      "minibus-long": 83,
       "maybach": 90.42,
-      "minibus": 68.48,
-      "vip-minibus": 77.64,
-      "vip-minibus-long": 79.14
+      "minibus": 82.5,
+      "vip-minibus": 83,
+      "vip-minibus-long": 83.5
     },
     "Yalıkavak": {
       "vip-minivan": 35.42,
       "premium-vip-minivan": 44.28,
-      "minibus-long": 70.84,
+      "minibus-long": 80,
       "maybach": 83.93,
-      "minibus": 62.58,
-      "vip-minibus": 77.97,
-      "vip-minibus-long": 88.26
+      "minibus": 79.5,
+      "vip-minibus": 80,
+      "vip-minibus-long": 80.5
     },
     "Göltürkbükü": {
       "vip-minivan": 32.08,
       "premium-vip-minivan": 40.1,
-      "minibus-long": 64.16,
+      "minibus-long": 79,
       "maybach": 83.3,
-      "minibus": 56.68,
-      "vip-minibus": 73.33,
-      "vip-minibus-long": 83.01
+      "minibus": 74.5,
+      "vip-minibus": 75,
+      "vip-minibus-long": 79.5
     },
     "Gündoğan": {
       "vip-minivan": 45,
       "premium-vip-minivan": 56.52,
       "maybach": 80.81,
-      "minibus": 62.76,
-      "minibus-long": 94.56,
-      "vip-minibus": 76.47,
-      "vip-minibus-long": 115.21
+      "minibus": 77.5,
+      "minibus-long": 85.5,
+      "vip-minibus": 78,
+      "vip-minibus-long": 86
     },
     "İçmeler (Bodrum)": {
       "vip-minivan": 45,
       "premium-vip-minivan": 51.37,
       "maybach": 58.31,
-      "minibus": 71.74,
-      "minibus-long": 76,
-      "vip-minibus": 75.77,
-      "vip-minibus-long": 92.6
+      "minibus": 70.5,
+      "minibus-long": 71,
+      "vip-minibus": 71,
+      "vip-minibus-long": 71.5
     },
     "Yalıçiftlik": {
       "vip-minivan": 50,
       "premium-vip-minivan": 52.51,
       "maybach": 81.22,
-      "minibus": 67.95,
-      "minibus-long": 76.92,
-      "vip-minibus": 92.57,
-      "vip-minibus-long": 104.79
+      "minibus": 80.5,
+      "minibus-long": 81,
+      "vip-minibus": 82.5,
+      "vip-minibus-long": 83
     },
     "Türkbükü": {
       "vip-minivan": 45,
       "premium-vip-minivan": 56.58,
       "maybach": 81.43,
-      "minibus": 60.53,
-      "minibus-long": 73.86,
-      "vip-minibus": 73.74,
-      "vip-minibus-long": 89.99
+      "minibus": 75.5,
+      "minibus-long": 76,
+      "vip-minibus": 76,
+      "vip-minibus-long": 76.5
     }
   }
 }
