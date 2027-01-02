@@ -160,10 +160,17 @@ class RoutePriceControllerTest {
     }
 
     @Test
-    void aDalamanDestinationCannotEnableAnUnpricedAntalyaJourneyInEitherDirection() throws Exception {
+    void antalyaPricesNeverInheritDalamanFaresInEitherDirection() throws Exception {
         var pricing = new TransferPricingService(mapper, repository);
         for (String trip : List.of("one-way", "round-trip")) {
-            for (String resort : List.of(DESTINATION, "Side", "Belek", "Lara")) {
+            var standardVito = Map.of("Side", "33.50", "Belek", "26.50", "Lara", "26.50", "Kalkan", "120.50");
+            for (var entry : standardVito.entrySet()) {
+                var single = new BigDecimal(entry.getValue());
+                var fare = "one-way".equals(trip) ? single : single.multiply(BigDecimal.valueOf(2));
+                assertEquals(0, fare.compareTo(pricing.calculatePrice("Antalya Airport", entry.getKey(), VEHICLE, trip, 1)));
+                assertEquals(0, fare.compareTo(pricing.calculatePrice(entry.getKey(), "Antalya Airport", VEHICLE, trip, 1)));
+            }
+            for (String resort : List.of(DESTINATION, "Dalyan", "Sarigerme", "Gocek")) {
                 assertThrows(IllegalArgumentException.class,
                     () -> pricing.calculatePrice("Antalya Airport", resort, VEHICLE, trip, 1));
                 assertThrows(IllegalArgumentException.class,
