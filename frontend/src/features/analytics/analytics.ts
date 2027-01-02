@@ -84,7 +84,7 @@ export function subscribeAnalyticsConsent(listener: () => void): () => void {
 function canMeasure(): boolean {
   return allowedHost() && analyticsConsent()
 }
-const trackedPublicPaths = ['/', '/routes', '/vehicles', '/services', '/contact', '/faq', '/reviews', '/guides', '/booking-policy', '/booking']
+const trackedPublicPaths = ['/', '/routes', '/vehicles', '/services', '/about', '/contact', '/faq', '/reviews', '/guides', '/booking-policy', '/booking']
 const trackedPublicPattern = /^\/(?:(?:de|ru)\/)?routes\/(?:marmaris|fethiye|oludeniz|gocek|icmeler|dalyan|sarigerme|kalkan|kas)$|^\/guides\/[a-z0-9-]+$/
 function safePath(pathname: string): string | null {
   if (!pathname || pathname.startsWith('//')) return null

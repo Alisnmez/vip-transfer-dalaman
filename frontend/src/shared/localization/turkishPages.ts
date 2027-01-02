@@ -7,6 +7,7 @@ const pages: Record<string, [string, string]> = {
   '/vehicles': ['Özel transfer araçlarımız', 'Yolcu sayısı ve bagaj kapasitesine göre Dalaman Havalimanı transferiniz için uygun aracı seçin. Araçların iç ve dış fotoğraflarını inceleyin.'],
   '/services': ['Dalaman Havalimanı transfer hizmetleri', 'Havalimanında karşılama, otelinize özel transfer, dönüş yolculuğu ve çocuk koltuğu seçenekleri hakkında bilgi alın.'],
   '/partners': ['DalamanWay iş ortaklığı programı', 'Otel, villa ve seyahat işletmeleri için iş ortaklığı koşullarını inceleyin. Misafirlerinizin özel transferleri için başvuru yapın.'],
+  '/about': ['DalamanWay hakkında', 'DalamanWay’in havalimanı transferlerini nasıl planladığını, sizi kimin karşılayacağını ve ekibimize nasıl ulaşabileceğinizi öğrenin.'],
   '/contact': ['DalamanWay ile iletişime geçin', 'Transferinizi planlamak, rezervasyonunuzu güncellemek veya yolculuğunuz hakkında bilgi almak için iletişim seçeneklerini inceleyin.'],
   '/faq': ['Sıkça sorulan sorular', 'Dalaman Havalimanı’nda karşılama, uçuş bilgileri, çocuk koltuğu, dönüş transferi ve rezervasyon değişiklikleriyle ilgili yanıtları bulun.'],
   '/reviews': ['Müşteri yorumları', 'DalamanWay yolcularının özel transfer deneyimlerini inceleyin ve yolculuğunuzun ardından kendi değerlendirmenizi paylaşın.'],

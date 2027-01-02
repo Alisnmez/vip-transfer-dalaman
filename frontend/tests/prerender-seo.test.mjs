@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { spawnSync } from 'node:child_process'
 
 const script = resolve('scripts/prerender-routes.mjs')
-const publicPaths = ['', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/oludeniz',
+const publicPaths = ['', 'about', 'routes', 'routes/marmaris', 'routes/fethiye', 'routes/oludeniz',
   'routes/gocek', 'routes/icmeler', 'routes/dalyan', 'routes/sarigerme', 'routes/kas', 'de/routes/kas', 'ru/routes/kas', 'routes/kalkan', 'de/routes/kalkan', 'ru/routes/kalkan', 'vehicles', 'services', 'contact', 'booking-policy', 'faq', 'reviews',
   'de/routes/marmaris', 'ru/routes/marmaris', 'de/routes/gocek', 'ru/routes/gocek',
   'de/routes/fethiye', 'ru/routes/fethiye', 'de/routes/oludeniz', 'ru/routes/oludeniz',
@@ -35,7 +35,7 @@ async function render(siteUrl, supportEmail = '') {
       catch (err) { if (err.code !== 'ENOENT') throw err }
     }
     const turkishSupport = new Map()
-    for (const path of ['tr/contact', 'tr/booking-policy', 'tr/booking/lookup']) {
+    for (const path of ['tr/about', 'tr/contact', 'tr/booking-policy', 'tr/booking/lookup']) {
       turkishSupport.set(path, await readFile(join(dir, 'dist', path, 'index.html'), 'utf8'))
     }
     return { pages, lookup, turkishPages, turkishSupport, shell: await readFile(join(dir, 'dist/app-shell.html'), 'utf8') }
@@ -47,7 +47,7 @@ async function render(siteUrl, supportEmail = '') {
 test('production prerendered route has crawlable title, description, canonical and content', async () => {
   const origin = 'https://dalamanway.com'
   const { pages } = await render(origin)
-  for (const path of ['contact', 'services', 'faq', 'reviews', 'partners', 'booking-policy']) {
+  for (const path of ['about', 'contact', 'services', 'faq', 'reviews', 'partners', 'booking-policy']) {
     assert.ok(pages.get('').includes(`<a href="/${path}">`), `Missing homepage link to /${path}`)
   }
   const titles = new Set()
@@ -334,7 +334,13 @@ test('the client retains indexable metadata on every English and translated rout
   for (const origin of ['https://dalamanway.com', 'https://dw-test-web-test.up.railway.app']) {
     const seo = {}
     new Function('require', 'exports', 'env', js)(key => mocks[key], seo, { VITE_PUBLIC_SITE_URL: origin })
-    const home = (await render(origin)).pages.get('')
+    const { pages } = await render(origin)
+    const home = pages.get('')
+    const about = seo.getSeoPage('/about')
+    assert.ok(pages.get('about').includes('<title>' + about.title + '</title>'))
+    assert.ok(pages.get('about').includes('name="description" content="' + about.description + '"'))
+    assert.equal(seo.seoConfig.brandName, 'DalamanWay')
+    assert.equal(seo.getSeoPage('/tr/about').indexable, true)
     const { title, description } = seo.getSeoPage('/')
     assert.match(title, /DalamanWay/)
     assert.ok(home.includes(`<title>${title}</title>`))
@@ -404,5 +410,51 @@ test('first HTML shows the correct fare condition on each localised route and En
     if (!path.includes('routes/') && !['', 'routes', 'booking-policy', 'faq'].includes(path)) continue
     const language = html.match(/<html lang="([a-z]+)"/)[1]
     assert.equal(textOf(html).split(paymentCopy[language].fixedFare).length, 2, path)
+  }
+})
+
+test('one website and organisation connect the visible profiles, routes, guides and both about pages', async () => {
+  const origin = 'https://dalamanway.com'
+  const { pages, turkishSupport } = await render(origin)
+  const links = [
+    'https://facebook.com/1589531010915307',
+    'https://tiktok.com/@dalamanway',
+    'https://www.trustpilot.com/review/dalamanway.com',
+  ]
+  const home = pages.get('')
+  const entries = structuredData(home)
+  assert.deepEqual(entries.map(row => row['@type']), ['Organization', 'WebSite'])
+  const [brand, web] = entries
+  assert.equal(brand['@id'], origin + '/#organization')
+  assert.deepEqual(brand.sameAs, links)
+  assert.equal(web.name, 'DalamanWay')
+  assert.equal(web.url, origin + '/')
+  assert.equal(web.publisher['@id'], brand['@id'])
+  assert.equal(web['@id'], origin + '/#website')
+  assert.match(home, /property="og:site_name" content="DalamanWay"/)
+  assert.doesNotMatch(JSON.stringify(entries), /"(?:address|telephone|founder|aggregateRating|ratingValue|review|taxID|legalName)"/)
+  assert.equal(structuredData(pages.get('routes/dalyan'))[0].provider['@id'], brand['@id'])
+  assert.equal(structuredData(pages.get('guides/dalaman-airport-to-fethiye'))[0].publisher['@id'], brand['@id'])
+  for (const [lang, prefix, html] of [['en', '', pages.get('about')], ['tr', '/tr', turkishSupport.get('tr/about')]]) {
+    const [page] = structuredData(html)
+    assert.equal(page['@type'], 'AboutPage')
+    assert.equal(page.inLanguage, lang)
+    assert.equal(page.url, origin + prefix + '/about')
+    assert.equal(page.mainEntity['@id'], brand['@id'])
+    assert.equal(page.isPartOf['@id'], web['@id'])
+    assert.ok(html.includes('rel="canonical" href="' + page.url + '"'))
+    assert.ok(html.includes('hreflang="en" href="' + origin + '/about"'))
+    assert.ok(html.includes('hreflang="tr" href="' + origin + '/tr/about"'))
+    assert.ok(html.includes('href="' + prefix + '/contact"'))
+    assert.ok(html.includes('href="mailto:' + brand.contactPoint.email + '"'))
+    for (const link of links) {
+      assert.ok(html.includes('href="' + link + '"'))
+      assert.ok(home.includes('href="' + link + '"'))
+    }
+  }
+  const preview = await render('https://dw-test-web-test.up.railway.app')
+  for (const html of [preview.pages.get(''), preview.pages.get('about'), preview.turkishSupport.get('tr/about')]) {
+    assert.match(html, /noindex,nofollow/)
+    assert.doesNotMatch(html, /application\/ld\+json|rel="canonical"|hreflang=/)
   }
 })

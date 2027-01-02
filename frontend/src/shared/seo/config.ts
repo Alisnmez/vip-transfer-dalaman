@@ -8,7 +8,7 @@ import { travelGuides } from '../../content/guides'
  * Do not hardcode brand names or domains inside individual pages.
  */
 export const seoConfig = {
-  brandName: import.meta.env.VITE_SITE_NAME?.trim() || 'Dalaman Airport Transfers',
+  brandName: 'DalamanWay',
   siteUrl: publicSite(import.meta.env.VITE_PUBLIC_SITE_URL),
   defaultLocale: 'en_GB',
   defaultDescription:
@@ -41,6 +41,10 @@ export const seoPages: Record<string, SeoPage> = {
   '/services': {
     title: 'Dalaman Airport Private Transfer Services',
     description: 'Explore private airport transfer services from Dalaman Airport to popular holiday destinations in southwest Turkey.',
+  },
+  '/about': {
+    title: 'About DalamanWay | Private Airport Transfers',
+    description: 'Find out how DalamanWay arranges private airport transfers in south-west Türkiye, who meets you and how to get in touch before you travel.',
   },
   '/contact': {
     title: 'Contact | Dalaman Airport Transfers',

@@ -45,7 +45,7 @@ test('production sitemap includes public routes and excludes private booking/adm
   assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/partners<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/de\/routes\/marmaris<\/loc>/)
   assert.match(sitemap, /<loc>https:\/\/dalamanway.com\/ru\/routes\/gocek<\/loc>/)
-  for (const path of ['/booking', '/booking-policy']) assert.ok(sitemap.includes('https://dalamanway.com' + path + '</loc>'))
+  for (const path of ['/booking', '/booking-policy', '/about', '/tr/about']) assert.ok(sitemap.includes('https://dalamanway.com' + path + '</loc>'))
   assert.doesNotMatch(sitemap, /\/booking\/lookup/)
   assert.doesNotMatch(sitemap, /\/(?:admin|booking\/(?:passenger|confirmation))|token|reference/i)
 })

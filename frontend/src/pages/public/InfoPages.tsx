@@ -3,6 +3,7 @@ import { VehiclePhoto } from './VehiclePhoto'
 import { VehicleAmenities } from './VehicleAmenities'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
+import { about } from '../../features/info/about'
 import { relatedLinks } from '../../features/info/relatedLinks'
 import { siteFaq } from '../../features/info/siteFaq'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
@@ -420,6 +421,7 @@ function InfoPage({
             <h2 className="font-title-md text-title-md text-admin-primary mb-4">{copy.contactUs}</h2>
             <div className="flex flex-col gap-3">
               <a className="text-admin-primary underline underline-offset-4" href={`mailto:${supportEmail}`}>{copy.email} {supportEmail}</a>
+              <Link className="text-admin-primary underline underline-offset-4" to={language === 'tr' ? '/tr/about' : '/about'}>{about[language].heading}</Link>
               <WhatsAppButton inline />
             </div>
           </section>

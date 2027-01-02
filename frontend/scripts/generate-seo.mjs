@@ -10,7 +10,7 @@ import { publicSite } from '../src/shared/seo/publicSite.ts'
 const siteUrl = publicSite(process.env.VITE_PUBLIC_SITE_URL)
 const isProductionSite = Boolean(siteUrl)
 // /booking/lookup is a noindex utility page, so it is intentionally not listed.
-const routes = ['/', '/partners', '/booking', '/booking-policy', '/routes', ...destinationRoutes.map(({ slug }) => `/routes/${slug}`), '/vehicles', '/services', '/contact', '/faq', '/reviews', '/guides', ...travelGuides.map(({ path }) => path)]
+const routes = ['/', '/partners', '/booking', '/booking-policy', '/routes', ...destinationRoutes.map(({ slug }) => `/routes/${slug}`), '/vehicles', '/services', '/about', '/contact', '/faq', '/reviews', '/guides', ...travelGuides.map(({ path }) => path)]
 routes.push(...turkishPublicPaths.map(turkishPath))
 routes.push(...Object.keys(localizedRouteCopy).flatMap(slug =>
   routeLanguages.filter(language => language !== 'en').map(language => routeLanguagePath(slug, language)),

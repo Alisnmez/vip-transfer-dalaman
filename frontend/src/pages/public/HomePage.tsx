@@ -1,5 +1,7 @@
 import { CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
 import { lithuanianGuides } from '../../content/guides/lithuanianGuides'
+import { about } from '../../features/info/about'
+import { brandProfiles } from '../../shared/seo/brandProfiles'
 import { supportEmail } from '../../features/booking/support'
 import { Link, useLocation, useOutletContext } from 'react-router-dom'
 import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
@@ -545,6 +547,11 @@ export function HomePage() {
               </Link>
               <p className="mt-4 max-w-sm text-sm leading-7 text-white/75">{copy.tagline}</p>
               <p className="mt-3 text-sm font-medium text-white/90">{copy.note}</p>
+              <ul aria-label={about[language].profiles} className="mt-3 flex flex-wrap gap-x-5 text-sm text-white/90">
+                {brandProfiles.map(({ name, url }) => (
+                  <li key={name}><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={url} rel="me noreferrer">{name}</a></li>
+                ))}
+              </ul>
             </div>
             <nav aria-label={copy.explore} className="md:col-span-3">
               <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-white">{copy.explore}</h2>
@@ -562,6 +569,7 @@ export function HomePage() {
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/faq')}>{copy.faq}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/reviews')}>{copy.reviews}</Link></li>
                 <li><Link className="hover:text-white focus-visible:underline" to={href('/contact')}>{copy.contact}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/about')}>{about[language].heading}</Link></li>
                 <li><CookieSettingsLink /></li>
               </ul>
               <a className="mt-5 inline-block break-all text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`mailto:${supportEmail}`}>{supportEmail}</a>

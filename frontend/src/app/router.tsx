@@ -116,6 +116,7 @@ const publicPages: import('react-router-dom').RouteObject[] = [
   { path: 'partners/account', lazy: async () => ({ Component: (await import('../pages/public/PartnerPortalPage')).PartnerPortalPage }) },
   { path: 'tr/partners/account', lazy: async () => ({ Component: (await import('../pages/public/PartnerPortalPage')).PartnerPortalPage }) },
   { path: 'partners', lazy: async () => ({ Component: (await import('../pages/public/PartnerApplicationPage')).PartnerApplicationPage }) },
+  { path: 'about', lazy: async () => ({ Component: (await import('../pages/public/AboutPage')).AboutPage }) },
   { path: 'contact', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).ContactPage }) },
   { path: 'faq', lazy: async () => ({ Component: (await import('../pages/public/InfoPages')).FAQPage }) },
   { path: 'reviews', lazy: async () => ({ Component: (await import('../pages/public/ReviewsPage')).ReviewsPage }) },

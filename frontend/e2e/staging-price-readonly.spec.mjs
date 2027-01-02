@@ -766,3 +766,34 @@ test('Railway shows one fare above the form and keeps vehicle selection in the f
     }
   }
 })
+
+test('Railway TEST shows the same DalamanWay profiles on mobile and desktop without indexing', async ({ request, page }) => {
+  test.setTimeout(90000)
+  const { brandProfiles } = await import('../src/shared/seo/brandProfiles.ts')
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method()) ? route.continue() : route.abort())
+  for (const [width, prefix] of [[390, ''], [1280, '/tr']]) {
+    await page.setViewportSize({ width, height: 844 })
+    const response = await request.get(site + prefix + '/about')
+    expect(response.status()).toBe(200)
+    const html = await response.text()
+    expect(html).toContain('noindex,nofollow')
+    expect(html).not.toContain('application/ld+json')
+    await page.goto(site + prefix + '/', { waitUntil: 'domcontentloaded' })
+    const about = page.locator('footer a[href="' + prefix + '/about"]')
+    await expect(about).toBeVisible()
+    for (const { url } of brandProfiles) {
+      expect(html).toContain('href="' + url + '"')
+      await expect(page.locator('footer a[href="' + url + '"]')).toHaveCount(1)
+    }
+    await about.click()
+    await expect(page.locator('main h1')).toHaveText(prefix ? 'DalamanWay hakkında' : 'About DalamanWay')
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+    await expect(page.locator('meta[property="og:site_name"]')).toHaveAttribute('content', 'DalamanWay')
+    const email = html.match(/href="mailto:([^"]+)"/)?.[1]
+    expect(email).toBeTruthy()
+    await expect(page.locator('main a[href="mailto:' + email + '"]')).toBeVisible()
+    await expect(page.locator('main a[rel~="me"]')).toHaveCount(3)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  }
+})
