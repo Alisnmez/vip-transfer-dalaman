@@ -15,11 +15,14 @@ test('Railway TEST keeps all three catalogues isolated and rejects unknown or du
   const prices = await request.get(api + '/route-prices?origin=DLM', { timeout: 60000 })
   expect(prices.status()).toBe(200)
   expect(await prices.json()).toHaveLength(531)
-  for (const [code, size] of [['AYT', 46], ['BJV', 40]]) {
+  for (const code of ['AYT', 'BJV']) {
     const response = await request.get(api + '/route-prices?origin=' + code)
     expect(response.status()).toBe(200)
     const rows = await response.json()
-    expect(rows).toHaveLength(size)
+    expect(rows).toHaveLength(16 * fleetIds.length)
+    for (const town of new Set(rows.map(r => r.destination))) {
+      expect(rows.filter(r => r.destination === town).map(r => r.vehicleId).sort()).toEqual([...fleetIds].sort())
+    }
     expect(rows.every(p => p.origin === code && p.oneWay > 0 && p.roundTrip > 0)).toBe(true)
     expect(new Set(rows.map(p => p.destination)).size).toBe(16)
     const fixture = JSON.parse(await readFile(new URL('../../src/main/resources/regional-test-prices.json', import.meta.url), 'utf8'))
@@ -675,11 +678,14 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
   for (const [code, town, airport, vehicle] of [
     ['AYT', 'Side', 'Antalya Airport', 'premium-vip-minivan'],
     ['BJV', 'Bodrum Town Centre', 'Milas-Bodrum Airport', 'vip-minivan'],
+    ['AYT', 'Kalkan', 'Antalya Airport', 'vip-minibus-long'],
+    ['BJV', 'Torba', 'Milas-Bodrum Airport', 'minibus'],
   ]) {
     await page.goto(site + '/tr/routes?origin=' + code)
     const preview = page.locator('[data-airport-preview="' + code + '"]')
     await expect(preview.locator('li')).toHaveCount(16, {timeout: 30000})
     await expect(preview).toContainText(code === 'AYT' ? 'Kaş' : 'Bodrum Merkez')
+    await expect(preview.locator('[data-vehicle]')).toHaveCount(16 * fleetIds.length)
     const entry = preview.locator('[data-town="' + town + '"] [data-vehicle="' + vehicle + '"]')
     const catalog = await request.get(api + '/route-prices?origin=' + code)
     const row = (await catalog.json()).find(r => r.destination === town && r.vehicleId === vehicle)
@@ -692,7 +698,10 @@ test('Railway TEST shows regional prices and keeps route and booking offers cons
     await entry.locator('a').click()
     await expect(page.locator('#booking-pickup')).toHaveValue(airport)
     await expect(page.locator('#booking-destination')).toHaveValue(town)
+    await expect(page.locator('#booking-vehicles > button[aria-pressed]')).toHaveCount(fleetIds.length, { timeout: 30000 })
     await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText(/£|GBP/, {timeout: 30000})
+    const amount = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(row.oneWay)
+    await expect(page.locator('#booking-vehicles > button[aria-pressed="true"]')).toContainText(amount)
   }
 })
 

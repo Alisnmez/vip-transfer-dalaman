@@ -75,7 +75,7 @@ class RoutePriceControllerTest {
         for (String code : List.of("AYT", "BJV")) {
             mvc.perform(get("/route-prices").param("origin", code))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(code.equals("AYT") ? 46 : 40))
+                .andExpect(jsonPath("$.length()").value(112))
                 .andExpect(jsonPath("$[0].origin").value(code));
         }
         mvc.perform(get("/route-prices").param("origin", "BJV", "AYT")).andExpect(status().isBadRequest());
@@ -89,6 +89,14 @@ class RoutePriceControllerTest {
         for (String code : List.of("AYT", "BJV")) {
             String airport = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
             var rows = active.regionalPrices(code);
+            var fleet = java.util.Set.of("vip-minivan", "premium-vip-minivan", "maybach", "minibus",
+                "minibus-long", "vip-minibus", "vip-minibus-long");
+            assertEquals(16 * fleet.size(), rows.size());
+            for (var town : rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().toList()) {
+                var ids = rows.stream().filter(r -> town.equals(r.destination()))
+                    .map(TransferPricingService.PublishedPrice::vehicleId).collect(java.util.stream.Collectors.toSet());
+                assertEquals(fleet, ids, code + " / " + town);
+            }
             assertEquals(16, rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().count());
             for (var row : rows) {
                 assertTrue(row.oneWay().signum() > 0 && row.oneWay().scale() <= 2);
@@ -101,7 +109,8 @@ class RoutePriceControllerTest {
         assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Bitez", "vip-minivan", "one-way", 2));
         assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Milas-Bodrum Airport", "Side", "premium-vip-minivan", "one-way", 2));
         assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Milas-Bodrum Airport", "vip-minivan", "one-way", 2));
-        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Side", "Antalya Airport", "maybach", "one-way", 2));
+        assertEquals(0, new BigDecimal("62.00").compareTo(active.calculatePrice("Side", "Antalya Airport", "maybach", "one-way", 2)));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Side", "Antalya Airport", "maybach-plus", "one-way", 2));
         assertEquals("AYT:Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", "Antalya Airport"));
         assertEquals("Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", AIRPORT));
     }

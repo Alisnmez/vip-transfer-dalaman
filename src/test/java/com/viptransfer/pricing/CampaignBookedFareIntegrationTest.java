@@ -89,6 +89,8 @@ class CampaignBookedFareIntegrationTest {
 
     @ParameterizedTest
     @CsvSource({"AYT, Antalya Airport, Side, premium-vip-minivan, one-way, 42.00, 40.00",
+                "AYT, Antalya Airport, Side, maybach, one-way, 62.00, 59.00",
+                "BJV, Milas-Bodrum Airport, Torba, minibus, round-trip, 86.00, 81.00",
                 "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 62.00, 58.50",
                 "BJV, Milas-Bodrum Airport, Torba, vip-minivan, one-way, 24.50, 23.00",
                 "BJV, Milas-Bodrum Airport, Torba, vip-minivan, round-trip, 49.00, 46.00"})
@@ -98,7 +100,7 @@ class CampaignBookedFareIntegrationTest {
         long id = createCampaign(campaign).path("id").asLong();
         var rows = mapper.readTree(mvc.perform(get("/route-prices").param("origin", origin))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertEquals(origin.equals("AYT") ? 46 : 40, rows.size());
+        assertEquals(112, rows.size());
         int matched = 0;
         for (var row : rows) {
             assertEquals(origin, row.path("origin").asText());
