@@ -207,7 +207,10 @@ export async function createBooking(data: BookingRequest) {
       headers: { 'Idempotency-Key': key },
       body: payload,
     })
-    if (!booking || !Number.isSafeInteger(booking.id) || booking.id < 1) {
+    // A committed booking can arrive with an incomplete response. Keep its key
+    // until the customer can actually see a valid reference.
+    if (!booking || !Number.isSafeInteger(booking.id) || booking.id < 1 ||
+        typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
       throw bookingInvalidSuccessResponse()
     }
     retryKeys.clear(storageKey)

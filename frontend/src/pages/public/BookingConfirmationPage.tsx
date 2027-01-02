@@ -228,11 +228,6 @@ export function BookingConfirmationPage() {
         }
         throw err
       })
-      if (typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
-        setSubmissionUncertain(true)
-        setError('Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.')
-        return
-      }
       const savedReceipt: BookingReceipt = {
         id: booking.id,
         reference: booking.reference,

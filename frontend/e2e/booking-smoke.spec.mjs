@@ -2142,6 +2142,40 @@ for (const [status, phrase] of [
   })
 }
 
+test('a saved id without a usable reference reuses the same request key until a verified receipt', async ({ page }) => {
+  await savedDraftFixture(page)
+  const attempts = []
+  await page.route('**/bookings', route => {
+    const req = route.request()
+    attempts.push({ key: req.headers()['idempotency-key'], payload: req.postData() })
+    const reference = [undefined, 'invalid!', 'T7K2MA8'][attempts.length - 1]
+    return route.fulfill({ json: { id: 903, reference, status: 'CONFIRMED' } })
+  })
+  await page.goto('http://127.0.0.1:4173/booking/confirmation')
+  const submit = page.getByRole('button', { name: 'CONFIRM BOOKING', exact: true })
+  const confirmed = page.getByRole('heading', { name: 'Your Transfer Booking Is Confirmed!', exact: true })
+  await page.getByRole('checkbox').check()
+  for (let i = 0; i < 2; i++) {
+    await submit.click()
+    await expect.poll(() => attempts.length).toBe(i + 1)
+    await expect(page.getByRole('alert')).toContainText('Please retry the same request')
+    await expect(page.getByText(/do not submit another booking/i)).toHaveCount(0)
+    await expect(confirmed).toHaveCount(0)
+    expect(await page.evaluate(() => sessionStorage.getItem('lastBookingReceipt'))).toBeNull()
+    await expect(submit).toBeEnabled()
+    if (i === 0) {
+      await page.reload()
+      await page.getByRole('checkbox').check()
+    }
+  }
+  await submit.click()
+  await expect(confirmed).toBeVisible()
+  expect(attempts[0].key).toBeTruthy()
+  expect(attempts).toEqual([attempts[0], attempts[0], attempts[0]])
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem('lastBookingReceipt')).reference)).toBe('T7K2MA8')
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('booking-retry:')))).toEqual([])
+})
+
 test('failed booking save retains the draft and never displays a confirmation', async ({ page }) => {
   await savedDraftFixture(page)
   await page.route('**/bookings', route => route.fulfill({ status: 503, json: { message: 'Fixture failure' } }))
