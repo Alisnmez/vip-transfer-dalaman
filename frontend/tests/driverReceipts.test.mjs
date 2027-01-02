@@ -27,7 +27,24 @@ test('completed trips remain outstanding until receipt, and adjustments never in
   const rows = [row, {...row, receivedAt: '2026-12-30T16:30:00Z'}, {...row, amountPence: null},
     {...row, review: true}, {...row, driver: 'B', amountPence: -200}, {...row, amountPence: 0}]
   assert.deepEqual(rows.map(receiptGroup), ['waiting', 'received', 'waiting', 'review', 'noDue', 'noDue'])
-  assert.deepEqual(receiptTotals(rows), {waiting:1250, received:1250, margin:2300, cost:17700, missing:1, review:1})
+  assert.deepEqual(receiptTotals(rows), {fares:20000, waiting:1250, received:1250, margin:2300, cost:17700, missing:1, review:1})
   assert.equal(receiptSources(rows, true).length, 2)
   assert.equal(receiptSources(rows, false)[0].margin, 2300)
+})
+
+test('source breakdown reconciles fares, expenses, cash and losses with the same filtered journeys', () => {
+  const trip = {driver:'A', pickup:'DLM', destination:'Dalyan', farePence:5000, amountPence:1250}
+  const paid = {...trip, receivedAt:'2026-12-30T16:30:00Z'}
+  const rows = [trip, paid, {...paid, review:true}, {...trip, farePence:null},
+    {...trip, driver:'B', amountPence:-250}, {...paid, destination:'Marmaris', amountPence:1000}]
+  const drivers = receiptSources(rows, true)
+  assert.deepEqual(drivers[0], {label:'A', count:3, fares:15000, cost:11500, margin:3500, received:2250, waiting:1250})
+  assert.equal(drivers[1].received, 0)
+  const routes = receiptSources(rows, false)
+  assert.deepEqual(routes[0], {label:'DLM → Dalyan', count:3, fares:15000, cost:12750, margin:2250, received:1250, waiting:1250})
+  for (const group of [drivers, routes]) {
+    const totals = receiptTotals(rows)
+    for (const field of ['fares', 'cost', 'margin', 'received', 'waiting'])
+      assert.equal(group.reduce((sum, item) => sum + item[field], 0), totals[field])
+  }
 })

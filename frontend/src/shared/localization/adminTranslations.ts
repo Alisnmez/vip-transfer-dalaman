@@ -1094,10 +1094,13 @@ export const adminTranslations = new Map<string, string>([
   ["Payment recorded.","Tahsilat kaydedildi."],
   ["Driver fee saved.","Şoför ücreti kaydedildi."],
   ["Show more journeys","Daha fazla yolculuk göster"],
-  ["Margin breakdown","Kâr dağılımı"],
+  ["Income and costs","Gelir ve gider dağılımı"],
+  ["Total fares","Toplam transfer bedeli"],
+  ["Payment not yet received from driver","Şoförden para alınmadı"],
+  ["Payment received from driver","Şoförden para alındı"],
   ["By driver","Şoföre göre"],
   ["By route","Güzergâha göre"],
-  ["Journeys [0] · outstanding [1]","[0] yolculuk · Beklenen [1]"],
+  ["Journeys [0]","Yolculuk sayısı [0]"],
 ])
 
 export function adminText(language: string, key: string, ...values: unknown[]): string {

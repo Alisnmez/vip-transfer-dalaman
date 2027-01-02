@@ -68,7 +68,7 @@ function Journey({ row, onSaved }: { row: DriverReceipt; onSaved: (received: boo
             {direction} · {bookingScheduleLabel(row.pickupTime.slice(0, 16).replace('T', ' '), language)}
           </div>
           <h3 className="mt-1.5 font-bold text-admin-primary">{row.pickup} → {row.destination}</h3>
-          <span className={'mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ' + tones[group]}>{t(groups[group])}</span>
+          <span className={'mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ' + tones[group]}>{group === 'waiting' ? t("Payment not yet received from driver") : group === 'received' ? t("Payment received from driver") : t(groups[group])}</span>
         </div>
         <div className="min-w-0 break-words text-sm">
           <div className="font-semibold">{row.driver || t("No driver assigned")}</div>
@@ -137,6 +137,7 @@ export function DriverReceiptsPage() {
   const sources = receiptSources(rows, byDriver)
   const shown = rows.filter(row => filter === 'all' || receiptGroup(row) === filter)
   const cards = [
+    ['Total fares', totals.fares, 'receipt_long', 'bg-sky-50 text-sky-800'],
     ['Awaiting driver payment', totals.waiting, 'schedule', 'bg-amber-50 text-amber-900'],
     ['Money received', totals.received, 'task_alt', 'bg-teal-50 text-teal-800'],
     ['Driver cost', totals.cost, 'directions_car', 'bg-slate-100 text-slate-700'],
@@ -166,7 +167,7 @@ export function DriverReceiptsPage() {
           </label>
           {(booking || month || search) && <button className={button} type="button" onClick={() => { setParams({}); setMonth(''); setSearch(''); setLimit(20) }}>{t("Clear filters")} {booking && '#' + booking}</button>}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {cards.map(([label, total, icon, tone]) => <div key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between gap-2 text-sm font-medium text-slate-600">{t(label)}
               <span aria-hidden="true" className={'material-symbols-outlined rounded-xl p-2 text-xl ' + tone}>{icon}</span>
@@ -191,21 +192,34 @@ export function DriverReceiptsPage() {
             onSaved={received => refresh(received ? 'Payment recorded.' : 'Driver fee saved.')} />)}
           {shown.length > limit && <button type="button" className={button + ' m-4'} onClick={() => setLimit(limit + 20)}>{t("Show more journeys")}</button>}
         </section>
-        {sources.length > 0 && <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        {sources.length > 0 && <section aria-labelledby="receipt-sources" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-admin-primary">{t("Margin breakdown")}</h2>
-            <div className="inline-flex rounded-xl bg-slate-100 p-1">
+            <h2 id="receipt-sources" className="text-lg font-bold text-admin-primary">{t("Income and costs")}</h2>
+            <div className="inline-flex max-w-full flex-wrap rounded-xl bg-slate-100 p-1">
               {[true, false].map(driver => <button key={String(driver)} type="button" aria-pressed={driver === byDriver}
                 onClick={() => setByDriver(driver)} className={'min-h-10 rounded-lg px-3 text-sm font-medium ' + (driver === byDriver ? 'bg-white shadow-sm' : '')}>
                 {driver ? t("By driver") : t("By route")}</button>)}
             </div>
           </div>
-          <ul className="mt-3 max-h-80 divide-y divide-slate-100 overflow-auto">
-            {sources.map(source => <li key={source.label} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <div className="min-w-0 break-words"><span className="font-semibold">{source.label || t("No driver assigned")}</span>
-                <p className="mt-1 text-slate-600">{t("Journeys [0] · outstanding [1]", source.count, money(source.waiting))}</p>
+          <ul className="mt-3 max-h-96 divide-y divide-slate-200 overflow-auto">
+            {sources.map(source => <li key={source.label} className="grid min-w-0 items-center gap-3 py-4 text-sm xl:grid-cols-[minmax(0,1fr)_minmax(0,4fr)]">
+              <div className="min-w-0 break-words">
+                <span className="font-semibold text-admin-primary">{source.label || t("No driver assigned")}</span>
+                <p className="mt-1 text-xs text-slate-600">{t("Journeys [0]", source.count)}</p>
               </div>
-              <strong className="tabular-nums">{money(source.margin)}</strong>
+              <dl className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-5">
+                {([
+                  ['Total fares', source.fares, 'text-admin-primary'],
+                  ['Awaiting driver payment', source.waiting, 'text-amber-800'],
+                  ['Money received', source.received, 'text-teal-800'],
+                  ['Driver cost', source.cost, 'text-slate-800'],
+                  ['Transfer margin', source.margin, source.margin < 0 ? 'text-rose-800' : 'text-admin-primary'],
+                ] as const).map(([label, amount, tone]) =>
+                  <div key={label} className="flex min-w-0 flex-col justify-between break-words">
+                    <dt className="text-xs text-slate-600">{t(label)}</dt>
+                    <dd className={'mt-1 font-semibold tabular-nums ' + tone}>{money(amount)}</dd>
+                  </div>)}
+              </dl>
             </li>)}
           </ul>
         </section>}

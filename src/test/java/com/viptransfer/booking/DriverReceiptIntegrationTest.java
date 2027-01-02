@@ -196,6 +196,36 @@ class DriverReceiptIntegrationTest {
   }
 
   @Test
+  void futureLegsCannotEnterReceivablesEvenIfMarkedFinished() {
+    var b = trip("CONFIRMED", false);
+    long id = b.getId();
+    assign(id, 0, "Driver A", "Finished", gbp(3750));
+    var stale = request(row(id, "outbound"), 3750, true);
+    b.setTransferDateTime(LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")).plusDays(2));
+    bookings.saveAndFlush(b);
+    assertTrue(rows(id).isEmpty());
+    assertEquals(409, assertThrows(ResponseStatusException.class,
+        () -> save(id, "outbound", stale)).getStatusCode().value());
+  }
+
+  @Test
+  void futureReturnIsExcludedWithoutHidingTheCompletedOutboundOrLosingReceipts() {
+    var b = trip("COMPLETED", true);
+    long id = b.getId();
+    var future = LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul")).plusDays(2);
+    b.setReturnDateTime(future);
+    bookings.saveAndFlush(b);
+    assertEquals(List.of("outbound"), rows(id).stream().map(DriverReceiptController.Receipt::leg).toList());
+    save(id, "outbound", request(row(id, "outbound"), 3750, true));
+    b.setTransferDateTime(future.minusHours(1));
+    bookings.saveAndFlush(b);
+    var held = row(id, "outbound");
+    assertTrue(held.review());
+    assertNotNull(held.receivedAt());
+    assertEquals(1251L, held.amountPence());
+  }
+
+  @Test
   void removedReturnAndReopenedTripRetainOriginalEvidenceForReview() {
     var b = trip("COMPLETED", true);
     long id = b.getId();

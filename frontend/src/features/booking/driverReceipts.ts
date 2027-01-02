@@ -52,30 +52,39 @@ export function receiptGroup(row: DriverReceipt) {
   return 'waiting'
 }
 
+function emptyAmounts() {
+  return { fares: 0, cost: 0, margin: 0, waiting: 0, received: 0 }
+}
+
+// Only count priced journeys. A loss reduces the margin, never the money already collected.
+function includeJourney(amounts: ReturnType<typeof emptyAmounts>, row: DriverReceipt) {
+  if (row.review || row.amountPence == null || row.farePence == null) return false
+  amounts.fares += row.farePence
+  amounts.cost += row.farePence - row.amountPence
+  amounts.margin += row.amountPence
+  if (row.receivedAt) amounts.received += row.amountPence
+  else if (row.amountPence > 0) amounts.waiting += row.amountPence
+  return true
+}
+
 export function receiptTotals(rows: DriverReceipt[]) {
-  let waiting = 0, received = 0, margin = 0, missing = 0, review = 0, cost = 0
+  const totals = { ...emptyAmounts(), missing: 0, review: 0 }
   for (const row of rows) {
-    if (row.review) { review++; continue }
-    if (row.amountPence == null || row.farePence == null) { missing++; continue }
-    cost += row.farePence - row.amountPence
-    margin += row.amountPence
-    if (row.receivedAt) received += row.amountPence
-    else if (row.amountPence > 0) waiting += row.amountPence
+    if (row.review) totals.review++
+    else if (!includeJourney(totals, row)) totals.missing++
   }
-  return { waiting, received, margin, missing, review, cost }
+  return totals
 }
 
 export function receiptSources(rows: DriverReceipt[], byDriver: boolean) {
-  const groups = new Map<string, { label: string; count: number; margin: number; waiting: number }>()
+  const groups = new Map<string, ReturnType<typeof emptyAmounts> & { label: string; count: number }>()
   for (const row of rows) {
-    if (row.review || row.amountPence == null) continue
     const label = byDriver ? [row.driver, row.phone || row.plate].filter(Boolean).join(' · ')
       : row.pickup + ' → ' + row.destination
-    const group = groups.get(label) ?? { label, count: 0, margin: 0, waiting: 0 }
+    const group = groups.get(label) ?? { label, count: 0, ...emptyAmounts() }
+    if (!includeJourney(group, row)) continue
     group.count++
-    group.margin += row.amountPence
-    if (!row.receivedAt && row.amountPence > 0) group.waiting += row.amountPence
     groups.set(label, group)
   }
-  return Array.from(groups.values()).sort((a, b) => b.waiting - a.waiting || b.margin - a.margin)
+  return Array.from(groups.values()).sort((a, b) => b.waiting - a.waiting || b.received - a.received || b.margin - a.margin)
 }

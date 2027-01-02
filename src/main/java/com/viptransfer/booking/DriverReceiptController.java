@@ -52,7 +52,7 @@ class DriverReceiptController {
         FROM booking b CROSS JOIN (VALUES ('outbound'),('return')) l(leg)
         LEFT JOIN dispatch_leg d ON d.booking_id=b.id AND d.leg=l.leg
       ), eligible AS (
-        SELECT j.*, coalesce(j.journey_time IS NOT NULL AND
+        SELECT j.*, coalesce(j.journey_time <= (CURRENT_TIMESTAMP AT TIME ZONE 'Europe/Istanbul') AND
                 (j.status='COMPLETED' OR (j.status='CONFIRMED' AND j.stage='Finished')),false) AS finished
         FROM journeys j
       )
