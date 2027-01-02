@@ -331,3 +331,23 @@ for (const [origin, airport, town, vehicle, trip, reverse, total] of [
     expect(submitted[0]).toMatchObject({pickUpLocation:pickup,dropOffLocation:destination,vehicleId:vehicle,tripType:trip,expectedPrice:total})
   })
 }
+
+test('About page keeps the same DalamanWay identity across language changes', async ({page}) => {
+  const { about } = await import('../src/features/info/about.ts')
+  const { brandProfiles } = await import('../src/shared/seo/brandProfiles.ts')
+  await page.addInitScript(() => localStorage.setItem('vip-analytics-consent', 'denied'))
+  await page.setViewportSize({width: 320, height: 900})
+  const base = 'http://127.0.0.1:4173'
+  await page.goto(base + '/about')
+  for (const language of ['en', 'tr', 'de', 'ru', 'lt', 'en']) {
+    await page.locator('header select').first().selectOption(language)
+    const prefix = language === 'tr' ? '/tr' : ''
+    await expect(page).toHaveURL(base + prefix + '/about')
+    await expect(page.locator('main h1')).toHaveText(about[language].heading)
+    await expect(page.locator('main a[href="' + prefix + '/routes"]')).toHaveText(about[language].routes)
+    await expect(page.locator('main a[href="' + prefix + '/contact"]')).toHaveText(about[language].contact)
+    for (const { url } of brandProfiles) await expect(page.locator('main a[href="' + url + '"]')).toBeVisible()
+    await expect(page.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), language).toBe(true)
+  }
+})

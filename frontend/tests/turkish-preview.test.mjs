@@ -5,7 +5,10 @@ import { turkishPath, basePath } from '../src/shared/localization/turkishPreview
 import { turkishPublicPaths, turkishPage, pageAlternates } from '../src/shared/localization/turkishPages.ts'
 
 test('Turkish pages have a stable public address, with private booking steps excluded', () => {
-  assert.equal(turkishPublicPaths.length, 17)
+  assert.equal(turkishPublicPaths.length, 18)
+  assert.ok(turkishPublicPaths.includes('/about'))
+  assert.equal(turkishPath('/about'), '/tr/about')
+  assert.equal(turkishPage('/tr/about').heading, 'DalamanWay hakkında')
   for (const path of turkishPublicPaths) {
     const tr = turkishPath(path)
     assert.equal(basePath(tr), path)
