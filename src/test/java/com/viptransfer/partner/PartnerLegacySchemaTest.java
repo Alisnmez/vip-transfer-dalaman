@@ -130,9 +130,17 @@ class PartnerLegacySchemaTest {
 
             // Remove only the synthetic conflicting override; retry the verified migration.
             jdbc.update("DELETE FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'");
-            latest.migrate();
+            var deployed = org.flywaydb.core.Flyway.configure().dataSource(fixture).target("22").load();
+            deployed.migrate();
+            assertEquals("22", deployed.info().current().getVersion().getVersion());
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.driver_receipt')::text", String.class));
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.dispatch_driver_cost')::text", String.class));
+            assertEquals(1, latest.migrate().migrationsExecuted);
             latest.validate();
-            assertEquals("22", latest.info().current().getVersion().getVersion());
+            assertEquals("22.1", latest.info().current().getVersion().getVersion());
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.partner_portal_access')::text", String.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM driver_receipt", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM dispatch_driver_cost", Integer.class));
             assertEquals(0, latest.migrate().migrationsExecuted);
             assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE round_trip_price IS DISTINCT FROM price*2", Integer.class));
