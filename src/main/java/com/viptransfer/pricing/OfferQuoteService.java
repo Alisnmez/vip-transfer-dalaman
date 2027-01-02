@@ -23,29 +23,28 @@ public class OfferQuoteService {
     @Transactional(readOnly = true)
     public Quote quote(String pickup, String destination, String vehicle, String trip, int passengers,
                        Instant bookedAt, Instant travelAt, String coupon) {
-        BigDecimal base = prices.calculatePrice(pickup, destination, vehicle, "one-way", passengers);
-        // Keep the existing trip validation and source-of-truth fare path.
-        prices.calculatePrice(pickup, destination, vehicle, trip, passengers);
+        var fare = prices.resolvePrice(pickup, destination, vehicle, trip, passengers);
         String route = com.viptransfer.booking.RegionalFares.campaignRoute(pickup, destination);
-        return quote(base, route, vehicle, trip, bookedAt, travelAt, coupon, offers.findByPartnerIdIsNullAndActiveTrue());
+        return quote(fare, route, trip, bookedAt, travelAt, coupon, offers.findByPartnerIdIsNullAndActiveTrue());
     }
 
     /** Public catalogue reuses the same quote calculation with one prefetched campaign list: no per-row DB reads. */
     public Quote quote(TransferPricingService.PublishedPrice row, String trip, Instant bookedAt, List<PricingOffer> campaigns) {
-        return quote(row.oneWay(), row.destination(), row.vehicleId(), trip, bookedAt, null, null, campaigns);
+        return quote(row, row.destination(), trip, bookedAt, null, null, campaigns);
     }
 
-    private Quote quote(BigDecimal base, String route, String vehicle, String trip, Instant bookedAt,
+    private Quote quote(TransferPricingService.PublishedPrice fare, String route, String trip, Instant bookedAt,
                         Instant travelAt, String coupon, List<PricingOffer> campaigns) {
         BigDecimal legs = "round-trip".equals(trip) ? BigDecimal.valueOf(2) : BigDecimal.ONE;
-        BigDecimal original = base.multiply(legs);
+        String vehicle = fare.vehicleId();
+        BigDecimal original = fare.oneWay().multiply(legs);
         Quote best = new Quote(original, BigDecimal.ZERO, original, null, null, null, null);
         PricingOffer selectedCampaign = null;
         // Legacy overlaps still select exactly one campaign, never stack two general discounts.
         for (PricingOffer offer : campaigns) {
             if (!eligible(offer, bookedAt, travelAt, route, vehicle)) continue;
             DiscountCalculator.Quote calculated;
-            try { calculated = DiscountOfferSelector.select(base, discount(offer), null, legs).quote(); }
+            try { calculated = DiscountOfferSelector.select(fare.discountBase(), discount(offer), null, legs, original).quote(); }
             catch (IllegalArgumentException invalidForFare) { continue; }
             if (!offer.priceIncludesDiscount && calculated.discount().signum() == 0) continue;
             if (calculated.total().compareTo(best.total()) < 0 || (calculated.total().compareTo(best.total()) == 0
@@ -61,7 +60,7 @@ public class OfferQuoteService {
                     || !partners.findById(offer.partnerId).map(p -> p.active && !p.archived).orElse(false)
                     || !eligible(offer, bookedAt, travelAt, route, vehicle))
                 throw new IllegalArgumentException("Coupon is unavailable for this transfer.");
-            var calculated = DiscountOfferSelector.select(base, discount(selectedCampaign), discount(offer), legs).quote();
+            var calculated = DiscountOfferSelector.select(fare.discountBase(), discount(selectedCampaign), discount(offer), legs, original).quote();
             if (calculated.discount().signum() == 0) throw new IllegalArgumentException("Coupon is unavailable for this fare.");
             best = new Quote(original, calculated.discount(), calculated.total(), offer.id, offer.partnerId,
                     com.viptransfer.partner.PartnerProgramService.commission(calculated.total()),

@@ -141,7 +141,10 @@ for (const width of [390, 1280]) {
 const regional = JSON.parse(readFileSync(new URL('../../src/main/resources/regional-test-prices.json', import.meta.url), 'utf8'))
 function fares(code) {
   return Object.entries(regional[code]).flatMap(([destination, vehicles]) =>
-    Object.entries(vehicles).map(([vehicleId, oneWay]) => ({ origin: code, destination, vehicleId, oneWay, roundTrip: 2 * oneWay, version: -1 })))
+    Object.entries(vehicles).map(([vehicleId, source]) => {
+      const oneWay = Math.ceil(source * 2) / 2
+      return { origin: code, destination, vehicleId, oneWay, roundTrip: 2 * oneWay, version: -1 }
+    }))
 }
 
 for (const width of [390, 1280]) {
@@ -190,7 +193,7 @@ for (const width of [390, 1280]) {
     await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toHaveCount(0)
     await expect(page.locator('[data-selected-fare]').filter({hasText: /£84/})).toHaveCount(0)
     await page.locator('#booking-destination').selectOption('Bitez')
-    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£30.62')
+    await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toContainText('£31.00')
     await page.locator('#booking-airport').selectOption('DLM')
     await expect(page.locator('#booking-pickup')).toHaveValue('Dalaman Airport')
     await expect(page.locator('#booking-destination')).toHaveValue('')
@@ -227,7 +230,7 @@ test('old Dalaman response and delayed airport replies never supply a regional q
 
 for (const [width, prefix, origin, town, price] of [
   [390, '/tr', 'AYT', 'Side', '42'],
-  [1280, '', 'BJV', 'Bitez', '30.62'],
+  [1280, '', 'BJV', 'Bitez', '31.00'],
 ]) {
   test('public catalogue links to the correct booking airport at ' + width, async ({ page, request }) => {
     // Fulfil the public hostname entirely from local fixtures. Never send a live request.

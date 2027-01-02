@@ -148,6 +148,14 @@ class TransferPricingServiceTests {
     }
 
     @Test
+    void torbaKeepsAnUnroundedOfferBaseAndAPublishedSingle() {
+        var row = pricingService.resolvePrice("Milas-Bodrum Airport", "Torba", "vip-minivan", "one-way", 1);
+        assertEquals(0, money("24.06").compareTo(row.discountBase()));
+        assertEquals(0, money("24.50").compareTo(row.oneWay()));
+        assertEquals(0, money("49.00").compareTo(row.roundTrip()));
+    }
+
+    @Test
     void rejectsNegativeFare() {
         assertThrows(IllegalArgumentException.class,
                 () -> DiscountPriceRounding.roundUp(new BigDecimal("-0.01")));

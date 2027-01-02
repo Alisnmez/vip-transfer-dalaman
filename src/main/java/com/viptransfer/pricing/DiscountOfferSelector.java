@@ -13,7 +13,11 @@ public final class DiscountOfferSelector {
     }
     public static Selection select(BigDecimal base, DiscountCalculator.Discount campaign,
                                    DiscountCalculator.Discount coupon, BigDecimal legs) {
-        var quote = DiscountCalculator.calculate(base, campaign, coupon, legs);
+        return select(base, campaign, coupon, legs, base.multiply(legs));
+    }
+    static Selection select(BigDecimal base, DiscountCalculator.Discount campaign,
+                            DiscountCalculator.Discount coupon, BigDecimal legs, BigDecimal original) {
+        var quote = DiscountCalculator.calculate(base, campaign, coupon, legs, original);
         boolean general = campaign != null && campaign.value().signum() > 0;
         boolean partner = coupon != null && coupon.value().signum() > 0;
         Source source = quote.discount().signum() == 0 ? Source.NONE

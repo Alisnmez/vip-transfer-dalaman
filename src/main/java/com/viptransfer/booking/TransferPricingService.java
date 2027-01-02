@@ -25,7 +25,12 @@ public class TransferPricingService {
     private final RegionalFares regionalFares;
     private final RoutePriceRepository repository;
 
-    public record PublishedPrice(String destination, String vehicleId, BigDecimal oneWay, BigDecimal roundTrip, long version) {}
+    public record PublishedPrice(String destination, String vehicleId, BigDecimal oneWay, BigDecimal roundTrip,
+                                 long version, @com.fasterxml.jackson.annotation.JsonIgnore BigDecimal discountBase) {
+        public PublishedPrice(String destination, String vehicleId, BigDecimal oneWay, BigDecimal roundTrip, long version) {
+            this(destination, vehicleId, oneWay, roundTrip, version, oneWay);
+        }
+    }
 
     public TransferPricingService(ObjectMapper objectMapper) throws IOException {
         this(objectMapper, null);
@@ -107,6 +112,11 @@ public class TransferPricingService {
     }
 
     public BigDecimal calculatePrice(String pickup, String destination, String vehicleId, String tripType, int passengerCount) {
+        PublishedPrice fare = resolvePrice(pickup, destination, vehicleId, tripType, passengerCount);
+        return "round-trip".equals(tripType) ? fare.roundTrip() : fare.oneWay();
+    }
+
+    public PublishedPrice resolvePrice(String pickup, String destination, String vehicleId, String tripType, int passengerCount) {
         if (vehicleId == null) {
             throw new IllegalArgumentException("Invalid vehicle.");
         }
@@ -137,14 +147,13 @@ public class TransferPricingService {
         } else if (DALAMAN_AIRPORT.equals(destination)) {
             pricedDestination = pickup;
         } else {
-            BigDecimal oneWay = regionalFares.price(pickup, destination, vehicleId);
-            return "round-trip".equals(tripType) ? roundTripPrice(oneWay) : oneWay;
+            return regionalFares.price(pickup, destination, vehicleId);
         }
         for (JsonNode entry : prices) {
             if (pricedDestination.equals(entry.path("destination").asText()) && vehicleId.equals(entry.path("vehicleId").asText())) {
                 RoutePrice row = repository == null ? null : repository.findByOriginAndDestinationAndVehicleType(DALAMAN_AIRPORT, pricedDestination, vehicleId).orElse(null);
                 BigDecimal oneWay = effectiveOneWay(entry, row);
-                return "round-trip".equals(tripType) ? roundTripPrice(oneWay) : oneWay;
+                return new PublishedPrice(pricedDestination, vehicleId, oneWay, roundTripPrice(oneWay), row == null ? -1 : row.version);
             }
         }
         throw new IllegalArgumentException("No price found for the selected destination and vehicle.");

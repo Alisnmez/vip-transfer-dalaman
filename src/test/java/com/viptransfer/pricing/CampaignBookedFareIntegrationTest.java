@@ -89,7 +89,9 @@ class CampaignBookedFareIntegrationTest {
 
     @ParameterizedTest
     @CsvSource({"AYT, Antalya Airport, Side, premium-vip-minivan, one-way, 42.00, 40.00",
-                "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 61.24, 58.50"})
+                "BJV, Milas-Bodrum Airport, Bitez, vip-minivan, round-trip, 62.00, 58.50",
+                "BJV, Milas-Bodrum Airport, Torba, vip-minivan, one-way, 24.50, 23.00",
+                "BJV, Milas-Bodrum Airport, Torba, vip-minivan, round-trip, 49.00, 46.00"})
     void regionalCatalogueQuoteAndBookedSnapshotAgree(String origin, String airport, String town, String vehicle,
                                                        String trip, BigDecimal standard, BigDecimal discounted) throws Exception {
         var campaign = campaignSettings(true);
@@ -102,6 +104,7 @@ class CampaignBookedFareIntegrationTest {
             assertEquals(origin, row.path("origin").asText());
             if (town.equals(row.path("destination").asText()) && vehicle.equals(row.path("vehicleId").asText())) {
                 String field = "round-trip".equals(trip) ? "roundTrip" : "oneWay";
+                assertEquals(0, standard.compareTo(row.path("round-trip".equals(trip) ? "tariffRoundTrip" : "tariffOneWay").decimalValue()));
                 assertEquals(0, discounted.compareTo(row.path(field).decimalValue()));
                 matched++;
             }
@@ -124,6 +127,8 @@ class CampaignBookedFareIntegrationTest {
         updateCampaign(id, campaign, true);
         assertQuoteForAirport(airport, town, vehicle, trip, standard);
         assertQuoteForAirport(town, airport, vehicle, trip, standard);
+        var fullPrice = createBooking(trip, standard, airport, town, vehicle);
+        assertSavedFare(fullPrice, standard, null, null, null);
     }
 
     private void assertQuoteForAirport(String pickup, String destination, String vehicle, String trip, BigDecimal standard) throws Exception {
