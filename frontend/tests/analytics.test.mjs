@@ -163,6 +163,33 @@ const flowB = 'abcdef12-1234-1234-1234-123456789abc'
 const funnel = ['booking_started', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed', 'booking_passenger_step', 'booking_request_submitted']
 const events = () => window.dataLayer.filter(args => args[0] === 'event')
 
+test('UK General only distinguishes an unambiguous consented campaign, never the ID', async () => {
+  const { analytics, cleanup } = await setup()
+  try {
+    for (const [suffix, expected] of [
+      ['&utm_id=24689038229', 'uk_dlm_general_27'],
+      ['&utm_id=24664897416', 'uk_generic'],
+      ['&utm_id=24689038229&utm_id=24689038229', undefined],
+      ['&utm_id=PRIVATE', undefined],
+      ['&utm_id=24689038229&utm_campaign=PRIVATE', undefined],
+    ]) {
+      window.location = { hostname: 'dalamanway.com', pathname: '/booking',
+        search: '?utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-generic-pilot&gclid=PRIVATE' + suffix }
+      assert.equal(analytics.trackBookingStage('booking_started', flowA), false)
+      assert.equal(sessionStorage.length, 0)
+      analytics.setAnalyticsConsent(true)
+      assert.equal(events().at(-1)[2].dw_campaign, expected)
+      analytics.trackBookingStage('booking_fare_viewed', flowA)
+      window.location = { hostname: 'dalamanway.com', pathname: '/booking/passenger', search: '' }
+      analytics.trackBookingStage('booking_passenger_step', flowA)
+      assert.ok(events().slice(-3).every(e => e[2].dw_campaign === expected))
+      const stored = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.getItem(sessionStorage.key(i)))
+      assert.doesNotMatch(JSON.stringify([stored, window.dataLayer]), /24689038229|24664897416|PRIVATE|utm_|gclid|dw-uk-/)
+      analytics.setAnalyticsConsent(false)
+    }
+  } finally { await cleanup() }
+})
+
 test('all eight regional campaigns survive a consented route to booking without exposing the URL', async () => {
   const { analytics, cleanup } = await setup()
   try {
@@ -212,8 +239,12 @@ test('only the first explicit combined choice on a direct German booking can cla
 test('first step progress, bounded blocker and booking value are consented and never replayed', async () => {
   const { analytics, cleanup } = await setup()
   try {
+    const stages = ['booking_date_entered', 'booking_time_entered', 'booking_transfer_continue',
+      'booking_date_clicked', 'booking_time_clicked',
+      'booking_return_date_entered', 'booking_return_time_entered', 'booking_schedule_ready']
+    for (const stage of stages) assert.equal(analytics.trackBookingStage(stage, flowA), false)
     analytics.setAnalyticsConsent(true)
-    for (const stage of ['booking_date_entered','booking_time_entered','booking_transfer_continue']) {
+    for (const stage of stages) {
       assert.equal(analytics.trackBookingStage(stage, flowA), true)
       assert.equal(analytics.trackBookingStage(stage, flowA), false)
     }

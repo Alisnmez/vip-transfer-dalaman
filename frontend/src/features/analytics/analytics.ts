@@ -8,6 +8,8 @@ const bookingEvents = [
   'booking_passenger_step', 'booking_review_step', 'booking_submit_attempted', 'booking_submit_failed',
   'booking_request_submitted', 'booking_route_selected', 'booking_vehicle_selected', 'booking_fare_viewed',
   'booking_date_entered', 'booking_time_entered', 'booking_transfer_continue',
+  'booking_date_clicked', 'booking_time_clicked',
+  'booking_return_date_entered', 'booking_return_time_entered', 'booking_schedule_ready',
 ] as const
 type BookingEvent = typeof bookingEvents[number]
 export type AnalyticsEvent = BookingEvent | 'whatsapp_click'
@@ -37,7 +39,8 @@ const campaigns = new Map([
   ['dw-de-ayt-routes-27', 'de_ayt_routes_27'], ['dw-tr-dlm-routes-27', 'tr_dlm_routes_27'],
   ['dw-tr-ayt-routes-27', 'tr_ayt_routes_27'], ['dw-tr-bjv-routes-27', 'tr_bjv_routes_27'],
 ])
-const categories = new Set(campaigns.values())
+const ukGeneral = 'uk_dlm_general_27'
+const categories = new Set([...campaigns.values(), ukGeneral])
 const category = (value: unknown) => typeof value === 'string' && categories.has(value) ? value : undefined
 type Attribution = { source: Traffic; campaign?: string }
 const memory = new Map<string, Attribution & { seen: Set<BookingEvent> }>()
@@ -134,6 +137,19 @@ function firstGermanBookingCampaign(): string | undefined {
   if (group === 'de' || group === 'de_dlm_routes_27') return group
 }
 
+// The January UK General campaign reuses the pilot's UTM label. Compare
+// only its public campaign number after consent. Never store or send the ID.
+function paidCampaign(params: URLSearchParams) {
+  const tags = params.getAll('utm_campaign')
+  const group = tags.length === 1 ? campaigns.get(tags[0]) : undefined
+  if (group !== 'uk_generic') return group
+  const ids = params.getAll('utm_id')
+  if (ids.length === 0) return group
+  if (ids.length !== 1) return
+  if (ids[0] === '24689038229') return ukGeneral
+  if (ids[0] === '24664897416') return group
+}
+
 function rememberPaid(group?: string) {
   traffic = 'google_paid'
   campaign = group
@@ -155,8 +171,7 @@ function readTraffic(): Attribution {
   if (safePath(window.location?.pathname ?? '')) {
     const params = new URLSearchParams(window.location?.search ?? '')
     if (googleCpc(params)) {
-      const tags = params.getAll('utm_campaign')
-      rememberPaid(tags.length === 1 ? campaigns.get(tags[0]) : undefined)
+      rememberPaid(paidCampaign(params))
     } else if (params.has('utm_source') || params.has('utm_medium') || params.has('utm_campaign')) {
       // A new tagged entry supersedes the tab's source. Existing flows keep their own snapshot.
       clearTraffic()

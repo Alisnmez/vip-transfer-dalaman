@@ -216,6 +216,19 @@ export function BookingFormPage() {
     trackInteraction()
   }
 
+  // Measure edits, never replay a restored draft or the form state on opt-in.
+  // Validation stays local. Only the stage name reaches analytics.
+  function trackScheduleEdit(field: 'pickUpDate' | 'pickUpTime' | 'returnDate' | 'returnTime', value: string) {
+    if (!analyticsAllowed || !value) return
+    const stages = {
+      pickUpDate: 'booking_date_entered', pickUpTime: 'booking_time_entered',
+      returnDate: 'booking_return_date_entered', returnTime: 'booking_return_time_entered',
+    } as const
+    trackBookingStage(stages[field], flow)
+    const edited = { pickUpDate, pickUpTime, tripType, returnDate, returnTime, [field]: value }
+    if (!validateTransferSchedule(edited)) trackBookingStage('booking_schedule_ready', flow)
+  }
+
   function submitTransfer(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     trackInteraction()
@@ -260,6 +273,8 @@ export function BookingFormPage() {
       setFormError(issue.message)
       if (issue.invalidPickup) focusField(pickupTimeRef.current)
       else focusField(!returnDate ? returnDateRef.current : returnTimeRef.current)
+      if (!issue.invalidPickup && !returnDate) return 'return_date'
+      if (!issue.invalidPickup && !returnTime) return 'return_time'
       return 'schedule'
     }
     if (pickUpLocation === dropOffLocation) {
@@ -442,23 +457,25 @@ export function BookingFormPage() {
                   value={pickUpDate}
                   onFocus={refreshToday}
                   inputRef={pickupDateRef}
+                  onFieldClick={() => { trackBookingStage('booking_date_clicked', flow) }}
                   error={pickupDateError ? t(pickupDateError) : undefined}
                   onChange={(value) => {
                     refreshToday()
                     setPickUpDate(value)
                     setFormError('')
-                    if (value) trackBookingStage('booking_date_entered', flow)
+                    trackScheduleEdit('pickUpDate', value)
                   }}
                 />
                 <TextField
                   icon="schedule"
                   label={t("Pickup Time")} required
                   inputRef={pickupTimeRef}
+                  onFieldClick={() => { trackBookingStage('booking_time_clicked', flow) }}
                   type="time"
                   value={pickUpTime}
                   onChange={(value) => {
                     setPickUpTime(value)
-                    if (value) trackBookingStage('booking_time_entered', flow)
+                    trackScheduleEdit('pickUpTime', value)
                   }}
                 />
                 <TextField inputRef={flightRef} icon="flight_takeoff" label={t("Flight Number (optional)")} placeholder="TK1234" value={flightNumber} onChange={(value) => setFlightNumber(normalizeFlightNumber(value))} />
@@ -472,10 +489,19 @@ export function BookingFormPage() {
                     <TextField icon="calendar_today" label={t("Return Date")} required type="date"
                       min={minReturnDate} value={returnDate} onFocus={refreshToday}
                       inputRef={returnDateRef} error={returnDateError ? t(returnDateError) : undefined}
-                      onChange={(value) => { refreshToday(); setReturnDate(value); setFormError('') }} />
+                      onChange={(value) => {
+                        refreshToday()
+                        setReturnDate(value)
+                        setFormError('')
+                        trackScheduleEdit('returnDate', value)
+                      }} />
                     <TextField icon="schedule" label={t("Return Time")} required type="time" value={returnTime}
                       inputRef={returnTimeRef} error={returnTimeError ? t(returnTimeError) : undefined}
-                      onChange={(value) => { setReturnTime(value); setFormError('') }} />
+                      onChange={(value) => {
+                        setReturnTime(value)
+                        setFormError('')
+                        trackScheduleEdit('returnTime', value)
+                      }} />
                   </div>
                 </div>
               )}
@@ -664,6 +690,7 @@ function TextField({
   type = 'text',
   min,
   onFocus,
+  onFieldClick,
   value,
   required = false,
   inputRef,
@@ -677,6 +704,7 @@ function TextField({
   type?: string
   min?: string
   onFocus?: () => void
+  onFieldClick?: () => void
   value?: string
   inputRef?: Ref<HTMLInputElement>
   error?: string
@@ -706,6 +734,7 @@ function TextField({
           type={type}
           min={min}
           onFocus={onFocus}
+          onClick={onFieldClick}
           value={value}
         />
       </div>

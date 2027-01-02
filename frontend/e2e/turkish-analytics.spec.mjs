@@ -156,8 +156,9 @@ test.describe('mobile passenger contact', () => {
         submitted.push(route.request().postDataJSON().phoneNumber)
         return route.fulfill({ json: { id: 901, reference: 'ABCD123', status: 'CONFIRMED', price: route.request().postDataJSON().expectedPrice } })
       })
-      await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=dw-uk-dlm-exact-pilot')
       const ads = prefix === '+44'
+      const campaign = ads ? 'dw-uk-dlm-routes-27&utm_id=24684042171' : 'dw-uk-dlm-exact-pilot'
+      await page.goto(base + '/booking?destination=Marmaris&utm_source=google&utm_medium=cpc&utm_campaign=' + campaign)
       await page.getByRole('button', { name: ads ? 'Allow both' : 'Accept analytics', exact: true }).click()
       const signals = await page.evaluate(() => window.dataLayer.filter(a => a[0] === 'consent').at(-1)[2])
       expect(signals).toEqual({ analytics_storage: 'granted', ad_storage: ads ? 'granted' : 'denied',
@@ -213,6 +214,7 @@ test.describe('mobile passenger contact', () => {
       await expect(page.getByText('ABCD123', { exact: true })).toBeVisible()
       expect(submitted).toEqual(['+447700900982'])
       const request = (await stages(page)).find(e => e.name === 'booking_request_submitted')
+      expect(request.params.dw_campaign).toBe(ads ? 'uk_dlm_routes_27' : 'uk_exact')
       if (ads) {
         expect(request.params.currency).toBe('GBP')
         expect(request.params.value).toBeGreaterThan(0)
@@ -227,7 +229,7 @@ test.describe('mobile passenger contact', () => {
         expect(await count(page, stage)).toBe(1)
       }
       expect(await count(page, 'booking_submit_failed')).toBe(0)
-      expect(JSON.stringify(await stages(page))).not.toMatch(/7700900982|contact@example|test@invalid/)
+      expect(JSON.stringify(await stages(page))).not.toMatch(/7700900982|contact@example|test@invalid|24684042171|utm_/)
     })
   }
 })
@@ -254,6 +256,68 @@ test('mobile German prefixes switch the default but never override a manual choi
   expect((await stages(page)).every(event => event.params.dw_campaign === 'de_dlm_routes_27')).toBe(true)
   expect(JSON.stringify(await stages(page))).not.toMatch(/15100000000|7700900982|destination=|gclid/)
 })
+
+for (const [label, expected, destination] of [
+  ['dw-uk-dlm-generic-pilot&utm_id=24689038229', 'uk_dlm_general_27', ''],
+  ['dw-uk-dlm-routes-27&utm_id=24684042171', 'uk_dlm_routes_27', 'Marmaris'],
+  ['dw-uk-dlm-routes-27&utm_id=24684042171', 'uk_dlm_routes_27', 'Icmeler'],
+]) {
+  test('mobile UK booking measures a valid schedule once from ' + (destination || 'General'), async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const route = destination ? 'destination=' + destination + '(Any%20Hotel)&' : ''
+    await page.goto(base + '/booking?' + route + 'utm_source=google&utm_medium=cpc&utm_campaign=' + label + '&gclid=PRIVATE')
+    const select = page.locator('#booking-destination')
+    await expect(select).toHaveValue(destination ? destination + '(Any Hotel)' : '')
+    expect(await stages(page)).toEqual([])
+    await page.getByRole('button', { name: 'Accept analytics', exact: true }).click()
+    if (!destination) await select.selectOption('Marmaris(Any Hotel)')
+    await expect.poll(() => count(page, 'booking_fare_viewed')).toBe(1)
+    const day = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10)
+    const next = page.getByRole('button', { name: 'Next: Passenger Details' })
+    if (destination) await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+    const pickupDate = page.getByLabel(/Pickup Date/)
+    const pickupTime = page.getByLabel(/Pickup Time/)
+    // A user can tap a field and leave it blank. A focus from validation is not a tap.
+    await pickupDate.focus()
+    expect(await count(page, 'booking_date_clicked')).toBe(0)
+    await pickupDate.click()
+    await pickupDate.click()
+    expect(await count(page, 'booking_date_clicked')).toBe(1)
+    expect(await count(page, 'booking_date_entered')).toBe(0)
+    await pickupDate.fill(day)
+    expect(await count(page, 'booking_schedule_ready')).toBe(0)
+    await pickupTime.click()
+    expect(await count(page, 'booking_time_clicked')).toBe(1)
+    expect(await count(page, 'booking_time_entered')).toBe(0)
+    await pickupTime.fill('15:30')
+    if (destination) {
+      expect(await count(page, 'booking_schedule_ready')).toBe(0)
+      const missingDate = destination === 'Marmaris'
+      if (!missingDate) await page.getByLabel(/Return Date/).fill(day)
+      await next.click()
+      const invalid = (await stages(page)).find(e => e.name === 'booking_transfer_invalid')
+      expect(invalid.params.dw_blocker).toBe(missingDate ? 'return_date' : 'return_time')
+      if (missingDate) await page.getByLabel(/Return Date/).fill(day)
+      await page.getByLabel(/Return Time/).fill('14:30')
+      expect(await count(page, 'booking_schedule_ready')).toBe(0)
+      await page.getByLabel(/Return Time/).fill('18:30')
+    }
+    await page.getByLabel(/Pickup Time/).fill('15:45')
+    expect(await count(page, 'booking_schedule_ready')).toBe(1)
+    await next.click()
+    await expect.poll(() => count(page, 'booking_passenger_step')).toBe(1)
+    for (const stage of ['booking_date_entered', 'booking_time_entered', 'booking_fare_viewed', 'booking_transfer_continue']) {
+      expect(await count(page, stage)).toBe(1)
+    }
+    for (const stage of ['booking_return_date_entered', 'booking_return_time_entered']) {
+      expect(await count(page, stage)).toBe(destination ? 1 : 0)
+    }
+    const data = await stages(page)
+    expect(data.every(event => event.params.dw_campaign === expected)).toBe(true)
+    expect(JSON.stringify(data)).not.toContain(day)
+    expect(JSON.stringify(data)).not.toMatch(/PRIVATE|utm_|gclid|Marmaris|Icmeler|24689038229|24684042171|15:30|15:45|18:30/)
+  })
+}
 
 test('mobile transfer keeps the next step visible and focuses the first missing field', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -542,6 +606,8 @@ test('late analytics choice on the passenger step keeps the page private and nev
   await page.getByRole('button', { name: 'Accept analytics' }).click()
   const data = await page.evaluate(() => window.dataLayer.map(entry => [...entry]))
   expect(data.find(e => e[0] === 'config')[2].page_location).toBe('https://dalamanway.com/booking')
-  expect(await count(page, 'page_view')).toBe(0)
+  for (const stage of ['page_view', 'booking_date_entered', 'booking_time_entered', 'booking_schedule_ready']) {
+    expect(await count(page, stage)).toBe(0)
+  }
   expect(JSON.stringify(data)).not.toMatch(/\/passenger|utm_|Marmaris|gclid|dw-uk/)
 })
