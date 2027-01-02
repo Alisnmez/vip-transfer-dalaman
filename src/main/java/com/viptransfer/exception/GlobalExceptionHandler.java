@@ -10,6 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponseDto> concurrentChange(Exception ex) {
+        return ResponseEntity.status(409).body(new ErrorResponseDto(409,"Record changed. Refresh before retrying."));
+    }
+
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ErrorResponseDto> handleResponseStatus(ResponseStatusException ex) {

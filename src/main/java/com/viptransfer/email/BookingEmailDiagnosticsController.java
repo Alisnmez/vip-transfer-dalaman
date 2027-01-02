@@ -5,6 +5,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -29,6 +31,13 @@ public class BookingEmailDiagnosticsController {
 
     @GetMapping("/{bookingId:[0-9]+}/email-status")
     public List<EmailStatus> forBooking(@PathVariable long bookingId) {
+        // Legacy installations may not have adopted the optional mail outbox yet.
+        // Do not create it from a GET or confuse unavailable history with no messages.
+        if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT to_regclass('booking_email_outbox') IS NOT NULL", Boolean.class))) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "Email delivery history is unavailable: mail outbox schema is not initialized.");
+        }
         return jdbc.query("""
                 SELECT o.id, o.booking_id, o.event_type, o.status, o.attempts, o.created_at,
                        o.next_attempt_at, o.expires_at, o.last_error,

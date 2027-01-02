@@ -4,6 +4,8 @@ import { getBookingPage } from './api'
 import { bookingErrorMessage } from './api/errors'
 import type { BookingFilters, BookingPage } from './api'
 
+const PAGE_SIZE = 25
+
 /** Keep pagination and request lifecycle separate from the booking list UI. */
 export function useBookingPage(filters: BookingFilters = {}) {
   const [page, setPage] = useState(0)
@@ -21,7 +23,7 @@ export function useBookingPage(filters: BookingFilters = {}) {
 
   useEffect(() => {
     let active = true
-    getBookingPage(page, 25, { sort, status, from, to, search })
+    getBookingPage(page, PAGE_SIZE, { sort, status, from, to, search })
       .then(data => {
         if (!active) return
         setResult(data)
@@ -67,6 +69,7 @@ export function useBookingPage(filters: BookingFilters = {}) {
     totalPages: result?.totalPages ?? 0,
     totalElements: result?.totalElements ?? 0,
     page,
+    pageSize: PAGE_SIZE,
     loading,
     error,
     lastUpdatedAt,

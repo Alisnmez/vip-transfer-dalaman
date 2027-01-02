@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="176" height="62" viewBox="0 0 176 62" fill="none" stroke="#FFF0D3" stroke-linecap="round" stroke-linejoin="round">
+  <path transform="translate(6 4) scale(0.94) rotate(-12 12 12)" stroke-width="1.25" d="M4 11q2-11 9-10 6 0 9 7l-4-1-2-2 1 6z M3 11q7-2 15 0v3H3z M4 14q-1 7 7 10 9-4 7-10 M7 17q2 1 4-1 2 2 4 1 M23 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/>
+  <path transform="translate(65 2) scale(0.8) rotate(14 12 12)" stroke-width="1.25" d="M12 1 4 10h4l-6 7h6l-4 3h16l-4-3h6l-6-7h4z M11 20v4h3v-4"/>
+  <path transform="translate(123 4) scale(1.04) rotate(-9 12 12)" stroke-width="1.25" d="M2 9h20v4H2z M4 13v9h16v-9M11 9v13m3-13v13 M12 9C-2 9 5-5 12 9c5-14 15-3 0 0z"/>
+  <path transform="translate(33 33) scale(0.87) rotate(12 12 12)" stroke-width="1.25" d="M12 1 4 10h4l-6 7h6l-4 3h16l-4-3h6l-6-7h4z M11 20v4h3v-4"/>
+  <path transform="translate(93 34) scale(0.94) rotate(-15 12 12)" stroke-width="1.25" d="M2 9h20v4H2z M4 13v9h16v-9M11 9v13m3-13v13 M12 9C-2 9 5-5 12 9c5-14 15-3 0 0z"/>
+  <path transform="translate(152 34) scale(0.78) rotate(8 12 12)" stroke-width="1.25" d="M4 11q2-11 9-10 6 0 9 7l-4-1-2-2 1 6z M3 11q7-2 15 0v3H3z M4 14q-1 7 7 10 9-4 7-10 M7 17q2 1 4-1 2 2 4 1 M23 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0z"/>
+  <path opacity=".6" stroke-dasharray="1 3" d="M1 48q8-11 20-5m25-28q4 5 13 1m53 7q-7 5-16 0m47 23q-6 4-13 1"/>
+</svg>

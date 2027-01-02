@@ -18,6 +18,8 @@ import java.util.stream.Collectors;
 
 @Service
 public class BookingManagementRequestService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.viptransfer.partner.PartnerProgramService partnerProgram;
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(BookingManagementRequestService.class);
     private static final String PUBLIC_MESSAGE = "Your request has been recorded. Your booking remains unchanged until we confirm the outcome in writing.";
     private final BookingRepository bookingRepository;
@@ -157,8 +159,10 @@ public class BookingManagementRequestService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A completed transfer cannot be cancelled.");
         }
         if (!"CANCELLED".equals(bookingStatus)) {
+            bookingRepository.clearPickupConfirmations(booking);
             booking.setStatus("CANCELLED");
             bookingRepository.save(booking);
+            if (partnerProgram != null) partnerProgram.statusChanged(booking);
             bookingEmails.queue(booking, "CANCELLED");
         }
         request.setStatus("RESOLVED");

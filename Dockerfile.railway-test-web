@@ -1,0 +1,23 @@
+# Railway TEST only. Build from the repository root so pricing parity tests
+# see the same version of the Java resources, owner-approved SQL and fixtures.
+FROM node:22-bookworm-slim AS build
+WORKDIR /work/frontend
+RUN apt-get update && apt-get install -y --no-install-recommends python3 webp \
+    && rm -rf /var/lib/apt/lists/*
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+COPY src/main/resources/transfer-prices.json /work/src/main/resources/
+COPY src/main/resources/db/migration/V19__owner_approved_normal_tariffs.sql /work/src/main/resources/db/migration/
+COPY docs/pricing/original-catalogue-2026-11-18.json docs/pricing/distance-inputs-2026-11-18.json /work/docs/pricing/
+COPY scripts/pricing/extend-catalogue.py /work/scripts/pricing/
+ENV VITE_API_BASE_URL=/api VITE_PUBLIC_SITE_URL="" VITE_EMAIL_NOTIFICATIONS_ENABLED=false
+RUN npm run build && test -s dist/app-shell.html && grep -Fxq 'Disallow: /' dist/robots.txt
+
+# Only public build output reaches the web server. The TEST service supplies
+# its restricted same-origin proxy policy. Never fall back to stock Caddy.
+FROM caddy:2-alpine
+WORKDIR /app
+COPY --from=build /work/frontend/dist/ /app/dist/
+EXPOSE 8080
+CMD ["/bin/sh", "-ec", "test -n \"$DW_TEST_CADDYFILE\" && printf '%s\\n' \"$DW_TEST_CADDYFILE\" > /tmp/Caddyfile || exit 44; exec caddy run --config /tmp/Caddyfile --adapter caddyfile"]

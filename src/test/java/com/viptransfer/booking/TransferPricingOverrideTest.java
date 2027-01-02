@@ -29,12 +29,12 @@ class TransferPricingOverrideTest {
             Arguments.of("GBP", "60.25", "-1", "60.25"),
             Arguments.of("GBP", "60.25", "120.50", "60.25"),
             Arguments.of("GBP", "0.01", null, "0.01"),
-            Arguments.of("GBP", null, "120.50", "42.5"),
-            Arguments.of("GBP", "0", "120.50", "42.5"),
-            Arguments.of("GBP", "-1", "120.50", "42.5"),
-            Arguments.of("EUR", "60.25", "120.50", "42.5"),
-            Arguments.of("EUR", "60.25", null, "42.5"),
-            Arguments.of(null, "60.25", "120.50", "42.5")
+            Arguments.of("GBP", null, "120.50", "44.5"),
+            Arguments.of("GBP", "0", "120.50", "44.5"),
+            Arguments.of("GBP", "-1", "120.50", "44.5"),
+            Arguments.of("EUR", "60.25", "120.50", "44.5"),
+            Arguments.of("EUR", "60.25", null, "44.5"),
+            Arguments.of(null, "60.25", "120.50", "44.5")
         );
     }
 

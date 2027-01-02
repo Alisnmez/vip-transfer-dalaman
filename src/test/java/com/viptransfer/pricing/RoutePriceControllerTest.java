@@ -51,6 +51,140 @@ class RoutePriceControllerTest {
     private String json(Map<String, Object> value) throws Exception { return mapper.writeValueAsString(value); }
 
     @Test
+    void onlyAnExplicitDalamanOriginOrTheLegacyRequestMayReadDalamanFares() throws Exception {
+        String legacy = mvc.perform(get("/route-prices")).andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        assertEquals(531, mapper.readTree(legacy).size());
+        for (String origin : List.of(AIRPORT, "DLM")) {
+            mvc.perform(get("/route-prices").param("origin", origin))
+                .andExpect(status().isOk()).andExpect(content().string(legacy));
+        }
+    }
+
+    @Test
+    void unpublishedOrAmbiguousOriginsNeverReadTheDalamanCatalogue() throws Exception {
+        for (String origin : List.of("Antalya Airport", "unknown", "")) {
+            mvc.perform(get("/route-prices").param("origin", origin)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/route-prices").param("origin", "DLM", "AYT")).andExpect(status().isBadRequest());
+        verify(repository, never()).findByOrigin(any());
+    }
+
+    @Test
+    void publicRegionalCataloguesNeverFallBackToDalaman() throws Exception {
+        for (String code : List.of("AYT", "BJV")) {
+            mvc.perform(get("/route-prices").param("origin", code))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(112))
+                .andExpect(jsonPath("$[0].origin").value(code));
+        }
+        mvc.perform(get("/route-prices").param("origin", "BJV", "AYT")).andExpect(status().isBadRequest());
+        verify(repository, never()).findByOrigin(any());
+    }
+
+    @Test
+    void eachAirportChargesOnlyItsPublishedVehicleFaresInBothDirections() throws Exception {
+        var active = new TransferPricingService(mapper, repository);
+        assertEquals(531, active.publishedPrices(List.of()).size());
+        for (String code : List.of("AYT", "BJV")) {
+            String airport = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
+            var rows = active.regionalPrices(code);
+            var fleet = java.util.Set.of("vip-minivan", "premium-vip-minivan", "maybach", "minibus",
+                "minibus-long", "vip-minibus", "vip-minibus-long");
+            assertEquals(16 * fleet.size(), rows.size());
+            for (var town : rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().toList()) {
+                var ids = rows.stream().filter(r -> town.equals(r.destination()))
+                    .map(TransferPricingService.PublishedPrice::vehicleId).collect(java.util.stream.Collectors.toSet());
+                assertEquals(fleet, ids, code + " / " + town);
+            }
+            assertEquals(16, rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().count());
+            for (var row : rows) {
+                assertTrue(row.oneWay().signum() > 0 && row.oneWay().scale() <= 2);
+                assertEquals(0, row.oneWay().remainder(new BigDecimal("0.50")).signum());
+                assertEquals(0, row.roundTrip().compareTo(row.oneWay().multiply(BigDecimal.valueOf(2))));
+                assertEquals(row.oneWay(), active.calculatePrice(airport, row.destination(), row.vehicleId(), "one-way", 1));
+                assertEquals(row.oneWay().multiply(BigDecimal.valueOf(2)), active.calculatePrice(row.destination(), airport, row.vehicleId(), "round-trip", 1));
+            }
+        }
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Bitez", "vip-minivan", "one-way", 2));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Milas-Bodrum Airport", "Side", "premium-vip-minivan", "one-way", 2));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Antalya Airport", "Milas-Bodrum Airport", "vip-minivan", "one-way", 2));
+        assertEquals(0, new BigDecimal("62.00").compareTo(active.calculatePrice("Side", "Antalya Airport", "maybach", "one-way", 2)));
+        assertThrows(IllegalArgumentException.class, () -> active.calculatePrice("Side", "Antalya Airport", "maybach-plus", "one-way", 2));
+        assertEquals("AYT:Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", "Antalya Airport"));
+        assertEquals("Side", com.viptransfer.booking.RegionalFares.campaignRoute("Side", AIRPORT));
+    }
+
+    @Test
+    void foreignFaresCannotOverrideDalamanPricesOrVersionsInALoadedSnapshot() throws Exception {
+        var pricing = new TransferPricingService(mapper);
+        RoutePrice dalaman = existingRow("60.25", null, 7L);
+        RoutePrice foreign = existingRow("1.00", null, 99L);
+        foreign.origin = "Antalya Airport";
+        var expected = pricing.publishedPrices(List.of(dalaman));
+        assertEquals(pricing.publishedPrices(), pricing.publishedPrices(List.of(foreign)));
+        assertEquals(expected, pricing.publishedPrices(List.of(dalaman, foreign)));
+        assertEquals(expected, pricing.publishedPrices(List.of(foreign, dalaman)));
+        assertThrows(IllegalStateException.class, () -> pricing.publishedPrices(List.of(dalaman, dalaman)));
+        foreign.origin = null;
+        assertEquals(pricing.publishedPrices(), pricing.publishedPrices(List.of(foreign)));
+    }
+
+    @Test
+    void everyDalamanFareStaysIndependentOfOtherAirportsInBothDirections() throws Exception {
+        var pricing = new TransferPricingService(mapper);
+        var catalogue = pricing.publishedPrices();
+        assertEquals(531, catalogue.size());
+        for (var fare : catalogue) {
+            for (String trip : List.of("one-way", "round-trip")) {
+                BigDecimal expected = "one-way".equals(trip) ? fare.oneWay() : fare.roundTrip();
+                String resort = fare.destination();
+                String vehicle = fare.vehicleId();
+                assertEquals(expected, pricing.calculatePrice(AIRPORT, resort, vehicle, trip, 1));
+                assertEquals(expected, pricing.calculatePrice(resort, AIRPORT, vehicle, trip, 1));
+                for (String code : List.of("AYT", "BJV")) {
+                    var route = pricing.regionalPrices(code).stream()
+                        .filter(r -> r.destination().equals(resort) && r.vehicleId().equals(vehicle)).findFirst();
+                    String other = code.equals("AYT") ? "Antalya Airport" : "Milas-Bodrum Airport";
+                    if (route.isPresent()) {
+                        var regional = "one-way".equals(trip) ? route.get().oneWay() : route.get().roundTrip();
+                        assertEquals(regional, pricing.calculatePrice(other, resort, vehicle, trip, 1));
+                        assertEquals(regional, pricing.calculatePrice(resort, other, vehicle, trip, 1));
+                    } else {
+                        assertThrows(IllegalArgumentException.class, () -> pricing.calculatePrice(other, resort, vehicle, trip, 1));
+                        assertThrows(IllegalArgumentException.class, () -> pricing.calculatePrice(resort, other, vehicle, trip, 1));
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void antalyaPricesNeverInheritDalamanFaresInEitherDirection() throws Exception {
+        var pricing = new TransferPricingService(mapper, repository);
+        for (String trip : List.of("one-way", "round-trip")) {
+            var standardVito = Map.of("Side", "46.50", "Belek", "34.50", "Lara", "26.50", "Kalkan", "120.50");
+            for (var entry : standardVito.entrySet()) {
+                var single = new BigDecimal(entry.getValue());
+                var fare = "one-way".equals(trip) ? single : single.multiply(BigDecimal.valueOf(2));
+                assertEquals(0, fare.compareTo(pricing.calculatePrice("Antalya Airport", entry.getKey(), VEHICLE, trip, 1)));
+                assertEquals(0, fare.compareTo(pricing.calculatePrice(entry.getKey(), "Antalya Airport", VEHICLE, trip, 1)));
+            }
+            for (String resort : List.of(DESTINATION, "Dalyan", "Sarigerme", "Gocek")) {
+                assertThrows(IllegalArgumentException.class,
+                    () -> pricing.calculatePrice("Antalya Airport", resort, VEHICLE, trip, 1));
+                assertThrows(IllegalArgumentException.class,
+                    () -> pricing.calculatePrice(resort, "Antalya Airport", VEHICLE, trip, 1));
+            }
+        }
+        verify(repository, never()).findByOriginAndDestinationAndVehicleType(any(), any(), any());
+        when(repository.findByOriginAndDestinationAndVehicleType(AIRPORT, DESTINATION, VEHICLE))
+            .thenReturn(Optional.of(existingRow("60.25", null, 7L)));
+        assertEquals(new BigDecimal("60.25"), pricing.calculatePrice(AIRPORT, DESTINATION, VEHICLE, "one-way", 1));
+        assertEquals(new BigDecimal("120.50"), pricing.calculatePrice(DESTINATION, AIRPORT, VEHICLE, "round-trip", 1));
+    }
+
+    @Test
     void publishedApiDerivesRoundTripEvenForIncompleteLegacyOverride() throws Exception {
         RoutePrice row = existingRow("60.25", null, 7L);
         when(repository.findByOrigin(AIRPORT)).thenReturn(List.of(row));
@@ -63,6 +197,33 @@ class RoutePriceControllerTest {
                 assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("oneWay").decimalValue()));
                 assertEquals(7L, entry.get("version").asLong());
             }
+        }
+        verify(repository, never()).saveAndFlush(any());
+
+        var campaign = new PricingOffer(); campaign.id = 1L; campaign.name = "QA public campaign";
+        campaign.active = true; campaign.discountType = DiscountCalculator.Type.PERCENTAGE; campaign.discountValue = new BigDecimal("10");
+        var offerRepository = mock(PricingOfferRepository.class);
+        when(offerRepository.findByPartnerIdIsNullAndActiveTrue()).thenReturn(List.of(campaign));
+        var pricing = new TransferPricingService(mapper, repository);
+        var quotes = new OfferQuoteService(pricing, offerRepository, mock(PartnerRepository.class));
+        var publicMvc = MockMvcBuilders.standaloneSetup(new RoutePriceController(pricing, repository, quotes, offerRepository)).build();
+        var discounted = mapper.readTree(publicMvc.perform(get("/route-prices")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertEquals(531, discounted.size());
+        for (var entry : discounted) {
+            if (!DESTINATION.equals(entry.get("destination").asText()) || !VEHICLE.equals(entry.get("vehicleId").asText())) continue;
+            assertEquals(0, new BigDecimal("54.50").compareTo(entry.get("oneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("108.50").compareTo(entry.get("roundTrip").decimalValue()));
+            assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("tariffOneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("120.50").compareTo(entry.get("tariffRoundTrip").decimalValue()));
+            assertEquals(0, new BigDecimal("60.25").compareTo(entry.get("originalOneWay").decimalValue()));
+            assertEquals(0, new BigDecimal("5.75").compareTo(entry.get("savingOneWay").decimalValue()));
+        }
+        verify(offerRepository, times(1)).findByPartnerIdIsNullAndActiveTrue();
+        campaign.priceIncludesDiscount = true;
+        var included = mapper.readTree(publicMvc.perform(get("/route-prices")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        for (var entry : included) {
+            assertTrue(entry.get("originalOneWay").isNull()); assertTrue(entry.get("savingOneWay").isNull());
+            assertEquals(0, entry.get("tariffOneWay").decimalValue().compareTo(entry.get("oneWay").decimalValue()));
         }
         verify(repository, never()).saveAndFlush(any());
     }

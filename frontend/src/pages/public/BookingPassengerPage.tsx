@@ -1,20 +1,27 @@
-import { sanitizePersonName, isValidPersonName, isValidEmail, sanitizePhoneDigits } from '../../shared/utils/inputValidation'
+import { sanitizePersonName, isValidPersonName, isValidEmail, passengerDiallingCode, passengerNationalNumber } from '../../shared/utils/inputValidation'
+import { bookingScheduleLabel } from '../../features/booking/formatters'
+import { AnalyticsConsent } from '../../features/analytics/AnalyticsConsent'
+import { useLanguage } from '../../shared/localization/language'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
-import { useEffect, useId, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { BookingPolicyLinks } from './BookingPolicyLinks'
 import { PublicNavbar } from './PublicNavbar'
 import { RequiredFieldNote, RequiredMark } from '../../components/RequiredFieldNote'
-import { trackAnalyticsEvent } from '../../features/analytics/analytics'
+import { trackBookingStage } from '../../features/analytics/analytics'
+import { useAnalyticsConsent } from '../../features/analytics/useAnalyticsConsent'
+import { bookingFlowId } from '../../features/booking/receipt'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { useAsyncAction } from '../../hooks/useAsyncAction'
 import { validateTransferSelection } from '../../features/booking/validateTransferSelection'
 import { validateTransferSchedule } from '../../features/booking/validateTransferSchedule'
 
 import { CashPaymentSummary } from '../../features/booking/CashPaymentSummary'
+import { airportCode, airportNames, airportQuery, requestedAirport } from '../../features/booking/airportSelection'
 import { useTransferPrices } from '../../features/booking/useTransferPrices'
 import { isValidCashFare } from '../../features/booking/paymentTerms'
+import { PriceDisplay } from '../../components/PriceDisplay'
 
 const dialingCodes = [
   { code: '+90', label: '🇹🇷 +90' },
@@ -60,16 +67,28 @@ function readPassengerDraft(): SavedPassenger {
 function isAirportPickup(): boolean {
   try {
     const saved = JSON.parse(sessionStorage.getItem('bookingTransferInfo') || '{}')
-    return saved?.pickUpLocation === 'Dalaman Airport'
+    return !!airportCode(saved?.pickUpLocation)
   } catch {
     return true
   }
 }
 
+function focusInvalidContact(input: HTMLElement | null) {
+  input?.focus({ preventScroll: true })
+  input?.scrollIntoView({ block: 'center', behavior: 'instant' })
+}
+
 export function BookingPassengerPage() {
   const t = useBookingCopy()
-  useEffect(() => { trackAnalyticsEvent('booking_passenger_step') }, [])
   const navigate = useNavigate()
+  const { state: journeyState, search } = useLocation()
+  const origin = requestedAirport(search)
+  const suffix = origin === 'invalid' ? '' : airportQuery(origin)
+  const flow = bookingFlowId(journeyState)
+  const analyticsAllowed = useAnalyticsConsent()
+  useEffect(() => {
+    if (analyticsAllowed) trackBookingStage('booking_passenger_step', flow)
+  }, [analyticsAllowed, flow])
   const { processing, run } = useAsyncAction()
   const [draft] = useState(readPassengerDraft)
   const [firstName, setFirstName] = useState(() => draft.customerName?.trim().split(/\s+/)[0] ?? '')
@@ -77,50 +96,66 @@ export function BookingPassengerPage() {
   const savedPhone = draft.phoneNumber ?? ''
   const savedCountryCode = dialingCodes.find(({ code }) => savedPhone.startsWith(code))?.code
   const [phoneNumber, setPhoneNumber] = useState(() => savedCountryCode ? savedPhone.slice(savedCountryCode.length) : '')
-  const [countryCode, setCountryCode] = useState(savedCountryCode ?? '+90')
-  const tenDigitNumber = ['+90', '+1', '+7'].includes(countryCode)
-  const nationalNumberLimit = tenDigitNumber ? 10 : 15 - (countryCode.length - 1)
+  const [countryCode, setCountryCode] = useState(() => {
+    const locale = navigator.language.toLowerCase()
+    return savedCountryCode ?? (locale === 'en-gb' ? '+44' : locale === 'de-de' ? '+49' : '+90')
+  })
+  const manualDiallingCode = useRef(Boolean(savedCountryCode))
+  const firstNameRef = useRef<HTMLInputElement>(null)
+  const lastNameRef = useRef<HTMLInputElement>(null)
+  const phoneRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const [email, setEmail] = useState(draft.email ?? '')
   const [countryOfResidence, setCountryOfResidence] = useState(draft.countryOfResidence ?? '')
   const [transferAddress, setTransferAddress] = useState(draft.transferAddress ?? '')
   const [hotelName, setHotelName] = useState(draft.hotelName ?? '')
   const [specialRequests, setSpecialRequests] = useState(draft.specialRequests ?? '')
   const [error, setError] = useState('')
-  const [emailError, setEmailError] = useState('')
-  const [phoneError, setPhoneError] = useState('')
+  const [invalidField, setInvalidField] = useState<'firstName' | 'lastName' | 'phone' | 'email' | 'country' | 'address' | null>(null)
+  const emailError = invalidField === 'email' ? error : ''
+  const phoneError = invalidField === 'phone' ? error : ''
 
   function handleSubmit() {
     setError('')
-    setEmailError('')
-    setPhoneError('')
+    setInvalidField(null)
     let savedTransferInfo: string | null
     try {
       savedTransferInfo = sessionStorage.getItem('bookingTransferInfo')
     } catch {
       setError('Browser storage is unavailable. Please enable site storage and retry.')
-      return
+      return false
     }
     if (!savedTransferInfo) {
       setError('Please fill transfer information first.')
-      return
-    }
-    if (!firstName.trim() || !lastName.trim() || !phoneNumber.trim() || !email.trim()) {
-      setError('Please complete your name, phone number and email address.')
-      return
+      return false
     }
     if (!isValidPersonName(firstName) || !isValidPersonName(lastName)) {
-      setError('First and last names must contain at least 2 letters and cannot contain numbers or symbols.')
-      return
+      const firstInvalid = !isValidPersonName(firstName)
+      setInvalidField(firstInvalid ? 'firstName' : 'lastName')
+      setError(!firstName.trim() || !lastName.trim()
+        ? 'Please complete your name, phone number and email address.'
+        : 'First and last names must contain at least 2 letters and cannot contain numbers or symbols.')
+      focusInvalidContact(firstInvalid ? firstNameRef.current : lastNameRef.current)
+      return false
     }
-    const digits = sanitizePhoneDigits(phoneNumber)
-    const countryDigits = countryCode.replace(/\D/g, '').length
-    if ((tenDigitNumber && digits.length !== 10) || digits.length < 7 || countryDigits + digits.length > 15 || (countryCode === '+90' && !digits.startsWith('5'))) {
-      setPhoneError(countryCode === '+90' ? 'Turkish mobile numbers must contain 10 digits and start with 5 (without +90).' : countryCode === '+1' ? 'US and Canadian numbers must contain 10 digits (without +1).' : countryCode === '+7' ? 'Enter 10 digits after the +7 dialing code.' : 'Enter a valid national number: at least 7 digits and no more than 15 digits including the country code.')
-      return
+    const digits = passengerNationalNumber(phoneNumber, countryCode)
+    if (digits === null) {
+      const guidance: Record<string, string> = {
+        '+44': 'Check your UK number. You can enter 07700 900982 or +44 7700 900982.',
+        '+90': 'Turkish mobile numbers must contain 10 digits and start with 5 (without +90).',
+        '+1': 'US and Canadian numbers must contain 10 digits (without +1).',
+        '+7': 'Enter 10 digits after the +7 dialing code.',
+      }
+      setInvalidField('phone')
+      setError(guidance[countryCode] ?? 'Enter a valid national number: at least 7 digits and no more than 15 digits including the country code.')
+      focusInvalidContact(phoneRef.current)
+      return false
     }
     if (!isValidEmail(email)) {
-      setEmailError('Please enter a valid email address.')
-      return
+      setInvalidField('email')
+      setError('Please enter a valid email address.')
+      focusInvalidContact(emailRef.current)
+      return false
     }
     let transferInfo: Record<string, unknown>
     try {
@@ -129,7 +164,7 @@ export function BookingPassengerPage() {
       transferInfo = parsed as Record<string, unknown>
     } catch {
       setError('Transfer details could not be read. Please return to the transfer step.')
-      return
+      return false
     }
     const selectionError = validateTransferSelection({
       pickUpLocation: typeof transferInfo.pickUpLocation === 'string' ? transferInfo.pickUpLocation : undefined,
@@ -142,7 +177,7 @@ export function BookingPassengerPage() {
     })
     if (selectionError) {
       setError(selectionError)
-      return
+      return false
     }
     const scheduleError = validateTransferSchedule({
       pickUpDate: typeof transferInfo.pickUpDate === 'string' ? transferInfo.pickUpDate : undefined,
@@ -153,24 +188,28 @@ export function BookingPassengerPage() {
     })
     if (scheduleError) {
       setError(scheduleError)
-      return
+      return false
     }
     if (!countryOfResidence) {
+      setInvalidField('country')
       setError('Please select your country of residence.')
-      return
+      focusInvalidContact(document.getElementById('country-of-residence'))
+      return false
     }
     if (!transferAddress.trim()) {
+      setInvalidField('address')
       setError('Please enter the exact hotel, accommodation or transfer address in Turkey.')
-      return
+      focusInvalidContact(document.getElementById('passenger-transfer-address'))
+      return false
     }
     if (firstName.trim().length > 80 || lastName.trim().length > 80 || transferAddress.trim().length > 250 || hotelName.trim().length > 120 || specialRequests.trim().length > 1000) {
       setError('Please shorten the name, transfer address or special requests before continuing.')
-      return
+      return false
     }
     try {
       sessionStorage.setItem('bookingPassengerInfo', JSON.stringify({
       customerName: `${firstName.trim()} ${lastName.trim()}`,
-      phoneNumber: `${countryCode}${phoneNumber.replace(/\D/g, '')}`,
+      phoneNumber: `${countryCode}${digits}`,
       email: email.trim().toLowerCase(),
       countryOfResidence,
       transferAddress: transferAddress.trim(),
@@ -179,9 +218,10 @@ export function BookingPassengerPage() {
       }))
     } catch {
       setError('Your browser could not save the passenger details. Please enable site storage and try again.')
-      return
+      return false
     }
-    navigate('/booking/confirmation')
+    navigate('/booking/confirmation' + suffix, { state: journeyState })
+    return true
   }
 
   return (
@@ -189,6 +229,7 @@ export function BookingPassengerPage() {
       <PublicNavbar />
 
       <main className="mt-20 flex-grow px-margin-page py-12 max-w-7xl mx-auto w-full">
+        <AnalyticsConsent booking />
         <PassengerStepper />
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-grid">
@@ -203,24 +244,29 @@ export function BookingPassengerPage() {
 
               <RequiredFieldNote />
               <div className="mb-5"><BookingPolicyLinks /></div>
-              <form id="passenger-details-form" noValidate className="space-y-stack-md" onSubmit={(event) => {
+              <form id="passenger-details-form" noValidate className="space-y-stack-md" onChangeCapture={() => { setError(''); setInvalidField(null) }} onSubmit={(event) => {
                 event.preventDefault()
                 void run(async () => {
                   // Let React paint the shared processing state before client-side navigation.
                   await new Promise<void>(resolve => window.requestAnimationFrame(() => resolve()))
-                  handleSubmit()
+                  const advanced = handleSubmit()
+                  if (!advanced) trackBookingStage('booking_passenger_invalid', flow)
                 })
               }}>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                   <FormField
                     label={t("First Name")} required
                     placeholder={t("e.g. Alexander")}
+                    inputRef={firstNameRef}
+                    errorMessage={invalidField === 'firstName' ? t(error) : undefined}
                     value={firstName}
                     onChange={(value) => setFirstName(sanitizePersonName(value))}
                   />
                   <FormField
                     label={t("Last Name")} required
                     placeholder={t("e.g. Hamilton")}
+                    inputRef={lastNameRef}
+                    errorMessage={invalidField === 'lastName' ? t(error) : undefined}
                     value={lastName}
                     onChange={(value) => setLastName(sanitizePersonName(value))}
                   />
@@ -228,50 +274,56 @@ export function BookingPassengerPage() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-stack-md">
                   <div className="flex flex-col gap-2">
-                    <label className="font-label-sm text-label-sm text-on-surface-variant">
+                    <label htmlFor="passenger-phone" className="font-label-sm text-label-sm text-on-surface-variant">
                       {t("Phone Number")}<RequiredMark />
                     </label>
                     <div className="flex min-w-0">
-                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => { setCountryCode(event.target.value); setPhoneNumber(''); setPhoneError('') }}>
+                      <select aria-label={t("Country dialing code")} className="border border-r-0 border-outline-variant bg-slate-100 rounded-l-lg px-2 text-sm" value={countryCode} onChange={(event) => {
+                        manualDiallingCode.current = true
+                        setCountryCode(event.target.value)
+                      }}>
                         {dialingCodes.map(({ code, label }) => <option key={code} value={code}>{label}</option>)}
                       </select>
                       <input
+                        id="passenger-phone"
+                        ref={phoneRef}
                         className="min-w-0 flex-1 border-outline-variant rounded-r-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
                         onChange={(event) => {
-                          const value = event.target.value.trim()
-                          const raw = value.replace(/\D/g, '')
-                          const national = countryCode === '+90' && raw.length === 11 && raw.startsWith('0')
-                            ? raw.slice(1)
-                            : raw
-                          const russianNational = raw.length === 11 && (value.startsWith('+7') || raw.startsWith('8'))
-                            ? raw.slice(1)
-                            : raw
-                          setPhoneNumber(countryCode === '+7' ? russianNational : national.slice(0, nationalNumberLimit))
-                          setPhoneError('')
+                          const value = event.target.value
+                          setCountryCode(passengerDiallingCode(value, countryCode, manualDiallingCode.current))
+                          setPhoneNumber(value)
                         }}
                         placeholder={countryCode === '+90' ? '5551234567' : t("Phone number")}
                         autoComplete="tel-national"
-                        inputMode="numeric"
-                        maxLength={countryCode === '+7' ? undefined : nationalNumberLimit}
+                        inputMode="tel"
                         type="tel"
                         value={phoneNumber}
+                        required
+                        aria-invalid={phoneError ? true : undefined}
+                        aria-describedby={phoneError ? 'passenger-phone-help passenger-phone-error' : 'passenger-phone-help'}
                       />
                     </div>
-                    {phoneError && <p role="alert" className="text-sm text-error">{t(phoneError)}</p>}
+                    <p id="passenger-phone-help" className="text-sm text-on-surface-variant">
+                      {t("We use this number to contact you about your pickup.")}
+                    </p>
+                    {phoneError && <p id="passenger-phone-error" role="alert" className="text-sm text-error">{t(phoneError)}</p>}
                   </div>
                   <FormField
                     label={t("Email Address")} required
-                    onChange={(value) => { setEmail(value); setEmailError('') }}
+                    inputRef={emailRef}
+                    errorMessage={emailError ? t(emailError) : undefined}
+                    onChange={setEmail}
                     placeholder="name@example.com"
                     type="email"
                     value={email}
                   />
-                  {emailError && <p role="alert" className="text-sm text-error">{t(emailError)}</p>}
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="country-of-residence" className="font-label-sm text-label-sm text-on-surface-variant">{t("Country of Residence")}<RequiredMark /></label>
-                  <select id="country-of-residence" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md bg-white" value={countryOfResidence} onChange={(event) => setCountryOfResidence(event.target.value)} required>
+                  <select id="country-of-residence" aria-invalid={invalidField === 'country' || undefined}
+                    aria-describedby={invalidField === 'country' ? 'country-error' : undefined}
+                    className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md bg-white" value={countryOfResidence} onChange={(event) => setCountryOfResidence(event.target.value)} required>
                     <option value="">{t("Select your country")}</option>
                     <option value="United Kingdom">{t("United Kingdom")}</option>
                     <option value="Russia">{t("Russia")}</option>
@@ -300,36 +352,42 @@ export function BookingPassengerPage() {
                     <option value="Estonia">{t("Estonia")}</option>
                     <option value="Other">{t("Other")}</option>
                   </select>
+                  {invalidField === 'country' && <p id="country-error" role="alert" className="text-sm text-error">{t(error)}</p>}
                   <p className="text-sm text-on-surface-variant">{t("Your home country, not your transfer address in Turkey.")}</p>
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-transfer-address" className="font-label-sm text-label-sm text-on-surface-variant">
                     {isAirportPickup() ? t("Drop-off Address in Turkey") : t("Pickup Address in Turkey")}<RequiredMark />
                   </label>
-                  <p className="text-sm text-on-surface-variant">
+                  <p id="passenger-transfer-address-help" className="text-sm text-on-surface-variant">
                     {t("Enter the hotel, villa, apartment or exact street address where the driver should meet you or drop you off. Not your home address abroad.")}
                   </p>
                   <input
+                    id="passenger-transfer-address"
+                    aria-invalid={invalidField === 'address' || undefined}
+                    aria-describedby={invalidField === 'address' ? 'passenger-transfer-address-help address-error' : 'passenger-transfer-address-help'}
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
-                    placeholder={t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris")}
+                    placeholder={origin === 'DLM' ? t("e.g. Green Nature Diamond Hotel, Siteler, Marmaris") : undefined}
                     type="text"
                     value={transferAddress}
                     onChange={(event) => setTransferAddress(event.target.value)}
                     required
                   />
+                  {invalidField === 'address' && <p id="address-error" role="alert" className="text-sm text-error">{t(error)}</p>}
                 </div>
 
                 <div className="flex flex-col gap-2">
                   <label htmlFor="hotel-name" className="font-label-sm text-label-sm text-on-surface-variant">{t("Hotel or Accommodation Name (optional)")}</label>
-                  <input id="hotel-name" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md" placeholder={t("e.g. Green Nature Diamond Hotel")} maxLength={120} value={hotelName} onChange={(event) => setHotelName(event.target.value)} />
+                  <input id="hotel-name" className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md" placeholder={origin === 'DLM' ? t("e.g. Green Nature Diamond Hotel") : undefined} maxLength={120} value={hotelName} onChange={(event) => setHotelName(event.target.value)} />
                 </div>
 
                 <div className="flex flex-col gap-2">
-                  <label className="font-label-sm text-label-sm text-on-surface-variant">
+                  <label htmlFor="passenger-special-requests" className="font-label-sm text-label-sm text-on-surface-variant">
                     {t("Special Requests")}
                   </label>
                   <textarea
+                    id="passenger-special-requests"
                     className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all resize-none"
                     placeholder={t("Child seat requirements, extra luggage details, or other pickup instructions...")}
                     rows={4}
@@ -339,7 +397,7 @@ export function BookingPassengerPage() {
                 </div>
               </form>
 
-              {error && (
+              {error && !invalidField && (
                 <div role="alert" className="mt-6 rounded-lg border border-error/30 bg-error-container p-4 text-error">
                   {t(error)}
                 </div>
@@ -348,7 +406,7 @@ export function BookingPassengerPage() {
               <div className="mt-12 flex justify-between items-center border-t border-outline-variant pt-8">
                 <Link
                   className="flex items-center gap-2 px-6 py-3 border border-outline-variant rounded-lg font-label-sm text-label-sm text-on-surface-variant hover:bg-slate-100 transition-colors active:scale-95"
-                  to="/booking"
+                  to={'/booking' + suffix} state={journeyState}
                 >
                   <span translate="no" className="material-symbols-outlined text-base">
                     arrow_back
@@ -439,6 +497,8 @@ function StepperItem({
 
 function FormField({
   label,
+  inputRef,
+  errorMessage,
   onChange,
   placeholder,
   type = 'text',
@@ -446,6 +506,8 @@ function FormField({
   required = false,
 }: {
   label: string
+  inputRef?: Ref<HTMLInputElement>
+  errorMessage?: string
   required?: boolean
   onChange?: (value: string) => void
   placeholder: string
@@ -460,6 +522,9 @@ function FormField({
       </label>
       <input
         id={fieldId}
+        ref={inputRef}
+        aria-invalid={errorMessage ? true : undefined}
+        aria-describedby={errorMessage ? fieldId + '-error' : undefined}
         required={required}
         className="w-full border-outline-variant rounded-lg p-3 font-body-md text-body-md focus:border-admin-primary focus:ring-0 form-input-shadow transition-all"
         onChange={(event) => onChange?.(event.target.value)}
@@ -467,13 +532,14 @@ function FormField({
         type={type}
         value={value}
       />
+      {errorMessage && <p id={fieldId + '-error'} role="alert" className="text-sm text-error">{errorMessage}</p>}
     </div>
   )
 }
 
 function PassengerSummary() {
+  const { language } = useLanguage()
   const t = useBookingCopy()
-  const { findPrice } = useTransferPrices()
   // Browser storage may be disabled or contain an invalid draft.
   const [transfer] = useState<Record<string, unknown>>(() => {
     try {
@@ -484,27 +550,16 @@ function PassengerSummary() {
       return {}
     }
   })
-  const destination = transfer.pickUpLocation === 'Dalaman Airport' ? transfer.dropOffLocation : transfer.dropOffLocation === 'Dalaman Airport' ? transfer.pickUpLocation : ''
+  const airport = airportCode(transfer.pickUpLocation) ?? airportCode(transfer.dropOffLocation) ?? 'DLM'
+  const { findPriceDisplay } = useTransferPrices(true, airport)
+  const destination = transfer.pickUpLocation === airportNames[airport] ? transfer.dropOffLocation : transfer.dropOffLocation === airportNames[airport] ? transfer.pickUpLocation : ''
   const tripType = transfer.tripType === 'round-trip' ? 'round-trip' : 'one-way'
-  const priceGbp = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPrice(destination, transfer.vehicleId, tripType) : null
-  const price = isValidCashFare(priceGbp) ? `£${priceGbp.toFixed(2)}` : t("Price to be confirmed")
+  const priceDisplay = typeof destination === 'string' && typeof transfer.vehicleId === 'string' ? findPriceDisplay(destination, transfer.vehicleId, tripType) : null
+  const priceGbp = priceDisplay?.amount ?? null
   return (
     <div className="lg:col-span-4">
       <div className="sticky top-24 space-y-gutter-grid">
         <div className="bg-admin-primary text-on-primary rounded-xl overflow-hidden shadow-lg">
-          <div className="relative h-32 w-full">
-            <img
-              alt=""
-              className="w-full h-full object-cover opacity-80"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuDGPBhSGhtf8CO3saMt1ic1CDnfTL21sBvjDmCYl9FyPdHJCknLr8l2VYJ7fXL_kM7QaH0hW-G5cGdu_sWQ5uqNMpIRHSKS6vHxBbfLuvbV4G0a4VlQljbugKZ1y4Zsmknxych-IU2CbEWleemmZ_gyxPKA21PnFRrCAaeAUvUb1teRT4t-Q0NuHAISG31oOmpgtobvtGvG3wvTA19jKbIWLM9kf4vQIySGGbjr-XTDWM3NovL2NjVBkjTn5T6zqyLGp54oPsYQ55M"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-admin-primary via-transparent to-transparent" />
-            <div className="absolute bottom-4 left-6">
-              <span className="bg-secondary text-on-secondary px-2 py-1 rounded text-label-xs uppercase tracking-wider">
-                {t("Executive Class")}
-              </span>
-            </div>
-          </div>
           <div className="p-6 space-y-6">
             <div>
               <h3 className="font-title-md text-title-md mb-2">
@@ -523,26 +578,26 @@ function PassengerSummary() {
               <SummaryPoint
                 icon="location_on"
                 label={t("Pickup")}
-                meta={`${typeof transfer.pickUpDate === 'string' ? transfer.pickUpDate : ''} ${typeof transfer.pickUpTime === 'string' ? transfer.pickUpTime : ''}`}
-                value={typeof transfer.pickUpLocation === 'string' ? transfer.pickUpLocation : t("Not selected")}
+                meta={bookingScheduleLabel(`${typeof transfer.pickUpDate === 'string' ? transfer.pickUpDate : ''} ${typeof transfer.pickUpTime === 'string' ? transfer.pickUpTime : ''}`, language)}
+                value={typeof transfer.pickUpLocation === 'string' ? t(transfer.pickUpLocation) : t("Not selected")}
               />
               <SummaryPoint
                 icon="near_me"
                 label={t("Drop-off")}
-                value={typeof transfer.dropOffLocation === 'string' ? transfer.dropOffLocation : t("Not selected")}
+                value={typeof transfer.dropOffLocation === 'string' ? t(transfer.dropOffLocation) : t("Not selected")}
               />
             </div>
-            <div className="bg-white/5 rounded-lg p-4 space-y-2">
-              <PriceLine label={t("Base Fare")} value={price} />
-              
-              <div className="flex justify-between items-center pt-2 border-t border-white/10">
+            <div className="bg-white rounded-lg p-4 space-y-2 text-admin-primary">
+              <div className="flex justify-between items-center gap-3">
+                <span className="font-label-sm text-label-sm">{t("Base Fare")}</span>
+                {isValidCashFare(priceGbp) ? <PriceDisplay amount={priceGbp} compact /> : t("Price to be confirmed")}
+              </div>
+              <div className="flex justify-between items-center gap-3 pt-2 border-t border-outline-variant">
                 <span className="font-title-md text-title-md">{t("Total")}</span>
-                <span className="font-title-md text-title-md text-secondary-fixed">
-                  {price}
-                </span>
+                {priceDisplay && isValidCashFare(priceGbp) ? <PriceDisplay {...priceDisplay} /> : t("Price to be confirmed")}
               </div>
             </div>
-            <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={transfer.pickUpLocation === 'Dalaman Airport'} />
+            <CashPaymentSummary amountGbp={priceGbp} tripType={tripType} startsAtAirport={!!airportCode(transfer.pickUpLocation)} />
             <div className="flex items-center gap-3 text-status-closed bg-white/5 p-3 rounded-lg">
               <span translate="no"
                 className="material-symbols-outlined"
@@ -602,22 +657,13 @@ function SummaryPoint({
   )
 }
 
-function PriceLine({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between items-center opacity-80">
-      <span className="font-label-sm text-label-sm">{label}</span>
-      <span className="font-label-sm text-label-sm">{value}</span>
-    </div>
-  )
-}
-
 function PassengerFooter() {
   const t = useBookingCopy()
   return (
     <footer className="w-full border-t border-outline-variant bg-slate-100 px-4 py-8">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <img src="/dalamanway-mark.svg" alt="" aria-hidden="true" className="h-9 w-12 object-contain" />
+          <img src="/dalamanway-mark.svg?v=dw-307c59f2" alt="" aria-hidden="true" className="h-9 w-12 object-contain" />
           <p className="text-sm text-on-surface-variant">© {new Date().getFullYear()} DalamanWay</p>
         </div>
         <div className="flex gap-5 text-sm">

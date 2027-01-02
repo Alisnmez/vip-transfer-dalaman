@@ -24,7 +24,7 @@ export default {
         'outline-variant': '#D1D5DB',
         background: '#F8FAFC',
         'surface-container': '#FFFFFF',
-        'surface-container-low': '#1E3A5F',
+        'surface-container-low': '#F8FAFC',
         'surface-container-lowest': '#FFFFFF',
         'surface-container-high': '#e9e7eb',
         'surface-container-highest': '#e3e2e6',

@@ -35,6 +35,22 @@ const photoCopy = {
     interiorAlt: (name: string) => `${name} — салон`,
     exteriorAlt: (name: string) => `${name} — внешний вид`,
   },
+  tr: {
+    interior: "İç Mekân",
+    exterior: "Dış Görünüm",
+    showInterior: (name: string) => `${name} iç mekânını göster`,
+    showExterior: (name: string) => `${name} dış görünümünü göster`,
+    interiorAlt: (name: string) => `${name} iç mekânı`,
+    exteriorAlt: (name: string) => `${name} dış görünümü`,
+  },
+  lt: {
+    interior: "Salonas",
+    exterior: "Išorė",
+    showInterior: (name: string) => `Rodyti ${name} saloną`,
+    showExterior: (name: string) => `Rodyti ${name} išorę`,
+    interiorAlt: (name: string) => `${name} salonas`,
+    exteriorAlt: (name: string) => `${name} išorė`,
+  },
 }
 
 export function VehiclePhoto({ vehicleId, name, className = 'h-56', showToggle = true, exteriorOnly = false }: { vehicleId: string; name: string; className?: string; showToggle?: boolean; exteriorOnly?: boolean }) {

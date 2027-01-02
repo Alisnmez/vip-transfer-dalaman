@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 })
 class BookingEmailIntegrationTest {
     @Autowired BookingService bookings;
+    @Autowired BookingEmails emails;
     @Autowired JdbcTemplate jdbc;
     @Autowired EmailDispatcher dispatcher;
     @Autowired org.springframework.transaction.PlatformTransactionManager manager;
@@ -43,6 +44,43 @@ class BookingEmailIntegrationTest {
     }
     private long count(String status) {
         return jdbc.queryForObject("SELECT count(*) FROM booking_email_outbox WHERE status=?", Long.class, status);
+    }
+
+    @Test void onlyCurrentPickupIsSentAndARevokedReturnStaysUnsent() throws Exception {
+        var dto = request();
+        var time = LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusHours(4).withNano(0);
+        dto.setTransferDateTime(time);
+        dto.setReturnDateTime(time.plusHours(5));
+        dto.setTripType("round-trip");
+        var b = bookings.createBooking(dto, UUID.randomUUID().toString());
+        jdbc.update("DELETE FROM booking_email_outbox WHERE booking_id=?", b.getId());
+        for (String leg : java.util.List.of("outbound", "return")) {
+            jdbc.update("INSERT INTO dispatch_leg(booking_id, leg, stage, driver, phone) VALUES (?, ?, 'Assigned', 'Alex', '+447700900001')", b.getId(), leg);
+            assertTrue(emails.queuePickup(b, leg, "Alex", "+447700900001", "48 ABC", "Gate A & B <east>"));
+            jdbc.update("INSERT INTO dispatch_activity(booking_id, leg, description, occurred_at) VALUES (?, ?, ?, now())",
+                    b.getId(), leg, BookingEmails.PICKUP_QUEUED);
+            assertFalse(emails.queuePickup(b, leg, "Alex", "+447700900001", "48 ABC", "Duplicate"));
+        }
+        assertEquals(2, count("PENDING"));
+        jdbc.update("INSERT INTO dispatch_activity(booking_id, leg, description, occurred_at) VALUES (?, 'return', 'Pickup confirmation cleared (24h)', now())", b.getId());
+        when(gateway.send(anyString(), anyString())).thenReturn("fake-id");
+        dispatcher.dispatch();
+        dispatcher.dispatch();
+        assertEquals(1, count("FAILED"));
+        assertEquals(1, count("ACCEPTED"));
+        var payload = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(gateway, times(1)).send(anyString(), payload.capture());
+        var message = new ObjectMapper().readTree(payload.getValue());
+        assertEquals(1, message.path("to").size());
+        assertEquals(dto.getEmail(), message.path("to").get(0).asText());
+        assertTrue(message.path("html").asText().contains("Gate A &amp; B &lt;east&gt;"));
+        for (String format : java.util.List.of("text", "html")) {
+            String body = message.path(format).asText();
+            assertTrue(body.contains("Dalaman Airport → Marmaris(Any Hotel)"));
+            assertTrue(body.contains("Alex") && body.contains("+447700900001") && body.contains("48 ABC"));
+            assertTrue(body.contains("Türkiye time") && body.contains(b.getReference()));
+            assertFalse(body.contains("Facebook") || body.contains("Leave a review") || body.contains("/admin/"));
+        }
     }
     @Test void bookingAndStatusRetriesDoNotQueueDuplicateEmails() {
         var dto = request(); String key = UUID.randomUUID().toString();
@@ -108,16 +146,51 @@ class BookingEmailIntegrationTest {
         dispatcher.dispatch();
         verify(gateway, times(2)).send(anyString(), anyString());
         assertEquals(1, messages.size()); // No extra confirmation.
-        bookings.updateStatus(booking.getId(), "COMPLETED");
-        bookings.updateStatus(booking.getId(), "COMPLETED");
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> bookings.updateStatus(booking.getId(), "COMPLETED", true));
+        assertEquals("CONFIRMED", bookings.getBooking(booking.getId()).getStatus());
+        assertEquals(0, count("PENDING"));
+        // Move only this test fixture into the past. Normal creation requires a future pick-up.
+        assertEquals(1, jdbc.update("UPDATE booking SET transfer_date_time = ? WHERE id = ?",
+                LocalDateTime.now(ZoneId.of("Europe/Istanbul")).minusDays(1), booking.getId()));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> bookings.updateStatus(booking.getId(), "COMPLETED"));
+        assertEquals(0, count("PENDING"));
+        bookings.updateStatus(booking.getId(), "COMPLETED", true);
+        bookings.updateStatus(booking.getId(), "COMPLETED", true);
+        assertEquals(2, count("PENDING"));
         dispatcher.dispatch();
         var completedPayloads = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(gateway, times(4)).send(anyString(), completedPayloads.capture());
-        var completed = mapper.readTree(completedPayloads.getAllValues().get(2));
+        // Queue order is not guaranteed when the two messages share a timestamp.
+        var completions = new java.util.HashMap<String, JsonNode>();
+        for (String payload : completedPayloads.getAllValues().subList(2, 4)) {
+            var message = mapper.readTree(payload);
+            completions.put(message.path("to").path(0).asText(), message);
+        }
+        assertEquals(java.util.Set.of(dto.getEmail(), "operator@example.com"), completions.keySet());
+        var completed = completions.get(dto.getEmail());
         assertEquals("DalamanWay | Thank you for travelling with DalamanWay (" + booking.getReference() + ")",
                 completed.path("subject").asText());
         assertTrue(completed.path("text").asText().contains("Thank you for choosing DalamanWay"));
+        for (String format : java.util.List.of("text", "html")) {
+            String body = completed.path(format).asText();
+            assertTrue(body.contains("https://dalamanway.com/reviews#share-review"));
+            assertTrue(body.contains("https://www.facebook.com/DalamanWay/"));
+            assertTrue(body.contains("Leave a review") && body.contains("Follow us on Facebook"));
+            assertTrue(body.contains(booking.getReference()));
+            assertFalse(body.contains("Payment is in cash") || body.contains("DETAIL_CHANGES") || body.contains("/admin/"));
+        }
         assertEquals(4, count("ACCEPTED"));
+
+        bookings.updateStatus(booking.getId(), "CONFIRMED");
+        assertEquals("COMPLETED", bookings.updateStatus(booking.getId(), "COMPLETED", true).getStatus());
+        assertEquals(0, count("PENDING"));
+        dispatcher.dispatch();
+        verify(gateway, times(4)).send(anyString(), anyString());
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT count(*) FROM booking_email_outbox WHERE booking_id = ? AND event_type = 'COMPLETED'",
+                Long.class, booking.getId()));
     }
 
     @Test void interruptedDeliveryStaysClaimedAndIsNotBlindlyResent() {

@@ -96,3 +96,14 @@ test('top EUR quote equals the doubled one-way total and both service-day paymen
   assert.equal(text.split('£28.50 or €36.00').length - 1, 2)
   assert.ok(!text.includes('€71.50'))
 })
+
+test('only show the fixed fare condition alongside a valid positive booking quote', () => {
+  for (const language of ['en', 'de', 'ru', 'tr']) {
+    for (const tripType of ['one-way', 'round-trip']) {
+      for (const amountGbp of [null, 0, -1, 50]) {
+        const text = plain(renderSummary({ amountGbp, tripType }, language))
+        assert.equal(text.includes(paymentCopy[language].fixedFare), amountGbp === 50)
+      }
+    }
+  }
+})

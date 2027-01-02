@@ -1,15 +1,15 @@
 # VIP Transfer Dalaman — Project handover (2026-11-17)
 
-> This is a living handover, NOT a claim that every past chat message or repository file has been audited. Read this file, inspect the repository and its other Markdown documents, and consult the original ChatGPT project conversation where accessible. Do not infer that another chat automatically has full access to this chat's transcript or its connections.
+> This handover preserves the decisions and evidence reported on 17 November 2026. For the current TEST and production targets, release gates, and approval rules, see the [deployment workflow](docs/DEPLOYMENT_WORKFLOW.md#environments). Verify the deployed commit in GitHub and the service dashboard before working on either environment.
 
 ## Source of truth and continuity
 - GitHub: https://github.com/Alisnmez/vip-transfer-dalaman
-- Working branch discussed: `feature/booking-integration`.
+- Branch discussed in the November conversation: `feature/booking-integration`. Follow the current environment mapping in the deployment workflow above.
 - Original long-running ChatGPT conversation: the conversation about developing the VIP Transfer Dalaman site, including its decisions, tests, deployments and TODOs. Exact chat title and direct chat URL are not verified here. Ask the user to open/share it if the new chat cannot retrieve it.
 - Sources in priority order for implementation facts: current branch code/config, test logs and status, existing project Markdown/TODO documents, then conversation decisions. Preserve distinctions between verified facts, past reports and proposals.
 - In a new chat, check that GitHub is connected and authorized; connected apps are not guaranteed to be accessible automatically.
 
-## User's development rules / working agreement (from conversation)
+## User's development rules / working agreement (from the November conversation)
 - Use standard, readable, maintainable code and consistent naming. Avoid unusual abstractions and overengineering; explain code in a way the owner can learn.
 - Reuse shared helpers/services/components instead of duplicating logic. In particular, centralize user-facing error mapping/notification across screens; do not show raw HTTP errors such as `409 Conflict`.
 - Respect clear frontend/backend/database responsibility boundaries; use React/TypeScript, Spring Boot and PostgreSQL architecture as discussed, but inspect actual code before describing precise implementation.
@@ -40,7 +40,7 @@ These results are from the original conversation's reports unless specifically m
 - diagnostic artifacts retained 14 days; publish `booking-browser-smoke` commit status with `statuses: write`.
 Note: changes solely in backend may not trigger this browser workflow due to the paths filter. Inspect all CI definitions and triggers before relying on coverage.
 
-## Next actions (priority)
+## Next actions (November 2026 snapshot)
 1. Read current branch HEAD, complete repository tree, all `.md` files and TODOs; reconcile this handover with actual code and document decisions. Avoid assuming `README.md` exists on the feature branch (direct lookup returned 404).
 2. Check latest GitHub Actions runs/statuses and Playwright diagnostics for `f6992b4`; fix failures before marking done.
 3. Implement isolated test-data fixture, PostgreSQL setup, test admin auth, full browser booking-to-admin E2E verification and cleanup. Avoid production data.

@@ -1,65 +1,90 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLanguage } from '../../shared/localization/language'
-import { analyticsConsent, setAnalyticsConsent } from './analytics'
+import { savedAnalyticsChoice, setAnalyticsConsent } from './analytics'
 
 const consentCopy = {
   en: {
     preference: 'Analytics preference', title: 'Optional website analytics',
-    description: 'May we use Google Analytics to understand visits and booking steps? This is optional. We do not send names, contact details or booking references.',
-    acceptAnalytics: 'Accept analytics', reject: 'Reject', privacy: 'Cookie settings',
-    change: 'Change analytics preference', accepted: 'Analytics: accepted. You can change your choice.',
-    declined: 'Analytics: not accepted. You can change your choice.', accept: 'Accept',
+    description: 'Google Analytics uses cookies to measure visits and booking steps. “Allow both” also measures quoted fares and lets Google Ads match bookings to ads using cookies and click IDs. No personalised ads. Change your choice in Cookie settings.',
+    both: 'Allow both',
+    acceptAnalytics: 'Accept analytics', reject: 'Reject',
   },
   de: {
     preference: 'Analyse-Einstellungen', title: 'Optionale Website-Analyse',
-    description: 'Dürfen wir Google Analytics verwenden, um Besuche und Buchungsschritte besser zu verstehen? Dies ist freiwillig. Wir übermitteln keine Namen, Kontaktdaten oder Buchungsnummern.',
-    acceptAnalytics: 'Analyse zulassen', reject: 'Ablehnen', privacy: 'Datenschutzeinstellungen',
-    change: 'Analyse-Einstellungen ändern', accepted: 'Analyse zugelassen. Sie können Ihre Auswahl ändern.',
-    declined: 'Analyse nicht zugelassen. Sie können Ihre Auswahl ändern.', accept: 'Zulassen',
+    description: 'Google Analytics misst Besuche und Buchungsschritte mit Cookies. „Beides erlauben“ erfasst auch den Buchungswert und ordnet Buchungen über Cookies und Klick-IDs Google Ads zu. Keine personalisierte Werbung. Änderung in den Cookie-Einstellungen.',
+    both: 'Beides erlauben',
+    acceptAnalytics: 'Analyse zulassen', reject: 'Ablehnen',
   },
   ru: {
     preference: 'Настройки аналитики', title: 'Необязательная аналитика сайта',
-    description: 'Можно ли использовать Google Analytics, чтобы изучать посещения и этапы бронирования? Это необязательно. Мы не передаём имена, контактные данные и номера бронирований.',
-    acceptAnalytics: 'Разрешить аналитику', reject: 'Отклонить', privacy: 'Настройки конфиденциальности',
-    change: 'Изменить настройки аналитики', accepted: 'Аналитика разрешена. Вы можете изменить выбор.',
-    declined: 'Аналитика не разрешена. Вы можете изменить выбор.', accept: 'Разрешить',
+    description: 'Google Analytics использует cookie для анализа посещений и этапов бронирования. «Разрешить оба» также позволяет учитывать стоимость брони и связывать её с Google Ads через cookie и ID кликов. Без персонализации рекламы. Выбор можно изменить в настройках cookie.',
+    both: 'Разрешить оба',
+    acceptAnalytics: 'Разрешить аналитику', reject: 'Отклонить',
+  },
+  tr: {
+    preference: 'Analitik tercihi', title: 'İsteğe bağlı site analitiği',
+    description: 'Google Analytics ziyaretleri ve rezervasyon adımlarını çerezlerle ölçer. “İkisine de izin ver” seçeneğiyle rezervasyon tutarı da ölçülür. Google Ads, çerezler ve tıklama kimlikleriyle rezervasyonları reklamlarla eşleştirebilir. Kişiselleştirme yoktur. Tercihini çerez ayarlarından değiştirebilirsin.',
+    both: 'İkisine de izin ver',
+    acceptAnalytics: 'Analitiğe izin ver', reject: 'Reddet',
+  },
+  lt: {
+    preference: "Analitikos nuostatos", title: "Pasirenkama svetainės analitika",
+    description: '„Google Analytics“ slapukais matuoja apsilankymus ir užsakymo veiksmus. „Leisti abu“ taip pat leidžia matuoti užsakymo vertę ir pagal slapukus bei paspaudimų ID susieti užsakymus su „Google Ads“ reklama. Reklama nesuasmeninama. Pasirinkimą keiskite slapukų nustatymuose.',
+    both: 'Leisti abu',
+    acceptAnalytics: "Leisti analitiką", reject: "Atmesti",
   },
 }
 
-export function AnalyticsConsent() {
+const settingsLabels = {
+  en: 'Cookie settings', de: 'Cookie-Einstellungen', ru: 'Настройки cookie', tr: 'Çerez ayarları', lt: 'Slapukų nustatymai',
+}
+
+export function CookieSettingsLink() {
+  const { language } = useLanguage()
+  return (
+    <a className="w-fit text-sm underline underline-offset-4" href="#analytics-choice" onClick={event => {
+      // Preserve the router state and entered booking details on this page.
+      event.preventDefault()
+      window.dispatchEvent(new Event('dw-cookie-settings'))
+    }}>{settingsLabels[language]}</a>
+  )
+}
+
+export function AnalyticsConsent({ booking = false }: { booking?: boolean }) {
   const { language } = useLanguage()
   const copy = consentCopy[language]
   const [choice, setChoice] = useState(() => {
-    try { return localStorage.getItem('vip-analytics-consent') } catch { return 'denied' }
+    // Only an explicit visit to the preference URL can reopen a saved decision.
+    if (window.location.hash === '#analytics-choice') return null
+    return savedAnalyticsChoice()
   })
-  const [open, setOpen] = useState(false)
-  function choose(allowed: boolean) {
-    setAnalyticsConsent(allowed)
-    setChoice(allowed ? 'granted' : 'denied')
-    setOpen(false)
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    function showPreferences() {
+      setChoice(null)
+      window.requestAnimationFrame(() => panel.current?.focus())
+    }
+    window.addEventListener('dw-cookie-settings', showPreferences)
+    return () => window.removeEventListener('dw-cookie-settings', showPreferences)
+  }, [])
+  function choose(allowed: boolean, measureAds = false) {
+    if (window.location.hash === '#analytics-choice') {
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+    }
+    setAnalyticsConsent(allowed, measureAds)
+    setChoice(savedAnalyticsChoice() ?? 'denied')
   }
+  if (choice !== null) return null
+  const button = 'min-h-11 rounded-lg border border-slate-400 bg-white px-3 py-2 text-sm font-medium text-slate-900 hover:bg-slate-100 focus-visible:outline-2'
   return (
-    <>
-      {choice !== 'granted' && choice !== 'denied' && (
-        <aside aria-label={copy.preference} className="fixed bottom-4 left-4 right-4 z-50 mx-auto max-w-xl rounded-xl border border-slate-300 bg-white p-5 shadow-xl">
-          <p className="font-semibold text-slate-900">{copy.title}</p>
-          <p className="mt-2 text-sm text-slate-700">{copy.description}</p>
-          <div className="mt-4 flex gap-3">
-            <button type="button" className="rounded-lg bg-slate-900 px-4 py-2 text-white" onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
-            <button type="button" className="rounded-lg border border-slate-300 px-4 py-2 text-slate-900" onClick={() => choose(false)}>{copy.reject}</button>
-          </div>
-        </aside>
-      )}
-      <div className="border-t border-slate-200 bg-white px-4 py-4 text-center">
-      <button type="button" className="text-sm text-slate-700 underline underline-offset-4 focus-visible:outline focus-visible:outline-2" aria-expanded={open} onClick={() => setOpen(!open)}>{copy.privacy}</button>
+    <aside ref={panel} tabIndex={-1} aria-label={copy.preference} className={`${booking ? 'mb-5 scroll-mt-24' : 'fixed bottom-4 left-4 right-4 z-50 shadow-xl'} mx-auto max-h-[85dvh] max-w-xl overflow-y-auto rounded-xl border border-slate-300 bg-white p-4`}>
+      <p className="font-semibold text-slate-900">{copy.title}</p>
+      <p className="mt-1 text-sm text-slate-700">{copy.description}</p>
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <button type="button" className={button} onClick={() => choose(false)}>{copy.reject}</button>
+        <button type="button" className={button} onClick={() => choose(true)}>{copy.acceptAnalytics}</button>
+        <button type="button" className={button} onClick={() => choose(true, true)}>{copy.both}</button>
       </div>
-      {open && <aside aria-label={copy.change} className="fixed bottom-12 right-3 z-50 max-w-xs rounded-lg border border-slate-300 bg-white p-4 shadow-lg">
-        <p className="mb-3 text-sm">{analyticsConsent() ? copy.accepted : copy.declined}</p>
-        <div className="flex gap-2">
-          <button type="button" className="rounded bg-slate-900 px-3 py-2 text-xs text-white" onClick={() => choose(true)}>{copy.accept}</button>
-          <button type="button" className="rounded border px-3 py-2 text-xs" onClick={() => choose(false)}>{copy.reject}</button>
-        </div>
-      </aside>}
-    </>
+    </aside>
   )
 }

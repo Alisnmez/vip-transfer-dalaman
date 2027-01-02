@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useAdminCopy } from '../../shared/localization/adminCopy'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getCalendarBookings } from '../../features/booking/api'
 import { ProcessingButton } from '../../components/ProcessingButton'
 import { adminBookingStatusLabel, bookingStatus } from '../../features/booking/formatters'
 import { turkeyToday } from '../../features/booking/turkeyTime'
 import type { Booking } from '../../features/booking/types'
+import { calendarLegsByDay } from '../../features/booking/calendarLegs'
 
 type View = 'Month' | 'Week' | 'Day'
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -22,11 +24,12 @@ const statusColors: Record<string, string> = {
 }
 
 export function CalendarPage() {
+  const t = useAdminCopy()
   const today = turkeyToday()
   const [selectedView, setSelectedView] = useState<View>('Week')
   const [selectedDay, setSelectedDay] = useState(today)
   const [anchor, setAnchor] = useState(today)
-  const [agendaOpen, setAgendaOpen] = useState(false)
+  const agendaRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState('ALL')
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadedKey, setLoadedKey] = useState('')
@@ -70,15 +73,9 @@ export function CalendarPage() {
   const loading = loadedKey !== `${monthsKey}:${refreshKey}`
   const filtered = (loading ? [] : bookings).filter(booking => filter === 'ALL' ||
     (filter === 'ACTIVE' ? ['PENDING', 'CONFIRMED'].includes(bookingStatus(booking.status)) : bookingStatus(booking.status) === filter))
-  const byDay = new Map<string, Booking[]>()
-  for (const booking of filtered) {
-    const day = booking.transferDateTime?.slice(0, 10)
-    if (day) byDay.set(day, [...(byDay.get(day) ?? []), booking])
-  }
-  for (const entries of byDay.values()) entries.sort((a, b) => a.transferDateTime.localeCompare(b.transferDateTime))
+  const byDay = calendarLegsByDay(filtered, new Set(visibleDays))
   const selectedBookings = byDay.get(selectedDay) ?? []
-  const visibleDaySet = new Set(visibleDays)
-  const visibleCount = filtered.filter(booking => visibleDaySet.has(booking.transferDateTime?.slice(0, 10))).length
+  const visibleCount = [...byDay.values()].reduce((count, items) => count + items.length, 0)
 
   function navigate(direction: number) {
     const current = parseDay(anchor)
@@ -90,11 +87,12 @@ export function CalendarPage() {
   }
   function selectDay(day: string) {
     setSelectedDay(day)
-    setAgendaOpen(true)
+    const agenda = agendaRef.current
+    if (agenda && !agenda.open) agenda.showModal()
   }
 
   const periodTitle = selectedView === 'Month'
-    ? new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric' }).format(parseDay(start))
+    ? new Intl.DateTimeFormat(t('en-GB'), { month: 'long', year: 'numeric' }).format(parseDay(start))
     : selectedView === 'Week'
       ? `${start} — ${addDays(start, 6)}`
       : anchor
@@ -106,63 +104,67 @@ export function CalendarPage() {
           <div className="flex rounded-lg bg-surface-container-low p-1">
             {(['Month', 'Week', 'Day'] as const).map(view => (
               <button key={view} type="button" aria-pressed={selectedView === view}
-                onClick={() => { setSelectedView(view); setAgendaOpen(false) }}
-                className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{view}</button>
+                onClick={() => {
+                  if (view === 'Day') setAnchor(selectedDay)
+                  setSelectedView(view)
+                }}
+                className={`rounded px-4 py-2 text-sm font-semibold ${selectedView === view ? 'border bg-white text-primary shadow-sm' : 'text-on-surface-variant'}`}>{t(view)}</button>
             ))}
           </div>
-          <button type="button" onClick={() => navigate(-1)} aria-label="Previous period" className="rounded-lg border px-3 py-2">‹</button>
+          <button type="button" onClick={() => navigate(-1)} aria-label={t("Previous period")} className="rounded-lg border px-3 py-2">‹</button>
           <h2 className="min-w-40 text-center font-bold text-primary">{periodTitle}</h2>
-          <button type="button" onClick={() => navigate(1)} aria-label="Next period" className="rounded-lg border px-3 py-2">›</button>
-          <button type="button" onClick={() => { setAnchor(today); setSelectedDay(today) }} className="rounded-lg border px-3 py-2 text-sm">Today</button>
+          <button type="button" onClick={() => navigate(1)} aria-label={t("Next period")} className="rounded-lg border px-3 py-2">›</button>
+          <button type="button" onClick={() => { setAnchor(today); setSelectedDay(today) }} className="rounded-lg border px-3 py-2 text-sm">{t("Today")}</button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="Booking status" value={filter} onChange={event => setFilter(event.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm">
-            <option value="ALL">All statuses</option><option value="ACTIVE">Active transfers</option>
-            <option value="CONFIRMED">Confirmed</option><option value="PENDING">Legacy pending</option>
-            <option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option>
+          <select aria-label={t("Booking status")} value={filter} onChange={event => setFilter(event.target.value)} className="rounded-lg border bg-white px-3 py-2 text-sm">
+            <option value="ALL">{t("All statuses")}</option><option value="ACTIVE">{t("Active transfers")}</option>
+            <option value="CONFIRMED">{t("Confirmed")}</option><option value="PENDING">{t("Legacy pending")}</option>
+            <option value="COMPLETED">{t("Completed")}</option><option value="CANCELLED">{t("Cancelled")}</option>
           </select>
-          <ProcessingButton type="button" processing={loading} processingLabel="Refreshing..." onClick={() => setRefreshKey(value => value + 1)} className="rounded-lg border px-3 py-2 text-sm">Refresh</ProcessingButton>
-          <Link to="/admin/bookings" className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white">Booking list</Link>
+          <ProcessingButton type="button" processing={loading} processingLabel={t("Refreshing...")} onClick={() => setRefreshKey(value => value + 1)} className="rounded-lg border px-3 py-2 text-sm">{t("Refresh")}</ProcessingButton>
+          <Link to="/admin/bookings" className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-white">{t("Booking list")}</Link>
         </div>
       </header>
 
-      {error && <p role="alert" className="border-b bg-rose-50 p-4 text-error">{error}</p>}
-      {loading && <p role="status" className="border-b p-3 text-sm text-on-surface-variant">Loading transfer calendar...</p>}
+      {error && <p role="alert" className="border-b bg-rose-50 p-4 text-error">{t(error)}</p>}
+      {loading && <p role="status" className="border-b p-3 text-sm text-on-surface-variant">{t("Loading transfer calendar...")}</p>}
 
       <div className="min-h-0 flex-1 overflow-auto">
-        <div className={`grid min-w-[1050px] ${selectedView === 'Day' ? 'grid-cols-1' : 'grid-cols-7'} border-b bg-white`}>
+        <div className={`grid ${selectedView === 'Day' ? 'grid-cols-1' : 'min-w-[1050px] grid-cols-7'} border-b bg-white`}>
           {(selectedView === 'Day' ? [selectedDay] : weekdays).map((day, index) => (
             <div key={day} className="border-r p-3 text-center text-sm font-semibold text-on-surface-variant">
-              {selectedView === 'Day' ? selectedDay : day}
+              {selectedView === 'Day' ? selectedDay : t(day)}
               {selectedView === 'Week' && <span className="ml-2 text-lg text-primary">{parseDay(visibleDays[index]).getDate()}</span>}
             </div>
           ))}
         </div>
-        <div className={`grid min-w-[1050px] ${selectedView === 'Day' ? 'grid-cols-1' : 'grid-cols-7'}`}>
+        <div className={`grid ${selectedView === 'Day' ? 'grid-cols-1' : 'min-w-[1050px] grid-cols-7'}`}>
           {visibleDays.map(day => {
             const items = byDay.get(day) ?? []
             const isOutside = selectedView === 'Month' && monthOf(day) !== monthOf(anchor)
             return (
-              <div key={day} className={`min-w-0 border-b border-r p-2 sm:p-3 ${selectedView === 'Month' ? 'min-h-40' : 'min-h-[360px]'} ${isOutside ? 'bg-slate-50/70' : 'bg-white'} ${day === today ? 'border-t-4 border-t-secondary' : ''}`}>
+              <div key={day} data-calendar-day={day} className={`min-w-0 border-b border-r p-2 sm:p-3 ${selectedView === 'Month' ? 'min-h-40' : 'min-h-[360px]'} ${isOutside ? 'bg-slate-50/70' : 'bg-white'} ${day === today ? 'border-t-4 border-t-secondary' : ''}`}>
                 <button type="button" onClick={() => selectDay(day)} className="mb-3 flex w-full items-center justify-between rounded px-1 py-1 text-left hover:bg-surface-container-low">
                   <span className={`font-bold ${day === today ? 'rounded-full bg-primary px-2 py-1 text-white' : ''}`}>{selectedView === 'Month' ? parseDay(day).getDate() : day.slice(5)}</span>
                   <span className="rounded bg-surface-container-low px-2 py-1 text-xs font-semibold">{items.length}</span>
                 </button>
                 <div className="space-y-2">
-                  {items.map(booking => {
+                  {items.map(leg => {
+                    const { booking } = leg
                     const status = bookingStatus(booking.status)
-                    return <Link key={booking.id} to={`/admin/bookings/${booking.id}`}
+                    return <Link key={leg.key} to={`/admin/bookings/${booking.id}`}
                       className={`event-card block rounded-lg border border-l-4 p-2 shadow-sm transition-shadow hover:shadow-md ${statusColors[status] ?? 'border-l-primary bg-white'}`}>
                       <div className="mb-1 flex items-center justify-between gap-1">
-                        <strong className="text-xs">{booking.transferDateTime.slice(11, 16)}</strong>
-                        <span className="truncate text-[10px] font-semibold">{adminBookingStatusLabel(status)}</span>
+                        <strong className="text-xs">{leg.pickupTime.slice(11, 16)} · {t(leg.direction)}</strong>
+                        <span className="truncate text-[10px] font-semibold">{t(adminBookingStatusLabel(status))}</span>
                       </div>
                       <p className="truncate text-xs font-bold" title={booking.customerName}>{booking.customerName}</p>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface-variant">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                      <p className="mt-1 text-[10px] text-on-surface-variant">#{booking.id} · {booking.passengerCount} pax</p>
+                      <p className="mt-1 line-clamp-2 text-[11px] text-on-surface">{leg.origin} → {leg.destination}</p>
+                      <p className="mt-1 text-[10px] text-on-surface">#{booking.id} · {booking.passengerCount} {t("pax")}</p>
                     </Link>
                   })}
-                  {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">View day</button>}
+                  {!loading && items.length === 0 && <button type="button" onClick={() => selectDay(day)} className="w-full rounded border border-dashed p-2 text-left text-xs text-on-surface-variant hover:border-primary">{t("View day")}</button>}
                 </div>
               </div>
             )
@@ -171,32 +173,50 @@ export function CalendarPage() {
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t bg-white px-4 py-3 text-xs text-on-surface-variant">
-        <div className="flex flex-wrap gap-4"><span>🟠 Legacy pending</span><span>🟢 Confirmed</span><span>⚪ Completed</span><span>🔴 Cancelled</span></div>
-        <span>Turkey time (UTC+3) · {visibleCount} transfers in selected period</span>
+        <div className="flex flex-wrap gap-4"><span>{t("🟠 Legacy pending")}</span><span>{t("🟢 Confirmed")}</span><span>{t("⚪ Completed")}</span><span>{t("🔴 Cancelled")}</span></div>
+        <span>{t("Turkey time (UTC+3) ·")} {visibleCount} {t("transfers in selected period")}</span>
       </footer>
 
-      {agendaOpen && <>
-        <button type="button" aria-label="Close daily agenda" onClick={() => setAgendaOpen(false)} className="fixed inset-0 z-40 bg-black/30" />
-        <aside role="dialog" aria-label="Daily transfer agenda" className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l bg-white shadow-2xl">
+      <dialog ref={agendaRef} aria-label={t("Daily transfer agenda")}
+        onClick={event => {
+          if (event.target === event.currentTarget) event.currentTarget.close()
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Tab') return
+          // Keep the keyboard loop in the modal, including when there are no transfers.
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')
+          const first = controls[0]
+          const last = controls[controls.length - 1]
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last?.focus()
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first?.focus()
+          }
+        }}
+        className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-none w-full max-w-md overflow-hidden border-l bg-white p-0 text-on-surface shadow-2xl backdrop:bg-black/30">
+        <div className="flex h-full flex-col">
           <div className="flex items-center justify-between border-b p-5">
-            <div><h3 className="text-xl font-bold text-primary">Daily Agenda</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} transfers</p></div>
-            <button type="button" aria-label="Close agenda" onClick={() => setAgendaOpen(false)} className="rounded-lg border px-3 py-2">Close</button>
+            <div><h3 className="text-xl font-bold text-primary">{t("Daily Agenda")}</h3><p className="text-sm text-on-surface-variant">{selectedDay} · {selectedBookings.length} {t("transfers")}</p></div>
+            <button type="button" aria-label={t("Close agenda")} onClick={() => agendaRef.current?.close()} className="rounded-lg border px-3 py-2">{t("Close")}</button>
           </div>
           <div className="flex-1 space-y-3 overflow-auto p-4">
-            {selectedBookings.length === 0 && <p className="text-on-surface-variant">No matching transfers on this day.</p>}
-            {selectedBookings.map(booking => {
+            {selectedBookings.length === 0 && <p className="text-on-surface-variant">{t("No matching transfers on this day.")}</p>}
+            {selectedBookings.map(leg => {
+              const { booking } = leg
               const status = bookingStatus(booking.status)
-              return <Link key={booking.id} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
-                <div className="flex justify-between gap-2"><strong>{booking.transferDateTime.slice(11, 16)} · {booking.customerName}</strong><span className="text-xs font-bold">{adminBookingStatusLabel(status)}</span></div>
-                <p className="mt-2 text-sm">{booking.pickUpLocation} → {booking.dropOffLocation}</p>
-                <p className="mt-2 text-xs text-on-surface-variant">Booking #{booking.id} · {booking.passengerCount} passengers · £{Number(booking.price).toFixed(2)}</p>
-                <p className="mt-2 text-xs font-semibold text-primary">Open booking details</p>
+              return <Link key={leg.key} to={`/admin/bookings/${booking.id}`} className={`block rounded-lg border border-l-4 p-4 shadow-sm ${statusColors[status] ?? 'border-l-primary'}`}>
+                <div className="flex justify-between gap-2"><strong>{leg.pickupTime.slice(11, 16)} · {t(leg.direction)} · {booking.customerName}</strong><span className="text-xs font-bold">{t(adminBookingStatusLabel(status))}</span></div>
+                <p className="mt-2 text-sm">{leg.origin} → {leg.destination}</p>
+                <p className="mt-2 text-xs text-on-surface">{t("Booking #")}{booking.id} · {booking.passengerCount} {t("passengers")} · {t("Total booking fare")} £{Number(booking.price).toFixed(2)}</p>
+                <p className="mt-2 text-xs font-semibold text-primary">{t("Open booking details")}</p>
               </Link>
             })}
           </div>
-          <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">View all bookings</Link></div>
-        </aside>
-      </>}
+          <div className="border-t p-4"><Link to="/admin/bookings" className="block rounded-lg bg-primary p-3 text-center text-sm font-bold text-white">{t("View all bookings")}</Link></div>
+        </div>
+      </dialog>
     </div>
   )
 }

@@ -21,8 +21,8 @@ test('frontend, backend and destination selector share the complete priced catal
 })
 
 test('source aliases preserve verified fares and cruise vehicles use the Marmaris zone', () => {
-  assert.equal(findTransferPrice('Marmaris Cruise Port', 'taxi', 'one-way'), 42.5)
-  assert.equal(findTransferPrice('Marmaris Cruise Port', 'taxi', 'round-trip'), 85)
+  assert.equal(findTransferPrice('Marmaris Cruise Port', 'taxi', 'one-way'), 44.5)
+  assert.equal(findTransferPrice('Marmaris Cruise Port', 'taxi', 'round-trip'), 89)
   for (const vehicle of transferVehicles) {
     assert.equal(findTransferPrice('Marmaris Cruise Port', vehicle.id, 'one-way'), findTransferPrice('Marmaris(Any Hotel)', vehicle.id, 'one-way'))
   }

@@ -26,6 +26,45 @@ export async function createAdminSession(): Promise<void> {
     method: 'POST', credentials: 'include', headers: { Authorization: authorization },
   })
   if (!response.ok) throw bookingHttpError(response.status)
+  if (response.status !== 204) throw bookingInvalidSuccessResponse()
+}
+
+export type Programme2027CashConfirmation = {
+  bookingId: number
+  serviceStatus: 'COMPLETED'
+  customerCashStatus: 'DALAMANWAY_VERIFIED'
+  receivedPence: number
+  currency: 'GBP'
+  receivedAt: string
+  recordedAt: string
+  partnerEarningsStatus: 'EARNED' | 'UNDER_REVIEW'
+  earnedPence: number | null
+}
+
+type Programme2027CashStatus = {
+  expectedPence: number
+  currency: 'GBP'
+  confirmation: Programme2027CashConfirmation | null
+  observation: {
+    state: 'NOT_COLLECTED' | 'PARTIAL' | 'WITH_DRIVER'
+    observedPence: number
+    observedAt: string
+    recordedAt: string
+  } | null
+}
+
+export function getProgramme2027Cash(id: number) {
+  return request<Programme2027CashStatus | undefined>(`${BOOKING_URL}/${id}/programme-2027/cash`, { cache: 'no-store' }, true)
+}
+
+export async function confirmProgramme2027Cash(id: number, receivedPence: number, receivedAt: string) {
+  // Unlike older booking mutations, this isolated endpoint demands CSRF even with Basic.
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  return request<Programme2027CashConfirmation>(`${BOOKING_URL}/${id}/programme-2027/cash/confirm`, {
+    method: 'POST',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({ receivedPence, receivedAt, currency: 'GBP' }),
+  }, true)
 }
 
 export async function endAdminSession(): Promise<void> {
@@ -82,6 +121,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
       throw bookingHttpError(response.status, error?.message)
     }
 
+    if (url === ADMIN_AUTH_URL && response.status !== 204) throw bookingInvalidSuccessResponse()
     const responseText = await response.text()
     try {
       return (responseText ? JSON.parse(responseText) : undefined) as T
@@ -103,7 +143,7 @@ export async function request<T>(url: string, options?: RequestInit, admin = fal
 
 export function checkAdminAccess() {
   // Authentication does not need to download private booking details.
-  return request<void>(ADMIN_AUTH_URL, undefined, true, 150000)
+  return request<void>(ADMIN_AUTH_URL, { cache: 'no-store' }, true, 150000)
 }
 
 export type DashboardSummary = {
@@ -167,7 +207,10 @@ export async function createBooking(data: BookingRequest) {
       headers: { 'Idempotency-Key': key },
       body: payload,
     })
-    if (!booking || !Number.isSafeInteger(booking.id) || booking.id < 1) {
+    // A committed booking can arrive with an incomplete response. Keep its key
+    // until the customer can actually see a valid reference.
+    if (!booking || !Number.isSafeInteger(booking.id) || booking.id < 1 ||
+        typeof booking.reference !== 'string' || !/^[A-Z0-9]{7}$/.test(booking.reference)) {
       throw bookingInvalidSuccessResponse()
     }
     retryKeys.clear(storageKey)
@@ -182,10 +225,13 @@ export function updateBooking(id: number, data: BookingRequest) {
   }, true)
 }
 
-export function updateBookingStatus(id: number, status: string) {
+export function updateBookingStatus(id: number, status: string, completionConfirmed = false) {
+  if (status === 'COMPLETED' && completionConfirmed !== true) {
+    throw new Error('Booking completion requires explicit confirmation.')
+  }
   return request<Booking>(`${BOOKING_URL}/${id}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify(status === 'COMPLETED' ? { status, completionConfirmed } : { status }),
   }, true)
 }
 
@@ -236,6 +282,9 @@ export function cancelBookingFromManagementRequest(id: number, adminNote: string
 }
 
 export type DispatchRow = {
+  can_reconfirm: boolean; needs_reconfirmation: boolean; pickup_confirmed_at: string | null
+  pickup_email_available: boolean
+  pickup_email_status: 'PENDING' | 'SENDING' | 'ACCEPTED' | 'FAILED' | null
   id: number; leg: string; local_pickup: string; customer_name: string; origin: string; destination: string
   status: string; priority: number; driver: string | null; phone: string | null; plate: string | null
   capacity: number | null; stage: string; revision: number; reviewed_at: string | null; assigned_at: string | null; last_request: string | null; verified_at: string | null; reviewed_priority: number | null; available_local: string | null
@@ -243,6 +292,18 @@ export type DispatchRow = {
 export const dispatchQueue = (params: string) => request<{ rows: DispatchRow[]; total: number }>(`${BOOKING_URL}/dispatch?${params}`, undefined, true)
 export const dispatchCounts = () => request<Record<string, number>>(`${BOOKING_URL}/dispatch/counts`, undefined, true)
 export const dispatchDetails = (id: number) => request<DispatchRow[]>(`${BOOKING_URL}/dispatch/${id}`, undefined, true)
+export async function sendPickupEmail(row: DispatchRow, meetingPoint: string) {
+  // This is a separate, explicit action. Both Basic and session writes must send a CSRF token.
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  const result = await request<{ queued: boolean }>(`${BOOKING_URL}/dispatch/${row.id}/${row.leg}`, {
+    method: 'POST',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({
+      revision: row.revision, expectedPickup: row.local_pickup.replace(' ', 'T'), meetingPoint: meetingPoint.trim(),
+    }),
+  }, true)
+  if (result?.queued !== true) throw bookingInvalidSuccessResponse()
+}
 export const updateDispatch = (row: DispatchRow, values: Record<string, unknown>) =>
   request<{warning: string}>(`${BOOKING_URL}/dispatch/${row.id}/${row.leg}`, {
     method: 'PUT', body: JSON.stringify({ ...values, revision: row.revision }),

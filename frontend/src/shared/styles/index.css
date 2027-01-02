@@ -24,6 +24,18 @@ textarea {
   font: inherit;
 }
 
+/* Discourage casual copying of marketing prose without intercepting browser commands. */
+.marketing-copy main :is(h1, h2, h3, h4, h5, h6, p, li, blockquote):not(:where(form *, [data-route-landing-hero] *)),
+.marketing-copy .dw-campaign-group {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.marketing-copy main :is(input, textarea, [contenteditable="true"], a[href^="mailto:"], a[href^="tel:"]) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .material-symbols-outlined {
   font-family: "Material Symbols Outlined";
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
@@ -222,6 +234,21 @@ textarea {
   }
 }
 
+
+@media (max-width: 639px) and (min-height: 480px) {
+  /* Keep the action inside the whole card, without covering the analytics choice. */
+  .booking-card:not(:has(> aside)) > .transfer-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    box-shadow: 0 -6px 12px -10px rgb(2 36 72 / 35%);
+  }
+
+  .booking-card form :is(input, select, button) {
+    scroll-margin-block: 6rem 8rem;
+  }
+}
 
 /* Public booking pages: compact, touch-friendly layout on small screens. */
 @media (max-width: 767px) {

@@ -1,9 +1,16 @@
+import { CookieSettingsLink } from '../../features/analytics/AnalyticsConsent'
+import { lithuanianGuides } from '../../content/guides/lithuanianGuides'
+import { about } from '../../features/info/about'
+import { brandProfiles } from '../../shared/seo/brandProfiles'
 import { supportEmail } from '../../features/booking/support'
-import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
+import { campaignThemePreviewHref, testCampaignTheme } from '../../components/testCampaignTheme'
 
+import { turkishGuides } from '../../content/guides/turkishGuides'
 import { travelGuides } from '../../content/guides'
-import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
+import { complimentaryDrinks, fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { useLanguage } from '../../shared/localization/language'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { GuestPhotos } from './GuestPhotos'
@@ -23,7 +30,6 @@ const homeCopy = {
     estimates: "Clear Route Prices",
     paymentHighlight: "No online payment. Pay your driver in cash (GBP or quoted EUR).",
     returnHighlight: "Return trips: 50% on each transfer day.",
-    estimateDetail: "See the published price for your selected route and vehicle before submitting your request.",
     drivers: "Professional Drivers",
     driversDetail: "Flight tracking and 60 minutes of free waiting after landing.",
     vehicles: "Our Vehicles",
@@ -72,7 +78,6 @@ const homeCopy = {
     estimates: "Klare Streckenpreise",
     paymentHighlight: "Keine Online-Zahlung. Barzahlung beim Fahrer (GBP oder angegebener EUR-Preis).",
     returnHighlight: "Hin- und Rückfahrt: 50% an jedem Transfertag.",
-    estimateDetail: "Sehen Sie den veröffentlichten Preis für Ihre Strecke und Ihr Fahrzeug, bevor Sie Ihre Anfrage senden.",
     drivers: "Professionelle Fahrer",
     driversDetail: "Flugverfolgung und 60 Minuten kostenlose Wartezeit nach der Landung.",
     vehicles: "Unsere Fahrzeuge",
@@ -121,7 +126,6 @@ const homeCopy = {
     estimates: "Цены на маршруты",
     paymentHighlight: "Без онлайн-оплаты. Оплата водителю наличными (GBP или указанная цена в EUR).",
     returnHighlight: "Туда и обратно: 50% в каждый день трансфера.",
-    estimateDetail: "Посмотрите опубликованную цену для выбранного маршрута и автомобиля перед отправкой заявки.",
     drivers: "Профессиональные водители",
     driversDetail: "Отслеживание рейса и 60 минут бесплатного ожидания после посадки.",
     vehicles: "Наши автомобили",
@@ -160,30 +164,111 @@ const homeCopy = {
     gocekAlt: "Гёджек",
     lagoonAlt: "Голубая лагуна в Олюденизе, Турция, вид с воздуха",
   },
+  tr: {
+    hero: "Dalaman Havalimanı Özel Transferleri",
+    intro: "Dalaman Havalimanı'ndan otelinize, villanıza veya yat limanınıza özel araçla ulaşın. Marmaris, Fethiye, Ölüdeniz ve çevre tatil beldeleri için tek yön ve gidiş-dönüş GBP fiyatlarını rezervasyondan önce karşılaştırın.",
+    book: "Rezervasyon Yap",
+    routes: "Güzergâh ve Fiyatları Gör",
+    assistance: "Rezervasyon Desteği",
+    assistanceDetail: "Transfer bilgilerinizi rezervasyon talebinizle birlikte gönderin.",
+    estimates: "Şeffaf Güzergâh Fiyatları",
+    paymentHighlight: "Çevrim içi ödeme yok. Şoförünüze GBP veya belirtilen EUR tutarıyla nakit ödeyin.",
+    returnHighlight: "Gidiş-dönüş: her transfer gününde %50.",
+    drivers: "Profesyonel Şoförler",
+    driversDetail: "Uçuş takibi ve inişten sonra 60 dakika ücretsiz bekleme.",
+    vehicles: "Araçlarımız",
+    vehiclesIntro: "Transferiniz için araç seçeneklerini inceleyin.",
+    allVehicles: "Tüm Araçları Gör",
+    options: "Seçenekleri ve Fiyatları Gör",
+    popular: "Popüler Güzergâhlar",
+    badge: "DALAMAN GÜZERGÂHI",
+    fethiye: "Dalaman – Fethiye",
+    fethiyeDetail: "Fethiye'ye özel transfer rezervasyonu yapın ve güzergâh fiyatını inceleyin.",
+    viewPrice: "Transfer fiyatlarını gör",
+    gocek: "Dalaman – Göcek",
+    marmaris: "Marmaris",
+    oludeniz: "Ölüdeniz",
+    cta: "Konforlu bir yolculuğa hazır mısınız?",
+    ctaDetail: "Transfer talebinizi çevrim içi gönderin. Göndermeden önce güzergâh fiyatını kontrol edin.",
+    request: "Transfer Rezervasyonu Yap",
+    contact: "İletişime Geçin",
+    homeLabel: "DalamanWay ana sayfası",
+    logo: "DalamanWay — Özel Havalimanı Transferleri",
+    services: "Hizmetler",
+    fleet: "Araçlar",
+    faq: "Sıkça Sorulan Sorular",
+    reviews: "Müşteri Yorumları",
+    rights: "DalamanWay. Tüm hakları saklıdır.",
+    tagline: "Dalaman'dan Turkuaz Kıyılara özel havalimanı transferleri.",
+    explore: "Keşfet",
+    help: "Müşteri Desteği",
+    routesLabel: "Güzergâhlar ve Fiyatlar",
+    guidesLabel: "Seyahat Rehberleri",
+    manage: "Rezervasyon Yönetimi",
+    booking: "Transfer Rezervasyonu",
+    note: "Yolculuğunuz özenle planlanır.",
+    photo: "Ölüdeniz fotoğrafı:",
+    marinaAlt: "Fethiye Yat Limanı",
+    gocekAlt: "Göcek",
+    lagoonAlt: "Türkiye'nin Ölüdeniz lagününün havadan görünümü",
+  },
+  lt: {
+    hero: "Privatūs pervežimai iš Dalamano oro uosto",
+    intro: "Iš Dalamano oro uosto privačiu automobiliu nuvyksite į viešbutį, vilą ar prieplauką. Palyginkite kainas svarais sterlingų į vieną ar abi puses vykstant į Marmarį, Fetiją, Ölüdeniz ir kitus kurortus.",
+    book: "Užsisakyti",
+    routes: "Maršrutai ir kainos",
+    assistance: "Pagalba užsakant",
+    assistanceDetail: "Kartu su užsakymu pateikite kelionės duomenis.",
+    estimates: "Aiškios kainos",
+    paymentHighlight: "Internetu mokėti nereikia. Vairuotojui mokėkite grynaisiais GBP arba nurodytą sumą EUR.",
+    returnHighlight: "Į abi puses – po 50 % kiekvienos kelionės dieną.",
+    drivers: "Profesionalūs vairuotojai",
+    driversDetail: "Stebime skrydį ir nemokamai laukiame 60 min. po nusileidimo.",
+    vehicles: "Mūsų automobiliai",
+    vehiclesIntro: "Pasirinkite kelionei tinkamą automobilį.",
+    allVehicles: "Visi automobiliai",
+    options: "Variantai ir kainos",
+    popular: "Populiarūs maršrutai",
+    badge: "MARŠRUTAS IŠ DALAMANO",
+    fethiye: "Dalamanas – Fetija",
+    fethiyeDetail: "Užsisakykite privatų pervežimą į Fetiją ir patikrinkite kainą.",
+    viewPrice: "Peržiūrėti kainas",
+    gocek: "Dalamanas – Göcek",
+    marmaris: "Marmaris",
+    oludeniz: "Ölüdeniz",
+    cta: "Pasiruošę kelionei?",
+    ctaDetail: "Užsisakykite internetu. Prieš pateikdami užsakymą patikrinkite kainą.",
+    request: "Užsisakyti pervežimą",
+    contact: "Susisiekite",
+    homeLabel: "„DalamanWay“ pradžia",
+    logo: "DalamanWay – privatūs pervežimai iš oro uosto",
+    services: "Paslaugos",
+    fleet: "Automobiliai",
+    faq: "DUK",
+    reviews: "Keleivių atsiliepimai",
+    rights: "DalamanWay. Visos teisės saugomos.",
+    tagline: "Privatūs pervežimai iš Dalamano į Turkio pakrantę.",
+    explore: "Daugiau",
+    help: "Klientų aptarnavimas",
+    routesLabel: "Maršrutai ir kainos",
+    guidesLabel: "Kelionių vadovai",
+    manage: "Mano užsakymas",
+    booking: "Užsisakyti pervežimą",
+    note: "Rūpinamės jūsų kelione.",
+    photo: "Ölüdeniz nuotrauka",
+    marinaAlt: "Fetijos prieplauka",
+    gocekAlt: "Göcek",
+    lagoonAlt: "Žydrosios lagūnos vaizdas iš oro, Ölüdeniz, Turkija",
+  },
 }
 
 export function HomePage() {
   const { language } = useLanguage()
   const copy = homeCopy[language]
-  useEffect(() => {
-    const previousTitle = document.title
-    const existingMeta = document.querySelector('meta[name="description"]')
-    const previousDescription = existingMeta?.getAttribute('content') ?? null
-    const meta = existingMeta ?? document.createElement('meta')
-    if (!existingMeta) {
-      meta.setAttribute('name', 'description')
-      document.head.appendChild(meta)
-    }
-    document.title = 'Private Dalaman Airport Transfers | DalamanWay'
-    meta.setAttribute('content', 'Private Dalaman Airport transfers to Marmaris, Fethiye, Ölüdeniz and nearby resorts. Compare vehicle fares in GBP, with flight tracking and free child seats on request.')
-    return () => {
-      document.title = previousTitle
-      if (!existingMeta) meta.remove()
-      else if (previousDescription === null) meta.removeAttribute('content')
-      else meta.setAttribute('content', previousDescription)
-    }
-  }, [])
-
+  const href = (path: string) => language === 'tr' ? '/tr' + (path === '/' ? '' : path) : path
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
+  const { pathname, search } = useLocation()
+  const preview = testCampaignTheme(typeof window === 'undefined' ? '' : window.location.hostname, pathname, search)
   return (
     <>
       <PublicNavbar />
@@ -191,8 +276,9 @@ export function HomePage() {
       <main>
       <header className="relative min-h-[700px] flex items-center justify-center overflow-hidden bg-primary">
         <div className="absolute inset-0 bg-gradient-to-b from-primary/60 to-primary" />
+        <HomeCampaignArt theme={campaignTheme} slot="hero" />
         <div className="relative z-10 w-full min-w-0 max-w-container-max mx-auto px-gutter text-center">
-          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto">
+          <h1 className="font-display-lg text-display-lg text-white mb-stack-md max-w-4xl mx-auto max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.hero}
           </h1>
           <p className="font-body-lg text-body-lg text-white/80 mb-stack-lg max-w-2xl mx-auto">
@@ -202,13 +288,13 @@ export function HomePage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-stack-md">
             <Link
               className="bg-secondary text-on-secondary px-10 py-4 rounded-lg font-bold text-lg shadow-lg hover:opacity-90 transition-opacity"
-              to="/booking"
+              to={href('/booking')}
             >
               {copy.book}
             </Link>
             <Link
               className="bg-white/10 border border-white/30 text-white px-10 py-4 rounded-lg font-bold text-lg hover:bg-white/15 transition-colors"
-              to="/routes"
+              to={campaignThemePreviewHref(href('/routes'), preview)}
             >
               {copy.routes}
             </Link>
@@ -241,12 +327,12 @@ export function HomePage() {
               <div>
                 <h2 className="font-title-md text-on-surface">{copy.estimates}</h2>
                 <p className="font-body-md text-on-surface-variant">
-                  {copy.estimateDetail}
+                  {paymentCopy[language].fixedFare}
                 </p>
                 <div className="mt-2 space-y-1 text-sm text-on-surface-variant">
                   <p className="font-medium">{copy.paymentHighlight}</p>
                   <p>{copy.returnHighlight}</p>
-                  <Link className="inline-block underline underline-offset-4" to="/booking-policy">{paymentCopy[language].policyLink}</Link>
+                  <Link className="inline-block underline underline-offset-4" to={href('/booking-policy')}>{paymentCopy[language].policyLink}</Link>
                 </div>
               </div>
             </div>
@@ -280,7 +366,7 @@ export function HomePage() {
                 {copy.vehiclesIntro}
               </p>
             </div>
-            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to="/vehicles">
+            <Link className="text-secondary font-bold flex items-center gap-2 group self-start shrink-0" to={campaignThemePreviewHref(href('/vehicles'), preview)}>
               {copy.allVehicles}
               <span translate="no" className="material-symbols-outlined group-hover:translate-x-1 transition-transform">
                 arrow_forward
@@ -289,25 +375,26 @@ export function HomePage() {
           </div>
           <div className="grid grid-cols-1 gap-stack-lg sm:grid-cols-2 lg:grid-cols-4">
             {fleetCatalogue.map((vehicle) => (
-              <article key={vehicle.bookingVehicleId} className="professional-card accent-border-left flex min-w-0 flex-col rounded-xl p-6">
+              <article key={vehicle.bookingVehicleId} className="dw-home-vehicle-card professional-card accent-border-left relative flex min-w-0 flex-col rounded-xl p-6">
+                <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="mb-6 h-36 rounded-lg" />
                 <h3 className="mb-4 font-title-md text-on-surface">{vehicle.name}</h3>
-                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label="Vehicle comfort features">
+                <div className="mb-5 flex flex-wrap gap-2 text-xs text-on-surface-variant" aria-label={language === 'lt' ? 'Automobilio patogumai' : language === 'tr' ? 'Araç konfor özellikleri' : 'Vehicle comfort features'}>
                   {[
                     ['wifi', 'Wi-Fi'],
-                    ['ac_unit', 'A/C'],
+                    ['ac_unit', language === 'lt' ? 'Oro kondicionierius' : language === 'tr' ? 'Klima' : 'A/C'],
                     ['usb', 'USB'],
-                    ['water_drop', language === 'de' ? 'Kostenloses Wasser & Getränke' : language === 'ru' ? 'Бесплатная вода и напитки' : 'Complimentary water & drinks'],
+                    ['water_drop', complimentaryDrinks(vehicle, language)],
                     ['tv', 'TV'],
-                    ['airline_seat_recline_extra', 'Leather seats'],
-                    ['child_care', 'Child seats on request'],
-                  ].map(([icon, label]) => (
+                    ['airline_seat_recline_extra', language === 'lt' ? 'Odinės sėdynės' : language === 'tr' ? 'Deri koltuklar' : 'Leather seats'],
+                    ['child_care', language === 'lt' ? 'Vaikiškos kėdutės pagal pageidavimą' : language === 'tr' ? 'Talep üzerine çocuk koltuğu' : 'Child seats on request'],
+                  ].map(([icon, label]) => label && (
                     <span key={label} className="inline-flex items-center gap-1 rounded-md border border-outline-variant bg-white px-2 py-1 text-on-surface-variant">
-                      <span aria-hidden="true" className="material-symbols-outlined text-base text-secondary">{icon}</span>{label}
+                      <span aria-hidden="true" className="material-symbols-outlined w-4 shrink-0 overflow-hidden text-base text-secondary">{icon}</span>{label}
                     </span>
                   ))}
                 </div>
-                <Link to={`/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block w-full rounded-lg bg-primary px-2 py-3 text-center font-bold text-white transition-all hover:opacity-90">
+                <Link to={href(`/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`)} className="mt-auto block w-full rounded-lg bg-primary px-2 py-3 text-center font-bold text-white transition-all hover:opacity-90">
                   {copy.options}
                 </Link>
               </article>
@@ -320,7 +407,8 @@ export function HomePage() {
 
       <GuestPhotos />
 
-      <section className="py-24 bg-white border-y border-outline" id="routes">
+      <section className="relative py-24 bg-white border-y border-outline" id="routes">
+        <HomeCampaignArt theme={campaignTheme} slot="routes" />
         <div className="max-w-container-max mx-auto px-gutter">
           <h2 className="font-headline-lg text-headline-lg text-on-surface mb-stack-lg">
             {copy.popular}
@@ -345,7 +433,7 @@ export function HomePage() {
                 <p className="text-white/80 mb-4">
                   {copy.fethiyeDetail}
                 </p>
-                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to="/routes/fethiye">{copy.viewPrice}</Link>
+                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to={href('/routes/fethiye')}>{copy.viewPrice}</Link>
               </div>
             </div>
 
@@ -362,7 +450,7 @@ export function HomePage() {
                 <h3 className="font-headline-lg text-2xl text-white mb-1">
                   {copy.gocek}
                 </h3>
-                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to="/routes/gocek">{copy.viewPrice}</Link>
+                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to={href('/routes/gocek')}>{copy.viewPrice}</Link>
               </div>
             </div>
 
@@ -377,7 +465,7 @@ export function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent" />
               <div className="absolute bottom-0 left-0 p-stack-md">
                 <h3 className="font-title-md text-white mb-1">{copy.marmaris}</h3>
-                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to="/routes/marmaris">{copy.viewPrice}</Link>
+                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to={href('/routes/marmaris')}>{copy.viewPrice}</Link>
               </div>
             </div>
 
@@ -393,33 +481,33 @@ export function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent" />
               <div className="absolute bottom-0 left-0 p-stack-md">
                 <h3 className="font-title-md text-white mb-1">{copy.oludeniz}</h3>
-                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to="/routes/oludeniz">{copy.viewPrice}</Link>
+                <Link className="inline-flex rounded-lg bg-white px-4 py-2 text-sm font-bold text-primary hover:bg-background" to={href('/routes/oludeniz')}>{copy.viewPrice}</Link>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {language === 'en' && (
+      {(language === 'en' || language === 'tr' || language === 'lt') && (
         <section aria-labelledby="travel-guides-title" className="border-b border-outline bg-background py-16 sm:py-20">
           <div className="mx-auto max-w-container-max px-gutter">
             <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
-                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">Dalaman transfer and travel guides</h2>
-                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.</p>
+                <h2 id="travel-guides-title" className="font-headline-lg text-headline-lg text-on-surface">{language === 'lt' ? 'Pervežimai ir kelionių vadovai' : language === 'tr' ? 'Dalaman transfer ve seyahat rehberleri' : 'Dalaman transfer and travel guides'}</h2>
+                <p className="mt-3 max-w-2xl leading-7 text-on-surface-variant">{language === 'lt' ? 'Palyginkite keliones iš Dalamano oro uosto į Fetiją ir Marmarį arba suplanuokite dieną Daljane.' : language === 'tr' ? 'Dalaman Havalimanı’ndan Fethiye ve Marmaris’e ulaşım seçeneklerini karşılaştırın veya Dalyan, Kayaköy ve Ölüdeniz gezilerinizi planlayın.' : 'Compare ways to get from Dalaman Airport to Fethiye or Marmaris, or plan a day around Dalyan, Kayaköy and Ölüdeniz.'}</p>
               </div>
-              <Link className="shrink-0 self-start rounded-lg border border-outline bg-white px-5 py-3 font-bold text-primary hover:border-secondary sm:self-auto" to="/guides">
-                View all travel guides
+              <Link className="shrink-0 self-start rounded-lg border border-outline bg-white px-5 py-3 font-bold text-primary hover:border-secondary sm:self-auto" to={href('/guides')}>
+                {language === 'lt' ? 'Visi kelionių vadovai' : language === 'tr' ? 'Tüm seyahat rehberleri' : 'View all travel guides'}
               </Link>
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {travelGuides.map((guide) => (
                 <article key={guide.path} className="flex min-w-0 flex-col rounded-2xl border border-outline bg-white p-6 shadow-sm">
-                  <p className="mb-2 text-sm font-semibold text-secondary">{guide.category}</p>
+                  <p className="mb-2 text-sm font-semibold text-secondary">{language === 'lt' ? lithuanianGuides[guide.path].category : language === 'tr' ? turkishGuides[guide.path].category : guide.category}</p>
                   <h3 className="mb-3 text-xl font-bold leading-snug text-on-surface">
-                    <Link className="hover:underline focus-visible:underline" to={guide.path}>{guide.title}</Link>
+                    <Link className="hover:underline focus-visible:underline" to={href(guide.path)}>{language === 'lt' ? lithuanianGuides[guide.path].title : language === 'tr' ? turkishGuides[guide.path].title : guide.title}</Link>
                   </h3>
-                  <p className="leading-7 text-on-surface-variant">{guide.cardDescription}</p>
+                  <p className="leading-7 text-on-surface-variant">{language === 'lt' ? lithuanianGuides[guide.path].cardDescription : language === 'tr' ? turkishGuides[guide.path].cardDescription : guide.cardDescription}</p>
                 </article>
               ))}
             </div>
@@ -429,17 +517,17 @@ export function HomePage() {
 
       <section className="py-24 relative bg-background">
         <div className="max-w-container-max mx-auto px-gutter text-center relative z-10">
-          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md">
+          <h2 className="font-display-lg text-display-lg text-on-surface mb-stack-md max-sm:text-[clamp(1.875rem,8vw,3rem)] max-sm:leading-tight max-sm:[overflow-wrap:anywhere]">
             {copy.cta}
           </h2>
           <p className="font-body-lg text-body-lg text-on-surface-variant mb-stack-lg max-w-xl mx-auto">
             {copy.ctaDetail}
           </p>
           <div className="flex flex-col md:flex-row gap-stack-md justify-center">
-            <Link to="/booking" className="bg-primary text-white px-12 py-4 rounded-lg font-bold text-lg hover:shadow-lg transition-all">
+            <Link to={href('/booking')} className="bg-primary text-white px-12 py-4 rounded-lg font-bold text-lg hover:shadow-lg transition-all">
               {copy.request}
             </Link>
-            <Link to="/contact" className="bg-white border border-outline text-on-surface px-12 py-4 rounded-lg font-bold text-lg hover:border-secondary transition-all flex items-center justify-center gap-2">
+            <Link to={href('/contact')} className="bg-white border border-outline text-on-surface px-12 py-4 rounded-lg font-bold text-lg hover:border-secondary transition-all flex items-center justify-center gap-2">
               <span translate="no" className="material-symbols-outlined text-secondary">chat</span>
               {copy.contact}
             </Link>
@@ -454,35 +542,42 @@ export function HomePage() {
         <div className="mx-auto max-w-container-max px-gutter">
           <div className="grid gap-10 py-14 md:grid-cols-12 md:gap-8">
             <div className="md:col-span-5">
-              <Link to="/" aria-label={copy.homeLabel} className="inline-flex items-center">
-                <img src="/dalamanway-logo-light.svg" alt={copy.logo} className="h-16 w-auto max-w-[270px] object-contain" />
+              <Link to={href('/')} aria-label={copy.homeLabel} className="inline-flex items-center">
+                <img src="/dalamanway-logo-light.svg?v=dw-307c59f2" alt={copy.logo} className="h-16 w-auto max-w-[270px] object-contain" />
               </Link>
               <p className="mt-4 max-w-sm text-sm leading-7 text-white/75">{copy.tagline}</p>
               <p className="mt-3 text-sm font-medium text-white/90">{copy.note}</p>
+              <ul aria-label={about[language].profiles} className="mt-3 flex flex-wrap gap-x-5 text-sm text-white/90">
+                {brandProfiles.map(({ name, url }) => (
+                  <li key={name}><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={url} rel="me noreferrer">{name}</a></li>
+                ))}
+              </ul>
             </div>
             <nav aria-label={copy.explore} className="md:col-span-3">
               <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-white">{copy.explore}</h2>
               <ul className="space-y-3 text-sm text-white/75">
-                <li><Link className="hover:text-white focus-visible:underline" to="/routes">{copy.routesLabel}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/vehicles">{copy.fleet}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/services">{copy.services}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/guides">{copy.guidesLabel}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref(href('/routes'), preview)}>{copy.routesLabel}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={campaignThemePreviewHref(href('/vehicles'), preview)}>{copy.fleet}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/services')}>{copy.services}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/guides')}>{copy.guidesLabel}</Link></li>
               </ul>
             </nav>
             <nav aria-label={copy.help} className="md:col-span-4">
               <h2 className="mb-4 text-sm font-bold uppercase tracking-widest text-white">{copy.help}</h2>
               <ul className="space-y-3 text-sm text-white/75">
-                <li><Link className="hover:text-white focus-visible:underline" to="/booking/lookup">{copy.manage}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/faq">{copy.faq}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/reviews">{copy.reviews}</Link></li>
-                <li><Link className="hover:text-white focus-visible:underline" to="/contact">{copy.contact}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/booking/lookup')}>{copy.manage}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/faq')}>{copy.faq}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/reviews')}>{copy.reviews}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/contact')}>{copy.contact}</Link></li>
+                <li><Link className="hover:text-white focus-visible:underline" to={href('/about')}>{about[language].heading}</Link></li>
+                <li><CookieSettingsLink /></li>
               </ul>
               <a className="mt-5 inline-block break-all text-sm font-semibold text-white underline decoration-white/40 underline-offset-4 hover:decoration-white" href={`mailto:${supportEmail}`}>{supportEmail}</a>
             </nav>
           </div>
           <div className="flex flex-col gap-4 border-t border-white/15 py-6 text-sm text-white/65 sm:flex-row sm:items-center sm:justify-between">
             <p>© {new Date().getFullYear()} {copy.rights}</p>
-            <Link className="inline-flex w-fit items-center justify-center rounded-md bg-secondary px-5 py-3 font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" to="/booking">{copy.booking}</Link>
+            <Link className="inline-flex w-fit items-center justify-center rounded-md bg-secondary px-5 py-3 font-semibold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" to={href('/booking')}>{copy.booking}</Link>
           </div>
         </div>
       </footer>

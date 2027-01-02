@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -18,6 +20,8 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class BookingAdminUpdateTest {
 
@@ -224,9 +228,51 @@ class BookingAdminUpdateTest {
     }
 
     @Test
-    void completingBookingQueuesThankYou() {
-        booking.setStatus("CONFIRMED");
+    void completingBookingRequiresAnExplicitBooleanAtTheApiAndService() throws Exception {
+        var mvc = MockMvcBuilders.standaloneSetup(
+                new BookingController(service, mock(BookingManagementRequestService.class)))
+                .setControllerAdvice(new com.viptransfer.exception.GlobalExceptionHandler()).build();
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(10L, "COMPLETED")).getStatusCode());
+        for (String extra : List.of("", ",\"completionConfirmed\":false", ",\"completionConfirmed\":\"true\"",
+                ",\"completionConfirmed\":1", ",\"completionConfirmed\":null")) {
+            mvc.perform(patch("/bookings/10/status").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"status\":\"COMPLETED\"" + extra + "}"))
+                    .andExpect(status().isBadRequest());
+        }
+        assertEquals("CONFIRMED", booking.getStatus());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(bookingEmails);
+
+        mvc.perform(patch("/bookings/10/status").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"COMPLETED\",\"completionConfirmed\":true}"))
+                .andExpect(status().isOk());
+        assertEquals("COMPLETED", booking.getStatus());
+        // A replay of an already completed booking is a no-op, even from an older client.
         service.updateStatus(10L, "COMPLETED");
+        verify(repository).save(booking);
+        verify(bookingEmails).queue(booking, "COMPLETED");
+    }
+
+    @Test
+    void completionCannotSkipAFutureOrMissingFinalPickup() {
+        var now = LocalDateTime.now(java.time.ZoneId.of("Europe/Istanbul"));
+        booking.setTransferDateTime(now.plusHours(1));
+        assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                () -> service.updateStatus(10L, "COMPLETED", true)).getStatusCode());
+        booking.setTripType("round-trip");
+        booking.setTransferDateTime(now.minusDays(2));
+        for (var returning : new LocalDateTime[] {null, now.minusDays(3), now.plusMinutes(30)}) {
+            booking.setReturnDateTime(returning);
+            assertEquals(HttpStatus.CONFLICT, assertThrows(ResponseStatusException.class,
+                    () -> service.updateStatus(10L, "COMPLETED", true)).getStatusCode());
+        }
+        assertEquals("CONFIRMED", booking.getStatus());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(bookingEmails);
+
+        booking.setReturnDateTime(now.minusMinutes(30));
+        assertEquals("COMPLETED", service.updateStatus(10L, "COMPLETED", true).getStatus());
         verify(bookingEmails).queue(booking, "COMPLETED");
     }
 
@@ -302,9 +348,10 @@ class BookingAdminUpdateTest {
     @Test
     void statusTransitionsPreservePersistedRoundTripQuoteAndNotifyOnlyOncePerTransition() {
         booking.setTripType("round-trip");
+        booking.setReturnDateTime(booking.getTransferDateTime().plusDays(1));
         booking.setPrice(new BigDecimal("85.50")); // Historical quote, not the new catalogue fare.
-        service.updateStatus(10L, "COMPLETED");
-        service.updateStatus(10L, "COMPLETED");
+        service.updateStatus(10L, "COMPLETED", true);
+        service.updateStatus(10L, "COMPLETED", true);
         service.updateStatus(10L, "CONFIRMED");
         service.updateStatus(10L, "CANCELLED");
         service.updateStatus(10L, "CANCELLED");

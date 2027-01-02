@@ -10,7 +10,7 @@ test('prerender writes correct landing page SEO metadata', () => {
   try {
     mkdirSync(join(root, 'dist'))
     writeFileSync(join(root, 'dist/index.html'), '<html><head><title>Original</title><meta name="description" content="old" /><meta name="robots" content="noindex,nofollow" /></head><body><div id="root"></div></body></html>')
-    execFileSync(process.execPath, [resolve('scripts/prerender-routes.mjs')], { cwd: root, env: { ...process.env, VITE_PUBLIC_SITE_URL: 'https://example.com' } })
+    execFileSync(process.execPath, [resolve('scripts/prerender-routes.mjs')], { cwd: root, env: { ...process.env, VITE_PUBLIC_SITE_URL: 'https://dalamanway.com' } })
     for (const [path, title] of [['', 'Private Dalaman Airport Transfers'], ['routes', 'Dalaman Airport Transfer Routes']]) {
       const html = readFileSync(join(root, 'dist', path, 'index.html'), 'utf8')
       assert.match(html, new RegExp('<title>' + title))
@@ -22,7 +22,7 @@ test('prerender writes correct landing page SEO metadata', () => {
     }
     const home = readFileSync(join(root, 'dist/index.html'), 'utf8')
     const routeIndex = readFileSync(join(root, 'dist/routes/index.html'), 'utf8')
-    for (const slug of ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme', 'kalkan']) {
+    for (const slug of ['marmaris', 'fethiye', 'oludeniz', 'gocek', 'icmeler', 'dalyan', 'sarigerme', 'kalkan', 'kas']) {
       assert.match(home, new RegExp(`href="/routes/${slug}"`), `homepage route link: ${slug}`)
       assert.match(routeIndex, new RegExp(`href="/routes/${slug}"`), `route index link: ${slug}`)
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { BookingApiError, bookingHttpError, bookingInvalidSuccessResponse, classifyBookingFailure, bookingErrorMessage } from '../src/features/booking/api/errors.ts'
+import { BookingApiError, bookingHttpError, bookingInvalidSuccessResponse, classifyBookingFailure, bookingErrorMessage, bookingEmailHistoryErrorMessage } from '../src/features/booking/api/errors.ts'
 
 test('HTTP errors retain status and distinguish definite rejection from server uncertainty', () => {
   const conflict = bookingHttpError(409, 'Booking already exists')
@@ -180,5 +180,27 @@ test('uncertain network submissions warn customers before starting a new booking
     assert.match(message, /may have been saved/i)
     assert.match(message, /retry the same request/i)
     assert.doesNotMatch(message, /Failed to fetch|timeout/i)
+  }
+})
+
+test('unavailable email diagnostics never claim empty history or expose HTTP details', () => {
+  const message = bookingEmailHistoryErrorMessage(bookingHttpError(503, 'mail outbox schema is not initialized'))
+  assert.match(message, /Email delivery history is currently unavailable/)
+  assert.match(message, /No messages were resent/)
+  assert.doesNotMatch(message, /HTTP|503|schema|no emails|no messages exist/i)
+})
+
+test('email diagnostics reuse the existing sign-in guidance for unauthorized sessions', () => {
+  for (const status of [401, 403]) {
+    assert.equal(bookingEmailHistoryErrorMessage(bookingHttpError(status)), bookingErrorMessage(bookingHttpError(status), 'read'))
+    assert.match(bookingEmailHistoryErrorMessage(bookingHttpError(status)), /sign in again/)
+  }
+})
+
+test('unexpected email history failures hide technical details without write uncertainty', () => {
+  for (const error of [new Error('SQL connection password leaked'), bookingHttpError(500, 'internal database'), new TypeError('Failed to fetch')]) {
+    const message = bookingEmailHistoryErrorMessage(error)
+    assert.match(message, /history is currently unavailable/)
+    assert.doesNotMatch(message, /SQL|password|internal database|HTTP|500|Failed to fetch|may have been saved/i)
   }
 })

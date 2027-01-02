@@ -1,11 +1,16 @@
 import { WhatsAppButton } from '../../features/booking/WhatsAppButton'
 import { VehiclePhoto } from './VehiclePhoto'
+import { VehicleAmenities } from './VehicleAmenities'
 import { fleetCatalogue } from '../../features/vehicle-type/fleetCatalogue'
 import { supportEmail } from '../../features/booking/support'
+import { about } from '../../features/info/about'
+import { relatedLinks } from '../../features/info/relatedLinks'
 import { siteFaq } from '../../features/info/siteFaq'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
 import { useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
+import type { VisibleCampaignTheme } from '../../components/CampaignBanner'
+import { HomeCampaignArt } from './HomeCampaignArt'
 
 import { useLanguage } from '../../shared/localization/language'
 import { PublicNavbar } from './PublicNavbar'
@@ -129,6 +134,84 @@ const infoCopy = {
     email: "Эл. почта:",
     home: "На главную",
   },
+  tr: {
+    services: "Hizmetler",
+    servicesTitle: "Güvenilir Havalimanı Transfer Hizmetleri",
+    servicesIntro: "Özel havalimanı transferinizi ayırtın ve göndermeden önce yayımlanan ücreti kontrol edin. Rezervasyonunuz başarıyla kaydedildiğinde onaylanır.",
+    pickup: "Havalimanında Karşılama",
+    pickupDetails: "Dalaman Havalimanı'ndan alınmayı talep edin ve uçuş bilgilerinizi belirtin.",
+    hotel: "Otel Transferi",
+    hotelDetails: "Rezervasyon talebinizde otelinizin veya konaklama yerinizin adresini belirtin.",
+    returnTrip: "Dönüş Transferi",
+    returnDetails: "Dönüş yolculuğunuzu önceden planlayın.",
+    flight: "Uçuş Bilgileri",
+    flightDetails: "Rezervasyon talebi gönderirken uçuş numaranızı ekleyin.",
+    change: "Değişiklikler ve İptaller",
+    changeDetails: "Rezervasyon Yönetimi sayfasında rezervasyon kodunuzu ve kayıtlı e-posta adresinizi kullanın. İlgili alınıştan en az 24 saat önce (Türkiye yerel saatiyle) ek DalamanWay hizmet bedeli olmadan değişiklik veya iptal talep edin. 24 saatten kısa süre kala gönderilen talepler de değerlendirilir; uygunluk ve uygulanabilecek ücret kararınızdan önce doğrulanır. Yazılı onaya kadar rezervasyonunuz değişmez.",
+    contact: "İletişim",
+    contactTitle: "DalamanWay ile İletişime Geçin",
+    contactIntro: "Güzergâhınızı, seyahat tarihinizi, yolcu sayısını ve uçuş numaranızı rezervasyon formuyla paylaşın.",
+    area: "Hizmet Bölgemiz",
+    destinations: "Dalaman, Fethiye, Göcek, Marmaris, Ölüdeniz",
+    requests: "Rezervasyon Talepleri",
+    requestDetails: "Transfer bilgilerinizi göndermek için çevrim içi rezervasyon formunu kullanın.",
+    existing: "Mevcut Rezervasyon",
+    existingDetails: "Rezervasyon kodunuz ve kayıtlı e-posta adresinizle Rezervasyon Yönetimi sayfasını kullanın. İnceleme sürerken aynı değişiklik veya iptal talebini tekrar göndermeyin.",
+    faqTitle: "Sıkça Sorulan Sorular",
+    faqLabel: "Sıkça sorulan sorular",
+    faqIntro: "Dalaman havalimanı transferi rezervasyonu hakkında sık sorulan soruların yanıtları.",
+    book: "Transfer Rezervasyonu Yap",
+    bookVehicle: "Transfer Rezervasyonu Yap",
+    fleet: "Araçlarımız",
+    fleetTitle: "Profesyonel Transfer Araçları",
+    fleetIntro: "Araç kategorilerimizi inceleyin ve transferiniz için uygun seçeneği belirleyin. Modeller örnektir; benzer bir araç görevlendirilebilir. Araç ve bagaj kapasitesi seyahatten önce doğrulanır. Bagaj sınırları seçilen araca bağlıdır.",
+    category: "Araç kategorileri",
+    passengers: "yolcu",
+    bags: "bagaj",
+    contactLabel: "İletişim bilgileri",
+    contactUs: "İletişime geçin",
+    email: "E-posta:",
+    home: "Ana sayfaya dön",
+  },
+  lt: {
+    services: "Paslaugos",
+    servicesTitle: "Patikimi pervežimai iš oro uosto",
+    servicesIntro: "Prieš užsakydami privatų pervežimą patikrinkite kainą. Užsakymas patvirtinamas jį sėkmingai įrašius.",
+    pickup: "Pasitikimas oro uoste",
+    pickupDetails: "Užsisakykite pasitikimą Dalamano oro uoste ir nurodykite skrydžio duomenis.",
+    hotel: "Kelionė į viešbutį",
+    hotelDetails: "Įrašykite viešbučio ar kitos nakvynės vietos adresą.",
+    returnTrip: "Kelionė atgal",
+    returnDetails: "Iš anksto suplanuokite grįžimą.",
+    flight: "Skrydžio duomenys",
+    flightDetails: "Užsakydami nurodykite skrydžio numerį.",
+    change: "Keitimas ir atšaukimas",
+    changeDetails: "Skiltyje „Mano užsakymas“ įveskite kodą ir el. paštą. Likus bent 24 valandoms iki paėmimo Turkijos laiku, galite prašyti keisti ar atšaukti be papildomo „DalamanWay“ aptarnavimo mokesčio. Likus mažiau laiko, peržiūrėsime prašymą ir pranešime galimybes bei kainą prieš jums apsisprendžiant. Kol nepatvirtinsime raštu, užsakymas lieka nepakeistas.",
+    contact: "Kontaktai",
+    contactTitle: "Susisiekite su „DalamanWay“",
+    contactIntro: "Užsakymo formoje nurodykite maršrutą, datą, keleivių skaičių ir skrydžio numerį.",
+    area: "Aptarnaujamos vietovės",
+    destinations: "Dalamanas, Fetija, Göcek, Marmaris, Ölüdeniz",
+    requests: "Užsakymai",
+    requestDetails: "Kelionės duomenis pateikite internetinėje formoje.",
+    existing: "Esamas užsakymas",
+    existingDetails: "Skiltyje „Mano užsakymas“ įveskite kodą ir el. paštą. Kol nagrinėjame prašymą, nesiųskite jo pakartotinai.",
+    faqTitle: "Dažniausiai užduodami klausimai",
+    faqLabel: "Dažniausiai užduodami klausimai",
+    faqIntro: "Atsakymai į klausimus apie pervežimus iš Dalamano oro uosto.",
+    book: "Užsisakykite pervežimą",
+    bookVehicle: "Užsisakyti pervežimą",
+    fleet: "Mūsų automobiliai",
+    fleetTitle: "Automobiliai pervežimams",
+    fleetIntro: "Pasirinkite tinkamą kategoriją. Nurodyti modeliai yra pavyzdžiai, galime skirti panašų automobilį. Automobilį ir vietą bagažui patvirtinsime prieš kelionę. Leidžiamas bagažo kiekis priklauso nuo automobilio.",
+    category: "Automobilių kategorijos",
+    passengers: "keleiviai",
+    bags: "bagažo vnt.",
+    contactLabel: "Kontaktiniai duomenys",
+    contactUs: "Susisiekite su mumis",
+    email: "El. paštas",
+    home: "Grįžti į pradžią",
+  },
 }
 
 type InfoCopy = typeof infoCopy.en
@@ -161,14 +244,27 @@ function pageContent(copy: InfoCopy) {
 }
 
 const fleetCopy = {
+  tr: { feature: (count: number) => `En fazla ${count} yolcu için özel transfer.` },
   de: {
     feature: (count: number) => `Privater Transfer für bis zu ${count} Fahrgäste.`,
-    amenities: ['Klimaanlage', 'Wasser in Flaschen', 'Kindersitze auf Anfrage'],
   },
   ru: {
     feature: (count: number) => `Индивидуальный трансфер до ${count} пассажиров.`,
-    amenities: ['Кондиционер', 'Бутилированная вода', 'Детские кресла по запросу'],
   },
+  lt: {
+    feature: (count: number) => `Privatus pervežimas. Keleivių skaičius – iki ${count}.`,
+  },
+}
+
+function RelatedInformation({ section }: { section: keyof typeof relatedLinks }) {
+  const { language } = useLanguage()
+  return (
+    <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-semibold text-admin-primary">
+      {relatedLinks[section].map(link => <li key={link.path}>
+        <Link className="inline-flex min-h-11 items-center underline underline-offset-4" to={language === 'tr' ? `/tr${link.path}` : link.path}>{link[language]}</Link>
+      </li>)}
+    </ul>
+  )
 }
 
 export function FAQPage() {
@@ -178,7 +274,7 @@ export function FAQPage() {
     <div className="min-h-screen bg-background text-on-surface">
       <PublicNavbar />
       <main className="pt-32 pb-20 px-margin-page max-w-4xl mx-auto">
-        <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">{copy.faqTitle}</h1>
+        <h1 className="font-display-lg text-3xl font-bold leading-tight sm:text-display-lg text-admin-primary mb-4">{copy.faqTitle}</h1>
         <p className="text-on-surface-variant mb-8">{copy.faqIntro}</p>
         <section aria-label={copy.faqLabel} className="space-y-3">
           {siteFaq[language].map(([question, answer]) => (
@@ -188,21 +284,15 @@ export function FAQPage() {
             </details>
           ))}
         </section>
-        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to="/booking">{copy.book}</Link>
+        <RelatedInformation section="faq" />
+        <Link className="mt-8 inline-flex rounded-lg bg-admin-primary px-8 py-3 font-bold text-white" to={language === 'tr' ? '/tr/booking' : '/booking'}>{copy.book}</Link>
       </main>
     </div>
   )
 }
 
-const confirmedAmenities = {
-  en: ['Free Wi-Fi', 'Air conditioning', 'USB charging', 'Complimentary water & drinks', 'TV & entertainment', 'Leather seating', 'Child seats on request'],
-  de: ['Kostenloses WLAN', 'Klimaanlage', 'USB-Lademöglichkeit', 'Kostenloses Wasser & Getränke', 'TV & Unterhaltung', 'Ledersitze', 'Kindersitze auf Anfrage'],
-  ru: ['Бесплатный Wi-Fi', 'Кондиционер', 'USB-зарядка', 'Бесплатная вода и напитки', 'ТВ и развлечения', 'Кожаные сиденья', 'Детские кресла по запросу'],
-} as const
-
-const amenityIcons = ['wifi', 'ac_unit', 'usb', 'water_drop', 'tv', 'airline_seat_recline_extra', 'child_care'] as const
-
 export function VehiclesPage() {
+  const campaignTheme = useOutletContext<VisibleCampaignTheme | null>()
   const { language } = useLanguage()
   const copy = infoCopy[language]
   return (
@@ -218,9 +308,10 @@ export function VehiclesPage() {
         </header>
         <section aria-label={copy.category} className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
           {fleetCatalogue.map((vehicle) => {
-            const details = language === 'en' ? vehicle : { feature: fleetCopy[language].feature(vehicle.maxPassengers), amenities: fleetCopy[language].amenities }
+            const feature = language === 'en' ? vehicle.feature : fleetCopy[language].feature(vehicle.maxPassengers)
             return (
-              <article className="flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
+              <article className="dw-fleet-vehicle-card relative flex h-full flex-col overflow-hidden rounded-xl border border-outline-variant bg-white shadow-sm" key={vehicle.name}>
+                <HomeCampaignArt theme={campaignTheme} slot="vehicle-card" />
                 <VehiclePhoto vehicleId={vehicle.bookingVehicleId} name={vehicle.name} className="h-56 shrink-0" />
                 <div className="flex flex-1 flex-col gap-4 p-6">
                   <h2 className="text-xl font-bold text-admin-primary">{vehicle.name}</h2>
@@ -228,16 +319,9 @@ export function VehiclesPage() {
                     <span className="flex items-center gap-1"><span className="material-symbols-outlined text-lg">person</span>{vehicle.passengers} {copy.passengers}</span>
                     <span className="flex items-center gap-1"><span className="material-symbols-outlined text-lg">luggage</span>{vehicle.luggage} {copy.bags}</span>
                   </div>
-                  <p className="text-sm text-on-surface-variant">{details.feature}</p>
-                  <ul className="grid grid-cols-1 gap-2 text-sm text-on-surface-variant sm:grid-cols-2">
-                    {confirmedAmenities[language].map((amenity, index) => (
-                      <li className="flex items-center gap-2" key={amenity}>
-                        <span aria-hidden="true" className="material-symbols-outlined text-lg text-secondary">{amenityIcons[index]}</span>
-                        <span>{amenity}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <Link to={`/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
+                  <p className="text-sm text-on-surface-variant">{feature}</p>
+                  <VehicleAmenities vehicle={vehicle} />
+                  <Link to={`${language === 'tr' ? '/tr' : ''}/booking?vehicle=${encodeURIComponent(vehicle.bookingVehicleId)}`} className="mt-auto block rounded-lg bg-admin-primary px-5 py-3 text-center font-bold text-white hover:opacity-90">
                     {copy.bookVehicle}
                   </Link>
                 </div>
@@ -277,6 +361,7 @@ function InfoPage({
     title: string
   }
 }) {
+  const { language } = useLanguage()
   useEffect(() => {
     const previousTitle = document.title
     const description = document.querySelector('meta[name="description"]')
@@ -307,7 +392,7 @@ function InfoPage({
           <p className="font-label-sm text-label-sm uppercase text-secondary mb-4">
             {content.eyebrow}
           </p>
-          <h1 className="font-display-lg text-display-lg text-admin-primary mb-4">
+          <h1 className="mb-4 break-words font-display-lg text-3xl text-admin-primary sm:text-display-lg">
             {content.title}
           </h1>
           <p className="font-body-lg text-body-lg text-on-surface-variant">
@@ -336,21 +421,23 @@ function InfoPage({
             <h2 className="font-title-md text-title-md text-admin-primary mb-4">{copy.contactUs}</h2>
             <div className="flex flex-col gap-3">
               <a className="text-admin-primary underline underline-offset-4" href={`mailto:${supportEmail}`}>{copy.email} {supportEmail}</a>
+              <Link className="text-admin-primary underline underline-offset-4" to={language === 'tr' ? '/tr/about' : '/about'}>{about[language].heading}</Link>
               <WhatsAppButton inline />
             </div>
           </section>
         )}
 
+        <RelatedInformation section={isContact ? 'contact' : 'services'} />
         <div className="mt-12 flex flex-col sm:flex-row gap-stack-md">
           <Link
             className="inline-flex justify-center bg-admin-primary text-white px-8 py-3 rounded-lg font-bold hover:opacity-90 transition-opacity"
-            to="/booking"
+            to={language === 'tr' ? '/tr/booking' : '/booking'}
           >
             {copy.book}
           </Link>
           <Link
             className="inline-flex justify-center bg-white border border-outline-variant text-admin-primary px-8 py-3 rounded-lg font-bold hover:bg-slate-100 transition-colors"
-            to="/"
+            to={language === 'tr' ? '/tr' : '/'}
           >
             {copy.home}
           </Link>

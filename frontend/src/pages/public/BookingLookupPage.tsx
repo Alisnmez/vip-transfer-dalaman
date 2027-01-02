@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -7,7 +7,7 @@ import { isValidEmail } from '../../shared/utils/inputValidation'
 import { BookingApiError } from '../../features/booking/api/errors'
 import { submitBookingManagementRequest, lookupPublicBooking } from '../../features/booking/api'
 import { downloadBookingPdf } from '../../features/booking/bookingPdf'
-import { adminBookingStatusLabel, bookingStatusMessage } from '../../features/booking/formatters'
+import { adminBookingStatusLabel, bookingScheduleLabel, bookingStatusMessage, bookingTripLabel, formatCurrency } from '../../features/booking/formatters'
 import { useBookingCopy } from '../../shared/localization/bookingCopy'
 import { vehicleLabel } from '../../features/booking/bookingVehicles'
 import type { PublicBookingView } from '../../features/booking/types'
@@ -79,6 +79,60 @@ const copy = {
     security: 'Для защиты данных сведения о поездке отображаются только при совпадении номера бронирования и адреса электронной почты. Не отправляйте данные карты, пароли или коды подтверждения.',
     newBooking: 'Новое бронирование', contact: 'Связаться с нами',
   },
+  tr: {
+    title: "Rezervasyonumu Yönet",
+    intro: "Değişiklik veya iptal talep edin. Talebinizi doğrulayabilmemiz için rezervasyon kodunu ve rezervasyonda kullandığınız e-posta adresini girin.",
+    reference: "Rezervasyon kodu",
+    example: "Örn. T7K2MA8",
+    email: "Rezervasyon e-posta adresi",
+    requestType: "Ne yapmak istiyorsunuz?",
+    change: "Değişiklik talep et",
+    cancel: "İptal talep et",
+    message: "Talebinizi açıklayın",
+    changePlaceholder: "Örneğin: alınış saatini değiştirmek, otel adresini güncellemek veya yolcu sayısını değiştirmek istiyorum.",
+    cancelPlaceholder: "Rezervasyonu iptal etmek istediğinizi belirtin ve bilmemiz gereken ayrıntıları ekleyin.",
+    sendChange: "Değişiklik talebini gönder",
+    sendCancel: "İptal talebini gönder",
+    sending: "Talep gönderiliyor…",
+    referenceError: "7 karakterli rezervasyon kodunuzu girin (harf ve rakam).",
+    emailRequired: "Rezervasyonda kullandığınız e-posta adresini girin.",
+    emailInvalid: "Geçerli bir e-posta adresi girin.",
+    messageError: "Talep ettiğiniz değişikliği veya iptali açıklayın.",
+    bookingNotFound: "Bu kod ve e-posta adresiyle eşleşen rezervasyon bulunamadı. İki bilgiyi kontrol edip tekrar deneyin.",
+    bookingUnavailable: "Bu rezervasyon şu anda yeni talep kabul edemiyor. Açık bir talep olabilir veya alınış tarihi geçmiş olabilir.",
+    required: "Tüm alanları rezervasyonda kayıtlı bilgilerle doldurun.",
+    successTitle: "Talebiniz gönderildi",
+    success: "Talebiniz kaydedildi. Rezervasyonda kayıtlı e-posta adresine yazacağız. Sonucu yazılı olarak onaylayana kadar rezervasyonunuz değişmez.",
+    another: "Başka bir talep gönder",
+    error: "Talep gönderilemedi. Tekrar deneyin. Sorun devam ederse rezervasyon kodunuzla ekibimize e-posta gönderin.",
+    policyTitle: "Değişiklik ve iptal koşullarımız",
+    policy: `${paymentCopy.tr.earlyCancellation} Değişiklikler uygunluğa bağlıdır; onayınızdan önce varsa ücret farkı gösterilir. 24 saatten kısa süre kala yapılan talepler de kabul edilir, ancak uygunluk ve uygulanabilecek ücret ekibimizce doğrulanmalıdır. Talep göndermek rezervasyonu değiştirmez veya iptal etmez. Yazılı onayı bekleyin.`,
+    policyLink: "Tüm koşulları oku",
+    security: "Gizliliğiniz için rezervasyon bilgileri yalnızca kod ve e-posta adresi eşleştiğinde gösterilir. Kart bilgilerini, şifreleri veya doğrulama kodlarını asla paylaşmayın.",
+    newBooking: "Yeni rezervasyon",
+    contact: "İletişime geçin",
+  },
+  lt: {
+    title: "Mano užsakymas",
+    intro: "Norėdami pakeisti arba atšaukti užsakymą, įveskite kodą ir el. pašto adresą, kurį naudojote užsakydami.",
+    reference: "Užsakymo kodas", example: "Pvz., T7K2MA8", email: "Užsakant nurodytas el. paštas",
+    requestType: "Ką norėtumėte atlikti?", change: "Prašyti pakeisti", cancel: "Prašyti atšaukti",
+    message: "Aprašykite savo prašymą", changePlaceholder: "Pavyzdžiui, pakeisti paėmimo laiką, viešbučio adresą arba keleivių skaičių.",
+    cancelPlaceholder: "Patvirtinkite, kad norite atšaukti užsakymą, ir pateikite svarbią informaciją.",
+    sendChange: "Siųsti pakeitimo prašymą", sendCancel: "Siųsti atšaukimo prašymą", sending: "Siunčiama…",
+    referenceError: "Įveskite 7 ženklų užsakymo kodą (raidės ir skaitmenys).", emailRequired: "Įveskite užsakant nurodytą el. pašto adresą.", emailInvalid: "Įveskite galiojantį el. pašto adresą.", messageError: "Aprašykite, ką norite pakeisti arba atšaukti.",
+    bookingNotFound: "Pagal šį kodą ir el. paštą užsakymo neradome. Patikrinkite abu laukus ir bandykite dar kartą.", bookingUnavailable: "Naujo prašymo šiuo metu pateikti negalite. Galbūt jau pateikėte prašymą arba paėmimo data praėjo.",
+    required: "Užpildykite visus laukus pagal užsakymo duomenis.",
+    successTitle: "Prašymas pateiktas",
+    success: "Prašymą užregistravome. Atsakysime užsakant nurodytu el. paštu. Kol nepatvirtinsime raštu, užsakymas lieka nepakeistas.",
+    another: "Pateikti kitą prašymą",
+    error: "Nepavyko išsiųsti. Bandykite dar kartą arba parašykite mums el. paštu ir nurodykite užsakymo kodą.",
+    policyTitle: "Keitimo ir atšaukimo taisyklės",
+    policy: `${paymentCopy.lt.earlyCancellation} Pakeitimus atliekame pagal galimybes. Kainos skirtumą nurodysime prieš jums sutinkant. Likus mažiau nei 24 valandoms taip pat priimame prašymus, tačiau galimybes ir kainą turi patvirtinti mūsų komanda. Pats prašymas užsakymo nekeičia ir neatšaukia. Sulaukite patvirtinimo raštu.`,
+    policyLink: "Visos taisyklės",
+    security: "Užsakymo duomenys rodomi tik sutapus kodui ir el. paštui. Niekam neatskleiskite kortelės duomenų, slaptažodžių ar patvirtinimo kodų.",
+    newBooking: "Naujas užsakymas", contact: "Susisiekite su mumis",
+  },
 }
 
 function createRequestKey() {
@@ -87,6 +141,13 @@ function createRequestKey() {
   } catch { /* Use a random fallback for older browsers. */ }
   return `${Date.now()}_${Math.random().toString(36).slice(2)}_${Math.random().toString(36).slice(2)}`
 }
+
+const lookupDetailsLt: Record<string, string> = {
+  Passenger: 'Keleivis', Passengers: 'Keleiviai', Pickup: 'Paėmimo vieta', Destination: 'Kelionės tikslas',
+  'Pickup date/time (Türkiye)': 'Paėmimas (Turkijos laiku)', 'Return date/time (Türkiye)': 'Grįžimas (Turkijos laiku)',
+  Vehicle: 'Automobilis', Trip: 'Kelionės tipas', Price: 'Kaina', Flight: 'Skrydis', Hotel: 'Viešbutis', 'Transfer address': 'Adresas',
+}
+const lookupDetailsTr: Record<string, string> = { Passenger:'Yolcu', Passengers:'Yolcu sayısı', Pickup:'Alınış noktası', Destination:'Varış noktası', 'Pickup date/time (Türkiye)':'Alınış tarihi/saati (Türkiye)', 'Return date/time (Türkiye)':'Dönüş tarihi/saati (Türkiye)', Vehicle:'Araç', Trip:'Yolculuk', Price:'Fiyat', Flight:'Uçuş', Hotel:'Otel', 'Transfer address':'Transfer adresi' }
 
 export function BookingLookupPage() {
   const { language } = useLanguage()
@@ -105,20 +166,46 @@ export function BookingLookupPage() {
   const [lookupBusy, setLookupBusy] = useState(false)
   const [lookupError, setLookupError] = useState('')
 
-  async function findBooking() {
-    setLookupError('')
+  const lookupRevision = useRef(0)
+
+  function clearLookup() {
+    lookupRevision.current++
     setBookingDetails(null)
+    setLookupError('')
+    setLookupBusy(false)
+  }
+
+  function changeReference(value: string) {
+    setBookingReference(value.toUpperCase())
+    setFieldErrors(previous => ({ ...previous, reference: undefined }))
+    clearLookup()
+  }
+
+  function changeEmail(value: string) {
+    setEmail(value)
+    setFieldErrors(previous => ({ ...previous, email: undefined }))
+    clearLookup()
+  }
+
+  async function findBooking(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (lookupBusy) return
+    clearLookup()
+    const revision = lookupRevision.current
     if (!/^[A-Za-z0-9]{7}$/.test(bookingReference.trim()) || !isValidEmail(email.trim())) {
       setLookupError(text.referenceError + ' ' + text.emailInvalid)
       return
     }
     setLookupBusy(true)
     try {
-      setBookingDetails(await lookupPublicBooking(bookingReference.trim().toUpperCase(), email.trim()))
+      const details = await lookupPublicBooking(bookingReference.trim().toUpperCase(), email.trim())
+      if (revision === lookupRevision.current) setBookingDetails(details)
     } catch (failure) {
-      setLookupError(failure instanceof BookingApiError && failure.status === 404 ? text.bookingNotFound : text.error)
+      if (revision === lookupRevision.current) {
+        setLookupError(failure instanceof BookingApiError && failure.status === 404 ? text.bookingNotFound : text.error)
+      }
     } finally {
-      setLookupBusy(false)
+      if (revision === lookupRevision.current) setLookupBusy(false)
     }
   }
 
@@ -136,6 +223,7 @@ export function BookingLookupPage() {
     try {
       await submitBookingManagementRequest({ bookingReference: bookingReference.trim(), email: email.trim(), requestType, message: message.trim() }, requestKey)
       setSubmitted(true)
+      clearLookup()
       setBookingReference('')
       setEmail('')
       setMessage('')
@@ -160,43 +248,48 @@ export function BookingLookupPage() {
         <h1 className="mb-4 text-3xl font-bold text-admin-primary">{text.title}</h1>
         <p className="mb-8 text-on-surface-variant">{text.intro}</p>
 
-        <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label="View booking">
-          <h2 className="text-xl font-bold text-admin-primary">{language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
-          <p className="mt-2 text-sm text-on-surface-variant">{language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <label className="text-sm font-semibold">{text.reference}
-              <input type="text" maxLength={7} autoComplete="off" value={bookingReference} onChange={event => { setBookingReference(event.target.value.toUpperCase()); setBookingDetails(null) }} placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
-            </label>
-            <label className="text-sm font-semibold">{text.email}
-              <input type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setBookingDetails(null) }} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
-            </label>
-          </div>
-          <button type="button" disabled={lookupBusy} onClick={() => { void findBooking() }} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? 'Searching…' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
-          {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
+        <section className="mb-6 rounded-lg border border-outline bg-white p-5 sm:p-6" aria-label={language === "tr" ? "Rezervasyonu görüntüle" : "View booking"}>
+          <h2 className="text-xl font-bold text-admin-primary">{language === 'lt' ? 'Peržiūrėti ir atsisiųsti užsakymą' : language === 'tr' ? 'Rezervasyonumu Görüntüle ve İndir' : language === 'de' ? 'Buchung anzeigen und herunterladen' : language === 'ru' ? 'Просмотреть и скачать бронирование' : 'View & Download My Booking'}</h2>
+          <p className="mt-2 text-sm text-on-surface-variant">{language === 'lt' ? 'Norėdami saugiai peržiūrėti kelionės duomenis, įveskite užsakymo kodą ir el. pašto adresą.' : language === 'tr' ? 'Transfer ayrıntılarını güvenli şekilde görüntülemek için rezervasyon numaranızı ve e-posta adresinizi girin.' : language === 'de' ? 'Geben Sie Ihre Buchungsnummer und E-Mail-Adresse ein.' : language === 'ru' ? 'Введите номер бронирования и адрес электронной почты.' : 'Enter your booking reference and booking email to securely view your transfer details.'}</p>
+          <form noValidate onSubmit={event => { void findBooking(event) }}>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <label className="text-sm font-semibold">{text.reference}
+                <input type="text" maxLength={7} autoComplete="off" value={bookingReference} onChange={event => changeReference(event.target.value)} placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+              </label>
+              <label className="text-sm font-semibold">{text.email}
+                <input type="email" autoComplete="email" value={email} onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+              </label>
+            </div>
+            <button type="submit" disabled={lookupBusy} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white disabled:opacity-50">{lookupBusy ? (language === 'lt' ? 'Ieškoma…' : language === 'tr' ? 'Aranıyor…' : 'Searching…') : language === 'lt' ? 'Rasti užsakymą' : language === 'tr' ? 'Rezervasyonumu Bul' : language === 'de' ? 'Buchung suchen' : language === 'ru' ? 'Найти бронирование' : 'Find My Booking'}</button>
+            {lookupError && <p role="alert" className="mt-3 text-sm text-error">{lookupError}</p>}
+          </form>
           {bookingDetails && (
             <div className="mt-6 rounded-xl border border-outline-variant bg-slate-50 p-5">
-              <h3 className="text-lg font-bold text-admin-primary">Booking {bookingDetails.reference}</h3>
-              <p className="mt-1 font-semibold">{t(adminBookingStatusLabel(bookingDetails.status))}</p>
+              <h3 className="text-lg font-bold text-admin-primary">{language === 'lt' ? 'Užsakymas' : language === 'tr' ? 'Rezervasyon' : 'Booking'} {bookingDetails.reference}</h3>
+              <p className="mt-1 font-semibold">{(language === 'tr' || language === 'lt') && !['CONFIRMED', 'COMPLETED', 'CANCELLED', 'PENDING'].includes(bookingDetails.status ?? '')
+                ? t('Unspecified') : t(adminBookingStatusLabel(bookingDetails.status))}</p>
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                 {([
                   ['Passenger', bookingDetails.customerName],
                   ['Passengers', String(bookingDetails.passengerCount)],
                   ['Pickup', bookingDetails.pickUpLocation],
                   ['Destination', bookingDetails.dropOffLocation],
-                  ['Pickup date/time (Türkiye)', bookingDetails.transferDateTime.replace('T', ' ')],
-                  ['Return date/time (Türkiye)', bookingDetails.returnDateTime?.replace('T', ' ')],
+                  ['Pickup date/time (Türkiye)', bookingScheduleLabel(bookingDetails.transferDateTime.replace('T', ' '), language)],
+                  ['Return date/time (Türkiye)', bookingDetails.returnDateTime && bookingScheduleLabel(bookingDetails.returnDateTime.replace('T', ' '), language)],
                   ['Vehicle', bookingDetails.vehicleId ? vehicleLabel(bookingDetails.vehicleId) : undefined],
-                  ['Trip', bookingDetails.tripType],
-                  ['Price', bookingDetails.price == null ? 'To be confirmed' : '£' + bookingDetails.price.toFixed(2)],
+                  ['Trip', bookingTripLabel(bookingDetails.tripType, language)],
+                  ['Price', bookingDetails.price == null
+                    ? (language === 'lt' ? 'Kaina bus patvirtinta' : language === 'tr' ? 'Fiyat onaylanacak' : 'To be confirmed')
+                    : (language === 'tr' || language === 'lt' ? formatCurrency(bookingDetails.price, 'GBP', language) : '£' + bookingDetails.price.toFixed(2))],
                   ['Flight', bookingDetails.flightNumber],
                   ['Hotel', bookingDetails.hotelName],
                   ['Transfer address', bookingDetails.transferAddress],
                 ] as [string, string | null | undefined][]).filter(([, value]) => value != null && value !== '').map(([label, value]) => (
-                  <div key={label}><dt className="text-on-surface-variant">{label}</dt><dd className="font-semibold">{value}</dd></div>
+                  <div key={label}><dt className="text-on-surface-variant">{language === 'lt' ? (lookupDetailsLt[label] ?? t(label)) : language === 'tr' ? (lookupDetailsTr[label] ?? t(label)) : label}</dt><dd className="break-words font-semibold">{(language === 'lt' || language === 'tr') && (label === 'Pickup' || label === 'Destination') ? t(value!) : value}</dd></div>
                 ))}
               </dl>
               <p className="mt-4 text-sm text-on-surface-variant">{t(bookingStatusMessage(bookingDetails.status))}</p>
-              <button type="button" onClick={() => downloadBookingPdf(bookingDetails)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">Download Booking PDF</button>
+              <button type="button" onClick={() => downloadBookingPdf(bookingDetails, language)} className="mt-4 rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{language === 'lt' ? 'Atsisiųsti užsakymą PDF formatu' : language === 'tr' ? 'Rezervasyonu PDF olarak indir' : 'Download Booking PDF'}</button>
             </div>
           )}
         </section>
@@ -213,14 +306,14 @@ export function BookingLookupPage() {
               <label htmlFor="booking-reference" className="block text-sm font-semibold">
                 {text.reference}
                 <input id="booking-reference" type="text" autoComplete="off" maxLength={7} aria-invalid={Boolean(fieldErrors.reference)} aria-describedby={fieldErrors.reference ? "booking-reference-error" : undefined}
-                  pattern="[A-Za-z0-9]{7}" value={bookingReference} onChange={event => { setBookingReference(event.target.value); setFieldErrors(previous => ({ ...previous, reference: undefined })) }}
+                  pattern="[A-Za-z0-9]{7}" value={bookingReference} onChange={event => changeReference(event.target.value)}
                   placeholder={text.example} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
                 {fieldErrors.reference && <span id="booking-reference-error" role="alert" className="mt-1 block text-sm text-error">{fieldErrors.reference}</span>}
               </label>
               <label htmlFor="booking-email" className="block text-sm font-semibold">
                 {text.email}
                 <input id="booking-email" type="email" autoComplete="email" maxLength={255} value={email} aria-invalid={Boolean(fieldErrors.email)} aria-describedby={fieldErrors.email ? "booking-email-error" : undefined}
-                  onChange={event => { setEmail(event.target.value); setFieldErrors(previous => ({ ...previous, email: undefined })) }} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
+                  onChange={event => changeEmail(event.target.value)} className="mt-2 block w-full rounded-lg border border-outline px-4 py-3" />
                 {fieldErrors.email && <span id="booking-email-error" role="alert" className="mt-1 block text-sm text-error">{fieldErrors.email}</span>}
               </label>
               <label htmlFor="request-type" className="block text-sm font-semibold">
@@ -252,12 +345,12 @@ export function BookingLookupPage() {
         <section className="mt-6 rounded-lg border border-outline-variant bg-slate-50 p-5" aria-label={text.policyTitle}>
           <h2 className="font-bold text-admin-primary">{text.policyTitle}</h2>
           <p className="mt-2 text-sm leading-6 text-on-surface-variant">{text.policy}</p>
-          <Link to="/booking-policy" className="mt-3 inline-block font-semibold text-admin-primary underline">{text.policyLink}</Link>
+          <Link to={language === 'tr' ? '/tr/booking-policy' : '/booking-policy'} className="mt-3 inline-block font-semibold text-admin-primary underline">{text.policyLink}</Link>
         </section>
         <p className="mt-5 text-sm text-on-surface-variant">{text.security}</p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to="/booking">{text.newBooking}</Link>
-          <Link className="rounded-lg border border-outline bg-white px-6 py-3 font-semibold text-admin-primary" to="/contact">{text.contact}</Link>
+          <Link className="rounded-lg bg-admin-primary px-6 py-3 font-semibold text-white" to={language === 'tr' ? '/tr/booking' : '/booking'}>{text.newBooking}</Link>
+          <Link className="rounded-lg border border-outline bg-white px-6 py-3 font-semibold text-admin-primary" to={language === 'tr' ? '/tr/contact' : '/contact'}>{text.contact}</Link>
         </div>
       </main>
     </div>

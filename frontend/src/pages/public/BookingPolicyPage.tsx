@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { supportEmail } from '../../features/booking/support'
 import { useLanguage } from '../../shared/localization/language'
 import { PublicNavbar } from './PublicNavbar'
 import { paymentCopy } from '../../shared/localization/paymentCopy'
@@ -55,6 +56,41 @@ const policy = {
     rights: 'Эти правила не ограничивают обязательные права потребителей, предусмотренные применимым законодательством.',
     manage: 'Управление бронированием', book: 'Заказать трансфер',
   },
+  tr: {
+    title: "Değişiklikler, iptaller ve iadeler",
+    intro: "Seyahat planlarınız değiştiğinde ne olacağını bilmenizi istiyoruz. Aşağıdaki süre her ilgili alınış saatinden itibaren Türkiye yerel saatine göre hesaplanır.",
+    freeTitle: "Alınıştan en az 24 saat önce",
+    free: "DalamanWay hizmet bedeli ödemeden iptal veya değişiklik talep edebilirsiniz. Değişiklik, araç ve şoför uygunluğuna bağlıdır. Değişiklik belirtilen ücreti etkiliyorsa farkı size bildirir ve rezervasyonu güncellemeden önce onayınızı alırız.",
+    lateTitle: "Alınışa 24 saatten az kala",
+    late: "Yine de talep gönderebilirsiniz. Özellikle aynı gün transferlerde bizimle mümkün olan en kısa sürede iletişime geçin. Ekibimiz talebin karşılanıp karşılanamayacağını kontrol eder ve karar vermeden önce uygulanabilecek ücreti açıklar. Talep rezervasyonunuzu değiştirmez veya iptal etmez; yazılı onayı bekleyin.",
+    returnsTitle: "Dönüş yolculukları ve uçuş değişiklikleri",
+    returns: "24 saatlik süre, dönüş transferi dahil her ilgili alınış için ayrı değerlendirilir. Havayolu uçuşunuzu değiştirir veya iptal ederse ekibimizin seçenekleri değerlendirebilmesi için rezervasyon kodunuz ve güncel uçuş bilgilerinizle hemen iletişime geçin.",
+    paymentTitle: "Ödeme ve iadeler",
+    refundTitle: "İptal ve iade işlemleri",
+    eurTitle: "Sabit EUR nakit ödeme alternatifi",
+    confirmationTitle: "Değişiklik veya iptal nasıl talep edilir?",
+    confirmation: "Rezervasyonumu Yönet sayfasını açın, rezervasyon kodunuzla kayıtlı e-posta adresinizi girin. Talebi operasyon ekibimiz için kaydederiz. Sonucu yazılı olarak onaylayana kadar asıl rezervasyonunuz geçerliliğini korur.",
+    rights: "Bu operasyonel politika, tüketici mevzuatından doğan zorunlu hakları sınırlamaz.",
+    manage: "Rezervasyonumu Yönet",
+    book: "Rezervasyon Yap",
+  },
+  lt: {
+    title: "Keitimas, atšaukimas ir pinigų grąžinimas",
+    intro: "Pasikeitus planams, terminas skaičiuojamas nuo kiekvienos kelionės paėmimo laiko Turkijos vietos laiku.",
+    freeTitle: "Likus bent 24 valandoms",
+    free: "Galite prašyti atšaukti ar pakeisti kelionę be „DalamanWay“ aptarnavimo mokesčio. Galimybė pakeisti priklauso nuo automobilio ir vairuotojo užimtumo. Jei kaina keisis, nurodysime skirtumą ir paprašysime sutikimo.",
+    lateTitle: "Likus mažiau nei 24 valandoms",
+    late: "Prašymą vis dar galite pateikti. Susisiekite kuo greičiau, ypač jei keliaujate tą pačią dieną. Patikrinsime galimybes ir paaiškinsime išlaidas prieš jums apsisprendžiant. Prašymas užsakymo nekeičia ir neatšaukia. Sulaukite patvirtinimo raštu.",
+    returnsTitle: "Kelionės atgal ir skrydžių pokyčiai",
+    returns: "24 valandų terminas taikomas atskirai kiekvienai kelionei, įskaitant grįžimą. Jei oro linijos pakeitė arba atšaukė skrydį, nedelsdami praneškite užsakymo kodą ir naujus skrydžio duomenis.",
+    paymentTitle: "Mokėjimas ir pinigų grąžinimas",
+    refundTitle: "Atšaukimas ir pinigų grąžinimo tvarka",
+    eurTitle: "Fiksuota suma grynaisiais eurais",
+    confirmationTitle: "Kaip prašyti pakeisti ar atšaukti užsakymą",
+    confirmation: "Atverkite „Mano užsakymas“, įveskite kodą ir el. paštą. Užregistruosime prašymą. Pradinis užsakymas galioja, kol raštu patvirtinsime sprendimą.",
+    rights: "Šios taisyklės neriboja įstatymų nustatytų vartotojų teisių.",
+    manage: "Mano užsakymas", book: "Užsisakyti",
+  },
 }
 
 export function BookingPolicyPage() {
@@ -62,10 +98,10 @@ export function BookingPolicyPage() {
   const text = policy[language]
   const payment = paymentCopy[language]
   const sections = [
-    [text.freeTitle, `${text.free} ${payment.earlyCancellation}`],
+    [text.freeTitle, `${text.free} ${payment.changeDeadline}`],
     [text.lateTitle, text.late],
     [text.returnsTitle, text.returns],
-    [text.paymentTitle, `${payment.cashSummary} ${payment.roundTripTerms} ${payment.reverseTerms} ${payment.splitRounding}`],
+    [text.paymentTitle, `${payment.fixedFare} ${payment.cashSummary} ${payment.roundTripTerms} ${payment.reverseTerms} ${payment.splitRounding}`],
     [text.refundTitle, payment.refundHandling],
     [text.eurTitle, payment.eurTerms],
     [text.confirmationTitle, text.confirmation],
@@ -86,9 +122,10 @@ export function BookingPolicyPage() {
           ))}
         </div>
         <p className="mt-5 text-sm text-on-surface-variant">{text.rights}</p>
+        <a className="mt-4 inline-block break-all text-admin-primary underline underline-offset-4" href={`mailto:${supportEmail}`}>{supportEmail}</a>
         <div className="mt-8 flex flex-wrap gap-3">
-          <Link to="/booking/lookup" className="rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{text.manage}</Link>
-          <Link to="/booking" className="rounded-lg border border-outline bg-white px-5 py-3 font-semibold text-admin-primary">{text.book}</Link>
+          <Link to={language === 'tr' ? '/tr/booking/lookup' : '/booking/lookup'} className="rounded-lg bg-admin-primary px-5 py-3 font-semibold text-white">{text.manage}</Link>
+          <Link to={language === 'tr' ? '/tr/booking' : '/booking'} className="rounded-lg border border-outline bg-white px-5 py-3 font-semibold text-admin-primary">{text.book}</Link>
         </div>
       </main>
     </div>

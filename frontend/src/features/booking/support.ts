@@ -1,10 +1,15 @@
 export type SupportRequest = 'change' | 'cancel'
 
-export const supportEmail = (import.meta.env.VITE_SUPPORT_EMAIL || 'dalamanway.booking@gmail.com').trim()
+// Used by both the static HTML build and the booking interface.
+export function resolveSupportEmail(configured?: string): string {
+  return configured?.trim() || 'dalamanway.booking@gmail.com'
+}
+
+export const supportEmail = resolveSupportEmail(import.meta.env?.VITE_SUPPORT_EMAIL)
 
 // WhatsApp is enabled only after a real business number is configured.
 // Never send customers to the temporary phone placeholder.
-const configuredWhatsApp = (import.meta.env.VITE_WHATSAPP_NUMBER || '').replace(/[^0-9]/g, '')
+const configuredWhatsApp = (import.meta.env?.VITE_WHATSAPP_NUMBER || '').replace(/[^0-9]/g, '')
 const whatsappNumber = configuredWhatsApp.length >= 10 && configuredWhatsApp.length <= 15 &&
   configuredWhatsApp !== '905555555555' ? configuredWhatsApp : null
 

@@ -1,7 +1,48 @@
 import { useLanguage, type Language } from './language'
 
-const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> = {
+import { lithuanianBookingCopy } from './lithuanianBookingCopy'
+import { turkishBookingCopy } from './turkishBookingCopy'
+import { destinationGroupLabel, destinationLabel } from './destinationLabels'
+
+const bookingCopy: Record<Exclude<Language, 'en'> | 'tr', ReadonlyMap<string, string>> = {
+  tr: turkishBookingCopy,
+  lt: lithuanianBookingCopy,
   de: new Map([
+    ["Trip Type","Fahrtart"],
+    ["Airport","Flughafen"],
+    ["Antalya Airport","Flughafen Antalya"],
+    ["Milas-Bodrum Airport","Flughafen Milas–Bodrum"],
+    ["Bodrum Town Centre","Bodrum Zentrum"],
+    ["TEST only. No booking will be submitted.","Nur zum Testen. Es wird keine Buchung übermittelt."],
+    ["Search destinations","Ziel suchen"],
+    ["All vehicles","Alle Fahrzeuge"],
+    ["No matching destinations.","Keine passenden Ziele."],
+    ["Choose transfer","Transfer auswählen"],
+    ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Vor- und Nachname müssen jeweils mindestens zwei Buchstaben enthalten. Verwenden Sie keine Zahlen oder Symbole."],
+    ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Ihre Buchungsanfrage ist eingegangen, aber die Buchungsnummer konnte nicht angezeigt werden. Bitte kontaktieren Sie unseren Kundenservice und buchen Sie nicht erneut."],
+    ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Prüfen Sie Ihre britische Nummer. Beispiel: 07700 900982 oder +44 7700 900982."],
+    ["We use this number to contact you about your pickup.","Wir nutzen diese Nummer für Rückfragen zu Ihrer Abholung."],
+    ["Return total per vehicle","Gesamtpreis pro Fahrzeug für Hin- und Rückfahrt"],
+    ["One way per vehicle","Einfache Fahrt pro Fahrzeug"],
+    ["No fare available for this route. Please contact us.","Für diese Strecke ist kein Preis verfügbar. Bitte kontaktieren Sie uns."],
+    ["Choose a destination to see the price before entering your travel dates.","Wählen Sie Ihr Ziel, um den Preis vor der Datumseingabe zu sehen."],
+    ["No deposit. Pay your driver in cash in GBP or the quoted EUR amount.","Keine Anzahlung. Zahlen Sie beim Fahrer bar in GBP oder den angegebenen EUR-Betrag."],
+    ["Changes and cancellations","Änderungen und Stornierungen"],
+    ["Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.","Ihre Gruppe oder Ihr Gepäck passt nicht in dieses Fahrzeug. Wählen Sie ein größeres Fahrzeug oder ändern Sie die Anzahl."],
+    ["The fare has changed. Please review the updated price before confirming.", "Der Fahrpreis hat sich geändert. Prüfen Sie bitte den neuen Preis, bevor Sie bestätigen."],
+    ["Coupon code","Gutscheincode"],
+    ["Apply coupon","Gutschein anwenden"],
+    ["Remove coupon","Gutschein entfernen"],
+    ["Coupon applied","Gutschein angewendet"],
+    ["Apply or remove the coupon before confirming.","Wenden Sie den Gutschein an oder entfernen Sie ihn vor der Bestätigung."],
+    ["Invalid coupon code.","Ungültiger Gutscheincode."],
+    ["Coupon is unavailable for this transfer.","Dieser Gutschein gilt nicht für diesen Transfer."],
+    ["Could not apply this coupon. Check the code or remove it.","Der Gutschein konnte nicht angewendet werden. Prüfen oder entfernen Sie den Code."],
+    ["Could not apply this coupon. Please retry or remove it.","Der Gutschein konnte nicht angewendet werden. Versuchen Sie es erneut oder entfernen Sie ihn."],
+    ["Total to pay","Zu zahlender Gesamtbetrag"],
+    ["Current fare without coupon","Aktueller Preis ohne Gutschein"],
+    ["Campaign discount","Aktionsrabatt"],
+    ["Coupon discount","Gutscheinrabatt"],
     ["Your Transfer Booking Is Confirmed!", "Ihre Transferbuchung ist bestätigt!"],
     ["Your Booking Has Been Saved!", "Ihre Buchung wurde gespeichert!"],
     ["Your transfer booking is confirmed. Please keep your booking reference.", "Ihre Transferbuchung ist bestätigt. Bitte bewahren Sie Ihre Buchungsnummer auf."],
@@ -84,6 +125,8 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Return date cannot be before pickup date or today.", "Das Rückfahrtdatum darf weder in der Vergangenheit noch vor dem Abholdatum liegen."],
     ["Return Time", "Rückfahrtzeit"],
     ["Select Vehicle Type", "Fahrzeugkategorie auswählen"],
+    ["Compare vehicles", "Fahrzeuge vergleichen"],
+    ["Show selected vehicle", "Ausgewähltes Fahrzeug anzeigen"],
     ["Luggage allowance changes with your vehicle selection.", "Die Gepäckgrenze hängt vom gewählten Fahrzeug ab."],
     ["Vehicle category", "Fahrzeugkategorie"],
     ["Max", "Max."],
@@ -164,6 +207,7 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Unable to copy automatically. Please select the booking reference above.", "Die Buchungsnummer konnte nicht automatisch kopiert werden. Markieren Sie die Nummer oben."],
     ["Automatic copy is unavailable. Please select the booking reference above.", "Automatisches Kopieren ist nicht verfügbar. Markieren Sie die Buchungsnummer oben."],
     ["Copy Booking Reference", "Buchungsnummer kopieren"],
+    ["Booking reference copied.", "Buchungsnummer kopiert."],
     ["Contact About This Booking", "Kontakt zu dieser Buchung"],
     ["Manage or Cancel Booking", "Buchung verwalten oder stornieren"],
     ["Changes and cancellations are requests only. Your booking remains unchanged until the operator confirms.", "Änderungen und Stornierungen sind Anfragen. Ihre Buchung bleibt bis zur Bestätigung durch den Anbieter unverändert."],
@@ -216,6 +260,41 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Passenger, luggage or baby seat count is invalid for the selected vehicle. Please review your transfer.", "Die Anzahl der Fahrgäste, Gepäckstücke oder Kindersitze ist für dieses Fahrzeug ungültig. Prüfen Sie die Angaben."],
   ]),
   ru: new Map([
+    ["Trip Type","Тип поездки"],
+    ["Airport","Аэропорт"],
+    ["Antalya Airport","Аэропорт Анталья"],
+    ["Milas-Bodrum Airport","Аэропорт Милас–Бодрум"],
+    ["Bodrum Town Centre","Центр Бодрума"],
+    ["TEST only. No booking will be submitted.","Тестовый режим. Бронирование не будет отправлено."],
+    ["Search destinations","Поиск пункта назначения"],
+    ["All vehicles","Все автомобили"],
+    ["No matching destinations.","Подходящих направлений нет."],
+    ["Choose transfer","Выбрать трансфер"],
+    ["First and last names must contain at least 2 letters and cannot contain numbers or symbols.", "Имя и фамилия должны содержать не менее двух букв каждое. Не используйте цифры и специальные символы."],
+    ["Your booking request was received, but its reference could not be displayed. Please contact support; do not submit another booking.", "Ваш запрос получен, но номер бронирования не отобразился. Обратитесь в службу поддержки и не оформляйте новое бронирование."],
+    ["Check your UK number. You can enter 07700 900982 or +44 7700 900982.","Проверьте британский номер. Например, 07700 900982 или +44 7700 900982."],
+    ["We use this number to contact you about your pickup.","Этот номер нужен для связи с вами по поводу встречи."],
+    ["Return total per vehicle","За машину туда и обратно"],
+    ["One way per vehicle","За машину в одну сторону"],
+    ["No fare available for this route. Please contact us.","По этому маршруту нет цены. Свяжитесь с нами."],
+    ["Choose a destination to see the price before entering your travel dates.","Выберите пункт назначения, чтобы увидеть цену до ввода дат."],
+    ["No deposit. Pay your driver in cash in GBP or the quoted EUR amount.","Без предоплаты. Заплатите водителю наличными в фунтах или указанную сумму в евро."],
+    ["Changes and cancellations","Изменения и отмена"],
+    ["Your group or luggage exceeds this vehicle’s capacity. Choose a larger vehicle or adjust the counts.","В этом автомобиле не хватает мест для пассажиров или багажа. Выберите более вместительный автомобиль или измените количество."],
+    ["The fare has changed. Please review the updated price before confirming.", "Цена изменилась. Проверьте новую цену перед подтверждением."],
+    ["Coupon code","Промокод"],
+    ["Apply coupon","Применить промокод"],
+    ["Remove coupon","Удалить промокод"],
+    ["Coupon applied","Промокод применён"],
+    ["Apply or remove the coupon before confirming.","Примените или удалите промокод перед подтверждением."],
+    ["Invalid coupon code.","Недействительный промокод."],
+    ["Coupon is unavailable for this transfer.","Промокод недоступен для этого трансфера."],
+    ["Could not apply this coupon. Check the code or remove it.","Не удалось применить промокод. Проверьте или удалите его."],
+    ["Could not apply this coupon. Please retry or remove it.","Не удалось применить промокод. Повторите попытку или удалите его."],
+    ["Total to pay","Итого к оплате"],
+    ["Current fare without coupon","Текущая цена без промокода"],
+    ["Campaign discount","Скидка по акции"],
+    ["Coupon discount","Скидка по промокоду"],
     ["Your Transfer Booking Is Confirmed!", "Ваш трансфер подтверждён!"],
     ["Your Booking Has Been Saved!", "Ваше бронирование сохранено!"],
     ["Your transfer booking is confirmed. Please keep your booking reference.", "Ваш трансфер подтверждён. Сохраните номер бронирования."],
@@ -298,6 +377,8 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Return date cannot be before pickup date or today.", "Дата обратной поездки не может быть раньше сегодняшней даты или даты подачи."],
     ["Return Time", "Время обратной поездки"],
     ["Select Vehicle Type", "Выберите категорию автомобиля"],
+    ["Compare vehicles", "Сравнить автомобили"],
+    ["Show selected vehicle", "Показать выбранный автомобиль"],
     ["Luggage allowance changes with your vehicle selection.", "Норма багажа зависит от выбранного автомобиля."],
     ["Vehicle category", "Категория автомобиля"],
     ["Max", "Макс."],
@@ -378,6 +459,7 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
     ["Unable to copy automatically. Please select the booking reference above.", "Не удалось скопировать номер автоматически. Выделите номер бронирования выше."],
     ["Automatic copy is unavailable. Please select the booking reference above.", "Автоматическое копирование недоступно. Выделите номер бронирования выше."],
     ["Copy Booking Reference", "Скопировать номер бронирования"],
+    ["Booking reference copied.", "Номер бронирования скопирован."],
     ["Contact About This Booking", "Связаться по этому бронированию"],
     ["Manage or Cancel Booking", "Управление или отмена бронирования"],
     ["Changes and cancellations are requests only. Your booking remains unchanged until the operator confirms.", "Изменение и отмена оформляются как запросы. Бронирование остаётся без изменений до подтверждения оператором."],
@@ -431,7 +513,11 @@ const bookingCopy: Record<Exclude<Language, 'en'>, ReadonlyMap<string, string>> 
   ]),
 }
 
+export function bookingMessage(language: Language | 'tr', message: string): string {
+  return language === 'en' ? message : bookingCopy[language].get(message) ?? destinationGroupLabel(destinationLabel(message, language), language)
+}
+
 export function useBookingCopy() {
   const { language } = useLanguage()
-  return (message: string) => language === 'en' ? message : bookingCopy[language].get(message) ?? message
+  return (message: string) => bookingMessage(language, message)
 }
