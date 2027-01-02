@@ -73,7 +73,7 @@ public class RoutePriceController {
         return catalogue.stream().map(row -> {
             if (quotes == null) return new DisplayedPrice(row.destination(),row.vehicleId(),row.oneWay(),row.roundTrip(),row.version(),null,null,null,null,row.oneWay(),row.roundTrip(),origin);
             var scoped = origin == null ? row : new TransferPricingService.PublishedPrice(
-                origin + ":" + row.destination(), row.vehicleId(), row.oneWay(), row.roundTrip(), row.version());
+                origin + ":" + row.destination(), row.vehicleId(), row.oneWay(), row.roundTrip(), row.version(), row.discountBase());
             var one = quotes.quote(scoped,"one-way",now,campaigns);
             var round = quotes.quote(scoped,"round-trip",now,campaigns);
             return new DisplayedPrice(row.destination(),row.vehicleId(),one.total(),round.total(),row.version(),

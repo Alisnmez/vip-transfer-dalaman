@@ -92,6 +92,8 @@ class RoutePriceControllerTest {
             assertEquals(16, rows.stream().map(TransferPricingService.PublishedPrice::destination).distinct().count());
             for (var row : rows) {
                 assertTrue(row.oneWay().signum() > 0 && row.oneWay().scale() <= 2);
+                assertEquals(0, row.oneWay().remainder(new BigDecimal("0.50")).signum());
+                assertEquals(0, row.roundTrip().compareTo(row.oneWay().multiply(BigDecimal.valueOf(2))));
                 assertEquals(row.oneWay(), active.calculatePrice(airport, row.destination(), row.vehicleId(), "one-way", 1));
                 assertEquals(row.oneWay().multiply(BigDecimal.valueOf(2)), active.calculatePrice(row.destination(), airport, row.vehicleId(), "round-trip", 1));
             }

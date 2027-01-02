@@ -3,6 +3,7 @@ package com.viptransfer.booking;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.viptransfer.booking.TransferPricingService.PublishedPrice;
+import com.viptransfer.pricing.DiscountPriceRounding;
 import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
@@ -44,17 +45,24 @@ public final class RegionalFares {
     List<PublishedPrice> catalogue(String code) {
         List<PublishedPrice> rows = new ArrayList<>();
         fares.getOrDefault(code, Map.of()).forEach((town, fleet) -> fleet.forEach((vehicle, amount) ->
-            rows.add(new PublishedPrice(town, vehicle, amount, TransferPricingService.roundTripPrice(amount), -1))));
+            rows.add(published(town, vehicle, amount))));
         return rows;
     }
 
-    BigDecimal price(String pickup, String destination, String vehicle) {
+    private static PublishedPrice published(String town, String vehicle, BigDecimal source) {
+        // The regular return doubles the published single. Offers use the unrounded import.
+        BigDecimal oneWay = DiscountPriceRounding.roundUp(source);
+        return new PublishedPrice(town, vehicle, oneWay, TransferPricingService.roundTripPrice(oneWay), -1, source);
+    }
+
+    PublishedPrice price(String pickup, String destination, String vehicle) {
         String from = code(pickup);
         String to = code(destination);
         if ((from == null) == (to == null)) throw new IllegalArgumentException("Only airport routes are currently priced.");
+        String town = from == null ? pickup : destination;
         BigDecimal value = fares.getOrDefault(from == null ? to : from, Map.of())
-            .getOrDefault(from == null ? pickup : destination, Map.of()).get(vehicle);
+            .getOrDefault(town, Map.of()).get(vehicle);
         if (value == null || value.signum() <= 0) throw new IllegalArgumentException("No price found for the selected destination and vehicle.");
-        return value;
+        return published(town, vehicle, value);
     }
 }

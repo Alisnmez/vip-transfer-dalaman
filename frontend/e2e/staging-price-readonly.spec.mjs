@@ -24,8 +24,10 @@ test('Railway TEST keeps all three catalogues isolated and rejects unknown or du
     expect(new Set(rows.map(p => p.destination)).size).toBe(16)
     const fixture = JSON.parse(await readFile(new URL('../../src/main/resources/regional-test-prices.json', import.meta.url), 'utf8'))
     for (const row of rows) {
-      expect(row.tariffOneWay).toBe(fixture[code][row.destination][row.vehicleId])
-      expect(row.tariffRoundTrip).toBeCloseTo(row.tariffOneWay * 2, 2)
+      const source = fixture[code][row.destination][row.vehicleId]
+      expect(row.tariffOneWay).toBe(Math.ceil(source * 2) / 2)
+      expect(row.tariffRoundTrip).toBe(row.tariffOneWay * 2)
+      for (const amount of [row.oneWay, row.roundTrip]) expect(Number.isInteger(amount * 2)).toBe(true)
     }
   }
   for (const query of ['origin=XYZ', 'origin=', 'origin=AYT&origin=BJV', 'origin=DLM&origin=AYT', 'origin=BJV&origin=DLM']) {
@@ -626,6 +628,38 @@ async function verifyLithuanianBooking(page, origin, width) {
 
 test('Railway mobile Lithuanian and Turkish preserve the route and dates', async ({ page }) => {
   await verifyLithuanianBooking(page, site, 390)
+})
+
+test('Torba uses the published half-pound fare in the form, vehicle card, subtotal, total and quote', async ({ page, request }) => {
+  test.setTimeout(90000)
+  const airport = 'Milas-Bodrum Airport'
+  const vehicle = 'vip-minivan'
+  const response = await request.get(api + '/route-prices?origin=BJV', { timeout: 60000 })
+  expect(response.ok()).toBeTruthy()
+  const row = (await response.json()).find(r => r.destination === 'Torba' && r.vehicleId === vehicle)
+  expect(row.tariffOneWay).toBe(24.50)
+  expect(row.tariffRoundTrip).toBe(49)
+  await page.addInitScript(() => {
+    localStorage.setItem('vip-analytics-consent', 'denied')
+    localStorage.setItem('dalamanway-language', 'en')
+  })
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto(site + '/booking?origin=BJV&destination=Torba&tripType=one-way&vehicle=' + vehicle)
+    await expect(page.locator('#booking-destination')).toHaveValue('Torba')
+    for (const [trip, amount] of [['one-way', row.oneWay], ['round-trip', row.roundTrip]]) {
+      if (trip === 'round-trip') await page.getByRole('button', { name: 'Round Trip', exact: true }).click()
+      await expect(page.locator('[data-transfer-preview] [data-selected-fare]')).toHaveText(money(amount))
+      await expect(page.locator('#booking-vehicles [data-selected-fare]')).toContainText(money(amount))
+      await expect(page.locator('aside').getByText('Subtotal', { exact: true }).locator('..')).toContainText(money(amount))
+      await expect(page.locator('aside [data-selected-fare]')).toContainText(money(amount))
+      for (const [pickup, destination] of [[airport, 'Torba'], ['Torba', airport]]) {
+        const offer = await request.get(api + '/campaigns/quote', { params: { pickup, destination, vehicle, trip, passengers: 1 } })
+        expect(offer.ok()).toBeTruthy()
+        expect((await offer.json()).total).toBe(amount)
+      }
+    }
+  }
 })
 
 test('Railway TEST shows regional prices and keeps route and booking offers consistent', async ({ page, request }) => {

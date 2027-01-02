@@ -21,6 +21,11 @@ public final class DiscountCalculator {
 
     /** Existing calculator extended: fixed discounts remain per transfer; round the final reservation once. */
     public static Quote calculate(BigDecimal base, Discount campaign, Discount coupon, BigDecimal legs) {
+        return calculate(base, campaign, coupon, legs, base.multiply(legs));
+    }
+
+    // Only the published total caps a discount. Never feed an already rounded import into the calculation.
+    static Quote calculate(BigDecimal base, Discount campaign, Discount coupon, BigDecimal legs, BigDecimal original) {
         Objects.requireNonNull(base); Objects.requireNonNull(legs);
         if (base.signum() < 0 || base.stripTrailingZeros().scale() > 2
                 || !(legs.compareTo(BigDecimal.ONE) == 0 || legs.compareTo(BigDecimal.valueOf(2)) == 0))
@@ -36,7 +41,6 @@ public final class DiscountCalculator {
             if (reduction.compareTo(remaining) >= 0) throw new IllegalArgumentException("Discount must leave a positive fare.");
             remaining = remaining.subtract(reduction); discounted = true;
         }
-        BigDecimal original = base.multiply(legs);
         BigDecimal total = discounted ? DiscountPriceRounding.roundUp(remaining.multiply(legs)).min(original) : original;
         return new Quote(original, original.subtract(total), total);
     }
