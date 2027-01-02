@@ -165,24 +165,36 @@ class PartnerLegacySchemaTest {
         assertTrue(Set.of("localhost", "127.0.0.1", "[::1]", "::1").contains(target.getHost()));
         String local = "postgresql://localhost:" + (target.getPort() < 0 ? 5432 : target.getPort()) + "/";
         String copy = "vip_disposable_" + java.util.UUID.randomUUID().toString().replace("-", "");
-        var command = new ProcessBuilder("bash", "scripts/backup-postgres.sh").inheritIO();
+        // Match pg_dump and pg_restore to this CI service. A newer client can emit
+        // settings (e.g. transaction_timeout) that PostgreSQL 16 cannot replay.
+        int major = admin.queryForObject("SELECT current_setting('server_version_num')::int / 10000", Integer.class);
+        assertTrue(major == 16 || major == 18);
+        String owner = java.nio.file.Files.getAttribute(dir, "unix:uid") + ":"
+                + java.nio.file.Files.getAttribute(dir, "unix:gid");
+        var command = new ProcessBuilder("docker", "run", "--rm", "--pull=never", "--network=host",
+                "--user", owner, "--mount", "type=bind,src=" + dir + ",dst=/backup",
+                "--env", "PGUSER", "--env", "PGPASSWORD", "--env", "PGCONNECT_TIMEOUT",
+                "--env", "DATABASE_URL", "--env", "BACKUP_DIR", "--env", "BACKUP_FILE",
+                "--env", "RESTORE_DATABASE_URL", "--env", "CONFIRM_DISPOSABLE_RESTORE",
+                "--entrypoint", "bash", "-i", "postgres:" + major, "-s")
+                .inheritIO().redirectInput(new java.io.File("scripts/backup-postgres.sh"));
         var env = command.environment();
         env.put("PGUSER", user);
         env.put("PGPASSWORD", System.getenv("SPRING_DATASOURCE_PASSWORD"));
         env.put("PGCONNECT_TIMEOUT", "5");
         env.put("DATABASE_URL", local + database);
-        env.put("BACKUP_DIR", dir.toString());
+        env.put("BACKUP_DIR", "/backup");
         assertEquals(0, command.start().waitFor(), "Synthetic V22 dump failed");
         try (var files = java.nio.file.Files.list(dir)) {
             var archives = files.filter(p -> p.toString().endsWith(".dump")).toList();
             assertEquals(1, archives.size());
-            env.put("BACKUP_FILE", archives.getFirst().toString());
+            env.put("BACKUP_FILE", "/backup/" + archives.getFirst().getFileName());
         }
         admin.execute("CREATE DATABASE " + copy);
         try {
             env.put("RESTORE_DATABASE_URL", local + copy);
             env.put("CONFIRM_DISPOSABLE_RESTORE", "YES");
-            command.command("bash", "scripts/restore-test-postgres.sh");
+            command.redirectInput(new java.io.File("scripts/restore-test-postgres.sh"));
             assertEquals(0, command.start().waitFor(), "Synthetic V22 restore failed");
             var ds = new DriverManagerDataSource("jdbc:" + local + copy, user, env.get("PGPASSWORD"));
             var check = new JdbcTemplate(ds);
