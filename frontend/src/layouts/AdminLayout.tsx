@@ -14,6 +14,7 @@ const navItems = [
   { to: '/admin', label: 'Dashboard', icon: 'dashboard', end: true },
   { to: '/admin/bookings', label: 'Bookings', icon: 'list_alt' },
   { to: '/admin/calendar', label: 'Calendar', icon: 'calendar_month' },
+  { to: '/admin/driver-receipts', label: 'Driver receipts', icon: 'account_balance_wallet' },
   { to: '/admin/management-requests', label: 'Manage Booking Requests', icon: 'manage_search' },
   { to: '/admin/route-prices', label: 'Route Prices', icon: 'payments' },
   { to: '/admin/campaigns', label: 'Campaigns & Coupons', icon: 'local_offer' },

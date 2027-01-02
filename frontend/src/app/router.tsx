@@ -145,6 +145,7 @@ export const router = createBrowserRouter([
     element: <Suspense fallback={null}><AdminLayout /></Suspense>,
     children: [
       { index: true, element: <Suspense fallback={<AdminLoading />}><DashboardPage /></Suspense> },
+      { path: 'driver-receipts', lazy: async () => ({ Component: (await import('../pages/admin/DriverReceiptsPage')).DriverReceiptsPage }) },
       { path: 'calendar', element: <Suspense fallback={<AdminLoading />}><CalendarPage /></Suspense> },
       { path: 'bookings', element: <Suspense fallback={<AdminLoading />}><BookingListPage /></Suspense> },
       { path: 'reviews', element: <Suspense fallback={<AdminLoading />}><ReviewModerationPage /></Suspense> },

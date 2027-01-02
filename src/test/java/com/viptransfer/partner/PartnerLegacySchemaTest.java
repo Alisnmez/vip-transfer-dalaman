@@ -85,7 +85,8 @@ class PartnerLegacySchemaTest {
     }
 
     @Test
-    void productionStyleFlywayUpgradeFromV17PreservesFinancialRowsAndRefusesStaleTariffs() throws Exception {
+    void productionStyleFlywayUpgradeFromV17PreservesFinancialRowsAndRefusesStaleTariffs(
+            @org.junit.jupiter.api.io.TempDir java.nio.file.Path dumpDir) throws Exception {
         String url;
         String user;
         try (var connection = source.getConnection()) {
@@ -130,9 +131,20 @@ class PartnerLegacySchemaTest {
 
             // Remove only the synthetic conflicting override; retry the verified migration.
             jdbc.update("DELETE FROM route_prices WHERE destination='Marmaris(Any Hotel)' AND vehicle_type='vip-minivan'");
-            latest.migrate();
+            var deployed = org.flywaydb.core.Flyway.configure().dataSource(fixture).target("22").load();
+            deployed.migrate();
+            assertEquals("22", deployed.info().current().getVersion().getVersion());
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.driver_receipt')::text", String.class));
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.dispatch_driver_cost')::text", String.class));
+            if ("true".equals(System.getenv("GITHUB_ACTIONS"))) {
+                rehearseReceiptRecovery(original, database, target, user, dumpDir, before);
+            }
+            assertEquals(1, latest.migrate().migrationsExecuted);
             latest.validate();
-            assertEquals("22", latest.info().current().getVersion().getVersion());
+            assertEquals("22.1", latest.info().current().getVersion().getVersion());
+            assertNull(jdbc.queryForObject("SELECT to_regclass('public.partner_portal_access')::text", String.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM driver_receipt", Integer.class));
+            assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM dispatch_driver_cost", Integer.class));
             assertEquals(0, latest.migrate().migrationsExecuted);
             assertEquals(531, jdbc.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM route_prices WHERE round_trip_price IS DISTINCT FROM price*2", Integer.class));
@@ -143,6 +155,67 @@ class PartnerLegacySchemaTest {
                 "SELECT md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) FROM " + table + " t", String.class), table);
         } finally {
             original.execute("DROP DATABASE " + database);
+        }
+    }
+
+    // Only the randomly generated local fixture can be backed up. No live URL is used.
+    private static void rehearseReceiptRecovery(JdbcTemplate admin, String database, URI target,
+            String user, java.nio.file.Path dir, java.util.Map<String, String> before) throws Exception {
+        assertTrue(database.matches("vip_v17_upgrade_[a-f0-9]{32}"));
+        assertTrue(Set.of("localhost", "127.0.0.1", "[::1]", "::1").contains(target.getHost()));
+        String local = "postgresql://localhost:" + (target.getPort() < 0 ? 5432 : target.getPort()) + "/";
+        String copy = "vip_disposable_" + java.util.UUID.randomUUID().toString().replace("-", "");
+        // Match pg_dump and pg_restore to this CI service. A newer client can emit
+        // settings (e.g. transaction_timeout) that PostgreSQL 16 cannot replay.
+        int major = admin.queryForObject("SELECT current_setting('server_version_num')::int / 10000", Integer.class);
+        assertTrue(major == 16 || major == 18);
+        String owner = java.nio.file.Files.getAttribute(dir, "unix:uid") + ":"
+                + java.nio.file.Files.getAttribute(dir, "unix:gid");
+        var command = new ProcessBuilder("docker", "run", "--rm", "--pull=never", "--network=host",
+                "--user", owner, "--mount", "type=bind,src=" + dir + ",dst=/backup",
+                "--env", "PGUSER", "--env", "PGPASSWORD", "--env", "PGCONNECT_TIMEOUT",
+                "--env", "DATABASE_URL", "--env", "BACKUP_DIR", "--env", "BACKUP_FILE",
+                "--env", "RESTORE_DATABASE_URL", "--env", "CONFIRM_DISPOSABLE_RESTORE",
+                "--entrypoint", "bash", "-i", "postgres:" + major, "-s")
+                .inheritIO().redirectInput(new java.io.File("scripts/backup-postgres.sh"));
+        var env = command.environment();
+        env.put("PGUSER", user);
+        env.put("PGPASSWORD", System.getenv("SPRING_DATASOURCE_PASSWORD"));
+        env.put("PGCONNECT_TIMEOUT", "5");
+        env.put("DATABASE_URL", local + database);
+        env.put("BACKUP_DIR", "/backup");
+        assertEquals(0, command.start().waitFor(), "Synthetic V22 dump failed");
+        try (var files = java.nio.file.Files.list(dir)) {
+            var archives = files.filter(p -> p.toString().endsWith(".dump")).toList();
+            assertEquals(1, archives.size());
+            env.put("BACKUP_FILE", "/backup/" + archives.getFirst().getFileName());
+        }
+        admin.execute("CREATE DATABASE " + copy);
+        try {
+            env.put("RESTORE_DATABASE_URL", local + copy);
+            env.put("CONFIRM_DISPOSABLE_RESTORE", "YES");
+            command.redirectInput(new java.io.File("scripts/restore-test-postgres.sh"));
+            assertEquals(0, command.start().waitFor(), "Synthetic V22 restore failed");
+            var ds = new DriverManagerDataSource("jdbc:" + local + copy, user, env.get("PGPASSWORD"));
+            var check = new JdbcTemplate(ds);
+            assertEquals(copy, check.queryForObject("SELECT current_database()", String.class));
+            var upgrade = org.flywaydb.core.Flyway.configure().dataSource(ds).load();
+            assertEquals("22", upgrade.info().current().getVersion().getVersion());
+            assertEquals(1, upgrade.migrate().migrationsExecuted);
+            upgrade.validate();
+            assertEquals("22.1", upgrade.info().current().getVersion().getVersion());
+            assertEquals(0, upgrade.migrate().migrationsExecuted);
+            assertEquals(0, check.queryForObject("SELECT count(*) FROM dispatch_driver_cost", Integer.class));
+            assertEquals(0, check.queryForObject("SELECT count(*) FROM driver_receipt", Integer.class));
+            assertEquals(531, check.queryForObject("SELECT count(*) FROM route_prices", Integer.class));
+            for (var entry : before.entrySet()) {
+                assertEquals(entry.getValue(), check.queryForObject(
+                    "SELECT md5(COALESCE(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text),'')) FROM "
+                    + entry.getKey() + " t", String.class), entry.getKey());
+            }
+            System.out.println("Synthetic V22 dump restored and upgraded independently. Financial rows preserved.");
+        } finally {
+            admin.execute("DROP DATABASE " + copy);
         }
     }
 

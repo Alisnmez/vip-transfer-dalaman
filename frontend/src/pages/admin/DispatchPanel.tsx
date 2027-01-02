@@ -1,3 +1,5 @@
+import { DriverCostFields } from './DriverCostFields'
+import { legFare, readCost } from '../../features/booking/driverReceipts'
 import { useAdminCopy } from '../../shared/localization/adminCopy'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -662,7 +664,9 @@ function QueueResults({
   )
 }
 
-export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeLeg?: string }) {
+export function DispatchDetails({ id, readNoticeLeg, price, returning = false, completed = false }: {
+  id: number; readNoticeLeg?: string; price?: number; returning?: boolean; completed?: boolean
+}) {
   const t = useAdminCopy()
   const [loader] = useState(() => () => dispatchDetails(id))
   const { data, error, reload } = useDispatchData(loader)
@@ -701,10 +705,28 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
             ).submitter?.getAttribute('value')
             const reviewOnly = command === 'review'
             const verifyCustomer = command === 'verify'
+            const amount = String(form.get('driverFee') ?? '').trim()
+            const currency = String(form.get('driverCurrency') ?? '')
+            const exchange = String(form.get('driverRate') ?? '').trim()
+            const cost = readCost(amount, currency, exchange)
+            const savingCost = form.has('driverFee') && !reviewOnly && !verifyCustomer && form.get('stage') !== 'Unassigned'
+            const driver = String(form.get('driver') ?? '').trim()
+            if (!reviewOnly && !verifyCustomer && amount && !savingCost && !row.cost) {
+              setNotice('Choose an assigned driver status before saving the fee.')
+              return
+            }
+            if (savingCost && (amount || exchange || row.cost) && (!cost || !driver)) {
+              setNotice('Check the driver name, fee and exchange rate.')
+              return
+            }
+            if (savingCost && row.cost && cost && row.driver !== driver
+              && !window.confirm(t("Use this fee for the new driver?"))) return
+            for (const key of ['driverFee', 'driverCurrency', 'driverRate']) form.delete(key)
             setBusy(true)
             try {
               const result = await updateDispatch(row, {
                 ...Object.fromEntries(form),
+                ...(savingCost && cost ? { cost } : {}),
                 availableAfter: form.get('availableAfter') || null,
                 capacity: form.get('capacity')
                   ? Number(form.get('capacity'))
@@ -771,9 +793,14 @@ export function DispatchDetails({ id, readNoticeLeg }: { id: number; readNoticeL
               ))}
             </select>
           </label>
+          {row.status !== 'CANCELLED' && (completed || row.status === 'COMPLETED' || row.stage === 'Finished'
+            ? <Link className="sm:col-span-2 rounded-xl bg-teal-50 p-4 font-semibold text-teal-900 underline" to={'/admin/driver-receipts?booking=' + row.id}>
+                {t("View driver receipts for this booking")}
+              </Link>
+            : <DriverCostFields cost={row.cost} fare={legFare(price, returning, row.leg)} returning={returning} />)}
           <button
             className={action}
-            disabled={busy || ['COMPLETED', 'CANCELLED'].includes(row.status)}
+            disabled={busy || completed || ['COMPLETED', 'CANCELLED'].includes(row.status)}
           >{t("Save assignment")} </button>
           <p className="text-sm">
             {row.verified_at

@@ -225,7 +225,7 @@ with legs as (
     var rows =
         sql.queryForList(
             selectRows() + where + " order by " + order + " limit 25 offset :offset", p);
-    return Map.of("rows", rows, "total", total);
+    return Map.of("rows", DriverCost.attach(sql, rows), "total", total);
   }
 
   @GetMapping("/counts")
@@ -245,7 +245,7 @@ with legs as (
   List<Map<String, Object>> details(@PathVariable long id) {
     var p = times();
     p.put("id", id);
-    return sql.queryForList(selectRows() + " from queue q where id=:id order by pickup", p);
+    return DriverCost.attach(sql, sql.queryForList(selectRows() + " from queue q where id=:id order by pickup", p));
   }
 
   @GetMapping("/{id}/history")
@@ -328,7 +328,14 @@ with legs as (
       Integer revision,
       LocalDateTime availableAfter,
       Boolean pickupConfirmed,
-      LocalDateTime expectedPickup) {
+      LocalDateTime expectedPickup,
+      com.fasterxml.jackson.databind.JsonNode cost) {
+    Update(String driver, String phone, String plate, Integer capacity, String stage,
+        boolean reviewOnly, boolean verifyCustomer, Integer revision, LocalDateTime availableAfter,
+        Boolean pickupConfirmed, LocalDateTime expectedPickup) {
+      this(driver, phone, plate, capacity, stage, reviewOnly, verifyCustomer, revision,
+          availableAfter, pickupConfirmed, expectedPickup, null);
+    }
     Update(String driver, String phone, String plate, Integer capacity, String stage,
         boolean reviewOnly, boolean verifyCustomer, int revision, LocalDateTime availableAfter) {
       this(driver, phone, plate, capacity, stage, reviewOnly, verifyCustomer, revision,
@@ -345,6 +352,10 @@ with legs as (
             .findByIdForUpdate(id)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     boolean pickupAction = change.pickupConfirmed() != null;
+    var cost = DriverCost.parse(change.cost());
+    if (cost != null && (pickupAction || change.reviewOnly() || change.verifyCustomer()
+        || change.driver() == null || change.driver().isBlank() || "Unassigned".equals(change.stage())))
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Assign a driver before entering a cost.");
     if (pickupAction && leg.equals("return") && booking.getReturnDateTime() == null)
       throw new ResponseStatusException(HttpStatus.CONFLICT, "This return is no longer scheduled.");
     if (!leg.equals("outbound") && !(leg.equals("return") && booking.getReturnDateTime() != null))
@@ -360,6 +371,7 @@ with legs as (
       updatePickupConfirmation(item, change);
       return Map.of("warning", "");
     }
+    String previousDriver = item.driver;
     String warning = "";
     if (!change.reviewOnly() && !change.verifyCustomer()) {
       if ("CANCELLED".equals(booking.getStatus()) || "COMPLETED".equals(booking.getStatus()))
@@ -417,6 +429,8 @@ with legs as (
     item.reviewedAt = Instant.now();
     item.revision++;
     dispatch.saveAndFlush(item);
+    // A phone or plate correction alone must not silently erase the agreed cost.
+    DriverCost.update(sql, item, cost, !Objects.equals(previousDriver, item.driver));
     var priorityParams = times();
     priorityParams.put("id", id);
     priorityParams.put("leg", leg);

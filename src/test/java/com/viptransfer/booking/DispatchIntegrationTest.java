@@ -302,19 +302,24 @@ class DispatchIntegrationTest {
     Booking booking = new Booking();
     booking.setPassengerCount(2);
     booking.setPickUpLocation("Dalaman Airport");
-    booking.setDropOffLocation("Marmaris Centre");
+    // A broad search for Marmaris can fill the first page with other fixtures.
+    String partial = "Marmaris Dispatch Test";
+    booking.setDropOffLocation(partial + " Centre");
     booking.setTransferDateTime(
         LocalDateTime.now(ZoneId.of("Europe/Istanbul")).plusDays(4));
     bookings.saveAndFlush(booking);
 
+    Booking other = trip(booking.getTransferDateTime(), null);
     var result = dispatch.queue(
-        "all", 0, "", "", "Marmaris", "", "", "", "",
+        "all", 0, "", "", partial, "", "", "", "",
         "", "", "", "", "", null, null);
     @SuppressWarnings("unchecked")
     var rows = (java.util.List<java.util.Map<String, Object>>) result.get("rows");
 
     assertTrue(rows.stream().anyMatch(row ->
         ((Number) row.get("id")).longValue() == booking.getId()));
+    assertFalse(rows.stream().anyMatch(row ->
+        ((Number) row.get("id")).longValue() == other.getId()));
   }
 
   @Test
