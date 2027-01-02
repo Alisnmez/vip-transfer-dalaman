@@ -804,6 +804,7 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   page.on('dialog', dialog => dialog.accept())
   await mark.first().click()
   await expect(mark).toHaveCount(1)
+  await expect(results.getByRole('listitem')).toHaveCount(1)
   await expect(results).toContainText('Return')
   expect(calls).toEqual([{ leg: 'outbound', body: { expectedPickup: '2027-01-01T10:15:00', pickupConfirmed: true, revision: 1 } }])
   const mail = page.getByRole('region', { name: 'Pickup email', exact: true })
@@ -835,12 +836,13 @@ test('24-hour pickup replies are per leg, reversible and independent of booking 
   await expect(undo).toHaveCount(1)
   await page.getByRole('button', { name: '24-hour pickup confirmations' }).click()
   await expect(mark).toHaveCount(1)
+  await expect(results.getByRole('listitem')).toHaveCount(1)
   await expect(results).toContainText('Return')
   expect(calls.at(-1)).toEqual({ leg: 'return', body: { expectedPickup: '2027-01-01T16:15:00', pickupConfirmed: false, revision: 2 } })
   expect(requests.filter(r => r.path.startsWith('/bookings') && r.method !== 'GET')).toEqual([])
 })
 
-const sidebarOrder = ['Dashboard', 'Bookings', 'Calendar', 'Manage Booking Requests', 'Route Prices', 'Campaigns & Coupons', 'Partners', 'Customer Reviews']
+const sidebarOrder = ['Dashboard', 'Bookings', 'Calendar', 'Driver receipts', 'Manage Booking Requests', 'Route Prices', 'Campaigns & Coupons', 'Partners', 'Customer Reviews']
 
 for (const width of [320, 1280]) {
   test(`admin marks only the opened booking read across lists at ${width}px`, async ({ page }) => {
@@ -2988,4 +2990,91 @@ test('only the selected partner gets a new access key and revocation hides it', 
   await expect(page.getByRole('button', { name: 'Generate new key' })).toBeEnabled()
   await expect(page.getByText(key)).toHaveCount(0)
   expect(actions).toEqual(['ISSUE', 'REVOKE', 'ISSUE'])
+})
+
+test('driver assignment records the agreed TL fee and displays the converted margin', async ({page}) => {
+  await adminFixture(page)
+  const leg = { id: 901, leg: 'outbound', local_pickup: '2027-01-05 10:30:00', stage: 'Assigned',
+    status: 'CONFIRMED', driver: 'Fixture driver', phone: '123', plate: 'Test', revision: 1, cost: null }
+  const writes = []
+  await page.route('**/bookings/dispatch/901', route => route.fulfill({ json: [leg] }))
+  await page.route('**/bookings/dispatch/901/outbound', route => {
+    const body = route.request().postDataJSON()
+    writes.push(body)
+    leg.cost = body.cost
+    leg.revision++
+    return route.fulfill({json: {warning: ''}})
+  })
+  await page.getByRole('region', {name:'Latest bookings'}).getByRole('link', {name:/#901.*Menu test passenger/}).click()
+  const fee = page.getByRole('group', {name:'Agreed driver fee'})
+  await fee.getByLabel('Fee currency').selectOption('TRY')
+  await fee.getByLabel('Fee for this journey').fill('2250')
+  await fee.getByLabel('TL per £1').fill('60')
+  await expect(fee).toContainText('£12.50')
+  await fee.screenshot({path:'test-results/fixture/driver-fee.png', animations:'disabled'})
+  await page.getByRole('button', {name:'Save assignment'}).click()
+  await expect.poll(() => writes.length).toBe(1)
+  expect(writes[0].cost).toEqual({minor:225000, currency:'TRY', tryPerGbp:'60'})
+  await expect(fee.getByLabel('Fee for this journey')).toHaveValue('2250.00')
+})
+
+test('receipts remain separate for both directions and require explicit confirmation on mobile', async ({page}) => {
+  await adminFixture(page)
+  const rows = ['outbound','return'].map((leg,index) => ({
+    bookingId:901, leg, pickup:index ? 'Marmaris' : 'Dalaman Airport', destination:index ? 'Dalaman Airport' : 'Marmaris',
+    pickupTime:index ? '2026-12-08T15:00' : '2026-12-01T10:00',
+    driver:index ? 'Demo B' : 'Demo A', phone:'', plate:'', farePence:5000,
+    cost:index ? {minor:216000,currency:'TRY',tryPerGbp:'60'} : {minor:3750,currency:'GBP',tryPerGbp:null},
+    amountPence:index ? 1400 : 1250, review:false,
+    revision:0, dispatchRevision:1, receivedAt:null,
+  }))
+  const writes = []
+  await page.route('**/bookings/dispatch/receipts', route => route.fulfill({json:rows}))
+  await page.route('**/bookings/dispatch/receipts/901/outbound', route => {
+    writes.push(route.request().postDataJSON())
+    rows[0].receivedAt='2026-12-01T12:00:00Z'
+    rows[0].revision++
+    return route.fulfill({status:204})
+  })
+  await page.getByRole('link', { name:'Driver receipts', exact:true }).click()
+  await expect(page.getByRole('article')).toHaveCount(2)
+  await expect(page.getByText('£26.50', {exact:true}).first()).toBeVisible()
+  await page.setViewportSize({width:1480,height:1000})
+  await page.getByLabel('Admin language').selectOption('tr')
+  await expect(page.getByRole('heading', {name:'Şoför tahsilatları'})).toBeVisible()
+  await expect(page.getByText('Şoförden para alınmadı', {exact:true})).toHaveCount(2)
+  await expect(page.getByRole('region', {name:'Gelir ve gider dağılımı'})).toContainText('Tahsil edilen')
+  await page.screenshot({path:'test-results/fixture/driver-receipts-tr.png', fullPage:true, animations:'disabled'})
+  await page.getByLabel('Yönetim paneli dili').selectOption('en')
+  await page.setViewportSize({width:360,height:800})
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  const mark = page.getByRole('button', {name:'Mark as received'})
+  page.once('dialog', d => d.dismiss())
+  await mark.first().click()
+  expect(writes).toHaveLength(0)
+  page.once('dialog', d => d.accept())
+  await mark.first().click()
+  await expect(mark).toHaveCount(1)
+  await expect(page.getByRole('article')).toHaveCount(1)
+  await expect(page.getByRole('article')).toContainText('Demo B')
+  expect(writes).toHaveLength(1)
+  expect(writes[0]).toMatchObject({received:true, revision:0, farePence:5000, dispatchRevision:1})
+  await page.getByRole('button', {name:/Money received/}).click()
+  await expect(page.getByRole('article')).toContainText('Demo A')
+  await expect(mark).toHaveCount(0)
+  const sources = page.getByRole('region', {name:'Income and costs'})
+  const collected = sources.getByRole('listitem').filter({hasText:'Demo A'})
+  await expect(collected).toContainText('Money received£12.50')
+  await expect(collected).toContainText('Awaiting driver payment£0.00')
+  await expect(sources.getByRole('listitem').filter({hasText:'Demo B'})).toContainText('Awaiting driver payment£14.00')
+  await sources.getByRole('button', {name:'By route'}).click()
+  const route = sources.getByRole('listitem').filter({hasText:'Dalaman Airport → Marmaris'})
+  await expect(route).toContainText('Money received£12.50')
+  await expect(route).toContainText('Total fares£50.00')
+  await expect(route).toContainText('Driver cost£37.50')
+  await expect(route).toContainText('Transfer margin£12.50')
+  await page.getByPlaceholder('Driver, plate, route or booking number').fill('Demo B')
+  await expect(sources.getByRole('listitem')).toHaveCount(1)
+  await expect(sources).toContainText('Money received£0.00')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

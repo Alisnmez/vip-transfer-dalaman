@@ -1,3 +1,4 @@
+import type { DriverCost, DriverReceipt } from '../driverReceipts'
 import type { Booking, BookingManagementRequest, BookingManagementRequestSubmission, BookingRequest, PublicBookingView } from '../types'
 import { getAdminAuthorization } from '../adminCredentials'
 import { createSingleFlight } from '../singleFlight'
@@ -282,6 +283,7 @@ export function cancelBookingFromManagementRequest(id: number, adminNote: string
 }
 
 export type DispatchRow = {
+  cost?: DriverCost | null
   can_reconfirm: boolean; needs_reconfirmation: boolean; pickup_confirmed_at: string | null
   pickup_email_available: boolean
   pickup_email_status: 'PENDING' | 'SENDING' | 'ACCEPTED' | 'FAILED' | null
@@ -310,3 +312,21 @@ export const updateDispatch = (row: DispatchRow, values: Record<string, unknown>
   }, true)
 
 export const dispatchHistory = (id: number) => request<{leg:string; description:string; occurred_at:string}[]>(`${BOOKING_URL}/dispatch/${id}/history`, undefined, true)
+
+export async function getDriverReceipts() {
+  const result = await request<DriverReceipt[]>(`${BOOKING_URL}/dispatch/receipts`, { cache: 'no-store' }, true)
+  if (!Array.isArray(result)) throw bookingInvalidSuccessResponse()
+  return result
+}
+
+export async function saveDriverReceipt(row: DriverReceipt, cost: DriverCost, driver: string, received: boolean) {
+  const fallbackCsrf = getAdminAuthorization() ? await fetchCsrfToken() : null
+  return request<void>(`${BOOKING_URL}/dispatch/receipts/${row.bookingId}/${row.leg}`, {
+    method: 'PUT',
+    headers: fallbackCsrf ? { 'X-CSRF-TOKEN': fallbackCsrf } : undefined,
+    body: JSON.stringify({
+      cost, received, driver: driver.trim(), phone: row.phone || '', plate: row.plate || '',
+      revision: row.revision, dispatchRevision: row.dispatchRevision, farePence: row.farePence,
+    }),
+  }, true)
+}
